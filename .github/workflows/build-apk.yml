@@ -6,6 +6,17 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'Select APK build type'
+        required: true
+        default: 'debug'
+        type: choice
+        options:
+          - debug
+          - release
+          - both
 
 jobs:
   build:
@@ -22,12 +33,24 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'pnpm'
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 9
+
+      - name: Get pnpm store directory
+        shell: bash
+        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+        working-directory: mobile
+
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -41,32 +64,50 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Make gradlew executable
-        run: chmod +x android/gradlew
-        working-directory: mobile
-
       - name: Generate native Android project
         run: pnpm expo prebuild --platform android --clean
 
       - name: Build Debug APK
-        if: "!contains(github.ref, 'refs/tags/v')"
-        run: ./gradlew assembleDebug
-        working-directory: mobile/android
+        if: |
+          (github.event_name == 'push' && !contains(github.ref, 'refs/tags/v')) ||
+          (github.event_name == 'workflow_dispatch' && (inputs.build_type == 'debug' || inputs.build_type == 'both')) ||
+          (github.event_name == 'pull_request')
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Build Release APK
-        if: contains(github.ref, 'refs/tags/v')
-        run: ./gradlew assembleRelease
-        working-directory: mobile/android
+        if: |
+          contains(github.ref, 'refs/tags/v') ||
+          (github.event_name == 'workflow_dispatch' && (inputs.build_type == 'release' || inputs.build_type == 'both'))
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
 
       - name: Upload Debug APK
-        if: "!contains(github.ref, 'refs/tags/v')"
+        if: |
+          (github.event_name == 'push' && !contains(github.ref, 'refs/tags/v')) ||
+          (github.event_name == 'workflow_dispatch' && (inputs.build_type == 'debug' || inputs.build_type == 'both')) ||
+          (github.event_name == 'pull_request')
         uses: actions/upload-artifact@v4
         with:
           name: jambhakti-debug-${{ github.sha }}
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
 
-      - name: Upload Release to GitHub Release
+      - name: Upload Release APK
+        if: |
+          contains(github.ref, 'refs/tags/v') ||
+          (github.event_name == 'workflow_dispatch' && (inputs.build_type == 'release' || inputs.build_type == 'both'))
+        uses: actions/upload-artifact@v4
+        with:
+          name: jambhakti-release-${{ github.sha }}
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+
+      - name: Create GitHub Release
         if: contains(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
@@ -86,11 +127,3 @@ jobs:
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Upload Debug APK to Release (for testing)
-        if: "!contains(github.ref, 'refs/tags/v')"
-        uses: actions/upload-artifact@v4
-        with:
-          name: jambhakti-debug-${{ github.sha }}
-          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 7
