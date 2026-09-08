@@ -1,0 +1,39 @@
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env.local
+.env.production
+
+# Build
+dist/
+build/
+
+# Backend - media files (large, not tracked)
+backend/uploads/
+backend/images/
+backend/import.log
+backend/import_log.txt
+
+# Backend - sensitive files
+backend/includes/.lic
+
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Agents
+.agents/*
+.claude/*
+
+.env
+.env.local
