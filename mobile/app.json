@@ -1,0 +1,86 @@
+{
+  "expo": {
+    "name": "Jambhakti",
+    "slug": "jambhakti",
+    "scheme": "jambhakti",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "userInterfaceStyle": "automatic",
+    "extra": {
+      "apiUrl": "http://localhost:8000/api.php",
+      "saltKey": "viaviweb",
+      "packageName": "com.Jambh.bhakti",
+      "admobAndroidAppId": "ca-app-pub-3940256099942544~3347511713",
+      "admobAndroidBanner": "ca-app-pub-3940256099942544/6300978111",
+      "admobAndroidInterstitial": "ca-app-pub-3940256099942544/1033173712",
+      "admobIosAppId": "ca-app-pub-3940256099942544~1458002511",
+      "admobIosBanner": "ca-app-pub-3940256099942544/2934735716",
+      "admobIosInterstitial": "ca-app-pub-3940256099942544/4411468910",
+      "onesignalAppId": ""
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.jambh.bhakti"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/images/splash.png",
+        "backgroundImage": "./assets/images/splash.png",
+        "monochromeImage": "./assets/images/splash.png"
+      },
+      "package": "com.Jambh.bhakti",
+      "predictiveBackGestureEnabled": true
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/icon.png"
+    },
+    "plugins": [
+      "expo-asset",
+      "expo-router",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF",
+          "dark": {
+            "backgroundColor": "#000000"
+          }
+        }
+      ],
+      "expo-audio",
+      "expo-background-task",
+      "expo-font",
+      "expo-image",
+      "expo-status-bar",
+      "expo-sqlite",
+      "expo-widgets",
+      "expo-keep-awake",
+      "expo-sharing",
+      "expo-clipboard",
+      "expo-haptics",
+      "expo-secure-store",
+      "expo-file-system",
+      "expo-crypto",
+      "expo-linking",
+      "expo-constants",
+      "expo-device",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/icon.png",
+          "color": "#FFFFFF"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
