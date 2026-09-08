@@ -1,11 +1,6 @@
 name: Build Android APK
 
 on:
-  push:
-    branches: [main, develop]
-    tags: ['v*']
-  pull_request:
-    branches: [main, develop]
   workflow_dispatch:
     inputs:
       build_type:
@@ -21,9 +16,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: mobile
 
     steps:
       - name: Checkout
@@ -39,16 +31,21 @@ jobs:
         with:
           version: 9
 
+      - name: Get pnpm store path
+        id: pnpm-cache
+        run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
+
       - name: Setup pnpm cache
         uses: actions/cache@v4
         with:
-          path: ~/.local/share/pnpm/store
-          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: |
-            ${{ runner.os }}-pnpm-store-
+            ${{ runner.os }}-pnpm-
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install
+        working-directory: mobile
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -61,64 +58,36 @@ jobs:
 
       - name: Generate native Android project
         run: pnpm expo prebuild --platform android --clean
+        working-directory: mobile
 
       - name: Build Debug APK
-        if: |
-          (github.event_name == 'push' && !contains(github.ref, 'refs/tags/v')) ||
-          (github.event_name == 'workflow_dispatch' && (inputs.build_type == 'debug' || inputs.build_type == 'both')) ||
-          (github.event_name == 'pull_request')
+        if: inputs.build_type == 'debug' || inputs.build_type == 'both'
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+        working-directory: mobile
 
       - name: Build Release APK
-        if: |
-          contains(github.ref, 'refs/tags/v') ||
-          (github.event_name == 'workflow_dispatch' && (inputs.build_type == 'release' || inputs.build_type == 'both'))
+        if: inputs.build_type == 'release' || inputs.build_type == 'both'
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease
+        working-directory: mobile
 
       - name: Upload Debug APK
-        if: |
-          (github.event_name == 'push' && !contains(github.ref, 'refs/tags/v')) ||
-          (github.event_name == 'workflow_dispatch' && (inputs.build_type == 'debug' || inputs.build_type == 'both')) ||
-          (github.event_name == 'pull_request')
+        if: inputs.build_type == 'debug' || inputs.build_type == 'both'
         uses: actions/upload-artifact@v4
         with:
-          name: jambhakti-debug-${{ github.sha }}
+          name: jambhakti-debug
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
 
       - name: Upload Release APK
-        if: |
-          contains(github.ref, 'refs/tags/v') ||
-          (github.event_name == 'workflow_dispatch' && (inputs.build_type == 'release' || inputs.build_type == 'both'))
+        if: inputs.build_type == 'release' || inputs.build_type == 'both'
         uses: actions/upload-artifact@v4
         with:
-          name: jambhakti-release-${{ github.sha }}
+          name: jambhakti-release
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
-
-      - name: Create GitHub Release
-        if: contains(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          name: "Jambhakti ${{ github.ref_name }}"
-          tag_name: ${{ github.ref_name }}
-          body: |
-            ## Jambhakti ${{ github.ref_name }}
-            
-            ### Downloads
-            - **Release APK**: `app-release.apk` - Production build
-            - **Debug APK**: `app-debug.apk` - Development build with dev tools
-          files: |
-            mobile/android/app/build/outputs/apk/release/app-release.apk
-            mobile/android/app/build/outputs/apk/debug/app-debug.apk
-          draft: false
-          prerelease: false
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
