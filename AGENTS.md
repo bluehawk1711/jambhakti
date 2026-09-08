@@ -5,8 +5,8 @@
 **Jambhakti** is a full-stack Jain devotional music streaming app.
 
 - **Backend:** PHP 7.4 + MySQL (Viaviwebtech template, pirated)
-- **Mobile:** React Native 0.79.6 + Expo SDK 53 (TypeScript)
-- **Base Project:** `rn-music-player` (LOCKED)
+- **Mobile:** React Native 0.86 + Expo SDK 57 (TypeScript)
+- **Active Project:** `mobile/` (BNA UI)
 
 ---
 
@@ -45,7 +45,7 @@ pnpm run build
 - Expo Router for navigation
 - Zustand for state management (not Context)
 - SQLite for persistent data
-- NativeWind for styling (Tailwind classes)
+- BNA UI + StyleSheet for styling (NOT NativeWind)
 - Functional components only (no class components)
 
 ### Naming Conventions
@@ -57,16 +57,18 @@ pnpm run build
 
 ### File Structure
 ```
-rn-music-player/
+mobile/
 ├── app/              Expo Router pages
 ├── components/       Reusable UI components
-├── constants/        Theme, layouts
-├── hooks/            Custom React hooks
-├── tools/            Utilities, DB, stores, services
-│   ├── services/     API layer, config
+│   └── ui/           BNA UI components
+├── hooks/            BNA UI hooks (useColor, etc.)
+├── lib/              App logic
+│   ├── api/          API layer (config, methods, adapter)
 │   ├── store/        Zustand stores
-│   ├── db.ts         SQLite database
-│   └── ...
+│   ├── db/           SQLite database
+│   └── player/       Player service
+├── providers/        Theme providers
+├── theme/            BNA UI theme (colors, globals)
 ├── types/            TypeScript interfaces
 └── assets/           Images, fonts
 ```
@@ -77,7 +79,7 @@ rn-music-player/
 
 ### Base Config
 ```typescript
-// tools/services/apiConfig.ts
+// lib/api/apiConfig.ts
 API_CONFIG.baseUrl = "http://localhost:8000/api.php";
 API_CONFIG.saltKey = "viaviweb";
 API_CONFIG.packageName = "com.Jambh.bhakti";
@@ -90,7 +92,7 @@ API_CONFIG.packageName = "com.Jambh.bhakti";
 
 ### Making API Calls
 ```typescript
-import { api } from "@/tools/services/apiMethods";
+import { api } from "@/lib/api/apiMethods";
 
 // Get home data
 const homeData = await api.getHome(userId);
@@ -153,12 +155,12 @@ iOS Interstitial: ca-app-pub-3940256099942544/4411468910
 
 ## Environment Variables
 
-Create `.env` in `rn-music-player/`:
+Create `.env` in `mobile/`:
 ```
 EXPO_PUBLIC_API_URL=http://localhost:8000/api.php
 EXPO_PUBLIC_ADMOB_ANDROID_APP_ID=ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy
 EXPO_PUBLIC_ADMOB_IOS_APP_ID=ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy
-EXPO_PUBLIC_FCM_SENDER_ID=your_sender_id
+EXPO_PUBLIC_ONESIGNAL_APP_ID=your_onesignal_app_id
 ```
 
 ---
@@ -183,7 +185,7 @@ App Launch → Check stored token
 
 ### Auth Storage
 - Store `user_id`, `user_name`, `user_email` in Zustand (persisted to AsyncStorage)
-- Store FCM token on server after login
+- Store OneSignal push token on server after login
 - Clear all data on logout
 
 ---
@@ -194,8 +196,9 @@ App Launch → Check stored token
 2. **Never commit** `google-services.json` or `GoogleService-Info.plist`
 3. **Never commit** `node_modules/` or build artifacts
 4. **Always use** test ad IDs in development
-5. **Always use** test FCM credentials in development
-6. **Rotate** any exposed keys immediately
+5. **Always use** test ad IDs in development
+6. **Always use** test OneSignal credentials in development
+7. **Rotate** any exposed keys immediately
 
 ---
 
@@ -203,15 +206,17 @@ App Launch → Check stored token
 
 | File | Purpose |
 |------|---------|
-| `tools/services/apiConfig.ts` | API base URL, salt key |
-| `tools/services/api.ts` | Request signing, HTTP client |
-| `tools/services/apiMethods.ts` | All 32 API methods |
-| `tools/services/apiAdapter.ts` | Convert API songs to app Song type |
-| `tools/db.ts` | SQLite database layer |
-| `tools/store/usePlayerStore.ts` | Player state + playlist store |
-| `types/types.ts` | Core Song, Playlist, Album types |
-| `types/api.ts` | API response interfaces |
-| `app/_layout.tsx` | Root layout, DB init |
+| `lib/api/apiConfig.ts` | API base URL, salt key |
+| `lib/api/api.ts` | Request signing, HTTP client |
+| `lib/api/apiMethods.ts` | All 32 API methods |
+| `lib/api/apiAdapter.ts` | Convert API songs to app Song type |
+| `lib/db/database.ts` | SQLite database layer |
+| `lib/store/usePlayerStore.ts` | Player state + playback |
+| `lib/store/useAuthStore.ts` | Auth state (user, token) |
+| `lib/store/useApiStore.ts` | API data cache |
+| `types/song.ts` | Core Song, Playlist interfaces |
+| `components/PlayerBar.tsx` | Mini player component |
+| `components/ui/audio-player.tsx` | BNA AudioPlayer |
 
 ---
 
@@ -219,7 +224,7 @@ App Launch → Check stored token
 
 ### Common Issues
 
-**TypeScript errors after editing db.ts:**
+**TypeScript errors:**
 - Ensure all functions are exported
 - Check Song type has all required fields
 
@@ -229,9 +234,58 @@ App Launch → Check stored token
 - Check network permissions in `app.json`
 
 **Push notifications not working:**
-- Ensure `google-services.json` is in place
-- Check FCM server key in backend settings
+- Ensure OneSignal App ID is configured in backend settings
+- Check OneSignal REST API key in backend settings
 - Test with Expo push notification tool
+
+---
+
+## Component Rules
+
+### File Size Limit
+- **NO component file bigger than 500 lines**
+- If a component exceeds 500 lines, extract logic into separate files
+- Split into: component, hooks, utils, types
+
+### Shared Components
+- All API logic shared between components
+- Globally managed for reuse across the app
+- Use Zustand stores for shared state
+- Create reusable UI components in `components/ui/`
+
+### Offline Handling
+- **NO offline downloads** - app requires internet
+- When device is offline, show `OfflineScreen` component
+- Detect offline status using `useOffline` hook (NetInfo)
+
+### Onboarding
+- Onboarding shown only **ONCE** per device
+- State saved to AsyncStorage via `useOnboarding` hook
+- Skip onboarding if already completed
+
+### Auth Screen
+- Uses BNA `Tabs` component for Login/Register
+- No guest mode - authentication mandatory
+- Store user data in Zustand (persisted to AsyncStorage)
+
+### Toast Notifications
+- Use BNA `Toast` component globally
+- Import from `@/components/ui/toast`
+- Use `useToast()` hook for displaying toasts
+
+---
+
+## Build & Deployment
+
+### GitHub Actions
+- Workflow: `.github/workflows/build-apk.yml`
+- Builds debug APK on push to `main` or `develop`
+- Builds release APK on version tags (`v*`)
+- Uses `eas build` for APK generation
+
+### APK Build Types
+- **Debug**: For testing, includes dev tools
+- **Release**: For production, optimized & signed
 
 ---
 
@@ -239,11 +293,18 @@ App Launch → Check stored token
 
 | Decision | Status | Date |
 |----------|--------|------|
-| Base project: `rn-music-player` | LOCKED | 2026-09-08 |
+| Active project: `mobile/` | LOCKED | 2026-09-08 |
 | Package manager: `pnpm` | LOCKED | 2026-09-08 |
-| Push notifications: FCM | LOCKED | 2026-09-08 |
+| Push notifications: OneSignal | LOCKED | 2026-09-08 |
 | Ads: AdMob | LOCKED | 2026-09-08 |
 | State management: Zustand | LOCKED | 2026-09-08 |
 | Navigation: Expo Router | LOCKED | 2026-09-08 |
-| Styling: NativeWind | LOCKED | 2026-09-08 |
+| Styling: BNA UI + StyleSheet | LOCKED | 2026-09-08 |
 | Database: SQLite | LOCKED | 2026-09-08 |
+| Audio: expo-audio | LOCKED | 2026-09-08 |
+| UI Library: BNA UI | LOCKED | 2026-09-08 |
+| No component > 500 lines | LOCKED | 2026-09-08 |
+| No offline downloads | LOCKED | 2026-09-08 |
+| Onboarding: once only | LOCKED | 2026-09-08 |
+| Auth: BNA Tabs | LOCKED | 2026-09-08 |
+| Toast: BNA Toast | LOCKED | 2026-09-08 |

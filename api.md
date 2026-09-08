@@ -28,6 +28,15 @@
 
 ## Authentication & Request Format
 
+### Mandatory Authentication
+
+**All users MUST be authenticated to use the app.** There is no guest mode or anonymous access.
+
+- Login/Register screen is the first screen shown
+- `user_id` parameter is required on ALL API calls (except `user_register`, `user_login`, `forgot_pass`, `app_details`)
+- Favorites, playlists, downloads, and all personal features require auth
+- Unauthenticated requests return error: `success: -1, msg: "Authentication required"`
+
 ### Request Format
 
 All API requests use POST method with a `data` parameter containing Base64-encoded JSON:
@@ -1837,12 +1846,12 @@ The following changes MUST be implemented in the backend before the mobile app c
 
 **New Method:** `save_push_token`
 
-The backend currently uses OneSignal (`onesignal_app_id`, `onesignal_rest_key` in `tbl_settings`). We are switching to **Firebase Cloud Messaging (FCM)**. A new endpoint is required to store device push tokens.
+The backend uses OneSignal (`onesignal_app_id`, `onesignal_rest_key` in `tbl_settings`). A new endpoint is required to store OneSignal player IDs for targeted notifications.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `user_id` | int | Yes | User ID |
-| `push_token` | string | Yes | FCM device token |
+| `player_id` | string | Yes | OneSignal player ID |
 | `platform` | string | Yes | `android` or `ios` |
 
 **Response:**
@@ -1862,11 +1871,11 @@ The backend currently uses OneSignal (`onesignal_app_id`, `onesignal_rest_key` i
 CREATE TABLE tbl_push_tokens (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
-  push_token VARCHAR(500) NOT NULL,
+  player_id VARCHAR(500) NOT NULL,
   platform ENUM('android', 'ios') NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY unique_token (push_token)
+  UNIQUE KEY unique_player (player_id)
 );
 ```
 
@@ -1875,11 +1884,11 @@ CREATE TABLE tbl_push_tokens (
 else if($get_method['method_name'] == "save_push_token")
 {
     $user_id = $get_method['user_id'];
-    $push_token = $get_method['push_token'];
+    $player_id = $get_method['player_id'];
     $platform = $get_method['platform'];
 
-    $sql = "INSERT INTO tbl_push_tokens (user_id, push_token, platform) 
-            VALUES ('$user_id', '$push_token', '$platform')
+    $sql = "INSERT INTO tbl_push_tokens (user_id, player_id, platform) 
+            VALUES ('$user_id', '$player_id', '$platform')
             ON DUPLICATE KEY UPDATE user_id='$user_id', updated_at=NOW()";
     $result = mysqli_query($mysqli, $sql);
 
@@ -1892,22 +1901,18 @@ else if($get_method['method_name'] == "save_push_token")
 
 ---
 
-#### 2. Add FCM Send Notification Helper
+#### 2. OneSignal Push Notifications (Already Configured)
 
-**New File:** `includes/fcm_helper.php`
+**Status:** Backend already has OneSignal configured:
+- `onesignal_app_id` in `tbl_settings`
+- `onesignal_rest_key` in `tbl_settings`
+- `send_notification.php` handles sending
 
-Replace OneSignal with FCM HTTP v1 API for sending push notifications.
-
-```php
-<?php
-function sendFCMNotification($tokens, $title, $body, $data = []) {
-    $serverKey = defined('FCM_SERVER_KEY') ? FCM_SERVER_KEY : '';
-    if (empty($serverKey)) return false;
-
-    $url = 'https://fcm.googleapis.com/v1/projects/YOUR_PROJECT_ID/messages:send';
-
-    $results = [];
-    foreach ($tokens as $token) {
+**Mobile Integration Required:**
+1. Install `react-native-onesignal` package
+2. Initialize OneSignal in `app/_layout.tsx` with App ID from settings
+3. Store player ID on server after login via `save_push_token` endpoint
+4. Handle notification clicks (deep linking to songs/playlists)
         $message = [
             'token' => $token,
             'notification' => [
@@ -2114,7 +2119,7 @@ function checkRateLimit($user_id, $endpoint, $max_requests = 60, $window = 60) {
 | # | Change | Priority | Files Affected | Status |
 |---|--------|----------|----------------|--------|
 | 1 | Save push token endpoint | **CRITICAL** | `api.php`, new table `tbl_push_tokens` | Pending |
-| 2 | FCM notification helper | **CRITICAL** | New file `fcm_helper.php`, `tbl_settings` | Pending |
+| 2 | OneSignal integration | **CRITICAL** | Mobile app setup, `save_push_token` endpoint | Pending |
 | 3 | AdMob config fields | **CRITICAL** | `settings.php`, `tbl_settings`, `api.php` | Pending |
 | 4 | Fix search parameter | **CRITICAL** | `api.php` (song_search method) | Pending |
 | 5 | Add CORS headers | **CRITICAL** | `api.php` (top of file) | Pending |

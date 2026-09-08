@@ -11,8 +11,8 @@ const lightColors = {
   popover: '#F2F2F7',
   popoverForeground: '#000000',
 
-  // Primary colors
-  primary: '#18181b',
+  // Primary colors - Saffron/Orange theme
+  primary: '#FF6B00',
   primaryForeground: '#FFFFFF',
 
   // Secondary colors
@@ -24,8 +24,8 @@ const lightColors = {
   mutedForeground: '#71717a',
 
   // Accent colors
-  accent: '#F2F2F7',
-  accentForeground: '#18181b',
+  accent: '#FF8C33',
+  accentForeground: '#FFFFFF',
 
   // Destructive colors
   destructive: '#ef4444',
@@ -34,20 +34,20 @@ const lightColors = {
   // Border and input
   border: '#C6C6C8',
   input: '#e4e4e7',
-  ring: '#a1a1aa',
+  ring: '#FF6B00',
 
   // Text colors
   text: '#000000',
   textMuted: '#71717a',
 
   // Legacy support for existing components
-  tint: '#18181b',
+  tint: '#FF6B00',
   icon: '#71717a',
   tabIconDefault: '#71717a',
-  tabIconSelected: '#18181b',
+  tabIconSelected: '#FF6B00',
 
   // Default buttons, links, Send button, selected tabs
-  blue: '#007AFF',
+  blue: '#FF6B00',
 
   // Success states, FaceTime buttons, completed tasks
   green: '#34C759',
@@ -86,54 +86,54 @@ const lightColors = {
 
 const darkColors = {
   // Base colors
-  background: '#000000',
+  background: '#0D0D0D',
   foreground: '#FFFFFF',
 
   // Card colors
-  card: '#1C1C1E',
+  card: '#1A1A1A',
   cardForeground: '#FFFFFF',
 
   // Popover colors
-  popover: '#18181b',
+  popover: '#1A1A1A',
   popoverForeground: '#FFFFFF',
 
-  // Primary colors
-  primary: '#e4e4e7',
-  primaryForeground: '#18181b',
+  // Primary colors - Saffron/Orange theme
+  primary: '#FF6B00',
+  primaryForeground: '#FFFFFF',
 
   // Secondary colors
-  secondary: '#1C1C1E',
+  secondary: '#1A1A1A',
   secondaryForeground: '#FFFFFF',
 
   // Muted colors
   muted: '#78788033',
-  mutedForeground: '#a1a1aa',
+  mutedForeground: '#A0A0A0',
 
   // Accent colors
-  accent: '#1C1C1E',
+  accent: '#FF8C33',
   accentForeground: '#FFFFFF',
 
   // Destructive colors
   destructive: '#dc2626',
   destructiveForeground: '#FFFFFF',
 
-  // Border and input - using alpha values for better blending
-  border: '#38383A',
-  input: 'rgba(255, 255, 255, 0.15)',
-  ring: '#71717a',
+  // Border and input
+  border: '#2A2A2A',
+  input: '#1A1A1A',
+  ring: '#FF6B00',
 
   // Text colors
   text: '#FFFFFF',
-  textMuted: '#a1a1aa',
+  textMuted: '#A0A0A0',
 
   // Legacy support for existing components
-  tint: '#FFFFFF',
-  icon: '#a1a1aa',
-  tabIconDefault: '#a1a1aa',
-  tabIconSelected: '#FFFFFF',
+  tint: '#FF6B00',
+  icon: '#A0A0A0',
+  tabIconDefault: '#A0A0A0',
+  tabIconSelected: '#FF6B00',
 
   // Default buttons, links, Send button, selected tabs
-  blue: '#0A84FF',
+  blue: '#FF6B00',
 
   // Success states, FaceTime buttons, completed tasks
   green: '#30D158',
@@ -175,20 +175,15 @@ export const Colors = {
   dark: darkColors,
 };
 
-// Export individual color schemes for easier access
 export { darkColors, lightColors };
 
-// Utility type for color keys
 export type ColorKeys = keyof typeof lightColors;
 
-// Helper function to get color with opacity (useful for React Native)
 export const withOpacity = (color: string, opacity: number) => {
-  // Handle rgba colors
   if (color.startsWith('rgba')) {
     return color;
   }
 
-  // Handle hex colors
   if (color.startsWith('#')) {
     const hex = color.replace('#', '');
     const r = parseInt(hex.substr(0, 2), 16);

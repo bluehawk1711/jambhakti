@@ -1,0 +1,96 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, develop]
+    tags: ['v*']
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Make gradlew executable
+        run: chmod +x android/gradlew
+        working-directory: mobile
+
+      - name: Generate native Android project
+        run: pnpm expo prebuild --platform android --clean
+
+      - name: Build Debug APK
+        if: "!contains(github.ref, 'refs/tags/v')"
+        run: ./gradlew assembleDebug
+        working-directory: mobile/android
+
+      - name: Build Release APK
+        if: contains(github.ref, 'refs/tags/v')
+        run: ./gradlew assembleRelease
+        working-directory: mobile/android
+
+      - name: Upload Debug APK
+        if: "!contains(github.ref, 'refs/tags/v')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: jambhakti-debug-${{ github.sha }}
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+
+      - name: Upload Release to GitHub Release
+        if: contains(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Jambhakti ${{ github.ref_name }}"
+          tag_name: ${{ github.ref_name }}
+          body: |
+            ## Jambhakti ${{ github.ref_name }}
+            
+            ### Downloads
+            - **Release APK**: `app-release.apk` - Production build
+            - **Debug APK**: `app-debug.apk` - Development build with dev tools
+          files: |
+            mobile/android/app/build/outputs/apk/release/app-release.apk
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Debug APK to Release (for testing)
+        if: "!contains(github.ref, 'refs/tags/v')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: jambhakti-debug-${{ github.sha }}
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
