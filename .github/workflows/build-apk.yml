@@ -61,6 +61,8 @@ jobs:
       - name: Generate native Android project
         run: pnpm expo prebuild --platform android --clean
         working-directory: mobile
+        env:
+          NODE_OPTIONS: '--no-experimental-strip-types'
 
       - name: Build Debug APK
         if: inputs.build_type == 'debug' || inputs.build_type == 'both'
