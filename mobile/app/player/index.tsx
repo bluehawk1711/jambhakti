@@ -1,42 +1,53 @@
-import { usePlayerStore } from '@/lib/store/usePlayerStore';
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import React, { useRef } from 'react';
+import React, { useRef, useEffect } from 'react';
 import {
   Animated,
   Dimensions,
+  Pressable,
+  ScrollView,
   StyleSheet,
-  Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { usePlayerStore } from '@/lib/store/usePlayerStore';
+import { getAudioService } from '@/lib/player/useAudioService';
+import { Text } from '@/components/ui/text';
+import { Button } from '@/components/ui/button';
+import { useColor } from '@/hooks/useColor';
+import { BORDER_RADIUS } from '@/theme/globals';
+import { Play, Pause, Music } from 'lucide-react-native';
+import { playNext as playNextFunc } from '@/lib/store/usePlayerStore';
 
 const { width } = Dimensions.get('window');
 const ALBUM_SIZE = width * 0.7;
 
 export default function PlayerScreen() {
   const insets = useSafeAreaInsets();
-  const {
-    currentSong,
-    isPlaying,
-    position,
-    duration,
-    repeat,
-    shuffle,
-    togglePlayPause,
-    seekTo,
-    next,
-    previous,
-    toggleRepeat,
-    toggleShuffle,
-  } = usePlayerStore();
+  const foreground = useColor('foreground');
+  const muted = useColor('muted');
+  const primary = useColor('primary');
+  const card = useColor('card');
+  const destructive = useColor('destructive');
+
+  const track = usePlayerStore((s) => s.queue.tracks[s.queue.currentIndex] || null);
+  const playback = usePlayerStore((s) => s.playback);
+  const settings = usePlayerStore((s) => s.settings);
+  const togglePlayPause = usePlayerStore((s) => s.togglePlayPause);
+  const skipToNext = usePlayerStore((s) => s.skipToNext);
+  const skipToPrevious = usePlayerStore((s) => s.skipToPrevious);
+  const toggleRepeat = usePlayerStore((s) => s.toggleRepeat);
+  const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
+  const setPosition = usePlayerStore((s) => s.setPosition);
+  const addToQueue = usePlayerStore((s) => s.addToQueue);
+  const expoAudioService = getAudioService();
 
   const rotation = useRef(new Animated.Value(0)).current;
 
-  React.useEffect(() => {
-    if (isPlaying) {
+  useEffect(() => {
+    if (playback.state === 'playing') {
       Animated.loop(
         Animated.timing(rotation, {
           toValue: 1,
@@ -47,7 +58,7 @@ export default function PlayerScreen() {
     } else {
       rotation.stopAnimation();
     }
-  }, [isPlaying, rotation]);
+  }, [playback.state, rotation]);
 
   const rotate = rotation.interpolate({
     inputRange: [0, 1],
@@ -60,136 +71,204 @@ export default function PlayerScreen() {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const progress = duration > 0 ? position / duration : 0;
+  const progress = playback.duration > 0 ? playback.position / playback.duration : 0;
 
-  if (!currentSong) {
+  const handleSeek = (event: any) => {
+    const { locationX } = event.nativeEvent;
+    const barWidth = width - 60;
+    const percentage = Math.max(0, Math.min(1, locationX / barWidth));
+    const newPosition = percentage * playback.duration;
+    setPosition(newPosition);
+    expoAudioService.seekTo(newPosition);
+  };
+
+  const handlePlayPause = () => {
+    const store = usePlayerStore.getState();
+    const newState = store.playback.state === 'playing' ? 'paused' : 'playing';
+    togglePlayPause();
+    
+    if (newState === 'playing') {
+      expoAudioService.play();
+    } else {
+      expoAudioService.pause();
+    }
+  };
+
+  const handleNext = () => {
+    skipToNext();
+    const nextTrack = usePlayerStore.getState().getCurrentTrack();
+    if (nextTrack) {
+      expoAudioService.load(nextTrack.uri);
+      expoAudioService.play();
+      expoAudioService.setActiveForLockScreen({
+        title: nextTrack.title,
+        artist: nextTrack.artist,
+        artworkUrl: nextTrack.coverArt,
+      });
+    }
+  };
+
+  const handlePrevious = () => {
+    skipToPrevious();
+    const prevTrack = usePlayerStore.getState().getCurrentTrack();
+    if (prevTrack) {
+      expoAudioService.load(prevTrack.uri);
+      expoAudioService.play();
+      expoAudioService.setActiveForLockScreen({
+        title: prevTrack.title,
+        artist: prevTrack.artist,
+        artworkUrl: prevTrack.coverArt,
+      });
+    }
+  };
+
+  const handleAddToQueue = () => {
+    const current = usePlayerStore.getState().getCurrentTrack();
+    if (current) {
+      addToQueue([current]);
+    }
+  };
+
+  if (!track) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
-        <Text style={styles.noSongText}>No song playing</Text>
+      <View style={[styles.container, { paddingTop: insets.top, backgroundColor: card }]}>
+        <View style={styles.header}>
+          <Pressable onPress={() => router.back()} style={styles.headerButton}>
+            <Ionicons name="chevron-down" size={28} color={foreground} />
+          </Pressable>
+          <Text variant="caption" style={{ color: foreground, fontWeight: '600' }}>
+            Now Playing
+          </Text>
+          <View style={styles.headerButton} />
+        </View>
+        <View style={styles.emptyContainer}>
+          <Music size={48} color={muted} />
+          <Text variant="caption" style={{ color: muted, marginTop: 12 }}>
+            No song playing
+          </Text>
+        </View>
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      {/* Background Gradient */}
+    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: card }]}>
       <LinearGradient
-        colors={['#1A1A1A', '#0D0D0D', '#1A1A1A']}
+        colors={[card, 'rgba(0,0,0,0.8)', card]}
         style={styles.background}
       />
 
-      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.headerButton}>
-          <Ionicons name="chevron-down" size={28} color="#FFFFFF" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Now Playing</Text>
-        <TouchableOpacity style={styles.headerButton}>
-          <Ionicons name="heart-outline" size={24} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Album Art */}
-      <View style={styles.albumContainer}>
-        <Animated.View style={[styles.albumShadow, { transform: [{ rotate }] }]}>
-          <LinearGradient
-            colors={['#FF6B00', '#FF8C33', '#FFB366']}
-            style={styles.albumArt}
-          >
-            <Ionicons name="musical-notes" size={60} color="#FFFFFF" />
-          </LinearGradient>
-        </Animated.View>
-      </View>
-
-      {/* Song Info */}
-      <View style={styles.songInfo}>
-        <Text style={styles.songTitle}>{currentSong.title}</Text>
-        <Text style={styles.songArtist}>{currentSong.artist}</Text>
-      </View>
-
-      {/* Lyrics Preview */}
-      <View style={styles.lyricsContainer}>
-        <Text style={styles.lyricsText} numberOfLines={2}>
-          Whispers in the midnight breeze,{'\n'}
-          Carrying dreams across the seas,
+        <Pressable onPress={() => router.back()} style={styles.headerButton}>
+          <Ionicons name="chevron-down" size={28} color={foreground} />
+        </Pressable>
+        <Text variant="caption" style={{ color: foreground, fontWeight: '600' }}>
+          Now Playing
         </Text>
+        <View style={styles.headerButton} />
       </View>
 
-      {/* Progress Bar */}
-      <View style={styles.progressContainer}>
-        <View style={styles.progressBar}>
-          <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
-          <View style={[styles.progressThumb, { left: `${progress * 100}%` }]} />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.albumContainer}>
+          <Animated.View style={[styles.albumShadow, { transform: [{ rotate }] }]}>
+            {track.coverArt ? (
+              <Image
+                source={{ uri: track.coverArt }}
+                style={styles.albumArt}
+                contentFit="cover"
+              />
+            ) : (
+              <View style={[styles.albumArt, styles.albumPlaceholder]}>
+                <Ionicons name="musical-notes" size={60} color={muted} />
+              </View>
+            )}
+          </Animated.View>
         </View>
-        <View style={styles.timeContainer}>
-          <Text style={styles.time}>{formatTime(position)}</Text>
-          <Text style={styles.time}>{formatTime(duration)}</Text>
+
+        <View style={styles.songInfo}>
+          <Text
+            variant="body"
+            numberOfLines={1}
+            style={{ color: foreground, fontWeight: 'bold', fontSize: 22, textAlign: 'center' }}
+          >
+            {track.title}
+          </Text>
+          <Text
+            variant="caption"
+            numberOfLines={1}
+            style={{ color: muted, textAlign: 'center', marginTop: 4 }}
+          >
+            {track.artist}
+          </Text>
         </View>
-      </View>
 
-      {/* Controls */}
-      <View style={styles.controls}>
-        <TouchableOpacity
-          onPress={toggleShuffle}
-          style={[styles.controlButton, shuffle && styles.controlButtonActive]}
-        >
-          <Ionicons
-            name="shuffle"
-            size={22}
-            color={shuffle ? '#FF6B00' : '#A0A0A0'}
-          />
-        </TouchableOpacity>
+        <View style={styles.progressContainer}>
+          <Pressable style={styles.progressBar} onPress={handleSeek}>
+            <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
+            <View style={[styles.progressThumb, { left: `${progress * 100}%` }]} />
+          </Pressable>
+          <View style={styles.timeContainer}>
+            <Text variant="caption" style={{ color: muted }}>
+              {formatTime(playback.position)}
+            </Text>
+            <Text variant="caption" style={{ color: muted }}>
+              {formatTime(playback.duration)}
+            </Text>
+          </View>
+        </View>
 
-        <TouchableOpacity onPress={previous} style={styles.controlButton}>
-          <Ionicons name="play-skip-back" size={28} color="#FFFFFF" />
-        </TouchableOpacity>
+        <View style={styles.controls}>
+          <Pressable
+            onPress={toggleShuffle}
+            style={[styles.controlButton, settings.shuffle && styles.controlButtonActive]}
+          >
+            <Ionicons
+              name="shuffle"
+              size={22}
+              color={settings.shuffle ? primary : muted}
+            />
+          </Pressable>
 
-        <TouchableOpacity
-          onPress={togglePlayPause}
-          style={styles.playButton}
-          activeOpacity={0.8}
-        >
-          <Ionicons
-            name={isPlaying ? 'pause' : 'play'}
-            size={32}
-            color="#FFFFFF"
-          />
-        </TouchableOpacity>
+          <Pressable onPress={handlePrevious} style={styles.controlButton}>
+            <Ionicons name="play-skip-back" size={28} color={foreground} />
+          </Pressable>
 
-        <TouchableOpacity onPress={next} style={styles.controlButton}>
-          <Ionicons name="play-skip-forward" size={28} color="#FFFFFF" />
-        </TouchableOpacity>
+          <Pressable onPress={handlePlayPause} style={[styles.playButton, { backgroundColor: primary }]}>
+            <Ionicons
+              name={playback.state === 'playing' ? 'pause' : 'play'}
+              size={32}
+              color="#FFFFFF"
+            />
+          </Pressable>
 
-        <TouchableOpacity
-          onPress={toggleRepeat}
-          style={[styles.controlButton, repeat !== 'off' && styles.controlButtonActive]}
-        >
-          <Ionicons
-            name={repeat === 'one' ? 'repeat' : 'repeat-outline'}
-            size={22}
-            color={repeat !== 'off' ? '#FF6B00' : '#A0A0A0'}
-          />
-          {repeat === 'one' && (
-            <Text style={styles.repeatOne}>1</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+          <Pressable onPress={handleNext} style={styles.controlButton}>
+            <Ionicons name="play-skip-forward" size={28} color={foreground} />
+          </Pressable>
 
-      {/* Bottom Actions */}
-      <View style={styles.bottomActions}>
-        <TouchableOpacity style={styles.bottomButton}>
-          <Ionicons name="airplane" size={20} color="#A0A0A0" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.bottomButton}>
-          <Ionicons name="heart-outline" size={20} color="#A0A0A0" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.bottomButton}>
-          <Ionicons name="share-outline" size={20} color="#A0A0A0" />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.bottomButton}>
-          <Ionicons name="list" size={20} color="#A0A0A0" />
-        </TouchableOpacity>
-      </View>
+          <Pressable
+            onPress={toggleRepeat}
+            style={[styles.controlButton, settings.repeatMode !== 'off' && styles.controlButtonActive]}
+          >
+            <Ionicons
+              name={settings.repeatMode === 'one' ? 'repeat' : 'repeat-outline'}
+              size={22}
+              color={settings.repeatMode !== 'off' ? primary : muted}
+            />
+            {settings.repeatMode === 'one' && (
+              <Text style={[styles.repeatOne, { color: primary }]}>1</Text>
+            )}
+          </Pressable>
+        </View>
+
+        <View style={styles.bottomActions}>
+          <Pressable style={styles.bottomButton} onPress={handleAddToQueue}>
+            <Ionicons name="heart-outline" size={22} color={muted} />
+          </Pressable>
+          <Pressable style={styles.bottomButton} onPress={() => router.push('/sheet')}>
+            <Ionicons name="list" size={22} color={muted} />
+          </Pressable>
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -197,7 +276,6 @@ export default function PlayerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0D0D0D',
   },
   background: {
     ...StyleSheet.absoluteFill,
@@ -215,10 +293,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
+  content: {
+    flexGrow: 1,
+    alignItems: 'center',
+    paddingBottom: 40,
+  },
+  emptyContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   albumContainer: {
     alignItems: 'center',
@@ -227,7 +310,7 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
   albumShadow: {
-    shadowColor: '#FF6B00',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 20 },
     shadowOpacity: 0.4,
     shadowRadius: 40,
@@ -236,46 +319,26 @@ const styles = StyleSheet.create({
   albumArt: {
     width: ALBUM_SIZE,
     height: ALBUM_SIZE,
-    borderRadius: ALBUM_SIZE / 2,
+    borderRadius: 16,
+  },
+  albumPlaceholder: {
+    backgroundColor: 'rgba(128,128,128,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   songInfo: {
     alignItems: 'center',
     paddingHorizontal: 40,
-    marginBottom: 20,
-  },
-  songTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  songArtist: {
-    fontSize: 16,
-    color: '#A0A0A0',
-    textAlign: 'center',
-  },
-  lyricsContainer: {
-    paddingHorizontal: 40,
     marginBottom: 30,
-    alignItems: 'center',
-  },
-  lyricsText: {
-    fontSize: 14,
-    color: '#666666',
-    textAlign: 'center',
-    lineHeight: 22,
-    fontStyle: 'italic',
   },
   progressContainer: {
     paddingHorizontal: 30,
     marginBottom: 30,
+    width: '100%',
   },
   progressBar: {
     height: 4,
-    backgroundColor: '#2A2A2A',
+    backgroundColor: 'rgba(128,128,128,0.3)',
     borderRadius: 2,
     position: 'relative',
   },
@@ -303,10 +366,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 8,
   },
-  time: {
-    fontSize: 12,
-    color: '#A0A0A0',
-  },
   controls: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -322,14 +381,13 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   controlButtonActive: {
-    backgroundColor: '#FF6B0020',
+    backgroundColor: 'rgba(255,107,0,0.1)',
     borderRadius: 22,
   },
   playButton: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#FF6B00',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#FF6B00',
@@ -344,7 +402,6 @@ const styles = StyleSheet.create({
     right: 8,
     fontSize: 8,
     fontWeight: 'bold',
-    color: '#FF6B00',
   },
   bottomActions: {
     flexDirection: 'row',
@@ -356,11 +413,5 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  noSongText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    textAlign: 'center',
-    marginTop: 100,
   },
 });

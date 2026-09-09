@@ -1,6 +1,7 @@
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { ThemeProvider } from '@/providers/theme-provider';
 import { Colors } from '@/theme/colors';
+import { AudioProvider } from '@/lib/player/AudioProvider';
 import { osName } from 'expo-device';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as NavigationBar from 'expo-navigation-bar';
@@ -24,9 +25,11 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider storage={SecureStore}>
-        <ToastProvider>
-          <RootNavigator />
-        </ToastProvider>
+        <AudioProvider>
+          <ToastProvider>
+            <RootNavigator />
+          </ToastProvider>
+        </AudioProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   );
@@ -104,6 +107,8 @@ function RootNavigator() {
                 : 'light',
           }}
         />
+        <Stack.Screen name='album/[id]' options={{ headerShown: false }} />
+        <Stack.Screen name='artist/[name]' options={{ headerShown: false }} />
         <Stack.Screen name='+not-found' />
       </Stack>
     </>

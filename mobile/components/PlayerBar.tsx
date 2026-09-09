@@ -1,27 +1,44 @@
-import { usePlayerStore } from "@/lib/store/usePlayerStore";
-import { Text } from "@/components/ui/text";
-import { View } from "@/components/ui/view";
-import { Button } from "@/components/ui/button";
-import { useColor } from "@/hooks/useColor";
-import { useRouter } from "expo-router";
-import { Image } from "expo-image";
-import { Pressable, StyleSheet } from "react-native";
-import { Play, Pause, Music } from "lucide-react-native";
+import { usePlayerStore } from '@/lib/store/usePlayerStore';
+import { getAudioService } from '@/lib/player/useAudioService';
+import { Text } from '@/components/ui/text';
+import { View } from '@/components/ui/view';
+import { Button } from '@/components/ui/button';
+import { useColor } from '@/hooks/useColor';
+import { useRouter } from 'expo-router';
+import { Image } from 'expo-image';
+import { Pressable, StyleSheet } from 'react-native';
+import { Play, Pause, Music } from 'lucide-react-native';
 
 export function PlayerBar() {
   const router = useRouter();
-  const { currentSong, isPlaying, togglePlayPause } = usePlayerStore();
+  const track = usePlayerStore((s) => s.queue.tracks[s.queue.currentIndex] || null);
+  const playback = usePlayerStore((s) => s.playback);
+  const togglePlayPause = usePlayerStore((s) => s.togglePlayPause);
 
-  const card = useColor("card");
-  const foreground = useColor("foreground");
-  const muted = useColor("muted");
-  const primary = useColor("primary");
+  const card = useColor('card');
+  const foreground = useColor('foreground');
+  const muted = useColor('muted');
+  const primary = useColor('primary');
 
-  if (!currentSong) return null;
+  if (!track) return null;
 
   const handlePress = () => {
-    router.push("/player");
+    router.push('/player');
   };
+
+  const handlePlayPause = () => {
+    const store = usePlayerStore.getState();
+    const newState = store.playback.state === 'playing' ? 'paused' : 'playing';
+    togglePlayPause();
+    
+    if (newState === 'playing') {
+      getAudioService().play();
+    } else {
+      getAudioService().pause();
+    }
+  };
+
+  const progress = playback.duration > 0 ? playback.position / playback.duration : 0;
 
   return (
     <Pressable
@@ -31,79 +48,87 @@ export function PlayerBar() {
       ]}
       onPress={handlePress}
     >
-      {/* Cover Art */}
-      {currentSong.coverArt ? (
-        <Image source={{ uri: currentSong.coverArt }} style={styles.cover} />
-      ) : (
-        <View style={[styles.cover, styles.coverPlaceholder]}>
-          <Music size={20} color={muted} />
-        </View>
-      )}
-
-      {/* Song Info */}
-      <View style={styles.info}>
-        <Text
-          variant="caption"
-          numberOfLines={1}
-          style={{ color: foreground, fontWeight: "600" }}
-        >
-          {currentSong.title}
-        </Text>
-        <Text variant="caption" numberOfLines={1} style={{ color: muted }}>
-          {currentSong.artist}
-        </Text>
+      <View style={[styles.progressBar, { backgroundColor: 'rgba(128,128,128,0.2)' }]}>
+        <View
+          style={[
+            styles.progressFill,
+            { width: `${progress * 100}%`, backgroundColor: primary },
+          ]}
+        />
       </View>
 
-      {/* Play/Pause Button */}
-      <Button
-        size="icon"
-        variant="ghost"
-        onPress={togglePlayPause}
-        style={styles.playButton}
-      >
-        {isPlaying ? (
-          <Pause size={20} color={primary} />
+      <View style={styles.content}>
+        {track.coverArt ? (
+          <Image source={{ uri: track.coverArt }} style={styles.cover} contentFit="cover" />
         ) : (
-          <Play size={20} color={primary} />
+          <View style={[styles.cover, styles.coverPlaceholder]}>
+            <Music size={20} color={muted} />
+          </View>
         )}
-      </Button>
+
+        <View style={styles.info}>
+          <Text
+            variant="caption"
+            numberOfLines={1}
+            style={{ color: foreground, fontWeight: '600' }}
+          >
+            {track.title}
+          </Text>
+          <Text variant="caption" numberOfLines={1} style={{ color: muted }}>
+            {track.artist}
+          </Text>
+        </View>
+
+        <Button
+          size="icon"
+          variant="ghost"
+          onPress={handlePlayPause}
+          style={styles.playButton}
+        >
+          {playback.state === 'playing' ? (
+            <Pause size={20} color={primary} />
+          ) : (
+            <Play size={20} color={primary} />
+          )}
+        </Button>
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    position: "absolute",
+    position: 'absolute',
     bottom: 80,
     left: 16,
     right: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 8,
     borderRadius: 12,
-    gap: 12,
-    shadowColor: "#000",
+    overflow: 'hidden',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
     elevation: 8,
   },
-  cover: {
-    width: 44,
-    height: 44,
-    borderRadius: 8,
+  progressBar: {
+    height: 2,
+    width: '100%',
   },
+  progressFill: {
+    height: '100%',
+  },
+  content: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+    gap: 12,
+  },
+  cover: { width: 44, height: 44, borderRadius: 8 },
   coverPlaceholder: {
-    backgroundColor: "rgba(128,128,128,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: 'rgba(128,128,128,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  info: {
-    flex: 1,
-    gap: 2,
-  },
-  playButton: {
-    width: 40,
-    height: 40,
-  },
+  info: { flex: 1, gap: 2 },
+  playButton: { width: 40, height: 40 },
 });

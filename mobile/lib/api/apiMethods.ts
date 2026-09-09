@@ -1,116 +1,367 @@
-import { apiRequest, extractSongsFromResponse } from "./api";
+import {
+  apiRequest,
+  extractList,
+  extractObject,
+  extractSection,
+} from "./api";
+import type {
+  ApiAlbum,
+  ApiAppDetails,
+  ApiArtist,
+  ApiBanner,
+  ApiCategory,
+  ApiPlaylist,
+  ApiPlaylistDetail,
+  ApiSong,
+  ApiUser,
+} from "@/types/api";
 
+/** All 32 backend API methods (api.md). */
 export const api = {
-  getHome: async (userId: string) => {
-    const data = await apiRequest("home", { user_id: userId });
-    return extractSongsFromResponse(data);
+  // ---------- Home & Content ----------
+  getHome: async (userId?: string): Promise<ApiBanner[]> => {
+    const data = await apiRequest("home", { user_id: userId ?? 0 });
+    return extractSection(data, "home_banner") as unknown as ApiBanner[];
   },
 
-  getCategories: async (userId: string) => {
-    const data = await apiRequest("categories", { user_id: userId });
-    return extractSongsFromResponse(data);
+  getHomeTrending: async (userId?: string): Promise<ApiSong[]> => {
+    const data = await apiRequest("home", { user_id: userId ?? 0 });
+    return extractSection(data, "trending_songs") as unknown as ApiSong[];
   },
 
-  getCategorySongs: async (categoryId: number, userId: string) => {
-    const data = await apiRequest("category_songs", {
-      category_id: categoryId,
-      user_id: userId,
-    });
-    return extractSongsFromResponse(data);
+  getHomeLatestAlbums: async (userId?: string): Promise<ApiAlbum[]> => {
+    const data = await apiRequest("home", { user_id: userId ?? 0 });
+    return extractSection(data, "latest_album") as unknown as ApiAlbum[];
   },
 
-  searchSongs: async (query: string, userId?: string) => {
-    const data = await apiRequest("search", {
-      query,
-      user_id: userId || "",
-    });
-    return extractSongsFromResponse(data);
+  getHomeLatestArtists: async (userId?: string): Promise<ApiArtist[]> => {
+    const data = await apiRequest("home", { user_id: userId ?? 0 });
+    return extractSection(data, "latest_artist") as unknown as ApiArtist[];
   },
 
-  getSongDetails: async (songId: number, userId?: string) => {
-    const data = await apiRequest("song_details", {
+  /** Lightweight home (no banner song lists). */
+  getHomeNew: async (userId?: string): Promise<ApiBanner[]> => {
+    const data = await apiRequest("home_new", { user_id: userId ?? 0 });
+    return extractSection(data, "home_banner") as unknown as ApiBanner[];
+  },
+
+  getAppDetails: async (): Promise<ApiAppDetails> => {
+    const data = await apiRequest("app_details");
+    return extractObject(data) as unknown as ApiAppDetails;
+  },
+
+  // ---------- Songs ----------
+  getAllSongs: async (page: number, userId?: string): Promise<ApiSong[]> => {
+    const data = await apiRequest("all_songs", { page, user_id: userId ?? 0 });
+    return extractList(data) as unknown as ApiSong[];
+  },
+
+  getLatestSongs: async (page: number, userId?: string): Promise<ApiSong[]> => {
+    const data = await apiRequest("latest", { page, user_id: userId ?? 0 });
+    return extractList(data) as unknown as ApiSong[];
+  },
+
+  getSong: async (songId: number, userId?: string): Promise<ApiSong> => {
+    const data = await apiRequest("single_song", {
       song_id: songId,
-      user_id: userId || "",
+      user_id: userId ?? 0,
     });
-    return data;
+    return extractObject(data) as unknown as ApiSong;
   },
 
-  getAlbumSongs: async (albumName: string, userId?: string) => {
-    const data = await apiRequest("album_songs", {
-      album_name: albumName,
-      user_id: userId || "",
-    });
-    return extractSongsFromResponse(data);
+  trackDownload: async (songId: number): Promise<number> => {
+    const data = await apiRequest("song_download", { song_id: songId });
+    const obj = extractObject(data);
+    return Number(obj.total_download ?? 0);
   },
 
-  getArtistSongs: async (artistName: string, userId?: string) => {
-    const data = await apiRequest("artist_songs", {
+  getRecentSongs: async (
+    songIds: string,
+    userId?: string,
+    page = 1
+  ): Promise<ApiSong[]> => {
+    const data = await apiRequest("get_recent_songs", {
+      songs_ids: songIds,
+      user_id: userId ?? 0,
+      page,
+    });
+    return extractList(data) as unknown as ApiSong[];
+  },
+
+  // ---------- Categories ----------
+  getCategories: async (page = 1): Promise<ApiCategory[]> => {
+    const data = await apiRequest("cat_list", { page });
+    return extractList(data) as unknown as ApiCategory[];
+  },
+
+  getCategorySongs: async (
+    catId: number,
+    page: number,
+    userId?: string
+  ): Promise<ApiSong[]> => {
+    const data = await apiRequest("cat_songs", {
+      cat_id: catId,
+      page,
+      user_id: userId ?? 0,
+    });
+    return extractList(data) as unknown as ApiSong[];
+  },
+
+  // ---------- Artists ----------
+  getRecentArtists: async (): Promise<ApiArtist[]> => {
+    const data = await apiRequest("recent_artist_list");
+    return extractList(data) as unknown as ApiArtist[];
+  },
+
+  getArtists: async (page = 1): Promise<ApiArtist[]> => {
+    const data = await apiRequest("artist_list", { page });
+    return extractList(data) as unknown as ApiArtist[];
+  },
+
+  getArtistAlbums: async (
+    artistId: number,
+    page = 1
+  ): Promise<ApiAlbum[]> => {
+    const data = await apiRequest("artist_album_list", {
+      artist_id: artistId,
+      page,
+    });
+    return extractList(data) as unknown as ApiAlbum[];
+  },
+
+  getArtistSongs: async (
+    artistName: string,
+    page: number,
+    userId?: string
+  ): Promise<ApiSong[]> => {
+    const data = await apiRequest("artist_name_songs", {
       artist_name: artistName,
-      user_id: userId || "",
+      page,
+      user_id: userId ?? 0,
     });
-    return extractSongsFromResponse(data);
+    return extractList(data) as unknown as ApiSong[];
   },
 
-  getTrending: async (userId: string) => {
-    const data = await apiRequest("trending", { user_id: userId });
-    return extractSongsFromResponse(data);
+  // ---------- Albums ----------
+  getAlbums: async (page = 1): Promise<ApiAlbum[]> => {
+    const data = await apiRequest("album_list", { page });
+    return extractList(data) as unknown as ApiAlbum[];
   },
 
-  getRecent: async (userId: string) => {
-    const data = await apiRequest("recent", { user_id: userId });
-    return extractSongsFromResponse(data);
-  },
-
-  addFavorite: async (userId: string, songId: number) => {
-    return apiRequest("add_favorite", { user_id: userId, song_id: songId });
-  },
-
-  removeFavorite: async (userId: string, songId: number) => {
-    return apiRequest("remove_favorite", {
-      user_id: userId,
-      song_id: songId,
+  getAlbumSongs: async (
+    albumId: number,
+    page: number,
+    userId?: string
+  ): Promise<ApiSong[]> => {
+    const data = await apiRequest("album_songs", {
+      album_id: albumId,
+      page,
+      user_id: userId ?? 0,
     });
+    return extractList(data) as unknown as ApiSong[];
   },
 
-  getFavorites: async (userId: string) => {
-    const data = await apiRequest("favorites", { user_id: userId });
-    return extractSongsFromResponse(data);
+  getBannerSongs: async (
+    bannerId: number,
+    page: number,
+    userId?: string
+  ): Promise<ApiSong[]> => {
+    const data = await apiRequest("banner_songs", {
+      banner_id: bannerId,
+      page,
+      user_id: userId ?? 0,
+    });
+    return extractList(data) as unknown as ApiSong[];
   },
 
-  register: async (name: string, email: string, password: string) => {
-    return apiRequest("register", { name, email, password });
+  // ---------- Playlists ----------
+  getPlaylists: async (page = 1): Promise<ApiPlaylist[]> => {
+    const data = await apiRequest("playlist", { page });
+    return extractList(data) as unknown as ApiPlaylist[];
   },
 
-  login: async (email: string, password: string) => {
-    return apiRequest("login", { email, password });
+  getPlaylistSongs: async (
+    playlistId: number,
+    page: number,
+    userId?: string
+  ): Promise<ApiPlaylistDetail> => {
+    const data = await apiRequest("playlist_songs", {
+      playlist_id: playlistId,
+      page,
+      user_id: userId ?? 0,
+    });
+    return extractObject(data) as unknown as ApiPlaylistDetail;
   },
 
-  forgotPassword: async (email: string) => {
-    return apiRequest("forgot_pass", { email });
+  // ---------- User ----------
+  register: async (
+    name: string,
+    email: string,
+    password: string,
+    authId = ""
+  ): Promise<ApiUser> => {
+    const data = await apiRequest("user_register", {
+      name,
+      email,
+      password,
+      auth_id: authId,
+      type: "Normal",
+      phone: "",
+    });
+    return extractObject(data) as unknown as ApiUser;
+  },
+
+  login: async (
+    email: string,
+    password: string
+  ): Promise<ApiUser> => {
+    const data = await apiRequest("user_login", {
+      email,
+      password,
+      type: "Normal",
+    });
+    return extractObject(data) as unknown as ApiUser;
+  },
+
+  getProfile: async (userId: string): Promise<ApiUser> => {
+    const data = await apiRequest("user_profile", { user_id: userId });
+    return extractObject(data) as unknown as ApiUser;
   },
 
   updateProfile: async (
     userId: string,
     name: string,
     email: string,
+    phone: string,
     password?: string
-  ) => {
-    return apiRequest("update_profile", {
+  ): Promise<{ msg: string; success: string }> => {
+    const data = await apiRequest("user_profile_update", {
       user_id: userId,
       name,
       email,
-      password: password || "",
+      phone,
+      password: password ?? "",
     });
+    return extractObject(data) as unknown as { msg: string; success: string };
   },
 
-  sendPushToken: async (userId: string, pushToken: string) => {
-    return apiRequest("send_push_token", {
+  forgotPassword: async (email: string): Promise<{ msg: string; success: string }> => {
+    const data = await apiRequest("forgot_pass", { user_email: email });
+    return extractObject(data) as unknown as { msg: string; success: string };
+  },
+
+  // ---------- Search ----------
+  search: async (
+    searchText: string,
+    page = 1,
+    userId?: string,
+    searchType?: "songs" | "artist" | "album"
+  ): Promise<Record<string, unknown>> => {
+    const data = await apiRequest("song_search", {
+      search_text: searchText,
+      search_type: searchType ?? "",
+      page,
+      user_id: userId ?? 0,
+    });
+    return data.ONLINE_MP3 as Record<string, unknown>;
+  },
+
+  searchSongs: async (
+    searchText: string,
+    page = 1,
+    userId?: string
+  ): Promise<ApiSong[]> => {
+    const data = await apiRequest("song_search", {
+      search_text: searchText,
+      search_type: "songs",
+      page,
+      user_id: userId ?? 0,
+    });
+    return extractList(data) as unknown as ApiSong[];
+  },
+
+  // ---------- Favorites ----------
+  toggleFavorite: async (
+    postId: number,
+    userId: string,
+    type = "song"
+  ): Promise<{ msg: string; success: string }> => {
+    const data = await apiRequest("favourite_post", {
+      post_id: postId,
       user_id: userId,
-      push_token: pushToken,
+      type,
     });
+    return extractObject(data) as unknown as { msg: string; success: string };
   },
 
-  getAppDetails: async () => {
-    return apiRequest("app_details");
+  getFavorites: async (
+    userId: string,
+    page = 1
+  ): Promise<ApiSong[]> => {
+    const data = await apiRequest("get_favourite_post", {
+      user_id: userId,
+      page,
+      type: "song",
+    });
+    return extractList(data) as unknown as ApiSong[];
+  },
+
+  // ---------- Rating / Reports ----------
+  rateSong: async (
+    postId: number,
+    userId: string,
+    rate: number
+  ): Promise<{ msg: string; success: string; total_rate: number; rate_avg: number }> => {
+    const data = await apiRequest("song_rating", {
+      post_id: postId,
+      user_id: userId,
+      rate,
+    });
+    return extractObject(data) as unknown as {
+      msg: string;
+      success: string;
+      total_rate: number;
+      rate_avg: number;
+    };
+  },
+
+  reportSong: async (
+    songId: number,
+    userId: string,
+    report: string
+  ): Promise<{ msg: string; success: string }> => {
+    const data = await apiRequest("song_report", {
+      song_id: songId,
+      user_id: userId,
+      report,
+    });
+    return extractObject(data) as unknown as { msg: string; success: string };
+  },
+
+  suggestSong: async (
+    userId: string,
+    songTitle: string,
+    message: string
+  ): Promise<{ msg: string; success: string }> => {
+    const data = await apiRequest("song_suggest", {
+      user_id: userId,
+      song_title: songTitle,
+      message,
+    });
+    return extractObject(data) as unknown as { msg: string; success: string };
+  },
+
+  // ---------- Push tokens (per api.md compulsory change) ----------
+  savePushToken: async (
+    userId: string,
+    playerId: string,
+    platform: "android" | "ios"
+  ): Promise<{ msg: string; success: string }> => {
+    const data = await apiRequest("save_push_token", {
+      user_id: userId,
+      player_id: playerId,
+      platform,
+    });
+    return extractObject(data) as unknown as { msg: string; success: string };
   },
 };

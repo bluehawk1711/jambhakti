@@ -1,0 +1,135 @@
+/**
+ * Backend API types — matching api.md documentation.
+ * Song JSON fields: mp3_title, mp3_url, mp3_artist, etc.
+ */
+
+export interface ApiResponse {
+  ONLINE_MP3: unknown;
+}
+
+export interface ApiError {
+  ONLINE_MP3: {
+    success: number;
+    msg: string;
+  }[];
+}
+
+/** Raw song object from backend (tbl_mp3 + joins). */
+export interface ApiSong {
+  id: number;
+  cat_id: number;
+  album_id?: number;
+  mp3_type: "local" | string;
+  mp3_title: string;
+  mp3_url: string;
+  mp3_thumbnail_b: string;
+  mp3_thumbnail_s: string;
+  mp3_artist: string;
+  mp3_description: string;
+  total_rate: number;
+  rate_avg: number;
+  total_views: number;
+  total_download: number;
+  is_favourite: boolean;
+  cid: number;
+  category_name: string;
+  category_image: string;
+  category_image_thumb?: string;
+  user_rate?: number;
+  total_records?: string | number;
+  total_songs?: string | number;
+  total_data?: string | number;
+}
+
+export interface ApiCategory {
+  cid: number;
+  category_name: string;
+  category_image: string;
+  category_image_thumb?: string;
+  total_records?: string | number;
+}
+
+export interface ApiArtist {
+  id: number;
+  artist_name: string;
+  artist_image: string;
+  artist_image_thumb?: string;
+  total_records?: string | number;
+}
+
+export interface ApiAlbum {
+  aid: number;
+  artist_ids?: string;
+  album_name: string;
+  album_image: string;
+  album_image_thumb?: string;
+  total_records?: string | number;
+}
+
+export interface ApiBanner {
+  bid: number;
+  banner_title: string;
+  banner_sort_info: string;
+  banner_image: string;
+  banner_image_thumb?: string;
+  total_songs: number;
+  songs_list?: ApiSong[];
+}
+
+export interface ApiPlaylist {
+  pid: number;
+  playlist_name: string;
+  playlist_image: string;
+  playlist_image_thumb?: string;
+  total_records?: string | number;
+}
+
+export interface ApiPlaylistDetail {
+  pid: number;
+  playlist_name: string;
+  playlist_image: string;
+  playlist_image_thumb?: string;
+  songs_list: ApiSong[];
+}
+
+export interface ApiUser {
+  user_id: string | number;
+  name: string;
+  email: string;
+  phone?: string;
+  auth_id?: string;
+  msg?: string;
+  success?: string | number;
+}
+
+export interface ApiAppDetails {
+  app_name: string;
+  app_logo: string;
+  app_version: string;
+  app_author: string;
+  app_contact: string;
+  app_email: string;
+  app_website: string;
+  app_description: string;
+  app_developed_by: string;
+  app_privacy_policy: string;
+  package_name: string;
+  publisher_id: string;
+  interstital_ad: number;
+  interstital_ad_type: string;
+  interstital_ad_id: string;
+  interstital_ad_click: number;
+  banner_ad: number;
+  banner_ad_type: string;
+  banner_ad_id: string;
+  native_ad: number;
+  native_ad_type: string;
+  native_ad_id: string;
+  native_position: number;
+  song_download: number;
+  app_update_status: number;
+  app_new_version: string;
+  app_update_desc: string;
+  app_redirect_url: string;
+  cancel_update_status: number;
+}

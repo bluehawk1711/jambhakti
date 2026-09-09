@@ -1,124 +1,208 @@
 import { api } from "@/lib/api/apiMethods";
-import { adaptApiSongs } from "@/lib/api/apiAdapter";
+import { adaptApiSong, adaptApiSongs } from "@/lib/api/apiAdapter";
 import { Song } from "@/types/song";
+import type {
+  ApiAlbum,
+  ApiArtist,
+  ApiCategory,
+  ApiPlaylist,
+} from "@/types/api";
 import { create } from "zustand";
 
 interface ApiState {
-  homeData: Song[];
-  categories: any[];
+  // Data
+  homeBanners: {
+    bid: number;
+    title: string;
+    subtitle: string;
+    image: string;
+    songs: Song[];
+  }[];
+  latestAlbums: ApiAlbum[];
+  latestArtists: ApiArtist[];
+  categories: ApiCategory[];
   categorySongs: Song[];
+  allSongs: Song[];
   searchResults: Song[];
-  trending: Song[];
   favorites: Song[];
+  playlists: ApiPlaylist[];
+
+  // Status
   isLoading: boolean;
   error: string | null;
 
-  fetchHome: (userId: string) => Promise<void>;
-  fetchCategories: (userId: string) => Promise<void>;
-  fetchCategorySongs: (categoryId: number, userId: string) => Promise<void>;
+  // Actions
+  fetchHome: (userId?: string) => Promise<void>;
+  fetchCategories: () => Promise<void>;
+  fetchCategorySongs: (catId: number, userId?: string) => Promise<void>;
+  fetchAllSongs: (page: number, userId?: string) => Promise<void>;
   searchSongs: (query: string, userId?: string) => Promise<void>;
-  fetchTrending: (userId: string) => Promise<void>;
   fetchFavorites: (userId: string) => Promise<void>;
-  addFavorite: (userId: string, songId: number) => Promise<void>;
-  removeFavorite: (userId: string, songId: number) => Promise<void>;
+  fetchPlaylists: () => Promise<void>;
+  toggleFavorite: (song: Song, userId: string) => Promise<void>;
+  clearError: () => void;
 }
 
 export const useApiStore = create<ApiState>((set, get) => ({
-  homeData: [],
+  homeBanners: [],
+  latestAlbums: [],
+  latestArtists: [],
   categories: [],
   categorySongs: [],
+  allSongs: [],
   searchResults: [],
-  trending: [],
   favorites: [],
+  playlists: [],
   isLoading: false,
   error: null,
 
-  fetchHome: async (userId: string) => {
+  fetchHome: async (userId) => {
     set({ isLoading: true, error: null });
     try {
-      const rawSongs = await api.getHome(userId);
-      const songs = adaptApiSongs(rawSongs);
-      set({ homeData: songs, isLoading: false });
-    } catch (error: any) {
-      set({ error: error.message, isLoading: false });
-    }
-  },
-
-  fetchCategories: async (userId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const data = await api.getCategories(userId);
-      set({ categories: data, isLoading: false });
-    } catch (error: any) {
-      set({ error: error.message, isLoading: false });
-    }
-  },
-
-  fetchCategorySongs: async (categoryId: number, userId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const rawSongs = await api.getCategorySongs(categoryId, userId);
-      const songs = adaptApiSongs(rawSongs);
-      set({ categorySongs: songs, isLoading: false });
-    } catch (error: any) {
-      set({ error: error.message, isLoading: false });
-    }
-  },
-
-  searchSongs: async (query: string, userId?: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const rawSongs = await api.searchSongs(query, userId);
-      const songs = adaptApiSongs(rawSongs);
-      set({ searchResults: songs, isLoading: false });
-    } catch (error: any) {
-      set({ error: error.message, isLoading: false });
-    }
-  },
-
-  fetchTrending: async (userId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const rawSongs = await api.getTrending(userId);
-      const songs = adaptApiSongs(rawSongs);
-      set({ trending: songs, isLoading: false });
-    } catch (error: any) {
-      set({ error: error.message, isLoading: false });
-    }
-  },
-
-  fetchFavorites: async (userId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const rawSongs = await api.getFavorites(userId);
-      const songs = adaptApiSongs(rawSongs);
-      set({ favorites: songs, isLoading: false });
-    } catch (error: any) {
-      set({ error: error.message, isLoading: false });
-    }
-  },
-
-  addFavorite: async (userId: string, songId: number) => {
-    try {
-      await api.addFavorite(userId, songId);
-      set((state) => ({
-        favorites: state.favorites.map((s) =>
-          s.apiId === songId ? { ...s, isFavorite: true } : s
-        ),
+      const data = await api.getHome(userId);
+      const banners = (data || []).map((banner) => ({
+        bid: banner.bid,
+        title: banner.banner_title,
+        subtitle: banner.banner_sort_info,
+        image: banner.banner_image,
+        songs: adaptApiSongs(banner.songs_list || []),
       }));
-    } catch (error: any) {
-      set({ error: error.message });
+      const [albums, artists, trending] = await Promise.all([
+        api.getHomeLatestAlbums(userId),
+        api.getHomeLatestArtists(userId),
+        api.getHomeTrending(userId),
+      ]);
+      set({
+        homeBanners: banners,
+        latestAlbums: albums,
+        latestArtists: artists,
+        allSongs: adaptApiSongs(trending),
+        isLoading: false,
+      });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : "Failed to load home",
+        isLoading: false,
+      });
     }
   },
 
-  removeFavorite: async (userId: string, songId: number) => {
+  fetchCategories: async () => {
+    set({ isLoading: true, error: null });
     try {
-      await api.removeFavorite(userId, songId);
-      set((state) => ({
-        favorites: state.favorites.filter((s) => s.apiId !== songId),
-      }));
-    } catch (error: any) {
-      set({ error: error.message });
+      const categories = await api.getCategories(1);
+      set({ categories, isLoading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : "Failed to load categories",
+        isLoading: false,
+      });
     }
   },
+
+  fetchCategorySongs: async (catId, userId) => {
+    set({ isLoading: true, error: null });
+    try {
+      const raw = await api.getCategorySongs(catId, 1, userId);
+      set({ categorySongs: adaptApiSongs(raw), isLoading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : "Failed to load songs",
+        isLoading: false,
+      });
+    }
+  },
+
+  fetchAllSongs: async (page, userId) => {
+    set({ isLoading: true, error: null });
+    try {
+      const raw = await api.getAllSongs(page, userId);
+      set({ allSongs: adaptApiSongs(raw), isLoading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : "Failed to load songs",
+        isLoading: false,
+      });
+    }
+  },
+
+  searchSongs: async (query, userId) => {
+    set({ isLoading: true, error: null });
+    try {
+      const raw = await api.searchSongs(query, 1, userId);
+      set({ searchResults: adaptApiSongs(raw), isLoading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : "Search failed",
+        isLoading: false,
+      });
+    }
+  },
+
+  fetchFavorites: async (userId) => {
+    set({ isLoading: true, error: null });
+    try {
+      const raw = await api.getFavorites(userId);
+      set({ favorites: adaptApiSongs(raw), isLoading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : "Failed to load favorites",
+        isLoading: false,
+      });
+    }
+  },
+
+  fetchPlaylists: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const playlists = await api.getPlaylists(1);
+      set({ playlists, isLoading: false });
+    } catch (error) {
+      set({
+        error: error instanceof Error ? error.message : "Failed to load playlists",
+        isLoading: false,
+      });
+    }
+  },
+
+  toggleFavorite: async (song, userId) => {
+    if (!song.apiId) return;
+    // Optimistic update
+    const wasFavorite = song.isFavorite === true;
+    const updateList = (list: Song[]) =>
+      list.map((s) =>
+        s.apiId === song.apiId ? { ...s, isFavorite: !wasFavorite } : s
+      );
+
+    const prev = {
+      allSongs: get().allSongs,
+      searchResults: get().searchResults,
+      favorites: get().favorites,
+      categorySongs: get().categorySongs,
+    };
+
+    set((state) => ({
+      allSongs: updateList(state.allSongs),
+      searchResults: updateList(state.searchResults),
+      categorySongs: updateList(state.categorySongs),
+      favorites: wasFavorite
+        ? state.favorites.filter((s) => s.apiId !== song.apiId)
+        : [{ ...song, isFavorite: true }, ...state.favorites],
+    }));
+
+    try {
+      await api.toggleFavorite(song.apiId, userId);
+    } catch (error) {
+      // Rollback on failure
+      set(prev);
+      set({
+        error: error instanceof Error ? error.message : "Failed to update favorite",
+      });
+    }
+  },
+
+  clearError: () => set({ error: null }),
 }));
+
+// Re-export for convenience
+export { adaptApiSong };

@@ -1,73 +1,137 @@
 import { Buffer } from "buffer";
+import * as Crypto from "expo-crypto";
 import { API_CONFIG } from "./apiConfig";
+import type {
+  ApiResponse,
+  ApiError,
+} from "@/types/api";
 
-function generateSignature(action: string, salt: string): string {
-  const combined = salt + action;
-  // Simple MD5-like hash for signing (matching backend checkSignSalt)
-  let hash = 0;
-  for (let i = 0; i < combined.length; i++) {
-    const char = combined.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash = hash & hash;
-  }
-  return Math.abs(hash).toString(16).padStart(8, "0");
+/** Random salt string sent with every request. */
+function generateSalt(): string {
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
+/**
+ * Backend signing: md5(key + salt) where key = API_CONFIG.saltKey ("viaviweb").
+ * Matches checkSignSalt() in backend/includes/function.php.
+ */
+export async function generateSignature(salt: string): Promise<string> {
+  return Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.MD5,
+    API_CONFIG.saltKey + salt
+  );
+}
+
+export class ApiRequestError extends Error {
+  success: number;
+  constructor(message: string, success: number) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.success = success;
+  }
+}
+
+/**
+ * POST to api.php with Base64-encoded JSON in the `data` field.
+ * Payload includes method_name, sign, salt, package_name (+ params).
+ * Returns the decoded ONLINE_MP3 wrapper.
+ */
 export async function apiRequest(
-  action: string,
-  params: Record<string, any> = {}
-): Promise<any> {
-  const salt = API_CONFIG.saltKey;
-  const signature = generateSignature(action, salt);
+  methodName: string,
+  params: Record<string, unknown> = {}
+): Promise<ApiResponse> {
+  const salt = generateSalt();
+  const sign = await generateSignature(salt);
 
   const payload = {
-    action,
+    method_name: methodName,
+    sign,
+    salt,
+    package_name: API_CONFIG.packageName,
     ...params,
-    sign: signature,
   };
 
-  const encodedData = Buffer.from(JSON.stringify(payload)).toString("base64");
-
-  const formData = new FormData();
-  formData.append("data", encodedData);
+  // Backend does urldecode(base64_decode($data)) — keep it URL-safe-free
+  // by using standard base64 (Buffer default) without +/ issues via encodeURIComponent.
+  const encodedData = encodeURIComponent(
+    Buffer.from(JSON.stringify(payload), "utf-8").toString("base64")
+  );
 
   const response = await fetch(API_CONFIG.baseUrl, {
     method: "POST",
-    body: formData,
     headers: {
-      "Content-Type": "multipart/form-data",
+      "Content-Type": "application/x-www-form-urlencoded",
     },
+    body: `data=${encodedData}`,
   });
 
   if (!response.ok) {
-    throw new Error(`API request failed: ${response.status}`);
+    throw new ApiRequestError(`API request failed: ${response.status}`, -1);
   }
 
-  const result = await response.json();
+  const result = (await response.json()) as ApiResponse | ApiError;
 
-  if (result.status === "error") {
-    throw new Error(result.message || "API request failed");
+  const inner = result.ONLINE_MP3;
+
+  // Auth / signature errors: { ONLINE_MP3: [{ success: -1, msg: "..." }] }
+  if (Array.isArray(inner) && inner.length > 0) {
+    const first = inner[0] as Record<string, unknown>;
+    if (
+      first &&
+      typeof first.success !== "undefined" &&
+      Number(first.success) < 0
+    ) {
+      throw new ApiRequestError(
+        (first.msg as string) || "Request failed",
+        Number(first.success)
+      );
+    }
   }
 
   return result;
 }
 
-export function extractSongsFromResponse(data: any): any[] {
-  if (!data) return [];
-  if (Array.isArray(data)) return data;
-  if (data.ONLINE_MP3) {
-    const mp3Data = data.ONLINE_MP3;
-    if (typeof mp3Data === "object") {
-      const keys = Object.keys(mp3Data);
-      for (const key of keys) {
-        if (Array.isArray(mp3Data[key])) {
-          return mp3Data[key];
-        }
-      }
-      return Object.values(mp3Data).flat();
+/** Unwrap ONLINE_MP3: returns the object form (home) or array form (lists). */
+export function unwrapResponse(data: ApiResponse): unknown {
+  const inner = data.ONLINE_MP3;
+  if (Array.isArray(inner)) return inner;
+  if (inner && typeof inner === "object") return inner;
+  return [];
+}
+
+/** Pull the first array found inside the response (song lists, categories...). */
+export function extractList(data: ApiResponse): Record<string, unknown>[] {
+  const inner = unwrapResponse(data);
+  if (Array.isArray(inner)) return inner as Record<string, unknown>[];
+  if (inner && typeof inner === "object") {
+    for (const value of Object.values(inner)) {
+      if (Array.isArray(value)) return value as Record<string, unknown>[];
     }
   }
-  if (data.songs) return data.songs;
-  if (data.data) return Array.isArray(data.data) ? data.data : [data.data];
+  return [];
+}
+
+/** Pull a nested object (e.g. playlist with songs_list). */
+export function extractObject(data: ApiResponse): Record<string, unknown> {
+  const inner = unwrapResponse(data);
+  if (!Array.isArray(inner) && inner && typeof inner === "object") {
+    return inner as Record<string, unknown>;
+  }
+  if (Array.isArray(inner) && inner.length > 0) {
+    return inner[0] as Record<string, unknown>;
+  }
+  return {};
+}
+
+/** Pull a nested key from an object-wrapped response (e.g. home.home_banner). */
+export function extractSection(
+  data: ApiResponse,
+  key: string
+): Record<string, unknown>[] {
+  const inner = unwrapResponse(data);
+  if (!Array.isArray(inner) && inner && typeof inner === "object") {
+    const section = (inner as Record<string, unknown>)[key];
+    if (Array.isArray(section)) return section as Record<string, unknown>[];
+  }
   return [];
 }

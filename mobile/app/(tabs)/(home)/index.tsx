@@ -8,82 +8,106 @@ import { MusicList } from '@/components/MusicList';
 import { CustomTabBar } from '@/components/CustomTabBar';
 import { Song } from '@/types/song';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 
-const CATEGORIES = ['All', 'New Release', 'Trending', 'Top'];
-
-const MOCK_SONGS: Song[] = [
-  {
-    id: '1',
-    title: 'Jai Jinendra',
-    artist: 'Various Artists',
-    album: 'Jain Bhajans',
-    duration: 240,
-    uri: '',
-    coverArt: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400',
-  },
-  {
-    id: '2',
-    title: 'Mahavir Swami',
-    artist: 'Jain Devotional',
-    album: 'Sacred Chants',
-    duration: 300,
-    uri: '',
-    coverArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400',
-  },
-  {
-    id: '3',
-    title: 'Namokar Mantra',
-    artist: 'Jain Chants',
-    album: 'Mantras',
-    duration: 180,
-    uri: '',
-    coverArt: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400',
-  },
-  {
-    id: '4',
-    title: 'Padmavati Mata',
-    artist: 'Devotional Singers',
-    album: 'Jain Aartis',
-    duration: 260,
-    uri: '',
-    coverArt: 'https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=400',
-  },
-  {
-    id: '5',
-    title: 'Ajitnath Bhajan',
-    artist: 'Jain Bhajan Club',
-    album: 'Tirthankar Songs',
-    duration: 195,
-    uri: '',
-    coverArt: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400',
-  },
-  {
-    id: '6',
-    title: 'Parshvanath Stuti',
-    artist: 'Devotional Masters',
-    album: 'Sacred Hymns',
-    duration: 225,
-    uri: '',
-    coverArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=400',
-  },
-];
-
-const RECENT_PLAYLISTS = [
-  { id: '1', name: 'Morning Prayers', count: 15, image: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=200' },
-  { id: '2', name: 'Evening Aartis', count: 12, image: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=200' },
-  { id: '3', name: 'Meditation Mix', count: 20, image: 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=200' },
-  { id: '4', name: 'Festival Special', count: 8, image: 'https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=200' },
-];
+const FALLBACK_CATEGORIES = ['All', 'Trending'];
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuthStore();
-  const { homeData } = useApiStore();
+  const {
+    homeBanners,
+    latestAlbums,
+    allSongs,
+    categories,
+    isLoading,
+    error,
+    fetchHome,
+    fetchCategories,
+    fetchCategorySongs,
+    clearError,
+  } = useApiStore();
+
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(0);
+
+  // Initial load
+  useEffect(() => {
+    fetchHome(user?.id);
+    fetchCategories();
+  }, [fetchHome, fetchCategories, user?.id]);
+
+  // Category tabs: "All" + real backend categories
+  const categoryNames = useMemo(
+    () => ['All', ...categories.map((c) => c.category_name)],
+    [categories]
+  );
+
+  const handleCategorySelect = useCallback(
+    (index: number) => {
+      setSelectedCategory(index);
+      if (index === 0) {
+        // "All" -> refresh home trending
+        fetchHome(user?.id);
+      } else {
+        const category = categories[index - 1];
+        if (category) {
+          fetchCategorySongs(category.cid, user?.id);
+        }
+      }
+    },
+    [categories, fetchCategorySongs, fetchHome, user?.id]
+  );
+
+  // Pull to refresh
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    clearError();
+    await Promise.all([fetchHome(user?.id), fetchCategories()]);
+    setRefreshing(false);
+  }, [fetchHome, fetchCategories, clearError, user?.id]);
+
+  // Featured song: first song of first banner, else first trending song
+  const featuredSong = useMemo<Song | undefined>(() => {
+    const bannerWithSongs = homeBanners.find((b) => b.songs.length > 0);
+    return bannerWithSongs?.songs[0] ?? allSongs[0];
+  }, [homeBanners, allSongs]);
+
+  const playlistCards = useMemo(() => {
+    // Use banner songs as playlist-like cards, fallback to trending songs
+    const fromBanners = homeBanners
+      .filter((b) => b.songs.length > 0)
+      .map((b) => ({
+        id: `banner_${b.bid}`,
+        title: b.title,
+        artist: b.subtitle || 'Jambhakti',
+        songCount: b.songs.length,
+        imageUrl: b.image,
+        songs: b.songs,
+      }));
+    if (fromBanners.length > 0) return fromBanners;
+
+    return allSongs.slice(0, 6).map((song) => ({
+      id: song.id ?? '',
+      title: song.title,
+      artist: song.artist,
+      songCount: 1,
+      imageUrl: song.coverArt,
+      songs: [song],
+    }));
+  }, [homeBanners, allSongs]);
+
+  const displaySongs = allSongs.slice(0, 8);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -95,98 +119,136 @@ export default function HomeScreen() {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing || isLoading}
+            onRefresh={onRefresh}
+            tintColor="#FF6B00"
+            colors={['#FF6B00']}
+            progressBackgroundColor="#1A1A1A"
+          />
+        }
       >
         {/* Header */}
         <HomeHeader
           userName={user?.name || 'Guest'}
-          avatarUrl={user?.id ? `https://ui-avatars.com/api/?name=${user.name}&background=FF6B00&color=fff` : undefined}
+          avatarUrl={
+            user?.name
+              ? `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=FF6B00&color=fff`
+              : undefined
+          }
         />
+
+        {/* Error banner */}
+        {error && (
+          <View style={styles.errorBanner}>
+            <Ionicons name="cloud-offline-outline" size={16} color="#FF6B6B" />
+            <Text style={styles.errorText}>{error}</Text>
+            <TouchableOpacity onPress={() => onRefresh()}>
+              <Text style={styles.errorRetry}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Category Tabs */}
         <CategoryTabs
-          categories={CATEGORIES}
+          categories={
+            categories.length > 0 ? categoryNames : FALLBACK_CATEGORIES
+          }
           selectedIndex={selectedCategory}
-          onSelect={setSelectedCategory}
+          onSelect={handleCategorySelect}
         />
 
         {/* Inspired for you Section */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Inspired for you</Text>
-          <FeaturedCard
-            title="Soundtrack of the week"
-            subtitle="Fresh songs. Bold vibes. Made for your mood."
-            imageUrl="https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=800"
-            song={MOCK_SONGS[0]}
-          />
+          {featuredSong ? (
+            <FeaturedCard
+              title={featuredSong.title}
+              subtitle={`Listen to ${featuredSong.artist} and more devotional hits`}
+              imageUrl={featuredSong.coverArt}
+              song={featuredSong}
+            />
+          ) : isLoading ? (
+            <View style={[styles.featuredSkeleton, styles.skeletonCard]}>
+              <ActivityIndicator color="#FF6B00" />
+            </View>
+          ) : (
+            <View style={[styles.featuredSkeleton, styles.skeletonCard]}>
+              <Text style={styles.emptyText}>No songs yet</Text>
+            </View>
+          )}
         </View>
 
-        {/* Top playlists today Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Top playlists today</Text>
-            <TouchableOpacity>
-              <Text style={styles.seeAll}>See all</Text>
-            </TouchableOpacity>
+        {/* Top playlists today Section (banners from API) */}
+        {playlistCards.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Top playlists today</Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.playlistsContainer}
+            >
+              {playlistCards.map((card) => (
+                <PlaylistCard
+                  key={card.id}
+                  title={card.title}
+                  artist={card.artist}
+                  songCount={card.songCount}
+                  imageUrl={card.imageUrl}
+                  songs={card.songs}
+                />
+              ))}
+            </ScrollView>
           </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.playlistsContainer}
-          >
-            {MOCK_SONGS.map((song, index) => (
-              <PlaylistCard
-                key={song.id}
-                title={song.title}
-                artist={song.artist}
-                songCount={Math.floor(Math.random() * 10) + 5}
-                imageUrl={song.coverArt}
-                songs={MOCK_SONGS}
-              />
-            ))}
-          </ScrollView>
-        </View>
+        )}
 
-        {/* Recently Played Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Recently played</Text>
-            <TouchableOpacity>
-              <Text style={styles.seeAll}>See all</Text>
-            </TouchableOpacity>
+        {/* Latest Albums Section */}
+        {latestAlbums.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Latest albums</Text>
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.playlistsContainer}
+            >
+              {latestAlbums.map((album) => (
+                <PlaylistCard
+                  key={`album_${album.aid}`}
+                  title={album.album_name}
+                  artist="Album"
+                  songCount={0}
+                  imageUrl={album.album_image}
+                />
+              ))}
+            </ScrollView>
           </View>
-          <View style={styles.recentGrid}>
-            {RECENT_PLAYLISTS.map((playlist) => (
-              <TouchableOpacity key={playlist.id} style={styles.recentItem}>
-                <View style={styles.recentImageContainer}>
-                  <LinearGradient
-                    colors={['#FF6B00', '#FF8C33']}
-                    style={styles.recentImage}
-                  />
-                  <View style={styles.recentPlayButton}>
-                    <Ionicons name="play" size={16} color="#FFFFFF" />
-                  </View>
-                </View>
-                <Text style={styles.recentName} numberOfLines={1}>{playlist.name}</Text>
-                <Text style={styles.recentCount}>{playlist.count} songs</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
+        )}
 
         {/* Trending Songs Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Trending now</Text>
-            <TouchableOpacity>
-              <Text style={styles.seeAll}>See all</Text>
-            </TouchableOpacity>
           </View>
-          <MusicList
-            songs={MOCK_SONGS.slice(0, 4)}
-            showIndex={true}
-            showDuration={true}
-            showArtist={true}
-          />
+          {displaySongs.length > 0 ? (
+            <MusicList
+              songs={displaySongs}
+              showIndex={true}
+              showDuration={false}
+              showArtist={true}
+            />
+          ) : (
+            !isLoading && (
+              <View style={styles.emptySection}>
+                <Ionicons name="musical-notes-outline" size={40} color="#555" />
+                <Text style={styles.emptyText}>No trending songs yet</Text>
+              </View>
+            )
+          )}
         </View>
 
         {/* Quick Access Section */}
@@ -251,6 +313,28 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 20,
   },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 8,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255, 107, 107, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 107, 107, 0.3)',
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#FF6B6B',
+  },
+  errorRetry: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FF6B00',
+  },
   section: {
     marginTop: 24,
   },
@@ -268,54 +352,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginBottom: 16,
   },
-  seeAll: {
-    fontSize: 14,
-    color: '#FF6B00',
-    fontWeight: '500',
-  },
   playlistsContainer: {
     paddingHorizontal: 20,
     gap: 16,
   },
-  recentGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 20,
-    gap: 16,
-  },
-  recentItem: {
-    width: '47%',
-  },
-  recentImageContainer: {
-    width: '100%',
-    aspectRatio: 1,
-    borderRadius: 16,
-    overflow: 'hidden',
-    position: 'relative',
-    marginBottom: 8,
-  },
-  recentImage: {
-    flex: 1,
-  },
-  recentPlayButton: {
-    position: 'absolute',
-    bottom: 8,
-    right: 8,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#FF6B00',
+  featuredSkeleton: {
+    marginHorizontal: 20,
+    height: 200,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  recentName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#FFFFFF',
-    marginBottom: 2,
+  skeletonCard: {
+    backgroundColor: '#1A1A1A',
+    borderWidth: 1,
+    borderColor: '#2A2A2A',
   },
-  recentCount: {
-    fontSize: 12,
+  emptySection: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+    gap: 12,
+  },
+  emptyText: {
+    fontSize: 14,
     color: '#A0A0A0',
   },
   quickAccessGrid: {

@@ -31,15 +31,26 @@ export default function RegisterScreen() {
 
     setIsLoading(true);
     try {
+      // Backend: user_register -> { user_id, name, email, msg, success: "1" }
       const result = await api.register(name, email, password);
-      if (result.success) {
-        register(result.data.user, result.data.token);
+      if (String(result.success) === '1' && result.user_id) {
+        register(
+          {
+            id: String(result.user_id),
+            name: result.name || name,
+            email: result.email || email,
+          },
+          String(result.user_id) // backend has no token; use user_id as session key
+        );
         router.replace('/(tabs)/(home)');
       } else {
-        Alert.alert('Registration Failed', result.message || 'Registration failed');
+        Alert.alert('Registration Failed', result.msg || 'Registration failed');
       }
     } catch (error) {
-      Alert.alert('Error', 'Network error. Please try again.');
+      Alert.alert(
+        'Error',
+        error instanceof Error ? error.message : 'Network error. Please try again.'
+      );
     } finally {
       setIsLoading(false);
     }

@@ -30,15 +30,26 @@ export default function LoginScreen() {
 
     setIsLoading(true);
     try {
+      // Backend: user_login -> { user_id, name, email, msg, success: "1" }
       const result = await api.login(email, password);
-      if (result.success) {
-        login(result.data.user, result.data.token);
+      if (String(result.success) === '1' && result.user_id) {
+        login(
+          {
+            id: String(result.user_id),
+            name: result.name || '',
+            email: result.email || email,
+          },
+          String(result.user_id) // backend has no token; use user_id as session key
+        );
         router.replace('/(tabs)/(home)');
       } else {
-        Alert.alert('Login Failed', result.message || 'Invalid credentials');
+        Alert.alert('Login Failed', result.msg || 'Invalid credentials');
       }
     } catch (error) {
-      Alert.alert('Error', 'Network error. Please try again.');
+      Alert.alert(
+        'Error',
+        error instanceof Error ? error.message : 'Network error. Please try again.'
+      );
     } finally {
       setIsLoading(false);
     }
