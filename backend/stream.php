@@ -14,12 +14,15 @@
  * http://localhost:8000/stream.php?token={hmac}&expires={timestamp}&user_id={id}&song_id={id}
  */
 
+// CORS for streaming -- uses * because auth is via HMAC tokens, not cookies
 header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, OPTIONS');
+header('Access-Control-Allow-Methods: GET, HEAD, OPTIONS');
 header('Access-Control-Allow-Headers: Range');
+header('Access-Control-Expose-Headers: Content-Range, Accept-Ranges, Content-Length, Content-Type');
+header('Access-Control-Max-Age: 86400');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
+    http_response_code(204);
     exit;
 }
 

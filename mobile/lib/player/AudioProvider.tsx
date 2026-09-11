@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useCallback } from 'react';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { expoAudioService } from './ExpoAudioService';
 import { restoreSleepTimer, clearSleepTimer } from './sleepTimer';
+import { isSignedUrl, getFreshTrackUrl } from './trackRefresh';
 
 interface AudioProviderProps {
   children: React.ReactNode;
@@ -16,6 +17,37 @@ export function AudioProvider({ children }: AudioProviderProps) {
     initRef.current = true;
     await expoAudioService.init();
     restoreSleepTimer();
+
+    // Refresh expired signed URLs in persisted queue on startup
+    refreshPersistedQueueUrls();
+  }, []);
+
+  // Refresh all signed URLs in the persisted queue
+  const refreshPersistedQueueUrls = useCallback(async () => {
+    const store = usePlayerStore.getState();
+    const { tracks } = store.queue;
+    
+    for (let i = 0; i < tracks.length; i++) {
+      const track = tracks[i];
+      if (track.apiId && isSignedUrl(track.uri)) {
+        // Refresh in background - don't await
+        getFreshTrackUrl(track.apiId).then((newUrl) => {
+          if (newUrl && newUrl !== track.uri) {
+            // Update the queue item with the fresh URL
+            const currentStore = usePlayerStore.getState();
+            const currentTracks = [...currentStore.queue.tracks];
+            if (currentTracks[i] && currentTracks[i].uri === track.uri) {
+              currentTracks[i] = { ...currentTracks[i], uri: newUrl };
+              usePlayerStore.setState((state) => ({
+                queue: { ...state.queue, tracks: currentTracks },
+              }));
+            }
+          }
+        }).catch(() => {
+          // Silently fail - will retry when user plays the track
+        });
+      }
+    }
   }, []);
 
   useEffect(() => {

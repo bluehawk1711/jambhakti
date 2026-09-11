@@ -1,5 +1,8 @@
 <?php
 
+	// CORS must be handled BEFORE any output or session_start
+	require_once __DIR__ . '/includes/cors.php';
+
 	include("includes/connection.php");
 	include("includes/function.php");
 	include("includes/bcrypt.php");
