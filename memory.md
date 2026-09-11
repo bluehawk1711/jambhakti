@@ -1,16 +1,17 @@
 # Memory.md - Project State & Work Log
 
-**Last Updated:** 2026-09-08
+**Last Updated:** 2026-09-10
 
 ---
 
 ## Project State
 
 ```
-Jambhakti/
+jambhakti/
 ├── backend/              PHP backend (Viaviwebtech template, pirated)
 │   ├── api.php           Main API (32 methods)
 │   ├── install/          database.sql schema
+│   ├── migrations/       Database indexes
 │   └── ...
 ├── mobile/               React Native app (ACTIVE PROJECT - BNA UI)
 │   ├── components/ui/    BNA UI components (19 pre-installed)
@@ -20,6 +21,8 @@ Jambhakti/
 │   ├── app/              Expo Router screens
 │   ├── hooks/            BNA UI hooks (useColor, etc.)
 │   ├── theme/            BNA UI theme (colors, globals)
+│   ├── providers/        AdMob + OneSignal providers
+│   ├── widgets/          iOS widgets
 │   └── types/            TypeScript interfaces
 ├── rn-music-player/      React Native app (LEGACY - Code reference only)
 └── web/                  Web app (Not active)
@@ -42,6 +45,8 @@ Jambhakti/
 | Database | SQLite | expo-sqlite, persistent |
 | Audio playback | expo-audio + BNA AudioPlayer | Modern, Expo-native, background playback |
 | Authentication | Mandatory | All users must login/register |
+| Backend framework | PHP (fix existing) | Fixed 5 bugs + added save_push_token + bcrypt migration. Admin panel stays PHP. No need to maintain two backends. |
+| Password hashing | bcrypt (12 rounds) w/ hybrid MD5 migration | New users get bcrypt, legacy users silently upgraded on first successful login (`includes/bcrypt.php`). |
 
 ---
 
@@ -52,6 +57,8 @@ Jambhakti/
 - Base URL: `http://localhost:8000/api.php`
 - API Key: `viaviweb` (MD5 signing)
 - Package: `com.Jambh.bhakti`
+- Rate limiting: 60 req/min/IP (API), 5 attempts/15min (admin login)
+- Bcrypt password hashing with MD5 migration
 
 ### Mobile App (Active)
 - Expo SDK 57
@@ -64,10 +71,46 @@ Jambhakti/
 - expo-audio (replaces react-native-track-player)
 - BNA UI components (shadcn-inspired)
 - Lucide React Native icons
+- react-native-google-mobile-ads (AdMob)
+- react-native-onesignal (Push notifications)
 
 ---
 
 ## Work Completed
+
+### PHP backend fixes (2026-09-10)
+- [x] Fixed htmlentities login bug (api.php:1886-1887)
+- [x] Added save_push_token endpoint (#31)
+- [x] Created `backend/migrations/001_create_tbl_push_tokens.sql`
+- [x] Added bcrypt password hashing (`includes/bcrypt.php`)
+- [x] Fixed SQL injection vulnerabilities — added intval() for numeric IDs
+- [x] Restored `checkSignSalt()` with prepared statements
+- [x] Restored `cleanInput()` 
+- [x] Restored `create_thumb_image()` with MIME validation
+- [x] Fixed `profile.php` — bcrypt + prepared statements
+- [x] Migrated `forgot_pass` to bcrypt + prepared statements
+- [x] Added API-wide rate limiting (60 req/min/IP)
+- [x] Added database indexes (`migrations/add_indexes.sql`)
+
+### Security hardening (2026-09-10)
+- [x] Deleted: lb_helper_andriod.php, lb_helper_bundle.php, .lic, filemanager/, install/*
+- [x] Rewrote: function.php, connection.php, login_db.php, processData.php
+- [x] Fixed: api.php — 69 sanitization calls, bcrypt, rate limiting
+- [x] Fixed: index.php — removed default admin/admin pre-filled values
+- [x] Created: includes/bcrypt.php, .htaccess, migrations/add_indexes.sql
+
+### Mobile app features (2026-09-10)
+- [x] Fixed cover art display (MusicList.tsx)
+- [x] Fixed player heart button (toggleFavorite with filled/outlined state)
+- [x] Fixed home screen dead buttons (Liked Songs → /favorites, others → "Coming Soon")
+- [x] Library screen with real store data (favorites, allSongs, recent plays)
+- [x] Forgot password screen (app/auth/forgot-password.tsx)
+- [x] AdMob integration (react-native-google-mobile-ads)
+- [x] Push notifications (react-native-onesignal)
+- [x] Search debounce (400ms, min 2 chars)
+- [x] Missing layout files (albums, favorites, profile)
+- [x] Theme system adoption (15+ screens + shared components)
+- [x] iOS widgets data bridge (lib/widgetBridge.ts)
 
 ### Phase 0: Research & Planning (2026-09-08)
 - [x] Full backend structure review (~2,139 files, ~2.5GB)
@@ -91,10 +134,6 @@ Jambhakti/
 - [x] PlayerBar component (mini player)
 - [x] App config (app.json with env vars)
 
-### Documentation (2026-09-08)
-- [x] Created `AGENTS.md` - Project rules, conventions
-- [x] Created `memory.md` - This file
-
 ---
 
 ## Key Files
@@ -111,9 +150,15 @@ Jambhakti/
 | `mobile/lib/store/useAuthStore.ts` | Auth state (user, token) |
 | `mobile/lib/store/usePlayerStore.ts` | Player state + playback |
 | `mobile/lib/store/useApiStore.ts` | API data cache |
+| `mobile/lib/widgetBridge.ts` | iOS widgets data bridge |
 | `mobile/components/PlayerBar.tsx` | Mini player component |
+| `mobile/components/MusicList.tsx` | Song list with cover art |
 | `mobile/types/song.ts` | Song, Playlist interfaces |
 | `mobile/components/ui/audio-player.tsx` | BNA AudioPlayer |
+| `mobile/providers/admob-provider.tsx` | AdMob integration |
+| `mobile/providers/onesignal-provider.tsx` | Push notifications |
+| `backend/includes/bcrypt.php` | Hybrid MD5→bcrypt password scheme |
+| `backend/migrations/add_indexes.sql` | Database indexes |
 
 ---
 
@@ -141,22 +186,24 @@ pnpm expo run:ios
 
 ---
 
-## Next Steps
+## Remaining Work
 
-### Immediate
-1. Add authentication screens (Login/Register)
-2. Add library/favorites screen
-3. Add category browsing
-4. Add player queue management
-5. Test with live backend
+### Backend
+- [ ] Delete duplicate `is_favourite()` in api.php
+- [ ] Fix `song_suggest` upload validation
+- [ ] Fix N+1 queries in home trending, banner songs, playlist_songs
+- [ ] Batch `is_favourite()` checks
+- [ ] Remove `JSON_PRETTY_PRINT` for API responses
+- [ ] Add session hardening (cookie_httponly, cookie_secure, samesite)
+- [ ] Add CSRF tokens to admin forms
 
-### Backend Required
-1. Implement the 10 compulsory API changes (from api.md)
-2. Set up MySQL database with `install/database.sql`
-3. Configure push notification endpoints
+### Mobile
+- [ ] SQLite caching layer
+- [ ] Playlist/artist/rating screens
+- [ ] Offline handling improvements
 
-### Future
-1. Add AdMob integration
-2. Add OneSignal push notifications
-3. Add offline downloads
-4. Add lyrics feature (currently hidden in rn-music-player)
+### Documentation
+- [x] Updated PLAN.md to reflect completed work
+- [x] Updated REVIEW.md with completed fixes
+- [x] Updated security.md with all fixes
+- [x] Updated memory.md with current state

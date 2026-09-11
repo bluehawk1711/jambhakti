@@ -1,81 +1,85 @@
-# Project Lock: rn-music-player
+# Project Lock Decision
 
-**Locked:** 2026-09-08  
-**Base Project:** `rn-music-player`  
-**Decision:** CONFIRMED
+**Locked:** 2026-09-08
+**Active Project:** `mobile/`
+**Decision:** CONFIRMED (supersedes the original `rn-music-player` lock)
 
 ---
 
-## Rationale
+## Decision History
+
+1. **2026-09-08 (initial):** `rn-music-player` was locked as base project based on the comparison in `comparison.md`.
+2. **2026-09-08 (final):** Decision **reversed** — a fresh `mobile/` project was scaffolded with BNA UI + Expo SDK 57 + TypeScript. All new development happens in `mobile/`. The `rn-music-player` folder is kept only as a code reference (TrackPlayer patterns, lyrics system).
+
+---
+
+## Rationale (Final)
 
 | Factor | Winner |
 |--------|--------|
-| Audio Player | `rn-music-player` (TrackPlayer) |
-| Database | `rn-music-player` (SQLite) |
-| State Management | `rn-music-player` (Zustand) |
-| Type Safety | `rn-music-player` (TypeScript) |
-| Features | `rn-music-player` (27 screens) |
-| Code Quality | `rn-music-player` (8000+ lines) |
-| Total Work | `rn-music-player` (27-42 days) |
+| UI Components | `mobile` (BNA UI, 19 pre-installed, owned code) |
+| Expo SDK | `mobile` (SDK 57 vs SDK 53) |
+| React Native | `mobile` (0.86 vs 0.79.6) |
+| Type Safety | `mobile` (TypeScript strict from day one) |
+| Maintenance | `mobile` (fresh scaffold, no legacy SAF/local-file code to rip out) |
+| Upgrade Path | `mobile` (expo-audio is the Expo-native future vs react-native-track-player) |
 
 ---
 
-## What to Keep from `rn-music-player`
+## Stack (Locked)
 
-- [x] TrackPlayer setup and playback service
-- [x] SQLite database layer
-- [x] Zustand stores (playerStore, playlistStore)
-- [x] All UI components (23+)
-- [x] Synced lyrics system
-- [x] Playlist management
-- [x] Artist/Album browsing
-- [x] NativeWind styling
-- [x] Expo Router navigation
-
----
-
-## What to Add
-
-- [ ] API service layer (`src/services/api.ts`)
-- [ ] User authentication (`src/services/auth.ts`)
-- [ ] AdMob integration
-- [ ] Online streaming support
-- [ ] Server-side downloads
-- [ ] Push notifications
-- [ ] User profile screen
-- [ ] Banner/carousel components
+| Decision | Choice |
+|----------|--------|
+| Active project | `mobile/` |
+| UI library | BNA UI + StyleSheet (no NativeWind) |
+| Navigation | Expo Router 57 (Native Tabs) |
+| State | Zustand 5 (persisted to AsyncStorage) |
+| Database | SQLite (expo-sqlite) |
+| Audio | expo-audio |
+| Package manager | pnpm |
+| Push notifications | OneSignal |
+| Ads | AdMob |
+| Auth | Mandatory login/register (BNA Tabs) |
+| Component size | No file > 500 lines |
 
 ---
 
-## What to Remove/Replace
+## What to Keep from `rn-music-player` (reference only)
 
-- [ ] Remove SAF directory picker (local file browsing)
-- [ ] Replace with API data fetching
-- [ ] Update database schema for online content
+- [ ] Synced lyrics system (LRC format) — port if lyrics feature is added
+- [ ] Queue management UX patterns
+- [ ] Playlist management flows
+
+---
+
+## What Was Built in `mobile/`
+
+- [x] BNA UI scaffold (19 components)
+- [x] API layer (`lib/api/` — config, MD5-signed requests, 30+ methods, adapter)
+- [x] Zustand stores (auth, player, api)
+- [x] SQLite database layer (`lib/db/database.ts`)
+- [x] Auth screens (login/register)
+- [x] Home screen with featured/playlist/trending sections
+- [x] Search screen
+- [x] Player screen + mini PlayerBar
+- [x] Offline detection (`useOffline` + `OfflineScreen`)
+- [x] Onboarding (once per device)
 
 ---
 
 ## Project Commands
 
 ```bash
-# Navigate to project
-cd D:\side-projects\Apps\jambhakti\rn-music-player
+# Mobile app (ACTIVE)
+cd mobile
+pnpm install
+pnpm start
+pnpm run typecheck
+pnpm expo run:android
+pnpm expo run:ios
 
-# Install dependencies
-npm install
-
-# Start development
-npx expo start
-
-# Start for Android
-npx expo run:android
-
-# Start for iOS
-npx expo run:ios
-
-# Build for production
-eas build --platform android
-eas build --platform ios
+# Backend
+php -S localhost:8000 -t backend
 ```
 
 ---
@@ -89,4 +93,4 @@ Local:      http://localhost:8000/api.php
 
 ---
 
-**Status: LOCKED - No changes to this decision without explicit approval**
+**Status: LOCKED — `mobile/` is the single source of truth. No changes to this decision without explicit approval.**

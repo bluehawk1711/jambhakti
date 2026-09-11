@@ -1,53 +1,72 @@
-# Your BNA UI app 🚀
+# Jambhakti Mobile App
 
-An [Expo](https://expo.dev) app scaffolded with [BNA UI](https://ui.ahmedbna.com) —
+An [Expo](https://expo.dev) app built with [BNA UI](https://ui.ahmedbna.com) —
 Expo Router, light/dark theming, and a set of components already wired up.
 
 ## Getting started
 
 ```bash
-npm install       # or pnpm / yarn / bun
-npx expo start
+pnpm install
+pnpm start
 ```
 
 Then press `i` for iOS, `a` for Android, or `w` for web.
 
-Expo needs a flat `node_modules` — Metro and autolinking both read it off disk.
-Two of the config files here exist only to guarantee one: `.npmrc` plus
-`pnpm-workspace.yaml` keep pnpm off its isolated layout, and `.yarnrc.yml` keeps
-yarn 2+ off Plug'n'Play. npm and bun need neither. Delete them only if you are
-prepared to fix Metro resolution yourself.
-
-## What's in here
+## Project Structure
 
 ```
 app/                 Screens and routing (Expo Router — files become routes)
-├── (tabs)/          Tab navigator: home, search, settings
-├── _layout.tsx      Root layout, wraps the app in ThemeProvider
-└── sheet.tsx        Example modal route
-components/ui/       Your UI components — yours to edit
+├── (tabs)/          Tab navigator: home, search, library, favorites, albums, profile, settings
+│   ├── (home)/      Home screen with featured/playlist/trending sections
+│   ├── search/      Search with debounce
+│   ├── library/     Library with real store data
+│   ├── favorites/   Favorites list
+│   ├── albums/      Albums list
+│   ├── profile/     User profile
+│   └── settings/    App settings
+├── auth/            Login, register, forgot-password
+├── player/          Full player screen
+├── album/           Album detail
+├── artist/          Artist detail
+├── onboarding.tsx   Onboarding (once per device)
+└── _layout.tsx      Root layout with providers
+components/
+├── ui/              BNA UI components (19 pre-installed)
+├── MusicList.tsx     Song list with cover art
+├── PlayerBar.tsx    Mini player
+└── QueueSheet.tsx   Queue management
 hooks/               useColor, useColorScheme, useKeyboardHeight, useModeToggle
 theme/               colors.ts, globals.ts, theme-provider.tsx
-providers/           App-level React context
+providers/
+├── admob-provider.tsx    AdMob integration (interstitial ads)
+├── onesignal-provider.tsx Push notifications
+└── theme-provider.tsx    Theme provider
+lib/
+├── api/             API layer (config, signing, methods, adapter)
+├── store/           Zustand stores (auth, player, api)
+├── db/              SQLite database layer
+├── player/          Audio service + sleep timer
+└── widgetBridge.ts  iOS widgets data bridge
+types/               Song, Playlist, ApiSong interfaces
+widgets/             iOS widgets (NowPlaying, QuickPlay)
 ```
 
-## Adding components
+## Key Features
 
-```bash
-npx bna-ui add avatar
-npx bna-ui add badge card input
-npx bna-ui add            # browse everything interactively
-```
-
-Dependencies come along automatically — adding `button` also brings the `text`,
-`icon` and `spinner` it builds on, plus any npm packages it needs.
-
-Browse the full catalogue at **[ui.ahmedbna.com](https://ui.ahmedbna.com/docs/components)**.
+- **Audio Streaming:** expo-audio with background playback
+- **API Integration:** 32 methods with MD5 signing
+- **State Management:** Zustand 5 with persistence
+- **Database:** SQLite for offline caching
+- **Ads:** AdMob interstitial ads with consent flow
+- **Push Notifications:** OneSignal integration
+- **iOS Widgets:** NowPlaying and QuickPlay widgets
+- **Theme System:** BNA UI light/dark theming via `useColor()` hook
+- **Search:** 400ms debounce, min 2 characters
+- **Authentication:** Mandatory login/register with bcrypt
 
 ## Theming
 
-Components read colours through `useColor`, so light and dark work everywhere
-without per-component wiring:
+Components read colours through `useColor`, so light and dark work everywhere:
 
 ```tsx
 import { useColor } from '@/hooks/useColor';
@@ -56,20 +75,41 @@ const background = useColor('background');
 const primary = useColor('primary');
 ```
 
-Change the palette in `theme/colors.ts` and every component follows. Spacing,
-radii and font sizes live in `theme/globals.ts`.
+Change the palette in `theme/colors.ts` and every component follows.
 
-## These components are yours
+## Environment Variables
 
-BNA UI copies source into your project rather than installing a dependency.
-Edit anything in `components/ui/` freely — nothing will overwrite it.
+Create `.env` in `mobile/`:
+```
+EXPO_PUBLIC_API_URL=http://localhost:8000/api.php
+EXPO_PUBLIC_ADMOB_ANDROID_APP_ID=ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy
+EXPO_PUBLIC_ADMOB_IOS_APP_ID=ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy
+EXPO_PUBLIC_ONESIGNAL_APP_ID=your_onesignal_app_id
+```
 
-The trade-off: upstream fixes reach you only when you re-run
-`npx bna-ui add <component>`, which asks before replacing files.
+## Commands
 
-## Learn more
+```bash
+pnpm install          # Install dependencies
+pnpm start            # Start Expo dev server
+pnpm run typecheck    # Run TypeScript checks
+pnpm run lint         # Run linter
+pnpm expo run:android # Build Android
+pnpm expo run:ios     # Build iOS
+```
 
-- 📚 [BNA UI documentation](https://ui.ahmedbna.com)
-- 🧭 [Expo Router](https://docs.expo.dev/router/introduction/)
-- 📱 [Expo](https://docs.expo.dev)
-- 🐛 [Report an issue](https://github.com/ahmedbna/ui/issues)
+## Adding Components
+
+```bash
+npx bna-ui add avatar
+npx bna-ui add badge card input
+npx bna-ui add            # browse everything interactively
+```
+
+Browse the full catalogue at **[ui.ahmedbna.com](https://ui.ahmedbna.com/docs/components)**.
+
+## Learn More
+
+- [BNA UI documentation](https://ui.ahmedbna.com)
+- [Expo Router](https://docs.expo.dev/router/introduction/)
+- [Expo](https://docs.expo.dev)
