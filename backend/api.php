@@ -73,13 +73,30 @@
 	// Do NOT redefine it here — the local version bypasses SQL injection protection.
 
 	/**
+	 * Generate a signed stream URL for local songs.
+	 * Prevents hotlinking and requires auth.
+	 */
+	function generate_stream_url($file_path, $song_id, $user_id) {
+		$secret_key = 'jambhakti_stream_secret_2024';
+		$expiry = time() + 3600; // 1 hour
+		
+		$data = "$user_id|$song_id|$expiry";
+		$hmac = hash_hmac('sha256', $data, $secret_key);
+		$token = base64_encode("$data|$hmac");
+		
+		return $file_path . 'stream.php?token=' . urlencode($token);
+	}
+
+	/**
 	 * Build a song row from tbl_mp3 JOIN tbl_category result.
 	 * Eliminates the 10x duplicated song row building code.
 	 */
 	function build_song_row($mysqli, $data, $user_id, $file_path) {
-		$mp3_file = $data['mp3_url'];
+		// Generate signed URL for local files
 		if ($data['mp3_type'] === 'local') {
-			$mp3_file = $file_path . 'uploads/' . basename($data['mp3_url']);
+			$mp3_file = generate_stream_url($file_path, $data['id'], $user_id);
+		} else {
+			$mp3_file = $data['mp3_url'];
 		}
 
 		return [
@@ -151,9 +168,11 @@
 					$row01['mp3_type'] = $data01['mp3_type'];
 					$row01['mp3_title'] = $data01['mp3_title'];
 
-					$mp3_file=$data01['mp3_url'];
+					// Generate signed URL for local files
 					if($data01['mp3_type']=='local'){
-						$mp3_file=$file_path.'uploads/'.basename($data01['mp3_url']);
+						$mp3_file = generate_stream_url($file_path, $data01['id'], $user_id);
+					} else {
+						$mp3_file = $data01['mp3_url'];
 					}
 
 					$row01['mp3_url'] = $mp3_file;
@@ -251,9 +270,11 @@
 				$data_arr['mp3_type'] = $data['mp3_type'];
 				$data_arr['mp3_title'] = $data['mp3_title'];
 				
-				$mp3_file=$data['mp3_url'];
+				// Generate signed URL for local files
 				if($data['mp3_type']=='local'){
-					$mp3_file=$file_path.'uploads/'.basename($data['mp3_url']);
+					$mp3_file = generate_stream_url($file_path, $data['id'], $user_id);
+				} else {
+					$mp3_file = $data['mp3_url'];
 				}
 
 				$data_arr['mp3_url'] = $mp3_file;
@@ -393,9 +414,11 @@
 				$data_arr['mp3_type'] = $data['mp3_type'];
 				$data_arr['mp3_title'] = $data['mp3_title'];
 				
-				$mp3_file=$data['mp3_url'];
+				// Generate signed URL for local files
 				if($data['mp3_type']=='local'){
-					$mp3_file=$file_path.'uploads/'.basename($data['mp3_url']);
+					$mp3_file = generate_stream_url($file_path, $data['id'], $user_id);
+				} else {
+					$mp3_file = $data['mp3_url'];
 				}
 
 				$data_arr['mp3_url'] = $mp3_file;
@@ -916,10 +939,11 @@
 					$row1['mp3_type'] = $data1['mp3_type'];
 					$row1['mp3_title'] = $data1['mp3_title'];
 					
-					$mp3_file=$data1['mp3_url'];
-
+					// Generate signed URL for local files
 					if($data1['mp3_type']=='local'){
-						$mp3_file=$file_path.'uploads/'.basename($data1['mp3_url']);
+						$mp3_file = generate_stream_url($file_path, $data1['id'], $user_id);
+					} else {
+						$mp3_file = $data1['mp3_url'];
 					}
 
 					$row1['mp3_url'] = $mp3_file;
@@ -974,9 +998,11 @@
 			$row['mp3_type'] = $data['mp3_type'];
 			$row['mp3_title'] = $data['mp3_title'];
 			
-			$mp3_file=$data['mp3_url'];
+			// Generate signed URL for local files
 			if($data['mp3_type']=='local'){
-				$mp3_file=$file_path.'uploads/'.basename($data['mp3_url']);
+				$mp3_file = generate_stream_url($file_path, $data['id'], $user_id);
+			} else {
+				$mp3_file = $data['mp3_url'];
 			}
 
 			$row['mp3_url'] = $mp3_file;
@@ -1099,9 +1125,11 @@
 				$row0['mp3_type'] = $data0['mp3_type'];
 				$row0['mp3_title'] = $data0['mp3_title'];
 				
-				$mp3_file=$data0['mp3_url'];
+				// Generate signed URL for local files
 				if($data0['mp3_type']=='local'){
-					$mp3_file=$file_path.'uploads/'.basename($data0['mp3_url']);
+					$mp3_file = generate_stream_url($file_path, $data0['id'], $user_id);
+				} else {
+					$mp3_file = $data0['mp3_url'];
 				}
 
 				$row0['mp3_url'] = $mp3_file;
@@ -1221,9 +1249,11 @@
 				$row0['mp3_type'] = $data0['mp3_type'];
 				$row0['mp3_title'] = $data0['mp3_title'];
 				
-				$mp3_file=$data0['mp3_url'];
+				// Generate signed URL for local files
 				if($data0['mp3_type']=='local'){
-					$mp3_file=$file_path.'uploads/'.basename($data0['mp3_url']);
+					$mp3_file = generate_stream_url($file_path, $data0['id'], $user_id);
+				} else {
+					$mp3_file = $data0['mp3_url'];
 				}
 
 				$row0['mp3_url'] = $mp3_file;
