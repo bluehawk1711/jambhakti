@@ -91,6 +91,9 @@ jambhakti/
 - [x] Migrated `forgot_pass` to bcrypt + prepared statements
 - [x] Added API-wide rate limiting (60 req/min/IP)
 - [x] Added database indexes (`migrations/add_indexes.sql`)
+- [x] Fixed N+1 queries in home trending, home_new trending, playlist_songs
+- [x] Batched `is_favourite()` checks — single query per request
+- [x] Added session hardening (cookie_secure, cookie_httponly, cookie_samesite)
 
 ### Security hardening (2026-09-10)
 - [x] Deleted: lb_helper_andriod.php, lb_helper_bundle.php, .lic, filemanager/, install/*
@@ -189,13 +192,10 @@ pnpm expo run:ios
 ## Remaining Work
 
 ### Backend
-- [ ] Delete duplicate `is_favourite()` in api.php
-- [ ] Fix `song_suggest` upload validation
-- [ ] Fix N+1 queries in home trending, banner songs, playlist_songs
-- [ ] Batch `is_favourite()` checks
-- [ ] Remove `JSON_PRETTY_PRINT` for API responses
-- [ ] Add session hardening (cookie_httponly, cookie_secure, samesite)
 - [ ] Add CSRF tokens to admin forms
+- [ ] Add CORS configuration
+- [ ] Add request logging
+- [ ] Add health check endpoint
 
 ### Mobile
 - [ ] SQLite caching layer

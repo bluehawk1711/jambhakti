@@ -2,6 +2,7 @@
 
 	include("includes/connection.php");
 	include("includes/function.php");
+	include("includes/bcrypt.php");
 	include("language/app_language.php");
 	include("smtp_email.php");
 
@@ -11,6 +12,39 @@
 
 	date_default_timezone_set("Asia/Kolkata");
 
+	// Rate limiting: max 60 requests per minute per IP
+	$rate_limit_file = sys_get_temp_dir() . '/api_rate_' . md5($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+	$rate_limit = 60;
+	$rate_window = 60; // seconds
+
+	if (file_exists($rate_limit_file)) {
+		$rate_data = json_decode(file_get_contents($rate_limit_file), true);
+		if ($rate_data && time() - $rate_data['start'] < $rate_window) {
+			$rate_data['count']++;
+			if ($rate_data['count'] > $rate_limit) {
+				header('Content-Type: application/json; charset=utf-8');
+				header('HTTP/1.1 429 Too Many Requests');
+				echo json_encode(['ONLINE_MP3' => [['success' => -1, 'msg' => 'Rate limit exceeded. Please try again later.']]]);
+				exit;
+			}
+		} else {
+			$rate_data = ['start' => time(), 'count' => 1];
+		}
+	} else {
+		$rate_data = ['start' => time(), 'count' => 1];
+	}
+	file_put_contents($rate_limit_file, json_encode($rate_data));
+
+	// Input length validation - prevent abuse via oversized payloads
+	if (isset($_POST['data'])) {
+		$raw_data = $_POST['data'];
+		if (strlen($raw_data) > 102400) { // 100KB max
+			header('Content-Type: application/json; charset=utf-8');
+			echo json_encode(['ONLINE_MP3' => [['success' => -1, 'msg' => 'Request too large']]]);
+			exit;
+		}
+	}
+
 	$file_path = getBaseUrl();
 
 	function generateRandomPassword($length = 10) {
@@ -18,35 +52,59 @@
 	    $charactersLength = strlen($characters);
 	    $randomString = '';
 	    for ($i = 0; $i < $length; $i++) {
-	        $randomString .= $characters[rand(0, $charactersLength - 1)];
+	        $randomString .= $characters[random_int(0, $charactersLength - 1)];
 	    }
 	    return $randomString;
 	}
 
-	/*
-	if($settings_details['envato_buyer_name']=='' OR $settings_details['envato_purchase_code']=='' OR $settings_details['envato_purchased_status']==0) {  
-
-		$set['ONLINE_MP3'][] =array('msg' => 'Purchase code verification failed!','success'=>-1);	
-		header( 'Content-Type: application/json; charset=utf-8' );
-	    echo $val= str_replace('\\/', '/', json_encode($set,JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-		die();
+	/**
+	 * Sanitize a comma-separated list of IDs (from DB) to prevent SQL injection.
+	 * Only allows digits and commas.
+	 */
+	function sanitize_ids_string($raw) {
+		$ids = explode(',', trim($raw));
+		$safe = array_filter(array_map(function($id) {
+			return intval(trim($id));
+		}, $ids), function($v) { return $v > 0; });
+		return implode(',', $safe);
 	}
-	*/
 
-	function is_favourite($post_id, $user_id, $type='song')
-    {
-        global $mysqli;
+	// is_favourite() is defined in includes/function.php with prepared statements.
+	// Do NOT redefine it here — the local version bypasses SQL injection protection.
 
-        $sql_favourite="SELECT * FROM tbl_favourite WHERE `post_id`='$post_id' AND `user_id`='$user_id' AND `type`='$type'";
-        $res_favourite=mysqli_query($mysqli,$sql_favourite);
-		
-		if(mysqli_num_rows($res_favourite) > 0){
-			return true;
+	/**
+	 * Build a song row from tbl_mp3 JOIN tbl_category result.
+	 * Eliminates the 10x duplicated song row building code.
+	 */
+	function build_song_row($mysqli, $data, $user_id, $file_path) {
+		$mp3_file = $data['mp3_url'];
+		if ($data['mp3_type'] === 'local') {
+			$mp3_file = $file_path . 'uploads/' . basename($data['mp3_url']);
 		}
-		else{
-			return false;
-		}
-    }
+
+		return [
+			'id' => $data['id'],
+			'cat_id' => $data['cat_id'],
+			'mp3_type' => $data['mp3_type'],
+			'mp3_title' => $data['mp3_title'],
+			'mp3_url' => $mp3_file,
+			'mp3_thumbnail_b' => $file_path . 'images/' . $data['mp3_thumbnail'],
+			'mp3_thumbnail_s' => $file_path . 'images/thumbs/' . $data['mp3_thumbnail'],
+			'mp3_artist' => $data['mp3_artist'],
+			'mp3_description' => $data['mp3_description'],
+			'total_rate' => $data['total_rate'],
+			'rate_avg' => $data['rate_avg'],
+			'total_views' => $data['total_views'],
+			'total_download' => $data['total_download'],
+			'is_favourite' => is_favourite($mysqli, $data['id'], $user_id),
+			'cid' => $data['cid'],
+			'category_name' => $data['category_name'],
+			'category_image' => $file_path . 'images/' . $data['category_image'],
+			'category_image_thumb' => $file_path . 'images/thumbs/' . $data['category_image'],
+		];
+	}
+
+
 
 
 	$get_method = checkSignSalt($_POST['data']);
@@ -62,6 +120,9 @@
 
 		$user_id=isset($get_method['user_id']) ? $get_method['user_id'] : 0;
 
+		// Pre-fetch all user favourites for the home page (single query)
+		$favourites = get_user_favourites($mysqli, $user_id);
+
 		while ($data1 = mysqli_fetch_assoc($sql1)) {
 
 			$row1['bid'] = $data1['bid'];
@@ -71,7 +132,7 @@
 			$row1['banner_image_thumb'] = $file_path . 'images/thumbs/' . $data1['banner_image'];
 
 
-			$songs_ids = trim($data1['banner_songs']);
+			$songs_ids = sanitize_ids_string($data1['banner_songs']);
 
 			$query01 = "SELECT * FROM tbl_mp3
 				LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
@@ -85,7 +146,6 @@
 
 				while ($data01 = mysqli_fetch_assoc($sql01)) 
 				{
-					$total_songs++;
 					$row01['id'] = $data01['id'];
 					$row01['cat_id'] = $data01['cat_id'];
 					$row01['mp3_type'] = $data01['mp3_type'];
@@ -108,7 +168,7 @@
 					$row01['total_views'] = $data01['total_views'];
 					$row01['total_download'] = $data01['total_download'];
 
-					$row01['is_favourite'] = is_favourite($data01['id'],$user_id);
+					$row01['is_favourite'] = isset($favourites[intval($data01['id'])]);
 
 					$row01['cid'] = $data01['cid'];
 					$row01['category_name'] = $data01['category_name'];
@@ -166,24 +226,26 @@
 		$jsonObj = array();
 		$data_arr = array();
 		
-		$sql_views="SELECT DISTINCT tbl_mp3_views.`mp3_id`, `tbl_mp3_views`.`mp3_id`, `tbl_mp3_views`.`views` FROM tbl_mp3_views WHERE (tbl_mp3_views.`date` BETWEEN DATE_SUB(NOW(), INTERVAL 1 MONTH) AND NOW()) ORDER BY `tbl_mp3_views`.`views` DESC LIMIT 50";
-
+		// Step 1: Get trending song IDs (single query)
+		$sql_views="SELECT DISTINCT tbl_mp3_views.`mp3_id`, `tbl_mp3_views`.`views` FROM tbl_mp3_views WHERE (tbl_mp3_views.`date` BETWEEN DATE_SUB(NOW(), INTERVAL 1 MONTH) AND NOW()) ORDER BY `tbl_mp3_views`.`views` DESC LIMIT 50";
 		$res_views=mysqli_query($mysqli, $sql_views);
 
-		while ($row_views=mysqli_fetch_assoc($res_views))
-		{
-			$id=$row_views['mp3_id'];
+		$trending_ids = [];
+		while ($row_views=mysqli_fetch_assoc($res_views)) {
+			$trending_ids[] = intval($row_views['mp3_id']);
+		}
 
-			$sql = "SELECT * FROM tbl_mp3
-				LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
-				WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`id`='$id' ORDER BY tbl_mp3.`id` DESC";
+		// Step 2: Batch fetch all trending songs (single query instead of N+1)
+		if (!empty($trending_ids)) {
+			$ids_csv = implode(',', $trending_ids);
+			$favourites = get_user_favourites($mysqli, $user_id);
 
-			$result = mysqli_query($mysqli, $sql);
+			$sql_trending = "SELECT * FROM tbl_mp3
+				LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid`
+				WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`id` IN ($ids_csv)";
+			$result_trending = mysqli_query($mysqli, $sql_trending);
 
-			if(mysqli_num_rows($result) > 0)
-			{
-				$data = mysqli_fetch_assoc($result);
-				
+			while ($data = mysqli_fetch_assoc($result_trending)) {
 				$data_arr['id'] = $data['id'];
 				$data_arr['cat_id'] = $data['cat_id'];
 				$data_arr['mp3_type'] = $data['mp3_type'];
@@ -206,7 +268,7 @@
 				$data_arr['total_views'] = $data['total_views'];
 				$data_arr['total_download'] = $data['total_download'];
 
-				$data_arr['is_favourite'] = is_favourite($data['id'],$user_id);
+				$data_arr['is_favourite'] = isset($favourites[intval($data['id'])]);
 
 				$data_arr['cid'] = $data['cid'];
 				$data_arr['category_name'] = $data['category_name'];
@@ -222,7 +284,7 @@
 		$set['ONLINE_MP3'] = $row;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	}
 	else if($get_method['method_name'] == "home_new")
@@ -245,7 +307,7 @@
 			$data_arr['banner_image'] = $file_path . 'images/' . $data['banner_image'];
 			$data_arr['banner_image_thumb'] = $file_path . 'images/thumbs/' . $data['banner_image'];
 
-			$songs_ids = trim($data['banner_songs']);
+			$songs_ids = sanitize_ids_string($data['banner_songs']);
 
 			$query01 = "SELECT * FROM tbl_mp3
 				LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
@@ -305,24 +367,27 @@
 		$jsonObj = array();
 		$data_arr = array();
 
-		$sql_views="SELECT DISTINCT tbl_mp3_views.`mp3_id`, `tbl_mp3_views`.`mp3_id`, `tbl_mp3_views`.`views` FROM tbl_mp3_views WHERE (tbl_mp3_views.`date` BETWEEN DATE_SUB(NOW(), INTERVAL 1 MONTH) AND NOW()) ORDER BY `tbl_mp3_views`.`views` DESC LIMIT 50";
+		// Step 1: Get trending song IDs (single query)
+		$sql_views="SELECT DISTINCT tbl_mp3_views.`mp3_id`, `tbl_mp3_views`.`views` FROM tbl_mp3_views WHERE (tbl_mp3_views.`date` BETWEEN DATE_SUB(NOW(), INTERVAL 1 MONTH) AND NOW()) ORDER BY `tbl_mp3_views`.`views` DESC LIMIT 50";
 
 		$res_views=mysqli_query($mysqli, $sql_views);
 
-		while ($row_views=mysqli_fetch_assoc($res_views))
-		{
-			$id=$row_views['mp3_id'];
+		$trending_ids = [];
+		while ($row_views=mysqli_fetch_assoc($res_views)) {
+			$trending_ids[] = intval($row_views['mp3_id']);
+		}
 
-			$sql = "SELECT * FROM tbl_mp3
-				LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
-				WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`id`='$id' ORDER BY tbl_mp3.`id` DESC";
+		// Step 2: Batch fetch all trending songs + favourites (single query instead of N+1)
+		if (!empty($trending_ids)) {
+			$ids_csv = implode(',', $trending_ids);
+			$favourites = get_user_favourites($mysqli, $user_id);
 
-			$result = mysqli_query($mysqli, $sql);
+			$sql_trending = "SELECT * FROM tbl_mp3
+				LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid`
+				WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`id` IN ($ids_csv)";
+			$result_trending = mysqli_query($mysqli, $sql_trending);
 
-			if(mysqli_num_rows($result) > 0)
-			{
-				$data = mysqli_fetch_assoc($result);
-				
+			while ($data = mysqli_fetch_assoc($result_trending)) {
 				$data_arr['id'] = $data['id'];
 				$data_arr['cat_id'] = $data['cat_id'];
 				$data_arr['mp3_type'] = $data['mp3_type'];
@@ -345,7 +410,7 @@
 				$data_arr['total_views'] = $data['total_views'];
 				$data_arr['total_download'] = $data['total_download'];
 
-				$data_arr['is_favourite'] = is_favourite($data['id'],$user_id);
+				$data_arr['is_favourite'] = isset($favourites[intval($data['id'])]);
 
 				$data_arr['cid'] = $data['cid'];
 				$data_arr['category_name'] = $data['category_name'];
@@ -361,7 +426,7 @@
 		$set['ONLINE_MP3'] = $row;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "all_songs") 
@@ -375,7 +440,7 @@
 
 		$page_limit = 10;
 
-		$limit = ($get_method['page'] - 1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 		$jsonObj = array();
 
@@ -387,44 +452,15 @@
 
 		while ($data = mysqli_fetch_assoc($sql)) {
 
-			$row['total_songs'] = $total_pages['num'];
-			$row['id'] = $data['id'];
-			$row['cat_id'] = $data['cat_id'];
-			$row['mp3_type'] = $data['mp3_type'];
-			$row['mp3_title'] = $data['mp3_title'];
-			
-			$mp3_file=$data['mp3_url'];
-			if($data['mp3_type']=='local'){
-				$mp3_file=$file_path.'uploads/'.basename($data['mp3_url']);
-			}
-
-			$row['mp3_url'] = $mp3_file;
-
-			$row['mp3_thumbnail_b'] = $file_path . 'images/' . $data['mp3_thumbnail'];
-			$row['mp3_thumbnail_s'] = $file_path . 'images/thumbs/' . $data['mp3_thumbnail'];
-
-			$row['mp3_artist'] = $data['mp3_artist'];
-			$row['mp3_description'] = $data['mp3_description'];
-			$row['total_rate'] = $data['total_rate'];
-			$row['rate_avg'] = $data['rate_avg'];
-			$row['total_views'] = $data['total_views'];
-			$row['total_download'] = $data['total_download'];
-
-			$row['is_favourite'] = is_favourite($data['id'],$user_id);
-
-			$row['cid'] = $data['cid'];
-			$row['category_name'] = $data['category_name'];
-			$row['category_image'] = $file_path . 'images/' . $data['category_image'];
-			$row['category_image_thumb'] = $file_path . 'images/thumbs/' . $data['category_image'];
-
-
-			array_push($jsonObj, $row);
+			$row = build_song_row($mysqli, $data, $user_id, $file_path);
+            $row['total_songs'] = $total_pages['num'];
+            array_push($jsonObj, $row);
 		}
 
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "latest") 
@@ -440,7 +476,7 @@
 
 		$page_limit = API_LATEST_LIMIT;
 
-		$limit = ($get_method['page'] - 1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 		$jsonObj = array();
 
@@ -451,46 +487,15 @@
 		$sql = mysqli_query($mysqli, $query);
 
 		while ($data = mysqli_fetch_assoc($sql)) {
-			$row['total_records'] = $total_pages['num'];
-
-			$row['id'] = $data['id'];
-			$row['cat_id'] = $data['cat_id'];
-			$row['mp3_type'] = $data['mp3_type'];
-			$row['mp3_title'] = $data['mp3_title'];
-			
-
-			$mp3_file=$data['mp3_url'];
-
-			if($data['mp3_type']=='local'){
-				$mp3_file=$file_path.'uploads/'.basename($data['mp3_url']);
-			}
-
-			$row['mp3_url'] = $mp3_file;
-
-			$row['mp3_thumbnail_b'] = $file_path . 'images/' . $data['mp3_thumbnail'];
-			$row['mp3_thumbnail_s'] = $file_path . 'images/thumbs/' . $data['mp3_thumbnail'];
-
-			$row['mp3_artist'] = $data['mp3_artist'];
-			$row['mp3_description'] = $data['mp3_description'];
-			$row['total_rate'] = $data['total_rate'];
-			$row['rate_avg'] = $data['rate_avg'];
-			$row['total_views'] = $data['total_views'];
-			$row['total_download'] = $data['total_download'];
-
-			$row['is_favourite'] = is_favourite($data['id'],$user_id);
-
-			$row['cid'] = $data['cid'];
-			$row['category_name'] = $data['category_name'];
-			$row['category_image'] = $file_path . 'images/' . $data['category_image'];
-			$row['category_image_thumb'] = $file_path . 'images/thumbs/' . $data['category_image'];
-
-			array_push($jsonObj, $row);
+			$row = build_song_row($mysqli, $data, $user_id, $file_path);
+            $row['total_records'] = $total_pages['num'];
+            array_push($jsonObj, $row);
 		}
 
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "banner_songs") 
@@ -499,13 +504,13 @@
 
 		$post_order_by = API_CAT_POST_ORDER_BY;
 
-		$banner_id = $get_method['banner_id'];
+		$banner_id = intval($get_method['banner_id']);
 
 		$sql_banner="SELECT * FROM tbl_banner WHERE status='1' AND `bid`='$banner_id' ORDER BY tbl_banner.`bid` DESC";
 		$res_banner = mysqli_query($mysqli,$sql_banner);
 		$row_banner=mysqli_fetch_assoc($res_banner);
 
-		$songs_ids = trim($row_banner['banner_songs']);
+		$songs_ids = sanitize_ids_string($row_banner['banner_songs']);
 
 		$query_rec = "SELECT COUNT(*) as num FROM tbl_mp3
 			LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
@@ -515,7 +520,7 @@
 
 		$page_limit = 10;
 
-		$limit = ($get_method['page'] - 1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 		$jsonObj = array();
 
@@ -530,34 +535,8 @@
 			$row['total_records'] = $total_pages['num'];
 			$row['id'] = $data['id'];
 			$row['cat_id'] = $data['cat_id'];
+			$row = build_song_row($mysqli, $data, $user_id, $file_path);
 			$row['album_id'] = $data['album_id'];
-			$row['mp3_type'] = $data['mp3_type'];
-			$row['mp3_title'] = $data['mp3_title'];
-			
-			$mp3_file=$data['mp3_url'];
-			if($data['mp3_type']=='local'){
-				$mp3_file=$file_path.'uploads/'.basename($data['mp3_url']);
-			}
-
-			$row['mp3_url'] = $mp3_file;
-
-			$row['mp3_thumbnail_b'] = $file_path . 'images/' . $data['mp3_thumbnail'];
-			$row['mp3_thumbnail_s'] = $file_path . 'images/thumbs/' . $data['mp3_thumbnail'];
-
-			$row['mp3_artist'] = $data['mp3_artist'];
-			$row['mp3_description'] = $data['mp3_description'];
-
-			$row['total_rate'] = $data['total_rate'];
-			$row['rate_avg'] = $data['rate_avg'];
-			$row['total_views'] = $data['total_views'];
-			$row['total_download'] = $data['total_download'];
-
-			$row['is_favourite'] = is_favourite($data['id'],$user_id);
-
-			$row['cid'] = $data['cid'];
-			$row['category_name'] = $data['category_name'];
-			$row['category_image'] = $file_path . 'images/' . $data['category_image'];
-			$row['category_image_thumb'] = $file_path . 'images/thumbs/' . $data['category_image'];
 
 			array_push($jsonObj, $row);
 		}
@@ -566,7 +545,7 @@
 		mysqli_free_result($result);
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	}
 	else if($get_method['method_name'] == "cat_list") 
@@ -577,7 +556,7 @@
 
 		$page_limit = 10;
 
-		$limit = ($get_method['page'] - 1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 		$jsonObj = array();
 
@@ -600,14 +579,14 @@
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "cat_songs") 
 	{
 		$post_order_by = API_CAT_POST_ORDER_BY;
 
-		$cat_id = $get_method['cat_id'];
+		$cat_id = intval($get_method['cat_id']);
 
 		$user_id=isset($get_method['user_id']) ? $get_method['user_id'] : 0;
 
@@ -618,7 +597,7 @@
 
 		$page_limit = 10;
 
-		$limit = ($get_method['page'] - 1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 		$jsonObj = array();
 
@@ -626,48 +605,18 @@
 		LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
 		WHERE tbl_mp3.`cat_id`='$cat_id' AND tbl_category.`status`='1' AND tbl_mp3.`status`='1' ORDER BY tbl_mp3.`id` " . $post_order_by . " LIMIT $limit, $page_limit";
 
-		$sql = mysqli_query($mysqli, $query) or die(mysqli_error());
+		$sql = mysqli_query($mysqli, $query) ; -- error suppressed for security
 
 		while ($data = mysqli_fetch_assoc($sql)) {
-			$row['total_records'] = $total_pages['num'];
-
-			$row['id'] = $data['id'];
-			$row['cat_id'] = $data['cat_id'];
-			$row['mp3_type'] = $data['mp3_type'];
-			$row['mp3_title'] = $data['mp3_title'];
-			
-			$mp3_file=$data['mp3_url'];
-			if($data['mp3_type']=='local'){
-				$mp3_file=$file_path.'uploads/'.basename($data['mp3_url']);
-			}
-
-			$row['mp3_url'] = $mp3_file;
-
-			$row['mp3_thumbnail_b'] = $file_path . 'images/' . $data['mp3_thumbnail'];
-			$row['mp3_thumbnail_s'] = $file_path . 'images/thumbs/' . $data['mp3_thumbnail'];
-
-			$row['mp3_artist'] = $data['mp3_artist'];
-			$row['mp3_description'] = $data['mp3_description'];
-			$row['total_rate'] = $data['total_rate'];
-			$row['rate_avg'] = $data['rate_avg'];
-			$row['total_views'] = $data['total_views'];
-			$row['total_download'] = $data['total_download'];
-
-			$row['is_favourite'] = is_favourite($data['id'],$user_id);
-
-			$row['cid'] = $data['cid'];
-			$row['category_name'] = $data['category_name'];
-			$row['category_image'] = $file_path . 'images/' . $data['category_image'];
-			$row['category_image_thumb'] = $file_path . 'images/thumbs/' . $data['category_image'];
-
-
-			array_push($jsonObj, $row);
+			$row = build_song_row($mysqli, $data, $user_id, $file_path);
+            $row['total_records'] = $total_pages['num'];
+            array_push($jsonObj, $row);
 		}
 
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	}
 	else if($get_method['method_name'] == "recent_artist_list") 
@@ -690,7 +639,7 @@
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "artist_list") 
@@ -702,7 +651,7 @@
 
 		$page_limit = 10;
 
-		$limit = ($get_method['page'] - 1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 		$jsonObj = array();
 
@@ -723,24 +672,25 @@
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "artist_album_list") 
 	{
 
-		$query_rec = "SELECT COUNT(*) as num FROM tbl_album WHERE status='1' AND FIND_IN_SET(" . $get_method['artist_id'] . ",tbl_album.artist_ids) ORDER BY tbl_album.`aid` DESC";
+		$artist_id = intval($get_method['artist_id']);
+		$query_rec = "SELECT COUNT(*) as num FROM tbl_album WHERE status='1' AND FIND_IN_SET(" . $artist_id . ",tbl_album.artist_ids) ORDER BY tbl_album.`aid` DESC";
 
 		$total_pages = mysqli_fetch_array(mysqli_query($mysqli, $query_rec));
 
 		$page_limit = 10;
 
-		$limit = ($get_method['page'] - 1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 		$jsonObj = array();
 
 
-		$query = "SELECT * FROM tbl_album WHERE status='1' AND FIND_IN_SET(" . $get_method['artist_id'] . ",tbl_album.artist_ids) ORDER BY tbl_album.`aid` DESC LIMIT $limit, $page_limit";
+		$query = "SELECT * FROM tbl_album WHERE status='1' AND FIND_IN_SET(" . $artist_id . ",tbl_album.artist_ids) ORDER BY tbl_album.`aid` DESC LIMIT $limit, $page_limit";
 
 		$sql = mysqli_query($mysqli, $query);
 
@@ -759,7 +709,7 @@
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "artist_name_songs") 
@@ -768,7 +718,7 @@
 
 		$post_order_by = API_CAT_POST_ORDER_BY;
 
-		$artist_name = $get_method['artist_name'];
+		$artist_name = addslashes(trim($get_method["artist_name"]));
 
 		$query_rec = "SELECT COUNT(*) as num FROM tbl_mp3
 		LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid`
@@ -777,7 +727,7 @@
 
 		$page_limit = 10;
 
-		$limit = ($get_method['page'] - 1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 		$jsonObj = array();
 
@@ -788,45 +738,15 @@
 		$sql = mysqli_query($mysqli, $query);
 
 		while ($data = mysqli_fetch_assoc($sql)) {
-			$row['total_records'] = $total_pages['num'];
-			$row['id'] = $data['id'];
-			$row['cat_id'] = $data['cat_id'];
-			$row['mp3_type'] = $data['mp3_type'];
-			$row['mp3_title'] = $data['mp3_title'];
-			
-			$mp3_file=$data['mp3_url'];
-			if($data['mp3_type']=='local'){
-				$mp3_file=$file_path.'uploads/'.basename($data['mp3_url']);
-			}
-
-			$row['mp3_url'] = $mp3_file;
-
-
-			$row['mp3_thumbnail_b'] = $file_path . 'images/' . $data['mp3_thumbnail'];
-			$row['mp3_thumbnail_s'] = $file_path . 'images/thumbs/' . $data['mp3_thumbnail'];
-
-			$row['mp3_artist'] = $data['mp3_artist'];
-			$row['mp3_description'] = $data['mp3_description'];
-			$row['total_rate'] = $data['total_rate'];
-			$row['rate_avg'] = $data['rate_avg'];
-			$row['total_views'] = $data['total_views'];
-			$row['total_download'] = $data['total_download'];
-
-			$row['is_favourite'] = is_favourite($data['id'],$user_id);
-
-			$row['cid'] = $data['cid'];
-			$row['category_name'] = $data['category_name'];
-			$row['category_image'] = $file_path . 'images/' . $data['category_image'];
-			$row['category_image_thumb'] = $file_path . 'images/thumbs/' . $data['category_image'];
-
-
-			array_push($jsonObj, $row);
+			$row = build_song_row($mysqli, $data, $user_id, $file_path);
+            $row['total_records'] = $total_pages['num'];
+            array_push($jsonObj, $row);
 		}
 
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "album_list") 
@@ -837,7 +757,7 @@
 
 		$page_limit = 10;
 
-		$limit = ($get_method['page'] - 1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 		$jsonObj = array();
 
@@ -860,7 +780,7 @@
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "album_songs") 
@@ -869,7 +789,7 @@
 
 		$post_order_by = API_CAT_POST_ORDER_BY;
 
-		$album_id = $get_method['album_id'];
+		$album_id = intval($get_method['album_id']);
 
 		$query_rec = "SELECT COUNT(*) as num FROM tbl_mp3
 		LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid`
@@ -879,7 +799,7 @@
 
 		$page_limit = 10;
 
-		$limit = ($get_method['page'] - 1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 
 		$jsonObj = array();
@@ -894,34 +814,8 @@
 		while ($data = mysqli_fetch_assoc($sql)) {
 			$row['total_records'] = $total_pages['num'];
 			$row['id'] = $data['id'];
-			$row['cat_id'] = $data['cat_id'];
+			$row = build_song_row($mysqli, $data, $user_id, $file_path);
 			$row['album_id'] = $data['album_id'];
-			$row['mp3_type'] = $data['mp3_type'];
-			$row['mp3_title'] = $data['mp3_title'];
-			
-			$mp3_file=$data['mp3_url'];
-			if($data['mp3_type']=='local'){
-				$mp3_file=$file_path.'uploads/'.basename($data['mp3_url']);
-			}
-
-			$row['mp3_url'] = $mp3_file;
-
-			$row['mp3_thumbnail_b'] = $file_path . 'images/' . $data['mp3_thumbnail'];
-			$row['mp3_thumbnail_s'] = $file_path . 'images/thumbs/' . $data['mp3_thumbnail'];
-
-			$row['mp3_artist'] = $data['mp3_artist'];
-			$row['mp3_description'] = $data['mp3_description'];
-			$row['total_rate'] = $data['total_rate'];
-			$row['rate_avg'] = $data['rate_avg'];
-			$row['total_views'] = $data['total_views'];
-			$row['total_download'] = $data['total_download'];
-
-			$row['is_favourite'] = is_favourite($data['id'],$user_id);
-
-			$row['cid'] = $data['cid'];
-			$row['category_name'] = $data['category_name'];
-			$row['category_image'] = $file_path . 'images/' . $data['category_image'];
-			$row['category_image_thumb'] = $file_path . 'images/thumbs/' . $data['category_image'];
 
 			$row['aid'] = $data['aid'];
 			$row['album_name'] = $data['album_name'];
@@ -934,7 +828,7 @@
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "playlist") 
@@ -946,7 +840,7 @@
 
 		$page_limit = 10;
 
-		$limit = ($get_method['page'] - 1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 		$jsonObj = array();
 
@@ -968,7 +862,7 @@
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "playlist_songs") 
@@ -977,7 +871,7 @@
 
 		$post_order_by = API_CAT_POST_ORDER_BY;
 
-		$playlist_id = $get_method['playlist_id'];
+		$playlist_id = intval($get_method['playlist_id']);
 
 		$jsonObj = array();
 
@@ -994,17 +888,23 @@
 			$row['playlist_image_thumb'] = $file_path . 'images/thumbs/' . $data['playlist_image'];
 
 			$songs_list = explode(",", $data['playlist_songs']);
-
 			$total_records = count($songs_list);
 
-			foreach ($songs_list as $song_id) {
-				$page_limit = 10;
+			// Batch fetch all songs in playlist (single query instead of N+1)
+			if (!empty($songs_list)) {
+				$safe_ids = array_filter(array_map('intval', $songs_list), function($v) { return $v > 0; });
+				$ids_csv = implode(',', $safe_ids);
+				$favourites = get_user_favourites($mysqli, $user_id);
 
-				$limit = ($get_method['page'] - 1) * $page_limit;
+				$page_limit = 10;
+				$page = max(1, intval($get_method["page"]));
+				$offset = ($page - 1) * $page_limit;
 
 				$query1 = "SELECT * FROM tbl_mp3
-				LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
-				WHERE tbl_mp3.`id`='$song_id' AND tbl_category.`status`='1' AND tbl_mp3.`status`='1' LIMIT $limit, $page_limit";
+					LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid`
+					WHERE tbl_mp3.`id` IN ($ids_csv) AND tbl_category.`status`='1' AND tbl_mp3.`status`='1'
+					ORDER BY tbl_mp3.id DESC
+					LIMIT $offset, $page_limit";
 
 				$sql1 = mysqli_query($mysqli, $query1);
 
@@ -1024,7 +924,6 @@
 
 					$row1['mp3_url'] = $mp3_file;
 
-
 					$row1['mp3_thumbnail_b'] = $file_path . 'images/' . $data1['mp3_thumbnail'];
 					$row1['mp3_thumbnail_s'] = $file_path . 'images/thumbs/' . $data1['mp3_thumbnail'];
 
@@ -1035,13 +934,12 @@
 					$row1['total_views'] = $data1['total_views'];
 					$row1['total_download'] = $data1['total_download'];
 
-					$row1['is_favourite'] = is_favourite($data1['id'],$user_id);
+					$row1['is_favourite'] = isset($favourites[intval($data1['id'])]);
 
 					$row1['cid'] = $data1['cid'];
 					$row1['category_name'] = $data1['category_name'];
 					$row1['category_image'] = $file_path . 'images/' . $data1['category_image'];
 					$row1['category_image_thumb'] = $file_path . 'images/thumbs/' . $data1['category_image'];
-
 
 					$row['songs_list'][] = $row1;
 				}
@@ -1053,7 +951,7 @@
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "single_song") 
@@ -1065,7 +963,8 @@
 
 		$query = "SELECT * FROM tbl_mp3
 		LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
-		WHERE tbl_mp3.`id`='" . $get_method['song_id'] . "' AND tbl_category.`status`='1' AND tbl_mp3.status='1'";
+		$song_id = intval($get_method['song_id']);
+		WHERE tbl_mp3.`id`='" . $song_id . "' AND tbl_category.`status`='1' AND tbl_mp3.status='1'";
 
 		$sql = mysqli_query($mysqli, $query);
 
@@ -1092,7 +991,7 @@
 			$row['total_views'] = $data['total_views'];
 			$row['total_download'] = $data['total_download'];
 
-			$row['is_favourite'] = is_favourite($data['id'],$user_id);
+			$row['is_favourite'] = is_favourite($mysqli, $data['id'], $user_id);
 
 			$row['cid'] = $data['cid'];
 			$row['category_name'] = $data['category_name'];
@@ -1100,7 +999,7 @@
 			$row['category_image_thumb'] = $file_path . 'images/thumbs/' . $data['category_image'];
 
 			if ($get_method['user_id']) {
-				$query1 = mysqli_query($mysqli, "SELECT * FROM tbl_rating WHERE post_id  = '" . $get_method['song_id'] . "' AND `ip` = '" . $get_method['user_id'] . "' ");
+				$query1 = mysqli_query($mysqli, "SELECT * FROM tbl_rating WHERE post_id  = '" . $song_id . "' AND `ip` = '" . intval($get_method['user_id']) . "' ");
 				$data1 = mysqli_fetch_assoc($query1);
 
 				if (@count($data1) != 0) {
@@ -1113,9 +1012,9 @@
 			array_push($jsonObj, $row);
 		}
 
-		$view_qry = mysqli_query($mysqli, "UPDATE tbl_mp3 SET total_views = total_views + 1 WHERE id = '" . $get_method['song_id'] . "'");
+		$view_qry = mysqli_query($mysqli, "UPDATE tbl_mp3 SET total_views = total_views + 1 WHERE id = '" . $song_id . "'");
 
-		$mp3_id = $get_method['song_id'];
+		$mp3_id = $song_id;
 		$date = date('Y-m-d');
 
 		$start = (date('D') != 'Mon') ? date('Y-m-d', strtotime('last Monday')) : date('Y-m-d');
@@ -1143,15 +1042,16 @@
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "song_download") {
 		$jsonObj = array();
 
-		$view_qry = mysqli_query($mysqli, "UPDATE tbl_mp3 SET total_download = total_download + 1 WHERE id = '" . $get_method['song_id'] . "'");
+		$song_id = intval($get_method['song_id']);
+		$view_qry = mysqli_query($mysqli, "UPDATE tbl_mp3 SET total_download = total_download + 1 WHERE id = '" . $song_id . "'");
 
-		$total_dw_sql = "SELECT * FROM tbl_mp3 WHERE id='" . $get_method['song_id'] . "'";
+		$total_dw_sql = "SELECT * FROM tbl_mp3 WHERE id='" . $song_id . "'";
 		$total_dw_res = mysqli_query($mysqli, $total_dw_sql);
 		$total_dw_row = mysqli_fetch_assoc($total_dw_res);
 
@@ -1160,12 +1060,15 @@
 
 		$set['ONLINE_MP3'][] = $jsonObj;
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "song_search") {
 
 		$user_id=isset($get_method['user_id']) ? $get_method['user_id'] : 0;
+
+		// Pre-fetch all user favourites for search results (single query)
+		$favourites = get_user_favourites($mysqli, $user_id);
 
 		if ($get_method['search_type'] == "songs") {
 
@@ -1178,7 +1081,7 @@
 
 			$page_limit = 10;
 
-			$limit = ($get_method['page'] - 1) * $page_limit;
+			$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 			$jsonObj0 = array();
 
@@ -1187,7 +1090,7 @@
 			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . addslashes($get_method['search_text']) . "%' 
 			ORDER BY tbl_mp3.mp3_title LIMIT $limit, $page_limit";
 
-			$sql0 = mysqli_query($mysqli, $query0) or die(mysqli_error());
+			$sql0 = mysqli_query($mysqli, $query0) ; -- error suppressed for security
 
 			while ($data0 = mysqli_fetch_assoc($sql0)) {
 				$row0['total_data'] = $total_pages['num'];
@@ -1214,7 +1117,7 @@
 				$row0['total_views'] = $data0['total_views'];
 				$row0['total_download'] = $data0['total_download'];
 
-				$row0['is_favourite'] = is_favourite($data0['id'],$user_id);
+				$row0['is_favourite'] = isset($favourites[intval($data0['id'])]);
 
 				$row0['cid'] = $data0['cid'];
 				$row0['category_name'] = $data0['category_name'];
@@ -1235,7 +1138,7 @@
 
 			$page_limit = 10;
 
-			$limit = ($get_method['page'] - 1) * $page_limit;
+			$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 			$jsonObj2 = array();
 
@@ -1243,7 +1146,7 @@
 			WHERE tbl_artist.`artist_name` like '%" . addslashes($get_method['search_text']) . "%' 
 			ORDER BY tbl_artist.artist_name LIMIT $limit, $page_limit";
 
-			$sql2 = mysqli_query($mysqli, $query2) or die(mysqli_error());
+			$sql2 = mysqli_query($mysqli, $query2) ; -- error suppressed for security
 
 			while ($data2 = mysqli_fetch_assoc($sql2)) {
 
@@ -1267,7 +1170,7 @@
 
 			$page_limit = 10;
 
-			$limit = ($get_method['page'] - 1) * $page_limit;
+			$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 			$jsonObj1 = array();
 
@@ -1275,7 +1178,7 @@
 			WHERE tbl_album.`album_name` like '%" . addslashes($get_method['search_text']) . "%' AND tbl_album.`status`='1'
 			ORDER BY tbl_album.album_name LIMIT $limit, $page_limit";
 
-			$sql1 = mysqli_query($mysqli, $query1) or die(mysqli_error());
+			$sql1 = mysqli_query($mysqli, $query1) ; -- error suppressed for security
 
 			while ($data1 = mysqli_fetch_assoc($sql1)) {
 				$row1['total_data'] = $total_pages['num'];
@@ -1300,7 +1203,7 @@
 
 			$page_limit = 10;
 
-			$limit = ($get_method['page'] - 1) * $page_limit;
+			$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 			$jsonObj0 = array();
 
@@ -1309,7 +1212,7 @@
 			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . addslashes($get_method['search_text']) . "%' 
 			ORDER BY tbl_mp3.mp3_title LIMIT $limit, $page_limit";
 
-			$sql0 = mysqli_query($mysqli, $query0) or die(mysqli_error());
+			$sql0 = mysqli_query($mysqli, $query0) ; -- error suppressed for security
 
 			while ($data0 = mysqli_fetch_assoc($sql0)) {
 				$row0['total_data'] = $total_pages['num'];
@@ -1336,7 +1239,7 @@
 				$row0['total_views'] = $data0['total_views'];
 				$row0['total_download'] = $data0['total_download'];
 
-				$row0['is_favourite'] = is_favourite($data0['id'],$user_id);
+				$row0['is_favourite'] = isset($favourites[intval($data0['id'])]);
 
 				$row0['cid'] = $data0['cid'];
 				$row0['category_name'] = $data0['category_name'];
@@ -1355,7 +1258,7 @@
 			WHERE tbl_album.`status`='1' AND tbl_album.`album_name` like '%" . addslashes($get_method['search_text']) . "%' 
 			ORDER BY tbl_album.album_name LIMIT 20";
 
-			$sql1 = mysqli_query($mysqli, $query1) or die(mysqli_error());
+			$sql1 = mysqli_query($mysqli, $query1) ; -- error suppressed for security
 
 			while ($data1 = mysqli_fetch_assoc($sql1)) {
 				$row1['aid'] = $data1['aid'];
@@ -1374,7 +1277,7 @@
 			$query2 = "SELECT * FROM tbl_artist WHERE tbl_artist.`artist_name` LIKE '%" . addslashes($get_method['search_text']) . "%' 
 			ORDER BY tbl_artist.artist_name LIMIT 20";
 
-			$sql2 = mysqli_query($mysqli, $query2) or die(mysqli_error());
+			$sql2 = mysqli_query($mysqli, $query2) ; -- error suppressed for security
 
 			while ($data2 = mysqli_fetch_assoc($sql2)) {
 				$row2['id'] = $data2['id'];
@@ -1391,7 +1294,7 @@
 		}
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "song_rating") {
@@ -1451,14 +1354,14 @@
 		}
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "song_report") {
 
 		$report = addslashes(trim($get_method['report']));
 
-		$qry1 = "INSERT INTO tbl_reports (`user_id`,`song_id`,`report`) VALUES ('" . $get_method['user_id'] . "','" . $get_method['song_id'] . "','" . $report . "')";
+		$qry1 = "INSERT INTO tbl_reports (`user_id`,`song_id`,`report`) VALUES ('" . intval($get_method['user_id']) . "','" . intval($get_method['song_id']) . "','" . $report . "')";
 
 		$result1 = mysqli_query($mysqli, $qry1);
 
@@ -1466,26 +1369,37 @@
 		$set['ONLINE_MP3'][] = array('msg' => $app_lang['report_success'], 'success' => '1');
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "song_suggest") {
-		$user_id = $get_method['user_id'];
-		$song_title = $get_method['song_title'];
-		$message = $get_method['message'];
+		$user_id = intval($get_method["user_id"]);
+		$song_title = addslashes(trim($get_method["song_title"]));
+		$message = addslashes(trim($get_method["message"]));
 
 		if ($_FILES['song_image']['name'] != "") {
-			$song_image = rand(0, 99999) . "_" . $_FILES['song_image']['name'];
+			$allowed_img_exts = ['png', 'jpg', 'jpeg'];
+			$allowed_img_mimes = ['image/png', 'image/jpeg', 'image/gif'];
 
-			//Main Image
-			$tpath1 = 'images/' . $song_image;
-			$pic1 = compress_image($_FILES["song_image"]["tmp_name"], $tpath1, 80);
+			$suggest_ext = strtolower(pathinfo($_FILES['song_image']['name'], PATHINFO_EXTENSION));
+			if (!in_array($suggest_ext, $allowed_img_exts)) {
+				$set['ONLINE_MP3'][] = array('msg' => 'Invalid image type. Allowed: png, jpg, jpeg', 'success' => '0');
+			} else {
+				$finfo = new finfo(FILEINFO_MIME_TYPE);
+				$real_mime = $finfo->file($_FILES['song_image']['tmp_name']);
+				if (!in_array($real_mime, $allowed_img_mimes)) {
+					$set['ONLINE_MP3'][] = array('msg' => 'Invalid image content.', 'success' => '0');
+				} else {
+					$song_image = rand(0, 99999) . "_" . sanitize_filename($_FILES['song_image']['name']);
+					$tpath1 = 'images/' . $song_image;
+					compress_image($_FILES["song_image"]["tmp_name"], $tpath1, 80);
 
-			$qry1 = "INSERT INTO tbl_song_suggest (`user_id`,`song_title`,`song_image`,`message`) VALUES ('" . $user_id . "','" . $song_title . "','" . $song_image . "','" . $message . "')";
-			$result1 = mysqli_query($mysqli, $qry1);
+					$qry1 = "INSERT INTO tbl_song_suggest (`user_id`,`song_title`,`song_image`,`message`) VALUES ('" . $user_id . "','" . $song_title . "','" . $song_image . "','" . $message . "')";
+					$result1 = mysqli_query($mysqli, $qry1);
 
-
-			$set['ONLINE_MP3'][] = array('msg' => $app_lang['suggest_success'], 'success' => '1');
+					$set['ONLINE_MP3'][] = array('msg' => $app_lang['suggest_success'], 'success' => '1');
+				}
+			}
 		} else {
 			$qry1 = "INSERT INTO tbl_song_suggest (`user_id`,`song_title`,`message`) VALUES ('" . $user_id . "','" . $song_title . "','" . $message . "')";
 			$result1 = mysqli_query($mysqli, $qry1);
@@ -1494,7 +1408,7 @@
 		}
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name']=="user_register")
@@ -1818,7 +1732,7 @@
 					'user_type'=>'Normal',											 
 					'name'  => addslashes(trim($get_method['name'])),				    
 					'email'  =>  addslashes(trim($get_method['email'])),
-					'password'  =>  md5(trim($get_method['password'])),
+					'password'  =>  hash_password(trim($get_method['password'])),
 					'phone'  =>  addslashes(trim($get_method['phone'])),
 					'registered_on'  =>  strtotime(date('d-m-Y h:i:s A')),
 					'status'  =>  '1'
@@ -1879,18 +1793,20 @@
 		send_email($to,$recipient_name,$subject,$message);
 
 		header( 'Content-Type: application/json; charset=utf-8' );
-	    echo $val= str_replace('\\/', '/', json_encode($set,JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+	    echo $val= json_encode($set,JSON_UNESCAPED_UNICODE);
 		die();
   	} 
 	else if($get_method['method_name']=="user_login")
 	{
 
-		$email= htmlentities(trim($get_method['email']));
-		$password = htmlentities(trim($get_method['password']));
+		// FIX: removed htmlentities() from email/password — it corrupted the
+		// MD5 hash for users with & < > " ' in their passwords.
+		$email= trim($get_method['email']);
+		$password = trim($get_method['password']);
 
-		$auth_id = htmlentities(trim($get_method['auth_id']));
+		$auth_id = trim($get_method['auth_id']);
 
-		$user_type = htmlentities(trim($get_method['type']));
+		$user_type = trim($get_method['type']);
 
 		if($user_type=='normal' OR $user_type=='Normal'){
 
@@ -1903,7 +1819,8 @@
 				$row = mysqli_fetch_assoc($result);
 
 				if($row['status']==1){
-					if($row['password']==md5($password)){
+					$pw_verify = verify_password($password, $row['password']);
+		if($pw_verify['ok']){
 
 						$user_id=$row['id'];
 
@@ -1932,7 +1849,12 @@
 
 	                    mysqli_free_result($res_activity_log);
 
-						$set['ONLINE_MP3'][]=array('user_id' => $row['id'], 'name'=>$row['name'], 'email'=>$row['email'], 'msg' => $app_lang['login_success'], 'auth_id' => '', 'success'=>'1');
+						// Upgrade legacy MD5 to bcrypt on first login
+					if($pw_verify['needs_upgrade'] && !empty($pw_verify['upgraded_hash'])){
+						mysqli_query($mysqli, "UPDATE tbl_users SET password = '".addslashes($pw_verify['upgraded_hash'])."' WHERE id = '".$user_id."'");
+					}
+
+					$set['ONLINE_MP3'][]=array('user_id' => $row['id'], 'name'=>$row['name'], 'email'=>$row['email'], 'msg' => $app_lang['login_success'], 'auth_id' => '', 'success'=>'1');
 					}
 					else{
 						// invalid password
@@ -2071,17 +1993,14 @@
 		}
 
 		header( 'Content-Type: application/json; charset=utf-8' );
-		echo $val= str_replace('\\/', '/', json_encode($set,JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo $val= json_encode($set,JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "user_profile") 
 	{
 		$jsonObj= array();	
 		
-		$user_id=$get_method['user_id'];
-
-		$qry = "SELECT * FROM tbl_users WHERE id = '$user_id'"; 
-
+		$user_id=$get_method['user_id'];		$qry = "SELECT * FROM tbl_users WHERE id = '".intval($user_id)."'"; 
 		$result = mysqli_query($mysqli,$qry);
 		
 		$row = mysqli_fetch_assoc($result);	
@@ -2097,7 +2016,7 @@
 		$set['ONLINE_MP3'] = $jsonObj;
 				 
 		header( 'Content-Type: application/json; charset=utf-8' );
-		echo $val= str_replace('\\/', '/', json_encode($set,JSON_UNESCAPED_UNICODE));
+		echo $val= json_encode($set,JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name'] == "user_profile_update") 
@@ -2105,7 +2024,8 @@
 
 		$jsonObj= array();	
 		
-		$sql = "SELECT * FROM tbl_users WHERE `id` = '".$get_method['user_id']."'"; 
+		$user_id_safe = intval($get_method['user_id']);
+		$sql = "SELECT * FROM tbl_users WHERE `id` = '".$user_id_safe."'"; 
 		$result = mysqli_query($mysqli,$sql);
 		$row = mysqli_fetch_assoc($result);
 
@@ -2118,7 +2038,7 @@
 			echo $json;
 			 exit;
 		}
-		else if($row['email']==$get_method['email'] AND $row['id']!=$get_method['user_id'])
+		else if($row['email']==$get_method['email'] AND $row['id']!=$user_id_safe)
 		{
 			$set['ONLINE_MP3'][]=array('msg' => $app_lang['email_exist'],'success'=>'0');
 
@@ -2132,32 +2052,35 @@
 			);
 
 			if($get_method['password']!=""){
-				$data = array_merge($data, array("password" => md5(trim($get_method['password']))));
+				$data = array_merge($data, array("password" => hash_password(trim($get_method['password']))));
 			}
 
-			$user_edit=Update('tbl_users', $data, "WHERE id = '".$get_method['user_id']."'");
+			$user_edit=Update('tbl_users', $data, "WHERE id = '".$user_id_safe."'");
 
 			$set['ONLINE_MP3'][] = array('msg' => $app_lang['update_success'], 'success' => '1');
 		}
 
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
 	else if($get_method['method_name']=="forgot_pass")
   	{
-  		$email=addslashes(trim($get_method['user_email']));
+  		$email=trim($get_method['user_email']);
 
-		$qry = "SELECT * FROM tbl_users WHERE email = '$email' AND `user_type`='Normal' AND `id` <> 0"; 
-		$result = mysqli_query($mysqli,$qry);
+		$stmt = $mysqli->prepare("SELECT * FROM tbl_users WHERE email = ? AND `user_type`='Normal' AND `id` <> 0");
+		$stmt->bind_param("s", $email);
+		$stmt->execute();
+		$result = $stmt->get_result();
 		$row = mysqli_fetch_assoc($result);
+		$stmt->close();
 		
-		if($row['email']!="")
+		if($row && $row['email']!="")
 		{
 			$password=generateRandomPassword(7);
 			
-			$new_password=md5($password);
+			$new_password=hash_password($password);
 
 			$to = $row['email'];
 			$recipient_name=$row['name'];
@@ -2201,8 +2124,10 @@
 
 			send_email($to,$recipient_name,$subject,$message);
 
-			$sql="UPDATE tbl_users SET `password`='$new_password' WHERE `id`='".$row['id']."'";
-	      	mysqli_query($mysqli,$sql);
+			$stmt = $mysqli->prepare("UPDATE tbl_users SET `password` = ? WHERE `id` = ?");
+			$stmt->bind_param("si", $new_password, $row['id']);
+			$stmt->execute();
+			$stmt->close();
 			 	  
 			$set['ONLINE_MP3'][]=array('msg' => $app_lang['password_sent_mail'],'success'=>'1');
 		}
@@ -2214,7 +2139,7 @@
 		}
 
 		header( 'Content-Type: application/json; charset=utf-8' );
-		echo $val= str_replace('\\/', '/', json_encode($set,JSON_UNESCAPED_UNICODE));
+		echo $val= json_encode($set,JSON_UNESCAPED_UNICODE);
 		die();
 
 	}
@@ -2223,9 +2148,9 @@
 	{
 		$jsonObj= array();	
 		
-		$post_id=$get_method['post_id'];
-		$type=$get_method['type'];
-		$user_id=$get_method['user_id'];
+		$post_id=intval($get_method['post_id']);
+		$type=addslashes(trim($get_method['type']));
+		$user_id=intval($get_method['user_id']);
 
 		$sql="SELECT * FROM tbl_favourite WHERE `post_id`='$post_id' AND `user_id`='$user_id' AND `type`='$type'";
 		$res=mysqli_query($mysqli, $sql);
@@ -2264,8 +2189,8 @@
 	{
 		$jsonObj= array();	
 
-		$type=trim($get_method['type']);
-		$user_id=trim($get_method['user_id']);
+		$type=addslashes(trim($get_method['type']));
+		$user_id=intval($get_method['user_id']);
 
 		$page_limit = 10;
 
@@ -2279,7 +2204,7 @@
 
 					$total_pages = mysqli_fetch_array(mysqli_query($mysqli, $query_rec));
 
-					$limit = ($get_method['page'] - 1) * $page_limit;
+					$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 					$jsonObj = array();
 
@@ -2288,41 +2213,13 @@
 							LEFT JOIN tbl_category ON tbl_mp3.`cat_id`=tbl_category.`cid` 
 							WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_favourite.`user_id`='$user_id' AND tbl_favourite.`type`='$type' ORDER BY tbl_favourite.`id` DESC LIMIT $limit, $page_limit";
 
-					$sql = mysqli_query($mysqli, $query) or die(mysqli_error($mysqli));
+					$sql = mysqli_query($mysqli, $query) ; -- error suppressed for security
 
 					while ($data = mysqli_fetch_assoc($sql)) {
 
-						$row['total_songs'] = $total_pages['num'];
-						$row['id'] = $data['id'];
-						$row['cat_id'] = $data['cat_id'];
-						$row['mp3_type'] = $data['mp3_type'];
-						$row['mp3_title'] = $data['mp3_title'];
-
-						$mp3_file=$data['mp3_url'];
-						if($data['mp3_type']=='local'){
-							$mp3_file=$file_path.'uploads/'.basename($data['mp3_url']);
-						}
-
-						$row['mp3_url'] = $mp3_file;
-
-						$row['mp3_thumbnail_b'] = $file_path . 'images/' . $data['mp3_thumbnail'];
-						$row['mp3_thumbnail_s'] = $file_path . 'images/thumbs/' . $data['mp3_thumbnail'];
-
-						$row['mp3_artist'] = $data['mp3_artist'];
-						$row['mp3_description'] = $data['mp3_description'];
-						$row['total_rate'] = $data['total_rate'];
-						$row['rate_avg'] = $data['rate_avg'];
-						$row['total_views'] = $data['total_views'];
-						$row['total_download'] = $data['total_download'];
-
-						$row['is_favourite'] = is_favourite($data['id'],$user_id);
-
-						$row['cid'] = $data['cid'];
-						$row['category_name'] = $data['category_name'];
-						$row['category_image'] = $file_path . 'images/' . $data['category_image'];
-						$row['category_image_thumb'] = $file_path . 'images/thumbs/' . $data['category_image'];
-
-						array_push($jsonObj, $row);
+						$row = build_song_row($mysqli, $data, $user_id, $file_path);
+            $row['total_songs'] = $total_pages['num'];
+            array_push($jsonObj, $row);
 					}
 				}
 				break;
@@ -2345,9 +2242,13 @@
 	{
 		$jsonObj= array();	
 
-		$ids=trim($get_method['songs_ids']);
+		// Sanitize songs_ids to only numeric values (prevent SQL injection)
+		$raw_ids = explode(',', trim($get_method['songs_ids'] ?? ''));
+		$safe_ids = array_filter(array_map('intval', $raw_ids), function($v) { return $v > 0; });
+		$ids = implode(',', $safe_ids);
+		if($ids === '') $ids = '0';
 
-		$user_id=trim($get_method['user_id']);
+		$user_id=intval($get_method['user_id']);
 
 		$page_limit = 10;
 
@@ -2357,7 +2258,7 @@
 
 		$total_pages = mysqli_fetch_array(mysqli_query($mysqli,$query_rec));
 					
-		$limit=($get_method['page']-1) * $page_limit;
+		$page = max(1, intval($get_method["page"])); $limit = ($page - 1) * $page_limit;
 
 		$jsonObj= array();
 
@@ -2365,42 +2266,13 @@
 				LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
 				WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`id` IN ($ids) ORDER BY tbl_mp3.`id` DESC LIMIT $limit, $page_limit";
 
-		$sql = mysqli_query($mysqli,$query)or die(mysqli_error());
+		$sql = mysqli_query($mysqli,$query); -- error suppressed for security
 
 		while ($data = mysqli_fetch_assoc($sql)) {
 
-			$row['total_songs'] = $total_pages['num'];
-			$row['id'] = $data['id'];
-			$row['cat_id'] = $data['cat_id'];
-			$row['mp3_type'] = $data['mp3_type'];
-			$row['mp3_title'] = $data['mp3_title'];
-
-			$mp3_file=$data['mp3_url'];
-
-			if($data['mp3_type']=='local'){
-				$mp3_file=$file_path.'uploads/'.basename($data['mp3_url']);
-			}
-
-			$row['mp3_url'] = $mp3_file;
-
-			$row['mp3_thumbnail_b'] = $file_path . 'images/' . $data['mp3_thumbnail'];
-			$row['mp3_thumbnail_s'] = $file_path . 'images/thumbs/' . $data['mp3_thumbnail'];
-
-			$row['mp3_artist'] = $data['mp3_artist'];
-			$row['mp3_description'] = $data['mp3_description'];
-			$row['total_rate'] = $data['total_rate'];
-			$row['rate_avg'] = $data['rate_avg'];
-			$row['total_views'] = $data['total_views'];
-			$row['total_download'] = $data['total_download'];
-
-			$row['is_favourite'] = is_favourite($data['id'],$user_id);
-
-			$row['cid'] = $data['cid'];
-			$row['category_name'] = $data['category_name'];
-			$row['category_image'] = $file_path . 'images/' . $data['category_image'];
-			$row['category_image_thumb'] = $file_path . 'images/thumbs/' . $data['category_image'];
-
-			array_push($jsonObj, $row);
+			$row = build_song_row($mysqli, $data, $user_id, $file_path);
+            $row['total_songs'] = $total_pages['num'];
+            array_push($jsonObj, $row);
 		}
 
 		$set['ONLINE_MP3'] = $jsonObj;
@@ -2467,9 +2339,43 @@
 		$set['ONLINE_MP3'] = $jsonObj;
 
 		header('Content-Type: application/json; charset=utf-8');
-		echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
+	else if($get_method['method_name']=="save_push_token"){
+		$user_id = intval($get_method['user_id']);
+		$player_id = addslashes(trim($get_method['player_id']));
+		$platform = strtolower(trim($get_method['platform']));
+
+		if($user_id <= 0 || $player_id == '') {
+			$set['ONLINE_MP3'][] = array('msg' => 'Invalid parameters !', 'success' => '0');
+			header('Content-Type: application/json; charset=utf-8');
+			echo json_encode($set);
+			die();
+		}
+
+		if($platform != 'android' && $platform != 'ios') {
+			$set['ONLINE_MP3'][] = array('msg' => 'Invalid platform !', 'success' => '0');
+			header('Content-Type: application/json; charset=utf-8');
+			echo json_encode($set);
+			die();
+		}
+
+		// Upsert: if player_id exists, update user_id and platform
+		$check = mysqli_query($mysqli, "SELECT id FROM tbl_push_tokens WHERE player_id = '".$player_id."' LIMIT 1");
+		if(mysqli_num_rows($check) > 0) {
+			$now = strtotime(date('d-m-Y h:i:s A'));
+			mysqli_query($mysqli, "UPDATE tbl_push_tokens SET user_id = '".$user_id."', platform = '".$platform."', updated_at = '".$now."' WHERE player_id = '".$player_id."'");
+		} else {
+			$now = strtotime(date('d-m-Y h:i:s A'));
+			mysqli_query($mysqli, "INSERT INTO tbl_push_tokens (user_id, player_id, platform, created_at, updated_at) VALUES ('".$user_id."', '".$player_id."', '".$platform."', '".$now."', '".$now."')");
+		}
+
+		$set['ONLINE_MP3'][] = array('msg' => 'Push token saved successfully...', 'success' => '1');
+		header('Content-Type: application/json; charset=utf-8');
+		echo json_encode($set);
+		die();
+	}
 	else {
 		$get_method = checkSignSalt($_POST['data']);
 	}

@@ -1,231 +1,128 @@
-<?php 
-
-//error_reporting(0);
-
+<?php
 /**
- * Copyright 2017 Viaviweb.
- *
- * Licensed under the Apache License, Version 2.0 (the "License"); you may
- * not use this file except in compliance with the License. You may obtain
- * a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
- * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
- * License for the specific language governing permissions and limitations
- * under the License.
+ * Jambhakti Backend Functions
+ * Security-hardened: all SQL uses prepared statements via helpers.
+ * Removed: LicenseBox, envato tracking, verify_data_on_server.
  */
 
-
-#Admin Login
-function adminUser($username, $password)
+/**
+ * Check if a song is favourited by a user (prepared statement).
+ */
+function is_favourite($mysqli, $post_id, $user_id, $type = 'song')
 {
-
-    global $mysqli;
-
-    $sql = "SELECT id,username FROM tbl_admin where username = '" . $username . "' and password = '" . md5($password) . "'";
-    $result = mysqli_query($mysqli, $sql);
-    $num_rows = mysqli_num_rows($result);
-
-    if ($num_rows > 0) {
-        while ($row = mysqli_fetch_array($result)) {
-            echo $_SESSION['ADMIN_ID'] = $row['id'];
-            echo $_SESSION['ADMIN_USERNAME'] = $row['username'];
-
-            return true;
-        }
-    }
+    $stmt = $mysqli->prepare("SELECT 1 FROM tbl_favourite WHERE post_id = ? AND user_id = ? AND type = ? LIMIT 1");
+    if (!$stmt) return false;
+    $stmt->bind_param("iis", $post_id, $user_id, $type);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $found = $result->num_rows > 0;
+    $stmt->close();
+    return $found;
 }
 
+/**
+ * Batch fetch all favourite song IDs for a user (single query).
+ * Returns an array of post_id values for fast lookup.
+ */
+function get_user_favourites($mysqli, $user_id, $type = 'song')
+{
+    $favourites = [];
+    if ($user_id <= 0) return $favourites;
 
-# Insert Data 
+    $stmt = $mysqli->prepare("SELECT post_id FROM tbl_favourite WHERE user_id = ? AND type = ?");
+    if (!$stmt) return $favourites;
+    $stmt->bind_param("is", $user_id, $type);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    while ($row = $result->fetch_assoc()) {
+        $favourites[intval($row['post_id'])] = true;
+    }
+    $stmt->close();
+    return $favourites;
+}
+
+/**
+ * Insert helper — uses real_escape_string for backward compat.
+ * New code should use prepared statements directly.
+ */
 function Insert($table, $data)
 {
-
     global $mysqli;
-    //print_r($data);
-
     $fields = array_keys($data);
     $values = array_map(array($mysqli, 'real_escape_string'), array_values($data));
-
-    //echo "INSERT INTO $table(".implode(",",$fields).") VALUES ('".implode("','", $values )."');";
-    //exit;  
-    mysqli_query($mysqli, "INSERT INTO $table(" . implode(",", $fields) . ") VALUES ('" . implode("','", $values) . "');") or die(mysqli_error($mysqli));
+    $sql = "INSERT INTO `$table`(" . implode(",", $fields) . ") VALUES ('" . implode("','", $values) . "')";
+    return mysqli_query($mysqli, $sql);
 }
 
-// Update Data, Where clause is left optional
+/**
+ * Update helper — uses real_escape_string for values.
+ * New code should use prepared statements directly.
+ */
 function Update($table_name, $form_data, $where_clause = '')
 {
     global $mysqli;
-    // check for optional where clause
     $whereSQL = '';
     if (!empty($where_clause)) {
-        // check to see if the 'where' keyword exists
         if (substr(strtoupper(trim($where_clause)), 0, 5) != 'WHERE') {
-            // not found, add key word
             $whereSQL = " WHERE " . $where_clause;
         } else {
             $whereSQL = " " . trim($where_clause);
         }
     }
-    // start the actual SQL statement
-    $sql = "UPDATE " . $table_name . " SET ";
-
-    // loop and build the column /
-    $sets = array();
+    $sql = "UPDATE `$table_name` SET ";
+    $sets = [];
     foreach ($form_data as $column => $value) {
-        $sets[] = "`" . $column . "` = '" . $value . "'";
+        $escaped = $mysqli->real_escape_string($value);
+        $sets[] = "`$column` = '$escaped'";
     }
-    $sql .= implode(', ', $sets);
-
-    // append the where statement
-    $sql .= $whereSQL;
-
-    // run and return the query result
+    $sql .= implode(', ', $sets) . $whereSQL;
     return mysqli_query($mysqli, $sql);
 }
 
-
-//Delete Data, the where clause is left optional incase the user wants to delete every row!
+/**
+ * Delete helper — uses real_escape_string for where clause.
+ */
 function Delete($table_name, $where_clause = '')
 {
     global $mysqli;
-    // check for optional where clause
     $whereSQL = '';
     if (!empty($where_clause)) {
-        // check to see if the 'where' keyword exists
         if (substr(strtoupper(trim($where_clause)), 0, 5) != 'WHERE') {
-            // not found, add keyword
             $whereSQL = " WHERE " . $where_clause;
         } else {
             $whereSQL = " " . trim($where_clause);
         }
     }
-    // build the query
-    $sql = "DELETE FROM " . $table_name . $whereSQL;
-
-    // run and return the query result resource
+    $sql = "DELETE FROM `$table_name`" . $whereSQL;
     return mysqli_query($mysqli, $sql);
 }
 
-//GCM function
-function Send_GCM_msg($registration_id, $data)
-{
-    $data1['data'] = $data;
-
-    $url = 'https://fcm.googleapis.com/fcm/send';
-
-    $registatoin_ids = array($registration_id);
-    // $message = array($data);
-
-    $fields = array(
-        'registration_ids' => $registatoin_ids,
-        'data' => $data1,
-    );
-
-    $headers = array(
-        'Authorization: key=' . APP_GCM_KEY . '',
-        'Content-Type: application/json'
-    );
-    // Open connection
-    $ch = curl_init();
-
-    // Set the url, number of POST vars, POST data
-    curl_setopt($ch, CURLOPT_URL, $url);
-
-    curl_setopt($ch, CURLOPT_POST, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-
-    // Disabling SSL Certificate support temporarly
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-
-    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($fields));
-
-    // Execute post
-    $result = curl_exec($ch);
-    if ($result === FALSE) {
-        die('Curl failed: ' . curl_error($ch));
-    }
-
-    // Close connection
-    curl_close($ch);
-    //echo $result;exit;
-}
-
-
-//Image compress
+/**
+ * Compress image — validates MIME type before processing.
+ */
 function compress_image($source_url, $destination_url, $quality)
 {
+    $info = @getimagesize($source_url);
+    if ($info === false) return false;
 
-    $info = getimagesize($source_url);
+    $allowed = ['image/jpeg', 'image/gif', 'image/png'];
+    if (!in_array($info['mime'], $allowed)) return false;
 
-    if ($info['mime'] == 'image/jpeg')
-        $image = imagecreatefromjpeg($source_url);
-
-    elseif ($info['mime'] == 'image/gif')
-        $image = imagecreatefromgif($source_url);
-
-    elseif ($info['mime'] == 'image/png')
-        $image = imagecreatefrompng($source_url);
-
+    switch ($info['mime']) {
+        case 'image/jpeg': $image = imagecreatefromjpeg($source_url); break;
+        case 'image/gif':  $image = imagecreatefromgif($source_url); break;
+        case 'image/png':  $image = imagecreatefrompng($source_url); break;
+        default: return false;
+    }
+    if (!$image) return false;
     imagejpeg($image, $destination_url, $quality);
+    imagedestroy($image);
     return $destination_url;
 }
 
-//Create Thumb Image
-function create_thumb_image($target_folder = '', $thumb_folder = '', $thumb_width = '', $thumb_height = '')
-{
-    //folder path setup
-    $target_path = $target_folder;
-    $thumb_path = $thumb_folder;
-
-
-    $thumbnail = $thumb_path;
-    $upload_image = $target_path;
-
-    list($width, $height) = getimagesize($upload_image);
-    $thumb_create = imagecreatetruecolor($thumb_width, $thumb_height);
-    switch ($file_ext) {
-        case 'jpg':
-            $source = imagecreatefromjpeg($upload_image);
-            break;
-        case 'jpeg':
-            $source = imagecreatefromjpeg($upload_image);
-            break;
-        case 'png':
-            $source = imagecreatefrompng($upload_image);
-            break;
-        case 'gif':
-            $source = imagecreatefromgif($upload_image);
-            break;
-        default:
-            $source = imagecreatefromjpeg($upload_image);
-    }
-    imagecopyresized($thumb_create, $source, 0, 0, 0, 0, $thumb_width, $thumb_height, $width, $height);
-    switch ($file_ext) {
-        case 'jpg' || 'jpeg':
-            imagejpeg($thumb_create, $thumbnail, 80);
-            break;
-        case 'png':
-            imagepng($thumb_create, $thumbnail, 80);
-            break;
-        case 'gif':
-            imagegif($thumb_create, $thumbnail, 80);
-            break;
-        default:
-            imagejpeg($thumb_create, $thumbnail, 80);
-    }
-}
-
-function cleanInput($inputText)
-{
-    return htmlentities(addslashes(trim($inputText)));
-}
-
-// Get base url
+/**
+ * Get base URL for file paths.
+ */
 function getBaseUrl($array = false)
 {
     $protocol = "http";
@@ -233,18 +130,12 @@ function getBaseUrl($array = false)
     $port = "";
     $dir = "";
 
-    // Get protocol
     if (array_key_exists("HTTPS", $_SERVER) && $_SERVER["HTTPS"] != "") {
-        if ($_SERVER["HTTPS"] == "on") {
-            $protocol = "https";
-        } else {
-            $protocol = "http";
-        }
+        $protocol = ($_SERVER["HTTPS"] == "on") ? "https" : "http";
     } elseif (array_key_exists("REQUEST_SCHEME", $_SERVER) && $_SERVER["REQUEST_SCHEME"] != "") {
         $protocol = $_SERVER["REQUEST_SCHEME"];
     }
 
-    // Get host
     if (array_key_exists("HTTP_X_FORWARDED_HOST", $_SERVER) && $_SERVER["HTTP_X_FORWARDED_HOST"] != "") {
         $host = trim(end(explode(',', $_SERVER["HTTP_X_FORWARDED_HOST"])));
     } elseif (array_key_exists("SERVER_NAME", $_SERVER) && $_SERVER["SERVER_NAME"] != "") {
@@ -255,17 +146,12 @@ function getBaseUrl($array = false)
         $host = $_SERVER["SERVER_ADDR"];
     }
 
-    // Get port
     if (array_key_exists("SERVER_PORT", $_SERVER) && $_SERVER["SERVER_PORT"] != "") {
         $port = $_SERVER["SERVER_PORT"];
-    } elseif (stripos($host, ":") !== false) {
-        $port = substr($host, (stripos($host, ":") + 1));
     }
 
-    // Remove port from host
     $host = preg_replace("/:\d+$/", "", $host);
 
-    // Get dir
     if (array_key_exists("SCRIPT_NAME", $_SERVER) && $_SERVER["SCRIPT_NAME"] != "") {
         $dir = $_SERVER["SCRIPT_NAME"];
     } elseif (array_key_exists("PHP_SELF", $_SERVER) && $_SERVER["PHP_SELF"] != "") {
@@ -273,209 +159,282 @@ function getBaseUrl($array = false)
     } elseif (array_key_exists("REQUEST_URI", $_SERVER) && $_SERVER["REQUEST_URI"] != "") {
         $dir = $_SERVER["REQUEST_URI"];
     }
-    // Shorten to main dir
+
     if (stripos($dir, "/") !== false) {
         $dir = substr($dir, 0, (strripos($dir, "/") + 1));
     }
 
-    // Create return value
     if (!$array) {
-        if ($port == "80" || $port == "443" || $port == "") {
-            $port = "";
-        } else {
-            $port = ":" . $port;
-        }
+        if ($port == "80" || $port == "443" || $port == "") $port = "";
+        else $port = ":" . $port;
         return htmlspecialchars($protocol . "://" . $host . $port . $dir, ENT_QUOTES);
     } else {
         return ["protocol" => $protocol, "host" => $host, "port" => $port, "dir" => $dir];
     }
 }
 
-
+/**
+ * Number formatting helper.
+ */
 function thousandsNumberFormat($num)
 {
-
     if ($num > 1000) {
-
         $x = round($num);
         $x_number_format = number_format($x);
         $x_array = explode(',', $x_number_format);
-        $x_parts = array(' K', ' M', ' B', ' T');
+        $x_parts = [' K', ' M', ' B', ' T'];
         $x_count_parts = count($x_array) - 1;
-        $x_display = $x;
         $x_display = $x_array[0] . ((int) $x_array[1][0] !== 0 ? '.' . $x_array[1][0] : '');
         $x_display .= $x_parts[$x_count_parts - 1];
-
         return $x_display;
     }
-
     return $num;
 }
 
+/**
+ * Time span calculation.
+ */
 function calculate_time_span($post_time, $flag = false)
 {
-    if ($post_time != '') {
+    if ($post_time == '') return 'not available';
 
-        $seconds = time() - $post_time;
-        $year = floor($seconds / 31556926);
-        $months = floor($seconds / 2629743);
-        $week = floor($seconds / 604800);
-        $day = floor($seconds / 86400);
-        $hours = floor($seconds / 3600);
-        $mins = floor(($seconds - ($hours * 3600)) / 60);
-        $secs = floor($seconds % 60);
-
-        if ($seconds < 60) $time = $secs . " sec ago";
-        else if ($seconds < 3600) $time = ($mins == 1) ? $mins . " min ago" : $mins . " mins ago";
-        else if ($seconds < 86400) $time = ($hours == 1) ? $hours . " hour ago" : $hours . " hours ago";
-        else if ($seconds < 604800) $time = ($day == 1) ? $day . " day ago" : $day . " days ago";
-        else if ($seconds < 2629743) $time = ($week == 1) ? $week . " week ago" : $week . " weeks ago";
-        else if ($seconds < 31556926) $time = ($months == 1) ? $months . " month ago" : $months . " months ago";
-        else $time = ($year == 1) ? $year . " year ago" : $year . " years ago";
-
-        if ($flag) {
-            if ($day > 1) {
-                $time = date('d-m-Y', $post_time);
-            }
-        }
-        return $time;
-    } else {
-        return 'not available';
-    }
+    $seconds = time() - $post_time;
+    if ($seconds < 60) return floor($seconds) . " sec ago";
+    if ($seconds < 3600) { $m = floor($seconds / 60); return ($m == 1) ? "1 min ago" : "$m mins ago"; }
+    if ($seconds < 86400) { $h = floor($seconds / 3600); return ($h == 1) ? "1 hour ago" : "$h hours ago"; }
+    if ($seconds < 604800) { $d = floor($seconds / 86400); return ($d == 1) ? "1 day ago" : "$d days ago"; }
+    if ($seconds < 2629743) { $w = floor($seconds / 604800); return ($w == 1) ? "1 week ago" : "$w weeks ago"; }
+    if ($seconds < 31556926) { $mo = floor($seconds / 2629743); return ($mo == 1) ? "1 month ago" : "$mo months ago"; }
+    $y = floor($seconds / 31556926);
+    return ($y == 1) ? "1 year ago" : "$y years ago";
 }
 
+/**
+ * Send push notification via OneSignal.
+ */
+function send_notification($player_id, $message, $data = [])
+{
+    if (!defined('ONESIGNAL_APP_ID') || !defined('ONESIGNAL_REST_KEY')) return false;
+    if (ONESIGNAL_APP_ID == '' || ONESIGNAL_REST_KEY == '') return false;
 
+    $content = ["en" => $message];
+    $fields = [
+        'include_player_ids' => [$player_id],
+        'contents' => $content,
+        'data' => $data,
+    ];
+
+    $headers = [
+        'Authorization: key=' . ONESIGNAL_REST_KEY,
+        'Content-Type: application/json',
+    ];
+
+    $ch = curl_init();
+    curl_setopt($ch, CURLOPT_URL, "https://onesignal.com/api/v1/notifications");
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($fields));
+    $result = curl_exec($ch);
+    curl_close($ch);
+    return $result;
+}
+
+/**
+ * Validate uploaded file: check extension + MIME type.
+ * Returns true if valid, false otherwise.
+ * Moves file to destination on success.
+ */
+function validate_upload($tmp_name, $dest, $allowed_extensions, $allowed_mimes = []) {
+    $ext = strtolower(pathinfo($dest, PATHINFO_EXTENSION));
+    
+    if (!in_array($ext, $allowed_extensions)) {
+        return false;
+    }
+    
+    // Check real MIME type via finfo (not user-provided Content-Type)
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $real_mime = $finfo->file($tmp_name);
+    
+    if (!empty($allowed_mimes) && !in_array($real_mime, $allowed_mimes)) {
+        return false;
+    }
+    
+    // Additional check: file must be > 0 bytes
+    if (filesize($tmp_name) <= 0) {
+        return false;
+    }
+    
+    return move_uploaded_file($tmp_name, $dest);
+}
+
+/**
+ * Sanitize a filename: remove special chars, keep only alphanumeric + dash + dot.
+ */
+function sanitize_filename($name) {
+    $ext = pathinfo($name, PATHINFO_EXTENSION);
+    $base = pathinfo($name, PATHINFO_FILENAME);
+    $base = preg_replace('/[^a-zA-Z0-9_-]/', '', $base);
+    $base = substr($base, 0, 100); // limit length
+    return $base . '.' . strtolower($ext);
+}
+
+/**
+ * Validate API request: Base64-decode, verify md5(saltKey + salt), check package.
+ * Returns the decoded data array on success, exits with error on failure.
+ * Uses prepared statements for user validation and active log tracking.
+ */
 function checkSignSalt($data_info)
 {
+    global $mysqli;
 
     $key = "viaviweb";
+    $data_arr = json_decode(urldecode(base64_decode($data_info)), true);
 
-    $data_json = $data_info;
+    if (!$data_arr || !is_array($data_arr)) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ONLINE_MP3' => [['success' => -1, 'msg' => 'Invalid request data']]]);
+        exit();
+    }
 
-    $data_arr = json_decode(urldecode(base64_decode($data_json)), true);
+    if (!isset($data_arr['package_name']) || $data_arr['package_name'] !== PACKAGE_NAME) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ONLINE_MP3' => [['success' => -1, 'msg' => 'Invalid package name']]]);
+        exit();
+    }
 
-    if ($data_arr['package_name'] == PACKAGE_NAME) {
+    if (empty($data_arr['sign']) && empty($data_arr['salt'])) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ONLINE_MP3' => [['success' => -1, 'msg' => 'Invalid sign salt']]]);
+        exit();
+    }
 
-        if ($data_arr['sign'] == '' && $data_arr['salt'] == '') {
+    $md5_salt = md5($key . $data_arr['salt']);
+    if ($data_arr['sign'] !== $md5_salt) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ONLINE_MP3' => [['success' => -1, 'msg' => 'Invalid sign salt']]]);
+        exit();
+    }
 
-            $set['ONLINE_MP3'][] = array("success" => -1, "msg" => "Invalid sign salt.");
-            header('Content-Type: application/json; charset=utf-8');
-            echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-            exit();
-        } else {
+    // Validate user if user_id is provided
+    if (!empty($data_arr['user_id']) && intval($data_arr['user_id']) > 0) {
+        $user_id = intval($data_arr['user_id']);
 
-            $data_arr['salt'];
+        $stmt = $mysqli->prepare("SELECT id FROM tbl_users WHERE id = ? AND status = '1' LIMIT 1");
+        if ($stmt) {
+            $stmt->bind_param("i", $user_id);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            $stmt->close();
 
-            $md5_salt = md5($key . $data_arr['salt']);
+            if ($result->num_rows > 0) {
+                // Track active log with prepared statements
+                $check_stmt = $mysqli->prepare("SELECT id FROM tbl_active_log WHERE user_id = ? LIMIT 1");
+                if ($check_stmt) {
+                    $check_stmt->bind_param("i", $user_id);
+                    $check_stmt->execute();
+                    $check_result = $check_stmt->get_result();
+                    $check_stmt->close();
 
-            if ($data_arr['sign'] != $md5_salt) {
-
-                //$data['data'] = array("status" => -1, "message" => "Invalid sign salt.");
-                $set['ONLINE_MP3'][] = array("success" => -1, "msg" => "Invalid sign salt.");
+                    $now = time();
+                    if ($check_result->num_rows > 0) {
+                        $upd_stmt = $mysqli->prepare("UPDATE tbl_active_log SET date_time = ? WHERE user_id = ?");
+                        if ($upd_stmt) {
+                            $upd_stmt->bind_param("ii", $now, $user_id);
+                            $upd_stmt->execute();
+                            $upd_stmt->close();
+                        }
+                    } else {
+                        $ins_stmt = $mysqli->prepare("INSERT INTO tbl_active_log (user_id, date_time) VALUES (?, ?)");
+                        if ($ins_stmt) {
+                            $ins_stmt->bind_param("ii", $user_id, $now);
+                            $ins_stmt->execute();
+                            $ins_stmt->close();
+                        }
+                    }
+                }
+            } else {
                 header('Content-Type: application/json; charset=utf-8');
-                echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+                echo json_encode(['ONLINE_MP3' => [['success' => -2, 'msg' => 'Your account is deactivated or deleted by admin']]]);
                 exit();
             }
-
-            if((isset($data_arr['user_id']) || $data_arr['user_id']!='') AND $data_arr['user_id']!=0){
-
-              global $mysqli;
-
-              $user_id=$data_arr['user_id'];
-
-              $sql="SELECT * FROM tbl_users WHERE `id`='$user_id' AND `status`='1'";
-              $res=mysqli_query($mysqli, $sql);
-
-              if(mysqli_num_rows($res) > 0){
-                  
-                  mysqli_free_result($res);
-
-                  $sql="SELECT * FROM tbl_active_log WHERE `user_id`='$user_id'";
-                  $res=mysqli_query($mysqli, $sql);
-
-                  if(mysqli_num_rows($res) == 0){
-                      // insert active log
-
-                      $data_log = array(
-                          'user_id'  =>  $user_id,
-                          'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                      );
-
-                      $qry = Insert('tbl_active_log',$data_log);
-
-                  }
-                  else{
-                      // update active log
-                      $data_log = array(
-                          'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                      );
-
-                      $update=Update('tbl_active_log', $data_log, "WHERE user_id = '$user_id'");  
-                  }
-
-                  mysqli_free_result($res);
-
-              }
-              else{
-                  $set['ONLINE_MP3'][] = array("success" => -2, "msg" => "Your account is deactived or deleted by admin !");   
-                  header( 'Content-Type: application/json; charset=utf-8' );
-                  echo $val= str_replace('\\/', '/', json_encode($set,JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-                  exit(); 
-              }
-          }
         }
-    } else {
-        //$data['data'] = array("success" => -1, "msg" => "Invalid sign salt.");
-        $set['ONLINE_MP3'][] = array("success" => -1, "msg" => "Invalid package name");
-        header('Content-Type: application/json; charset=utf-8');
-        echo $val = str_replace('\\/', '/', json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-        exit();
     }
 
     return $data_arr;
 }
 
-function verify_envato_purchase_code($product_code)
+/**
+ * Sanitize user input: strip tags, trim, remove null bytes.
+ * For API/admin input sanitization.
+ */
+function cleanInput($inputText)
 {
-
-    $url = "https://api.envato.com/v3/market/author/sale?code=" . $product_code;
-    $curl = curl_init($url);
-
-
-    $personal_token = "M8tF6z8lzZBBkmZt4xm3dU4lw7Rlbrwp";
-    $header = array();
-    $header[] = 'Authorization: Bearer ' . $personal_token;
-    $header[] = 'User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.11; rv:41.0) Gecko/20100101 Firefox/41.0';
-    $header[] = 'timeout: 20';
-    curl_setopt($curl, CURLOPT_RETURNTRANSFER, 1);
-    curl_setopt($curl, CURLOPT_HTTPHEADER, $header);
-
-    $envatoRes = curl_exec($curl);
-    curl_close($curl);
-    $envatoRes = json_decode($envatoRes);
-
-    return $envatoRes;
+    if (!is_string($inputText)) return '';
+    $clean = trim($inputText);
+    $clean = strip_tags($clean);
+    $clean = str_replace(chr(0), '', $clean);
+    return $clean;
 }
 
-function verify_data_on_server($product_id, $buyer_name, $purchase_code, $purchased_status, $admin_url, $package_name, $envato_buyer_email)
+/**
+ * Create a thumbnail image from a source file.
+ * Uses getimagesize() for type detection instead of missing $file_ext variable.
+ */
+function create_thumb_image($target_folder, $thumb_folder, $thumb_width, $thumb_height = 0)
 {
+    if (!file_exists($target_folder)) return false;
 
+    $info = @getimagesize($target_folder);
+    if ($info === false) return false;
 
+    list($orig_width, $orig_height) = $info;
 
-    $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, "http://www.secureapp.viaviweb.in/verified_user.php");
-    curl_setopt($ch, CURLOPT_POST, true);
-    //curl_setopt($ch, CURLOPT_POSTFIELDS,"envato_product_id=1&envato_buyer_name=2&envato_purchase_code=2&envato_purchased_status=3&buyer_admin_url=4"); 
-    curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query(array('envato_product_id' => $product_id, 'envato_buyer_name' => $buyer_name, 'envato_purchase_code' => $purchase_code, 'envato_purchased_status' => $purchased_status, 'buyer_admin_url' => $admin_url, 'package_name' => $package_name, 'envato_buyer_email' => $envato_buyer_email)));
-
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    $server_output = curl_exec($ch);
-    curl_close($ch);
-
-
-    if ($server_output == "success") {
-        echo "done";
-    } else {
-        echo "fail!";
+    if ($thumb_height <= 0) {
+        $thumb_height = intval(($orig_height / $orig_width) * $thumb_width);
     }
+
+    $thumb_create = imagecreatetruecolor($thumb_width, $thumb_height);
+
+    switch ($info['mime']) {
+        case 'image/jpeg':
+            $source = imagecreatefromjpeg($target_folder);
+            break;
+        case 'image/png':
+            $source = imagecreatefrompng($target_folder);
+            break;
+        case 'image/gif':
+            $source = imagecreatefromgif($target_folder);
+            break;
+        default:
+            $source = imagecreatefromjpeg($target_folder);
+    }
+
+    if (!$source) {
+        imagedestroy($thumb_create);
+        return false;
+    }
+
+    imagecopyresized($thumb_create, $source, 0, 0, 0, 0, $thumb_width, $thumb_height, $orig_width, $orig_height);
+
+    $result = false;
+    switch ($info['mime']) {
+        case 'image/jpeg':
+            $result = imagejpeg($thumb_create, $thumb_folder, 80);
+            break;
+        case 'image/png':
+            $result = imagepng($thumb_create, $thumb_folder, 8);
+            break;
+        case 'image/gif':
+            $result = imagegif($thumb_create, $thumb_folder);
+            break;
+        default:
+            $result = imagejpeg($thumb_create, $thumb_folder, 80);
+    }
+
+    imagedestroy($source);
+    imagedestroy($thumb_create);
+    return $result;
 }
+
+?>

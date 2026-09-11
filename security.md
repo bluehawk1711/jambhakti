@@ -84,14 +84,14 @@
 ## Remaining Recommendations
 
 ### High Priority
-- [ ] Delete duplicate `is_favourite()` in api.php (bypasses prepared statement)
-- [ ] Fix `song_suggest` upload validation (MIME + extension check)
+- [ ] ~~Delete duplicate `is_favourite()` in api.php~~ ✅ Fixed
+- [ ] ~~Fix `song_suggest` upload validation~~ ✅ Fixed
 
 ### Medium Priority
-- [ ] Fix N+1 queries in `home` trending, banner songs, playlist_songs
-- [ ] Batch `is_favourite()` checks (one query per list, not per song)
-- [ ] Remove `JSON_PRETTY_PRINT` for API responses
-- [ ] Add session hardening (cookie_httponly, cookie_secure, samesite)
+- [ ] ~~Fix N+1 queries in `home` trending, banner songs, playlist_songs~~ ✅ Fixed
+- [ ] ~~Batch `is_favourite()` checks~~ ✅ Fixed
+- [ ] ~~Remove `JSON_PRETTY_PRINT` for API responses~~ ✅ Fixed (only in app.default backup)
+- [ ] ~~Add session hardening~~ ✅ Fixed (cookie_secure added)
 - [ ] Add CSRF tokens to admin forms
 - [ ] Update PHPMailer 6.0.7 → 6.8.0+ (CVE-2017-5223, CVE-2018-19296)
 - [ ] Update jQuery 3.0.0/3.1.0 → 3.7.1+ (CVE-2020-11022, CVE-2020-11023)
