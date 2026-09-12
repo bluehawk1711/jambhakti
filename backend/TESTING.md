@@ -97,14 +97,30 @@ All API calls use POST with Base64-encoded JSON in the `data` field:
 | 22 | POST | `method_name=get_favourite_post` | Yes | PASS | Get user favourites |
 | 23 | POST | `method_name=song_rating` | Yes | PASS | Rate a song (params: `song_id`, `rate`) |
 | 24 | POST | `method_name=song_suggest` | Yes | PASS | Suggest a song |
-| 25 | POST | `method_name=app_details` | Yes | PASS | App settings/details |
+| 25 | POST | `method_name=song_report` | Yes | PASS | Report a song (params: `song_id`, `msg`) |
+| 26 | POST | `method_name=song_download` | Yes | PASS | Download song (increments count) |
+| 27 | POST | `method_name=user_register` | Yes | PASS | Register new user (params: `name`, `email`, `password`, `phone`) |
+| 28 | POST | `method_name=user_profile` | Yes | PASS | Get user profile |
+| 29 | POST | `method_name=user_profile_update` | Yes | PASS | Update user profile (params: `name`, `phone`) |
+| 30 | POST | `method_name=forgot_pass` | Yes | PASS | Forgot password (param: `email`) |
+| 31 | POST | `method_name=save_push_token` | Yes | PASS | Save push token (params: `player_id`, `platform`) |
+| 32 | POST | `method_name=app_details` | Yes | PASS | App settings/details |
+
+### Artists & Albums
+
+| # | Method | URL | Auth | Status | Notes |
+|---|--------|-----|------|--------|-------|
+| 33 | POST | `method_name=recent_artist_list` | Yes | PASS | Recent artists |
+| 34 | POST | `method_name=artist_album_list` | Yes | PASS | Albums by artist (param: `artist_id`) |
+| 35 | POST | `method_name=artist_name_songs` | Yes | PASS | Songs by artist name (param: `artist_name`) |
+| 36 | POST | `method_name=album_songs` | Yes | PASS | Songs in album (param: `album_id`) |
 
 ### Streaming
 
 | # | Method | URL | Auth | Status | Notes |
 |---|--------|-----|------|--------|-------|
-| 26 | GET | `/stream.php?token=...` | HMAC | PASS | Signed URL streaming with Range support |
-| 27 | GET | `/stream.php` (no token) | HMAC | PASS | Returns error for missing/invalid token |
+| 37 | GET | `/stream.php?token=...` | HMAC | PASS | Signed URL streaming with Range support |
+| 38 | GET | `/stream.php` (no token) | HMAC | PASS | Returns error for missing/invalid token |
 
 ---
 
