@@ -1,4 +1,6 @@
 <?php
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
 /**
  * Jambhakti Database Seed Script
  * 
@@ -189,7 +191,7 @@ $songs = [
 $stmt = $mysqli->prepare("INSERT INTO tbl_mp3 (cat_id, album_id, mp3_type, mp3_title, mp3_url, mp3_thumbnail, mp3_duration, mp3_artist, mp3_description, total_rate, rate_avg, total_views, total_download, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 1)");
 
 foreach ($songs as $song) {
-    $stmt->bind_param('iisssssssi', $song[0], $song[1], $song[2], $song[3], $song[4], $song[5], $song[6], $song[7], $song[8], $song[9], $song[10]);
+    $stmt->bind_param('iisssssssii', $song[0], $song[1], $song[2], $song[3], $song[4], $song[5], $song[6], $song[7], $song[8], $song[9], $song[10]);
     $stmt->execute();
 }
 $stmt->close();
@@ -230,17 +232,29 @@ foreach ($playlists as $playlist) {
 echo "[OK] Seeded 10 playlists\n";
 
 // --- Users (test accounts) ---
+$pw = password_hash('password', PASSWORD_BCRYPT);
 $users = [
-    ['Normal', 'Test User', 'test@example.com', password_hash('password', PASSWORD_BCRYPT), '1234567890', '0', time(), 1],
-    ['Normal', 'John Doe', 'john@example.com', password_hash('password', PASSWORD_BCRYPT), '9876543210', '0', time(), 1],
-    ['Normal', 'Jane Smith', 'jane@example.com', password_hash('password', PASSWORD_BCRYPT), '5551234567', '0', time(), 1],
-    ['Google', 'Google User', 'google@example.com', password_hash('password', PASSWORD_BCRYPT), '5559876543', 'google_123', time(), 1],
-    ['Facebook', 'FB User', 'fb@example.com', password_hash('password', PASSWORD_BCRYPT), '5554567890', 'fb_456', time(), 1],
+    ['Normal', 'Test User', 'test@example.com', $pw, '1234567890', '0', (string)time(), 1],
+    ['Normal', 'John Doe', 'john@example.com', $pw, '9876543210', '0', (string)time(), 1],
+    ['Normal', 'Jane Smith', 'jane@example.com', $pw, '5551234567', '0', (string)time(), 1],
+    ['Google', 'Google User', 'google@example.com', $pw, '5559876543', 'google_123', (string)time(), 1],
+    ['Facebook', 'FB User', 'fb@example.com', $pw, '5554567890', 'fb_456', (string)time(), 1],
 ];
-foreach ($users as $user) {
-    $mysqli->query("INSERT INTO tbl_users (user_type, name, email, password, phone, auth_id, registered_on, status) VALUES ('{$user[0]}', '{$user[1]}', '{$user[2]}', '{$user[3]}', '{$user[4]}', '{$user[5]}', '{$user[6]}', {$user[7]})");
+$user_stmt = $mysqli->prepare("INSERT INTO tbl_users (user_type, name, email, password, phone, auth_id, registered_on, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+if (!$user_stmt) {
+    echo "[WARN] Failed to prepare user insert: " . $mysqli->error . "\n";
+} else {
+    foreach ($users as $user) {
+        $ut = $user[0]; $un = $user[1]; $ue = $user[2]; $up = $user[3];
+        $uphone = $user[4]; $uauth = $user[5]; $ureg = $user[6]; $ust = $user[7];
+        $ok = $user_stmt->bind_param('sssssssi', $ut, $un, $ue, $up, $uphone, $uauth, $ureg, $ust);
+        if (!$ok) { echo "[WARN] bind_param failed: $user_stmt->error\n"; continue; }
+        $ok = $user_stmt->execute();
+        if (!$ok) { echo "[WARN] execute failed: $user_stmt->error\n"; continue; }
+        echo "[OK] Inserted user: $un\n";
+    }
+    $user_stmt->close();
 }
-echo "[OK] Seeded 5 users (password: 'password')\n";
 
 // --- Favourites (user 1 favourites songs 1-10) ---
 for ($i = 1; $i <= 10; $i++) {

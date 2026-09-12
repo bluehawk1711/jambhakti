@@ -15,6 +15,22 @@
 
 	date_default_timezone_set("Asia/Kolkata");
 
+	// Health check endpoint (no auth required, bypasses everything)
+	if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['health'])) {
+		$db_status = 'disconnected';
+		if (isset($mysqli) && $mysqli) {
+			$db_status = $mysqli->ping() ? 'connected' : 'disconnected';
+		}
+		header('Content-Type: application/json');
+		echo json_encode([
+			'status' => 'ok',
+			'timestamp' => time(),
+			'php_version' => phpversion(),
+			'database' => $db_status
+		]);
+		exit;
+	}
+
 	// Rate limiting: max 60 requests per minute per IP
 	$rate_limit_file = sys_get_temp_dir() . '/api_rate_' . md5($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
 	$rate_limit = 60;
@@ -631,7 +647,7 @@
 		LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
 		WHERE tbl_mp3.`cat_id`='$cat_id' AND tbl_category.`status`='1' AND tbl_mp3.`status`='1' ORDER BY tbl_mp3.`id` " . $post_order_by . " LIMIT $limit, $page_limit";
 
-		$sql = mysqli_query($mysqli, $query) ; -- error suppressed for security
+		$sql = mysqli_query($mysqli, $query) ; 
 
 		while ($data = mysqli_fetch_assoc($sql)) {
 			$row = build_song_row($mysqli, $data, $user_id, $file_path);
@@ -988,9 +1004,9 @@
 
 		$jsonObj = array();
 
+		$song_id = intval($get_method['song_id']);
 		$query = "SELECT * FROM tbl_mp3
 		LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
-		$song_id = intval($get_method['song_id']);
 		WHERE tbl_mp3.`id`='" . $song_id . "' AND tbl_category.`status`='1' AND tbl_mp3.status='1'";
 
 		$sql = mysqli_query($mysqli, $query);
@@ -1119,7 +1135,7 @@
 			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . addslashes($get_method['search_text']) . "%' 
 			ORDER BY tbl_mp3.mp3_title LIMIT $limit, $page_limit";
 
-			$sql0 = mysqli_query($mysqli, $query0) ; -- error suppressed for security
+			$sql0 = mysqli_query($mysqli, $query0) ; 
 
 			while ($data0 = mysqli_fetch_assoc($sql0)) {
 				$row0['total_data'] = $total_pages['num'];
@@ -1177,7 +1193,7 @@
 			WHERE tbl_artist.`artist_name` like '%" . addslashes($get_method['search_text']) . "%' 
 			ORDER BY tbl_artist.artist_name LIMIT $limit, $page_limit";
 
-			$sql2 = mysqli_query($mysqli, $query2) ; -- error suppressed for security
+			$sql2 = mysqli_query($mysqli, $query2) ; 
 
 			while ($data2 = mysqli_fetch_assoc($sql2)) {
 
@@ -1209,7 +1225,7 @@
 			WHERE tbl_album.`album_name` like '%" . addslashes($get_method['search_text']) . "%' AND tbl_album.`status`='1'
 			ORDER BY tbl_album.album_name LIMIT $limit, $page_limit";
 
-			$sql1 = mysqli_query($mysqli, $query1) ; -- error suppressed for security
+			$sql1 = mysqli_query($mysqli, $query1) ; 
 
 			while ($data1 = mysqli_fetch_assoc($sql1)) {
 				$row1['total_data'] = $total_pages['num'];
@@ -1243,7 +1259,7 @@
 			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . addslashes($get_method['search_text']) . "%' 
 			ORDER BY tbl_mp3.mp3_title LIMIT $limit, $page_limit";
 
-			$sql0 = mysqli_query($mysqli, $query0) ; -- error suppressed for security
+			$sql0 = mysqli_query($mysqli, $query0) ; 
 
 			while ($data0 = mysqli_fetch_assoc($sql0)) {
 				$row0['total_data'] = $total_pages['num'];
@@ -1291,7 +1307,7 @@
 			WHERE tbl_album.`status`='1' AND tbl_album.`album_name` like '%" . addslashes($get_method['search_text']) . "%' 
 			ORDER BY tbl_album.album_name LIMIT 20";
 
-			$sql1 = mysqli_query($mysqli, $query1) ; -- error suppressed for security
+			$sql1 = mysqli_query($mysqli, $query1) ; 
 
 			while ($data1 = mysqli_fetch_assoc($sql1)) {
 				$row1['aid'] = $data1['aid'];
@@ -1310,7 +1326,7 @@
 			$query2 = "SELECT * FROM tbl_artist WHERE tbl_artist.`artist_name` LIKE '%" . addslashes($get_method['search_text']) . "%' 
 			ORDER BY tbl_artist.artist_name LIMIT 20";
 
-			$sql2 = mysqli_query($mysqli, $query2) ; -- error suppressed for security
+			$sql2 = mysqli_query($mysqli, $query2) ; 
 
 			while ($data2 = mysqli_fetch_assoc($sql2)) {
 				$row2['id'] = $data2['id'];
@@ -2246,7 +2262,7 @@
 							LEFT JOIN tbl_category ON tbl_mp3.`cat_id`=tbl_category.`cid` 
 							WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_favourite.`user_id`='$user_id' AND tbl_favourite.`type`='$type' ORDER BY tbl_favourite.`id` DESC LIMIT $limit, $page_limit";
 
-					$sql = mysqli_query($mysqli, $query) ; -- error suppressed for security
+		$sql = mysqli_query($mysqli, $query);
 
 					while ($data = mysqli_fetch_assoc($sql)) {
 
@@ -2299,7 +2315,7 @@
 				LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid` 
 				WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`id` IN ($ids) ORDER BY tbl_mp3.`id` DESC LIMIT $limit, $page_limit";
 
-		$sql = mysqli_query($mysqli,$query); -- error suppressed for security
+		$sql = mysqli_query($mysqli,$query); 
 
 		while ($data = mysqli_fetch_assoc($sql)) {
 

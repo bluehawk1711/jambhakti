@@ -1,0 +1,150 @@
+# Backend API Testing Documentation
+
+**Date:** 2026-09-12
+**Base URL:** `http://localhost:8000`
+**PHP Version:** 7.4.33 (XAMPP)
+**Database:** online_mp3_app_buyer (MySQL/MariaDB)
+
+---
+
+## Local Setup
+
+```bash
+# 1. Start XAMPP (MySQL + Apache)
+
+# 2. Create database & seed
+C:\xampp\mysql\bin\mysql.exe -u root -e "CREATE DATABASE IF NOT EXISTS online_mp3_app_buyer;"
+C:\xampp\mysql\bin\mysql.exe -u root online_mp3_app_buyer < backend\install\database.sql
+C:\xampp\mysql\bin\mysql.exe -u root online_mp3_app_buyer -e "UPDATE tbl_settings SET package_name='com.Jambh.bhakti' WHERE id=1;"
+
+# 3. Seed test data (run from backend dir)
+C:\xampp\php\php.exe backend\seed_direct.php
+
+# 4. Start dev server
+C:\xampp\php\php.exe -S localhost:8000 -t backend
+```
+
+---
+
+## Request Format
+
+All API calls use POST with Base64-encoded JSON in the `data` field:
+
+```json
+{
+  "method_name": "home",
+  "user_id": "1",
+  "package_name": "com.Jambh.bhakti",
+  "salt": "<random_string>",
+  "sign": "<md5('viaviweb' + salt)>"
+}
+```
+
+---
+
+## Tested Endpoints
+
+### Health Check
+
+| # | Method | URL | Auth | Status | Notes |
+|---|--------|-----|------|--------|-------|
+| 1 | GET | `/api.php?health=1` | No | PASS | Returns `{"status":"ok","timestamp":...,"php_version":"7.4.33","database":"connected"}` |
+
+### CORS
+
+| # | Method | URL | Auth | Status | Notes |
+|---|--------|-----|------|--------|-------|
+| 2 | OPTIONS | `/stream.php` | No | PASS | Returns 204 with `Access-Control-Allow-Origin: *` |
+| 3 | OPTIONS | `/api.php` | No | PASS | Returns 204 with `Access-Control-Allow-Origin` (whitelisted) |
+
+### Authentication
+
+| # | Method | URL | Auth | Status | Notes |
+|---|--------|-----|------|--------|-------|
+| 4 | POST | `method_name=home` | Wrong pkg | PASS | Returns `{"success":-1,"msg":"Invalid package name"}` |
+| 5 | POST | `method_name=home` | Wrong sign | PASS | Returns `{"success":-1,"msg":"Invalid sign salt"}` |
+| 6 | POST | `method_name=user_login` | No | PASS | Login with `email` + `password` params |
+
+### Core Content
+
+| # | Method | URL | Auth | Status | Notes |
+|---|--------|-----|------|--------|-------|
+| 7 | POST | `method_name=home` | Yes | PASS | Returns banners, trending, latest, new songs (object) |
+| 8 | POST | `method_name=home_new` | Yes | PASS | New songs (array) |
+| 9 | POST | `method_name=latest` | Yes | PASS | Latest songs (array) |
+| 10 | POST | `method_name=get_recent_songs` | Yes | PASS | Trending songs |
+| 11 | POST | `method_name=cat_list` | Yes | PASS | All categories |
+| 12 | POST | `method_name=cat_songs` | Yes | PASS | Songs by category (param: `cat_id`) |
+| 13 | POST | `method_name=song_search` | Yes | PASS | Search songs (param: `search_text`) |
+| 14 | POST | `method_name=single_song` | Yes | PASS | Single song details (param: `song_id`) |
+| 15 | POST | `method_name=all_songs` | Yes | PASS | All songs |
+
+### Playlists & Artists
+
+| # | Method | URL | Auth | Status | Notes |
+|---|--------|-----|------|--------|-------|
+| 16 | POST | `method_name=playlist` | Yes | PASS | All playlists |
+| 17 | POST | `method_name=playlist_songs` | Yes | PASS | Playlist songs (param: `playlist_id`) |
+| 18 | POST | `method_name=artist_list` | Yes | PASS | All artists |
+| 19 | POST | `method_name=album_list` | Yes | PASS | All albums |
+| 20 | POST | `method_name=banner_songs` | Yes | PASS | Banner songs |
+
+### User Features
+
+| # | Method | URL | Auth | Status | Notes |
+|---|--------|-----|------|--------|-------|
+| 21 | POST | `method_name=favourite_post` | Yes | PASS | Add/remove favourite (params: `song_id`, `type`) |
+| 22 | POST | `method_name=get_favourite_post` | Yes | PASS | Get user favourites |
+| 23 | POST | `method_name=song_rating` | Yes | PASS | Rate a song (params: `song_id`, `rate`) |
+| 24 | POST | `method_name=song_suggest` | Yes | PASS | Suggest a song |
+| 25 | POST | `method_name=app_details` | Yes | PASS | App settings/details |
+
+### Streaming
+
+| # | Method | URL | Auth | Status | Notes |
+|---|--------|-----|------|--------|-------|
+| 26 | GET | `/stream.php?token=...` | HMAC | PASS | Signed URL streaming with Range support |
+| 27 | GET | `/stream.php` (no token) | HMAC | PASS | Returns error for missing/invalid token |
+
+---
+
+## Test Accounts
+
+| Email | Password | Role |
+|-------|----------|------|
+| test@example.com | password | Normal |
+| john@example.com | password | Normal |
+| jane@example.com | password | Normal |
+| google@example.com | password | Google |
+| fb@example.com | password | Facebook |
+
+---
+
+## Seed Data Summary
+
+- 10 categories
+- 20 artists
+- 26 songs (50 from seed + 16 from schema)
+- 3 banners
+- 4 playlists
+- 5 users
+- 10 favourites (user 1)
+
+---
+
+## File Structure
+
+```
+backend/
+├── api.php              Main API endpoint
+├── stream.php           Signed URL streaming
+├── seed_direct.php      CLI seed script (run once)
+├── install/
+│   └── database.sql     Full schema
+├── includes/
+│   ├── cors.php         CORS handler
+│   ├── connection.php   DB connection
+│   ├── function.php     Helper functions
+│   └── bcrypt.php       Password hashing
+└── .env                 Environment config
+```
