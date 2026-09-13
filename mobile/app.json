@@ -91,6 +91,14 @@
           "icon": "./assets/images/icon.png",
           "color": "#FFFFFF"
         }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "android_app_id": "ca-app-pub-3940256099942544~3347511713",
+          "ios_app_id": "ca-app-pub-3940256099942544~1458002511",
+          "sk_ad_network": true
+        }
       ]
     ],
     "experiments": {
