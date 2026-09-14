@@ -58,6 +58,10 @@ jobs:
         run: pnpm install --no-frozen-lockfile
         working-directory: mobile
 
+      - name: Build config plugins
+        run: cd mobile/node_modules/react-native-google-mobile-ads && npx tsc --build plugin
+        continue-on-error: true
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
