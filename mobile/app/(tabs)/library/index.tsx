@@ -1,5 +1,4 @@
 import { MusicList } from '@/components/MusicList';
-import { CustomTabBar } from '@/components/CustomTabBar';
 import { Song } from '@/types/song';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -201,9 +200,6 @@ export default function LibraryScreen() {
           contentContainerStyle={styles.listContent}
         />
       )}
-
-      {/* Custom Tab Bar */}
-      <CustomTabBar />
     </View>
   );
 }

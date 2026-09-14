@@ -70,6 +70,12 @@ async function initDatabase(database: SQLite.SQLiteDatabase) {
       playedAt INTEGER NOT NULL,
       FOREIGN KEY (songId) REFERENCES songs(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS api_cache (
+      key TEXT PRIMARY KEY,
+      data TEXT NOT NULL,
+      expiresAt INTEGER NOT NULL
+    );
   `);
 }
 
@@ -274,6 +280,39 @@ export async function getRecentPlays(limit = 50): Promise<Song[]> {
 export async function clearRecentPlays(): Promise<void> {
   const database = await getDatabase();
   await database.runAsync("DELETE FROM recent_plays");
+}
+
+// ---------- API Cache ----------
+
+export async function getCached<T>(key: string): Promise<T | null> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<{ data: string; expiresAt: number }>(
+    "SELECT data, expiresAt FROM api_cache WHERE key = ?",
+    [key]
+  );
+  if (!row) return null;
+  if (Date.now() > row.expiresAt) {
+    await database.runAsync("DELETE FROM api_cache WHERE key = ?", [key]);
+    return null;
+  }
+  try {
+    return JSON.parse(row.data) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function setCache(key: string, data: unknown, ttlMs: number = 5 * 60 * 1000): Promise<void> {
+  const database = await getDatabase();
+  await database.runAsync(
+    "INSERT OR REPLACE INTO api_cache (key, data, expiresAt) VALUES (?, ?, ?)",
+    [key, JSON.stringify(data), Date.now() + ttlMs]
+  );
+}
+
+export async function clearExpiredCache(): Promise<void> {
+  const database = await getDatabase();
+  await database.runAsync("DELETE FROM api_cache WHERE expiresAt < ?", [Date.now()]);
 }
 
 function rowToSong(row: any): Song {

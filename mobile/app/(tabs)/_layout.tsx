@@ -59,6 +59,16 @@ iconColor={{
           <Label>Favorites</Label>
         </NativeTabs.Trigger>
 
+        <NativeTabs.Trigger name='library'>
+          {Platform.select({
+            ios: <Icon sf='list.bullet' />,
+            android: (
+              <Icon src={<VectorIcon family={MaterialIcons} name='library-music' />} />
+            ),
+          })}
+          <Label>Library</Label>
+        </NativeTabs.Trigger>
+
         <NativeTabs.Trigger name='profile'>
           {Platform.select({
             ios: <Icon sf='person.fill' />,

@@ -1,21 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { usePlayerStore, addToQueue, playNext } from '@/lib/store/usePlayerStore';
 import { Song } from '@/types/song';
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
-  Animated,
   FlatList,
-  GestureResponderEvent,
-  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
   ViewStyle,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useColor } from '@/hooks/useColor';
 import { SongContextMenu } from '@/components/SongContextMenu';
+import { MusicListItem } from '@/components/MusicListItem';
 
 interface MusicListProps {
   songs: Song[];
@@ -30,22 +27,6 @@ interface MusicListProps {
   contentContainerStyle?: ViewStyle;
   ListHeaderComponent?: React.ReactElement;
   ListEmptyComponent?: React.ReactElement;
-}
-
-interface MusicListItemProps {
-  song: Song;
-  index: number;
-  isSelected: boolean;
-  isSelectMode: boolean;
-  onPress: () => void;
-  onLongPress: () => void;
-  onSelect: () => void;
-  onMorePress: () => void;
-  showIndex?: boolean;
-  showPlayCount?: boolean;
-  showDuration?: boolean;
-  showArtist?: boolean;
-  showAlbum?: boolean;
 }
 
 export function MusicList({
@@ -235,138 +216,6 @@ export function MusicList({
   );
 }
 
-function MusicListItem({
-  song,
-  index,
-  isSelected,
-  isSelectMode,
-  onPress,
-  onLongPress,
-  onSelect,
-  onMorePress,
-  showIndex,
-  showPlayCount,
-  showDuration,
-  showArtist,
-  showAlbum,
-}: MusicListItemProps) {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-
-  const foreground = useColor('foreground');
-  const card = useColor('card');
-  const border = useColor('border');
-  const primary = useColor('primary');
-  const mutedForeground = useColor('mutedForeground');
-
-  const handlePressIn = () => {
-    Animated.spring(scaleAnim, {
-      toValue: 0.97,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    Animated.spring(scaleAnim, {
-      toValue: 1,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const formatDuration = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  return (
-    <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-      <TouchableOpacity
-        style={[styles.itemContainer, isSelected && styles.itemSelected]}
-        onPress={onPress}
-        onLongPress={onLongPress}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        activeOpacity={0.8}
-      >
-        {/* Selection Checkbox */}
-        {isSelectMode && (
-          <TouchableOpacity onPress={onSelect} style={styles.checkbox}>
-            <View
-              style={[
-                styles.checkboxInner,
-                {
-                  borderColor: isSelected ? primary : mutedForeground,
-                  backgroundColor: isSelected ? primary : 'transparent',
-                },
-              ]}
-            >
-              {isSelected && <Ionicons name="checkmark" size={12} color="#FFFFFF" />}
-            </View>
-          </TouchableOpacity>
-        )}
-
-        {/* Index or Play Icon */}
-        {showIndex && !isSelectMode ? (
-          <Text style={[styles.index, { color: mutedForeground }]}>{index + 1}</Text>
-        ) : null}
-
-        {/* Album Art */}
-        <View style={styles.albumArtContainer}>
-          {song.coverArt ? (
-            <View style={styles.albumArt}>
-              <Image
-                source={{ uri: song.coverArt }}
-                style={styles.albumArtImage}
-                resizeMode="cover"
-              />
-            </View>
-          ) : (
-            <View style={[styles.albumArt, { backgroundColor: card, alignItems: 'center', justifyContent: 'center' }]}>
-              <Ionicons name="musical-notes" size={20} color={mutedForeground} />
-            </View>
-          )}
-        </View>
-
-        {/* Song Info */}
-        <View style={styles.songInfo}>
-          <Text style={[styles.songTitle, { color: foreground }]} numberOfLines={1}>
-            {song.title}
-          </Text>
-          <View style={styles.songMeta}>
-            {showArtist && (
-              <Text style={[styles.songArtist, { color: mutedForeground }]} numberOfLines={1}>
-                {song.artist}
-              </Text>
-            )}
-            {showAlbum && song.album && (
-              <Text style={[styles.songAlbum, { color: mutedForeground }]} numberOfLines={1}>
-                • {song.album}
-              </Text>
-            )}
-          </View>
-        </View>
-
-        {/* Right Side */}
-        <View style={styles.rightSection}>
-          {showDuration && song.duration && (
-            <Text style={[styles.duration, { color: mutedForeground }]}>
-              {formatDuration(song.duration)}
-            </Text>
-          )}
-          {showPlayCount && (
-            <Text style={[styles.playCount, { color: mutedForeground }]}>
-              {((song as any).total_views ?? song.id?.charCodeAt(0) ?? 0) % 999 + 1}K
-            </Text>
-          )}
-          <TouchableOpacity style={styles.moreButton} onPress={onMorePress}>
-            <Ionicons name="ellipsis-horizontal" size={16} color={mutedForeground} />
-          </TouchableOpacity>
-        </View>
-      </TouchableOpacity>
-    </Animated.View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -421,91 +270,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  itemContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 12,
-  },
-  itemSelected: {
-    backgroundColor: '#FF6B0010',
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxInner: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  index: {
-    width: 24,
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  albumArtContainer: {
-    position: 'relative',
-  },
-  albumArt: {
-    width: 52,
-    height: 52,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  albumArtImage: {
-    width: '100%',
-    height: '100%',
-  },
-  songInfo: {
-    flex: 1,
-    gap: 4,
-  },
-  songTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  songMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  songArtist: {
-    fontSize: 13,
-  },
-  songAlbum: {
-    fontSize: 13,
-  },
-  rightSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  duration: {
-    fontSize: 12,
-  },
-  playCount: {
-    fontSize: 12,
-  },
-  moreButton: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   emptyContainer: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 60,
-    gap: 12,
+    gap: 8,
   },
   emptyText: {
-    fontSize: 16,
+    fontSize: 14,
   },
 });

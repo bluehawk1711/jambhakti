@@ -17,6 +17,7 @@ import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ToastProvider } from '@/components/ui/toast';
 import { ForceUpdateModal } from '@/components/ForceUpdateModal';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { initWidgets, destroyWidgets } from '@/lib/widgetBridge';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
 import 'react-native-reanimated';
@@ -29,17 +30,19 @@ SplashScreen.setOptions({
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider storage={SecureStore}>
-        <OneSignalProvider>
-          <AdMobProvider>
-            <AudioProvider>
-              <ToastProvider>
-                <RootNavigator />
-              </ToastProvider>
-            </AudioProvider>
-          </AdMobProvider>
-        </OneSignalProvider>
-      </ThemeProvider>
+      <ErrorBoundary fallbackTitle="App Error" fallbackMessage="The app encountered an unexpected error.">
+        <ThemeProvider storage={SecureStore}>
+          <OneSignalProvider>
+            <AdMobProvider>
+              <AudioProvider>
+                <ToastProvider>
+                  <RootNavigator />
+                </ToastProvider>
+              </AudioProvider>
+            </AdMobProvider>
+          </OneSignalProvider>
+        </ThemeProvider>
+      </ErrorBoundary>
     </GestureHandlerRootView>
   );
 }

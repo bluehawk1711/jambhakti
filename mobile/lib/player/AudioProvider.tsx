@@ -3,7 +3,7 @@ import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { expoAudioService } from './ExpoAudioService';
 import { restoreSleepTimer, clearSleepTimer } from './sleepTimer';
 import { isSignedUrl, getFreshTrackUrl } from './trackRefresh';
-import { logRecentPlay } from '@/lib/db/database';
+import { logRecentPlay, clearExpiredCache } from '@/lib/db/database';
 
 interface AudioProviderProps {
   children: React.ReactNode;
@@ -18,6 +18,7 @@ export function AudioProvider({ children }: AudioProviderProps) {
     initRef.current = true;
     await expoAudioService.init();
     restoreSleepTimer();
+    clearExpiredCache().catch(() => {});
 
     // Refresh expired signed URLs in persisted queue on startup
     refreshPersistedQueueUrls();

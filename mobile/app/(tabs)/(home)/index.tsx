@@ -5,7 +5,6 @@ import { CategoryTabs } from '@/components/CategoryTabs';
 import { FeaturedCard } from '@/components/FeaturedCard';
 import { PlaylistCard } from '@/components/PlaylistCard';
 import { MusicList } from '@/components/MusicList';
-import { CustomTabBar } from '@/components/CustomTabBar';
 import { Song } from '@/types/song';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -311,9 +310,6 @@ export default function HomeScreen() {
         {/* Spacer for Tab Bar */}
         <View style={{ height: 120 }} />
       </ScrollView>
-
-      {/* Custom Tab Bar */}
-      <CustomTabBar />
     </View>
   );
 }

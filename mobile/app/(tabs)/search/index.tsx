@@ -1,6 +1,7 @@
 import { useApiStore } from "@/lib/store/useApiStore";
 import { usePlayerStore } from "@/lib/store/usePlayerStore";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { useSearch } from "@/providers/search-context";
 import { Song } from "@/types/song";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
@@ -26,8 +27,8 @@ export default function SearchScreen() {
   const { searchResults, isLoading, searchSongs } = useApiStore();
   const { playSong } = usePlayerStore();
   const { user } = useAuthStore();
+  const { searchText, setSearchText } = useSearch();
 
-  const [query, setQuery] = useState("");
   const [selectedTab, setSelectedTab] = useState<SearchTab>("Songs");
   const [artistResults, setArtistResults] = useState<any[]>([]);
   const [albumResults, setAlbumResults] = useState<any[]>([]);
@@ -82,13 +83,13 @@ export default function SearchScreen() {
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (query.trim().length >= 2) {
-      debounceRef.current = setTimeout(() => handleSearch(query), 400);
+    if (searchText.trim().length >= 2) {
+      debounceRef.current = setTimeout(() => handleSearch(searchText), 400);
     }
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [query, handleSearch]);
+  }, [searchText, handleSearch]);
 
   const handlePlaySong = (song: Song) => {
     playSong(song, searchResults);
@@ -196,12 +197,12 @@ export default function SearchScreen() {
       <View style={styles.searchContainer}>
         <Input
           placeholder="Search songs, artists..."
-          value={query}
-          onChangeText={setQuery}
+          value={searchText}
+          onChangeText={setSearchText}
           returnKeyType="search"
           inputStyle={styles.searchInput}
         />
-        <Button onPress={() => handleSearch(query)} style={styles.searchButton}>
+        <Button onPress={() => handleSearch(searchText)} style={styles.searchButton}>
           <Search size={20} color="white" />
         </Button>
       </View>
@@ -234,7 +235,7 @@ export default function SearchScreen() {
       ) : results.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text variant="body" style={{ color: muted, textAlign: "center" }}>
-            {query
+            {searchText
               ? "No results found"
               : `Search for ${selectedTab.toLowerCase()}`}
           </Text>
