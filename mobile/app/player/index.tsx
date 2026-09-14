@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import {
   Animated,
   Dimensions,
@@ -13,6 +13,8 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
+import { useApiStore } from '@/lib/store/useApiStore';
+import { useAuthStore } from '@/lib/store/useAuthStore';
 import { getAudioService } from '@/lib/player/useAudioService';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
@@ -20,16 +22,19 @@ import { useColor } from '@/hooks/useColor';
 import { BORDER_RADIUS } from '@/theme/globals';
 import { Play, Pause, Music } from 'lucide-react-native';
 import { playNext as playNextFunc } from '@/lib/store/usePlayerStore';
+import { LyricsDisplay } from '@/components/LyricsDisplay';
 
 const { width } = Dimensions.get('window');
 const ALBUM_SIZE = width * 0.7;
 
 export default function PlayerScreen() {
   const insets = useSafeAreaInsets();
+  const background = useColor('background');
   const foreground = useColor('foreground');
-  const muted = useColor('muted');
+  const muted = useColor('mutedForeground');
   const primary = useColor('primary');
   const card = useColor('card');
+  const border = useColor('border');
   const destructive = useColor('destructive');
 
   const track = usePlayerStore((s) => s.queue.tracks[s.queue.currentIndex] || null);
@@ -41,9 +46,11 @@ export default function PlayerScreen() {
   const toggleRepeat = usePlayerStore((s) => s.toggleRepeat);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const setPosition = usePlayerStore((s) => s.setPosition);
-  const addToQueue = usePlayerStore((s) => s.addToQueue);
   const expoAudioService = getAudioService();
+  const toggleFavorite = useApiStore((s) => s.toggleFavorite);
+  const userId = useAuthStore((s) => s.userId);
 
+  const [showLyrics, setShowLyrics] = useState(false);
   const rotation = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -122,10 +129,10 @@ export default function PlayerScreen() {
     }
   };
 
-  const handleAddToQueue = () => {
+  const handleToggleFavorite = () => {
     const current = usePlayerStore.getState().getCurrentTrack();
-    if (current) {
-      addToQueue([current]);
+    if (current && userId) {
+      toggleFavorite(current, userId);
     }
   };
 
@@ -204,8 +211,8 @@ export default function PlayerScreen() {
 
         <View style={styles.progressContainer}>
           <Pressable style={styles.progressBar} onPress={handleSeek}>
-            <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
-            <View style={[styles.progressThumb, { left: `${progress * 100}%` }]} />
+            <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: primary }]} />
+            <View style={[styles.progressThumb, { left: `${progress * 100}%`, backgroundColor: primary }]} />
           </Pressable>
           <View style={styles.timeContainer}>
             <Text variant="caption" style={{ color: muted }}>
@@ -261,13 +268,26 @@ export default function PlayerScreen() {
         </View>
 
         <View style={styles.bottomActions}>
-          <Pressable style={styles.bottomButton} onPress={handleAddToQueue}>
-            <Ionicons name="heart-outline" size={22} color={muted} />
+          <Pressable style={styles.bottomButton} onPress={handleToggleFavorite}>
+            <Ionicons
+              name={track.isFavorite ? 'heart' : 'heart-outline'}
+              size={22}
+              color={track.isFavorite ? primary : muted}
+            />
+          </Pressable>
+          <Pressable style={styles.bottomButton} onPress={() => setShowLyrics(true)}>
+            <Ionicons name="document-text" size={22} color={muted} />
           </Pressable>
           <Pressable style={styles.bottomButton} onPress={() => router.push('/sheet')}>
             <Ionicons name="list" size={22} color={muted} />
           </Pressable>
         </View>
+
+        <LyricsDisplay
+          song={track}
+          visible={showLyrics}
+          onClose={() => setShowLyrics(false)}
+        />
       </ScrollView>
     </View>
   );
@@ -344,7 +364,6 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#FF6B00',
     borderRadius: 2,
   },
   progressThumb: {
@@ -353,7 +372,6 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: '#FF6B00',
     marginLeft: -8,
     shadowColor: '#FF6B00',
     shadowOffset: { width: 0, height: 2 },

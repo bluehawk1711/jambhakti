@@ -17,8 +17,11 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { useColor } from '@/hooks/useColor';
 
 const FALLBACK_CATEGORIES = ['All', 'Trending'];
 
@@ -37,6 +40,17 @@ export default function HomeScreen() {
     fetchCategorySongs,
     clearError,
   } = useApiStore();
+
+  const background = useColor('background');
+  const foreground = useColor('foreground');
+  const card = useColor('card');
+  const muted = useColor('mutedForeground');
+  const primary = useColor('primary');
+  const border = useColor('border');
+  const destructive = useColor('destructive');
+  const green = useColor('green');
+  const blue = useColor('blue');
+  const purple = useColor('purple');
 
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(0);
@@ -110,9 +124,9 @@ export default function HomeScreen() {
   const displaySongs = allSongs.slice(0, 8);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: background }]}>
       {/* Background Gradient Effect */}
-      <View style={styles.backgroundEffect} />
+      <View style={[styles.backgroundEffect, { backgroundColor: card }]} />
 
       {/* Scrollable Content */}
       <ScrollView
@@ -123,9 +137,9 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing || isLoading}
             onRefresh={onRefresh}
-            tintColor="#FF6B00"
-            colors={['#FF6B00']}
-            progressBackgroundColor="#1A1A1A"
+            tintColor={primary}
+            colors={[primary]}
+            progressBackgroundColor={card}
           />
         }
       >
@@ -142,10 +156,10 @@ export default function HomeScreen() {
         {/* Error banner */}
         {error && (
           <View style={styles.errorBanner}>
-            <Ionicons name="cloud-offline-outline" size={16} color="#FF6B6B" />
-            <Text style={styles.errorText}>{error}</Text>
+            <Ionicons name="cloud-offline-outline" size={16} color={destructive} />
+            <Text style={[styles.errorText, { color: destructive }]}>{error}</Text>
             <TouchableOpacity onPress={() => onRefresh()}>
-              <Text style={styles.errorRetry}>Retry</Text>
+              <Text style={[styles.errorRetry, { color: primary }]}>Retry</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -161,7 +175,7 @@ export default function HomeScreen() {
 
         {/* Inspired for you Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Inspired for you</Text>
+          <Text style={[styles.sectionTitle, { color: foreground }]}>Inspired for you</Text>
           {featuredSong ? (
             <FeaturedCard
               title={featuredSong.title}
@@ -170,12 +184,12 @@ export default function HomeScreen() {
               song={featuredSong}
             />
           ) : isLoading ? (
-            <View style={[styles.featuredSkeleton, styles.skeletonCard]}>
-              <ActivityIndicator color="#FF6B00" />
+            <View style={[styles.featuredSkeleton, { backgroundColor: card, borderWidth: 1, borderColor: border }]}>
+              <ActivityIndicator color={primary} />
             </View>
           ) : (
-            <View style={[styles.featuredSkeleton, styles.skeletonCard]}>
-              <Text style={styles.emptyText}>No songs yet</Text>
+            <View style={[styles.featuredSkeleton, { backgroundColor: card, borderWidth: 1, borderColor: border }]}>
+              <Text style={[styles.emptyText, { color: muted }]}>No songs yet</Text>
             </View>
           )}
         </View>
@@ -184,7 +198,7 @@ export default function HomeScreen() {
         {playlistCards.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Top playlists today</Text>
+              <Text style={[styles.sectionTitle, { color: foreground }]}>Top playlists today</Text>
             </View>
             <ScrollView
               horizontal
@@ -209,7 +223,7 @@ export default function HomeScreen() {
         {latestAlbums.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Latest albums</Text>
+              <Text style={[styles.sectionTitle, { color: foreground }]}>Latest albums</Text>
             </View>
             <ScrollView
               horizontal
@@ -232,7 +246,7 @@ export default function HomeScreen() {
         {/* Trending Songs Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Trending now</Text>
+            <Text style={[styles.sectionTitle, { color: foreground }]}>Trending now</Text>
           </View>
           {displaySongs.length > 0 ? (
             <MusicList
@@ -244,8 +258,8 @@ export default function HomeScreen() {
           ) : (
             !isLoading && (
               <View style={styles.emptySection}>
-                <Ionicons name="musical-notes-outline" size={40} color="#555" />
-                <Text style={styles.emptyText}>No trending songs yet</Text>
+                <Ionicons name="musical-notes-outline" size={40} color={muted} />
+                <Text style={[styles.emptyText, { color: muted }]}>No trending songs yet</Text>
               </View>
             )
           )}
@@ -253,31 +267,43 @@ export default function HomeScreen() {
 
         {/* Quick Access Section */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Quick access</Text>
+          <Text style={[styles.sectionTitle, { color: foreground }]}>Quick access</Text>
           <View style={styles.quickAccessGrid}>
-            <TouchableOpacity style={styles.quickAccessItem}>
-              <View style={[styles.quickAccessIcon, { backgroundColor: '#FF6B0020' }]}>
-                <Ionicons name="heart" size={24} color="#FF6B00" />
+            <TouchableOpacity
+              style={[styles.quickAccessItem, { backgroundColor: card, borderColor: border }]}
+              onPress={() => router.push('/favorites')}
+            >
+              <View style={[styles.quickAccessIcon, { backgroundColor: `${primary}20` }]}>
+                <Ionicons name="heart" size={24} color={primary} />
               </View>
-              <Text style={styles.quickAccessText}>Liked Songs</Text>
+              <Text style={[styles.quickAccessText, { color: foreground }]}>Liked Songs</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.quickAccessItem}>
-              <View style={[styles.quickAccessIcon, { backgroundColor: '#30D15820' }]}>
-                <Ionicons name="download" size={24} color="#30D158" />
+            <TouchableOpacity
+              style={[styles.quickAccessItem, { backgroundColor: card, borderColor: border }]}
+              onPress={() => Alert.alert('Coming Soon', 'Downloads feature coming soon!')}
+            >
+              <View style={[styles.quickAccessIcon, { backgroundColor: `${green}20` }]}>
+                <Ionicons name="download" size={24} color={green} />
               </View>
-              <Text style={styles.quickAccessText}>Downloads</Text>
+              <Text style={[styles.quickAccessText, { color: foreground }]}>Downloads</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.quickAccessItem}>
-              <View style={[styles.quickAccessIcon, { backgroundColor: '#007AFF20' }]}>
-                <Ionicons name="time" size={24} color="#007AFF" />
+            <TouchableOpacity
+              style={[styles.quickAccessItem, { backgroundColor: card, borderColor: border }]}
+              onPress={() => router.push('/(tabs)/(home)/recent' as any)}
+            >
+              <View style={[styles.quickAccessIcon, { backgroundColor: `${blue}20` }]}>
+                <Ionicons name="time" size={24} color={blue} />
               </View>
-              <Text style={styles.quickAccessText}>Recent</Text>
+              <Text style={[styles.quickAccessText, { color: foreground }]}>Recent</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.quickAccessItem}>
-              <View style={[styles.quickAccessIcon, { backgroundColor: '#AF52DE20' }]}>
-                <Ionicons name="mic" size={24} color="#AF52DE" />
+            <TouchableOpacity
+              style={[styles.quickAccessItem, { backgroundColor: card, borderColor: border }]}
+              onPress={() => router.push('/(tabs)/(home)/artists' as any)}
+            >
+              <View style={[styles.quickAccessIcon, { backgroundColor: `${purple}20` }]}>
+                <Ionicons name="mic" size={24} color={purple} />
               </View>
-              <Text style={styles.quickAccessText}>Artists</Text>
+              <Text style={[styles.quickAccessText, { color: foreground }]}>Artists</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -295,7 +321,6 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0D0D0D',
   },
   backgroundEffect: {
     position: 'absolute',
@@ -303,7 +328,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 300,
-    backgroundColor: '#1A1A1A',
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
   },
@@ -328,12 +352,10 @@ const styles = StyleSheet.create({
   errorText: {
     flex: 1,
     fontSize: 12,
-    color: '#FF6B6B',
   },
   errorRetry: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FF6B00',
   },
   section: {
     marginTop: 24,
@@ -348,7 +370,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#FFFFFF',
     paddingHorizontal: 20,
     marginBottom: 16,
   },
@@ -363,11 +384,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  skeletonCard: {
-    backgroundColor: '#1A1A1A',
-    borderWidth: 1,
-    borderColor: '#2A2A2A',
-  },
   emptySection: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -376,7 +392,6 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 14,
-    color: '#A0A0A0',
   },
   quickAccessGrid: {
     flexDirection: 'row',
@@ -388,12 +403,10 @@ const styles = StyleSheet.create({
     width: '47%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1A1A1A',
     borderRadius: 16,
     padding: 16,
     gap: 12,
     borderWidth: 1,
-    borderColor: '#2A2A2A',
   },
   quickAccessIcon: {
     width: 44,
@@ -405,6 +418,5 @@ const styles = StyleSheet.create({
   quickAccessText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#FFFFFF',
   },
 });

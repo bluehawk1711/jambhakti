@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { usePlayerStore } from '@/lib/store/usePlayerStore';
+import { usePlayerStore, addToQueue, playNext } from '@/lib/store/usePlayerStore';
 import { Song } from '@/types/song';
 import React, { useState, useCallback, useRef } from 'react';
 import {
   Animated,
   FlatList,
   GestureResponderEvent,
+  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -13,6 +14,8 @@ import {
   ViewStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useColor } from '@/hooks/useColor';
+import { SongContextMenu } from '@/components/SongContextMenu';
 
 interface MusicListProps {
   songs: Song[];
@@ -37,6 +40,7 @@ interface MusicListItemProps {
   onPress: () => void;
   onLongPress: () => void;
   onSelect: () => void;
+  onMorePress: () => void;
   showIndex?: boolean;
   showPlayCount?: boolean;
   showDuration?: boolean;
@@ -60,7 +64,14 @@ export function MusicList({
 }: MusicListProps) {
   const [selectedSongs, setSelectedSongs] = useState<Set<string>>(new Set());
   const [isSelectMode, setIsSelectMode] = useState(false);
+  const [contextMenuSong, setContextMenuSong] = useState<Song | null>(null);
   const { playSong } = usePlayerStore();
+
+  const foreground = useColor('foreground');
+  const card = useColor('card');
+  const border = useColor('border');
+  const primary = useColor('primary');
+  const mutedForeground = useColor('mutedForeground');
 
   const handleSongPress = useCallback(
     (song: Song, index: number) => {
@@ -132,6 +143,7 @@ export function MusicList({
         onPress={() => handleSongPress(item, index)}
         onLongPress={() => handleSongLongPress(item, index)}
         onSelect={() => item.id && toggleSelect(item.id)}
+        onMorePress={() => setContextMenuSong(item)}
         showIndex={showIndex}
         showPlayCount={showPlayCount}
         showDuration={showDuration}
@@ -145,6 +157,7 @@ export function MusicList({
       handleSongPress,
       handleSongLongPress,
       toggleSelect,
+      setContextMenuSong,
       showIndex,
       showPlayCount,
       showDuration,
@@ -157,8 +170,8 @@ export function MusicList({
 
   const ListEmpty = ListEmptyComponent || (
     <View style={styles.emptyContainer}>
-      <Ionicons name="musical-notes-outline" size={48} color="#A0A0A0" />
-      <Text style={styles.emptyText}>No songs found</Text>
+      <Ionicons name="musical-notes-outline" size={48} color={mutedForeground} />
+      <Text style={[styles.emptyText, { color: mutedForeground }]}>No songs found</Text>
     </View>
   );
 
@@ -166,20 +179,31 @@ export function MusicList({
     <View style={[styles.container, listStyle]}>
       {/* Selection Header */}
       {isSelectMode && (
-        <View style={styles.selectionHeader}>
-          <TouchableOpacity onPress={clearSelection} style={styles.selectionButton}>
-            <Ionicons name="close" size={20} color="#FFFFFF" />
+        <View
+          style={[
+            styles.selectionHeader,
+            { backgroundColor: card, borderBottomColor: border },
+          ]}
+        >
+          <TouchableOpacity
+            onPress={clearSelection}
+            style={[styles.selectionButton, { backgroundColor: border }]}
+          >
+            <Ionicons name="close" size={20} color={foreground} />
           </TouchableOpacity>
-          <Text style={styles.selectionCount}>
+          <Text style={[styles.selectionCount, { color: foreground }]}>
             {selectedSongs.size} selected
           </Text>
           <View style={styles.selectionActions}>
-            <TouchableOpacity onPress={selectAll} style={styles.selectionActionButton}>
-              <Text style={styles.selectionActionText}>
+            <TouchableOpacity
+              onPress={selectAll}
+              style={[styles.selectionActionButton, { backgroundColor: border }]}
+            >
+              <Text style={[styles.selectionActionText, { color: foreground }]}>
                 {selectedSongs.size === songs.length ? 'Deselect All' : 'Select All'}
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={playSelected} style={styles.playSelectedButton}>
+            <TouchableOpacity onPress={playSelected} style={[styles.playSelectedButton, { backgroundColor: primary }]}>
               <Ionicons name="play" size={16} color="#FFFFFF" />
               <Text style={styles.playSelectedText}>Play</Text>
             </TouchableOpacity>
@@ -196,6 +220,17 @@ export function MusicList({
         ListEmptyComponent={ListEmpty}
         showsVerticalScrollIndicator={false}
       />
+
+      <SongContextMenu
+        song={contextMenuSong || songs[0]}
+        visible={!!contextMenuSong}
+        onClose={() => setContextMenuSong(null)}
+        onAddToQueue={() => { if (contextMenuSong) addToQueue([contextMenuSong]); }}
+        onPlayNext={() => { if (contextMenuSong) playNext([contextMenuSong]); }}
+        onAddToPlaylist={() => {}}
+        onToggleFavorite={() => {}}
+        onReport={() => {}}
+      />
     </View>
   );
 }
@@ -208,6 +243,7 @@ function MusicListItem({
   onPress,
   onLongPress,
   onSelect,
+  onMorePress,
   showIndex,
   showPlayCount,
   showDuration,
@@ -215,6 +251,12 @@ function MusicListItem({
   showAlbum,
 }: MusicListItemProps) {
   const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const foreground = useColor('foreground');
+  const card = useColor('card');
+  const border = useColor('border');
+  const primary = useColor('primary');
+  const mutedForeground = useColor('mutedForeground');
 
   const handlePressIn = () => {
     Animated.spring(scaleAnim, {
@@ -249,7 +291,15 @@ function MusicListItem({
         {/* Selection Checkbox */}
         {isSelectMode && (
           <TouchableOpacity onPress={onSelect} style={styles.checkbox}>
-            <View style={[styles.checkboxInner, isSelected && styles.checkboxSelected]}>
+            <View
+              style={[
+                styles.checkboxInner,
+                {
+                  borderColor: isSelected ? primary : mutedForeground,
+                  backgroundColor: isSelected ? primary : 'transparent',
+                },
+              ]}
+            >
               {isSelected && <Ionicons name="checkmark" size={12} color="#FFFFFF" />}
             </View>
           </TouchableOpacity>
@@ -257,38 +307,39 @@ function MusicListItem({
 
         {/* Index or Play Icon */}
         {showIndex && !isSelectMode ? (
-          <Text style={styles.index}>{index + 1}</Text>
+          <Text style={[styles.index, { color: mutedForeground }]}>{index + 1}</Text>
         ) : null}
 
         {/* Album Art */}
         <View style={styles.albumArtContainer}>
           {song.coverArt ? (
             <View style={styles.albumArt}>
-              <LinearGradient
-                colors={['#FF6B00', '#FF8C33']}
-                style={styles.albumArtGradient}
+              <Image
+                source={{ uri: song.coverArt }}
+                style={styles.albumArtImage}
+                resizeMode="cover"
               />
             </View>
           ) : (
-            <View style={[styles.albumArt, styles.albumArtPlaceholder]}>
-              <Ionicons name="musical-notes" size={20} color="#A0A0A0" />
+            <View style={[styles.albumArt, { backgroundColor: card, alignItems: 'center', justifyContent: 'center' }]}>
+              <Ionicons name="musical-notes" size={20} color={mutedForeground} />
             </View>
           )}
         </View>
 
         {/* Song Info */}
         <View style={styles.songInfo}>
-          <Text style={styles.songTitle} numberOfLines={1}>
+          <Text style={[styles.songTitle, { color: foreground }]} numberOfLines={1}>
             {song.title}
           </Text>
           <View style={styles.songMeta}>
             {showArtist && (
-              <Text style={styles.songArtist} numberOfLines={1}>
+              <Text style={[styles.songArtist, { color: mutedForeground }]} numberOfLines={1}>
                 {song.artist}
               </Text>
             )}
             {showAlbum && song.album && (
-              <Text style={styles.songAlbum} numberOfLines={1}>
+              <Text style={[styles.songAlbum, { color: mutedForeground }]} numberOfLines={1}>
                 • {song.album}
               </Text>
             )}
@@ -298,15 +349,17 @@ function MusicListItem({
         {/* Right Side */}
         <View style={styles.rightSection}>
           {showDuration && song.duration && (
-            <Text style={styles.duration}>{formatDuration(song.duration)}</Text>
-          )}
-          {showPlayCount && (
-            <Text style={styles.playCount}>
-              {Math.floor(Math.random() * 1000)}K
+            <Text style={[styles.duration, { color: mutedForeground }]}>
+              {formatDuration(song.duration)}
             </Text>
           )}
-          <TouchableOpacity style={styles.moreButton}>
-            <Ionicons name="ellipsis-horizontal" size={16} color="#A0A0A0" />
+          {showPlayCount && (
+            <Text style={[styles.playCount, { color: mutedForeground }]}>
+              {((song as any).total_views ?? song.id?.charCodeAt(0) ?? 0) % 999 + 1}K
+            </Text>
+          )}
+          <TouchableOpacity style={styles.moreButton} onPress={onMorePress}>
+            <Ionicons name="ellipsis-horizontal" size={16} color={mutedForeground} />
           </TouchableOpacity>
         </View>
       </TouchableOpacity>
@@ -326,21 +379,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: '#1A1A1A',
     borderBottomWidth: 1,
-    borderBottomColor: '#2A2A2A',
   },
   selectionButton: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#2A2A2A',
     alignItems: 'center',
     justifyContent: 'center',
   },
   selectionCount: {
     flex: 1,
-    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
     marginLeft: 12,
@@ -354,10 +403,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 12,
-    backgroundColor: '#2A2A2A',
   },
   selectionActionText: {
-    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '500',
   },
@@ -367,7 +414,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 12,
-    backgroundColor: '#FF6B00',
     gap: 4,
   },
   playSelectedText: {
@@ -396,17 +442,11 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 10,
     borderWidth: 2,
-    borderColor: '#A0A0A0',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxSelected: {
-    backgroundColor: '#FF6B00',
-    borderColor: '#FF6B00',
-  },
   index: {
     width: 24,
-    color: '#A0A0A0',
     fontSize: 14,
     textAlign: 'center',
   },
@@ -419,13 +459,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     overflow: 'hidden',
   },
-  albumArtGradient: {
-    flex: 1,
-  },
-  albumArtPlaceholder: {
-    backgroundColor: '#1A1A1A',
-    alignItems: 'center',
-    justifyContent: 'center',
+  albumArtImage: {
+    width: '100%',
+    height: '100%',
   },
   songInfo: {
     flex: 1,
@@ -434,7 +470,6 @@ const styles = StyleSheet.create({
   songTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#FFFFFF',
   },
   songMeta: {
     flexDirection: 'row',
@@ -443,11 +478,9 @@ const styles = StyleSheet.create({
   },
   songArtist: {
     fontSize: 13,
-    color: '#A0A0A0',
   },
   songAlbum: {
     fontSize: 13,
-    color: '#A0A0A0',
   },
   rightSection: {
     flexDirection: 'row',
@@ -456,11 +489,9 @@ const styles = StyleSheet.create({
   },
   duration: {
     fontSize: 12,
-    color: '#A0A0A0',
   },
   playCount: {
     fontSize: 12,
-    color: '#A0A0A0',
   },
   moreButton: {
     width: 32,
@@ -476,6 +507,5 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    color: '#A0A0A0',
   },
 });

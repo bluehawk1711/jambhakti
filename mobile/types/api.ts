@@ -132,4 +132,5 @@ export interface ApiAppDetails {
   app_update_desc: string;
   app_redirect_url: string;
   cancel_update_status: number;
+  onesignal_app_id?: string;
 }

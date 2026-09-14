@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { useColor } from '@/hooks/useColor';
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
@@ -37,6 +38,11 @@ interface TabItemProps {
 
 function TabItem({ title, isSelected, onPress }: TabItemProps) {
   const scale = useSharedValue(1);
+  const card = useColor('card');
+  const border = useColor('border');
+  const primary = useColor('primary');
+  const muted = useColor('mutedForeground');
+  const foreground = useColor('foreground');
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -54,7 +60,8 @@ function TabItem({ title, isSelected, onPress }: TabItemProps) {
     <AnimatedTouchable
       style={[
         styles.tab,
-        isSelected && styles.tabSelected,
+        { backgroundColor: card, borderColor: border },
+        isSelected && { backgroundColor: primary, borderColor: primary },
         animatedStyle,
       ]}
       onPress={onPress}
@@ -65,6 +72,7 @@ function TabItem({ title, isSelected, onPress }: TabItemProps) {
       <Text
         style={[
           styles.tabText,
+          { color: muted },
           isSelected && styles.tabTextSelected,
         ]}
       >
@@ -84,18 +92,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#1A1A1A',
     borderWidth: 1,
-    borderColor: '#2A2A2A',
-  },
-  tabSelected: {
-    backgroundColor: '#FF6B00',
-    borderColor: '#FF6B00',
   },
   tabText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#A0A0A0',
   },
   tabTextSelected: {
     color: '#FFFFFF',

@@ -11,7 +11,7 @@ export function adaptApiSong(apiSong: ApiSong, index = 0): Song {
     title: apiSong.mp3_title || "Unknown Title",
     artist: apiSong.mp3_artist || "Unknown Artist",
     album: apiSong.album_id?.toString() ?? "",
-    duration: 0, // backend does not send duration
+    duration: 0,
     coverArt: apiSong.mp3_thumbnail_b || apiSong.mp3_thumbnail_s || "",
     uri: apiSong.mp3_url || "",
     streamUrl: apiSong.mp3_url || "",
@@ -19,6 +19,7 @@ export function adaptApiSong(apiSong: ApiSong, index = 0): Song {
     category: apiSong.cid?.toString() ?? "",
     categoryName: apiSong.category_name || "",
     isFavorite: apiSong.is_favourite === true,
+    lyrics: apiSong.mp3_description || undefined,
     index,
   };
 }

@@ -21,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useColor } from '@/hooks/useColor';
 
 const { width } = Dimensions.get('window');
 const CARD_GAP = 16;
@@ -32,6 +33,13 @@ export default function AlbumsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const background = useColor('background');
+  const foreground = useColor('foreground');
+  const card = useColor('card');
+  const muted = useColor('mutedForeground');
+  const primary = useColor('primary');
+  const border = useColor('border');
 
   const load = useCallback(async () => {
     try {
@@ -65,6 +73,11 @@ export default function AlbumsScreen() {
     <AlbumCard
       album={item}
       index={index}
+      card={card}
+      foreground={foreground}
+      muted={muted}
+      border={border}
+      primary={primary}
       onPress={() =>
         router.push({
           pathname: '/album/[id]',
@@ -75,28 +88,28 @@ export default function AlbumsScreen() {
   );
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: background }]}>
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.headerLabel}>Browse</Text>
-          <Text style={styles.headerTitle}>Albums</Text>
+          <Text style={[styles.headerLabel, { color: muted }]}>Browse</Text>
+          <Text style={[styles.headerTitle, { color: foreground }]}>Albums</Text>
         </View>
-        <View style={styles.headerIcon}>
-          <Ionicons name="disc-outline" size={24} color="#FF6B00" />
+        <View style={[styles.headerIcon, { backgroundColor: card, borderColor: border }]}>
+          <Ionicons name="disc-outline" size={24} color={primary} />
         </View>
       </View>
 
       {loading ? (
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color="#FF6B00" />
-          <Text style={styles.loadingText}>Loading albums...</Text>
+          <ActivityIndicator size="large" color={primary} />
+          <Text style={[styles.loadingText, { color: muted }]}>Loading albums...</Text>
         </View>
       ) : error ? (
         <View style={styles.errorContainer}>
-          <Ionicons name="cloud-offline-outline" size={48} color="#555" />
-          <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={load}>
+          <Ionicons name="cloud-offline-outline" size={48} color={muted} />
+          <Text style={[styles.errorText, { color: muted }]}>{error}</Text>
+          <TouchableOpacity style={[styles.retryButton, { backgroundColor: primary }]} onPress={load}>
             <Text style={styles.retryText}>Try Again</Text>
           </TouchableOpacity>
         </View>
@@ -114,15 +127,15 @@ export default function AlbumsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor="#FF6B00"
-              colors={['#FF6B00']}
-              progressBackgroundColor="#1A1A1A"
+              tintColor={primary}
+              colors={[primary]}
+              progressBackgroundColor={card}
             />
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Ionicons name="disc-outline" size={48} color="#555" />
-              <Text style={styles.emptyText}>No albums found</Text>
+              <Ionicons name="disc-outline" size={48} color={muted} />
+              <Text style={[styles.emptyText, { color: muted }]}>No albums found</Text>
             </View>
           }
         />
@@ -131,10 +144,15 @@ export default function AlbumsScreen() {
   );
 }
 
-function AlbumCard({ album, index, onPress }: {
+function AlbumCard({ album, index, onPress, card, foreground, muted, border, primary }: {
   album: ApiAlbum;
   index: number;
   onPress: () => void;
+  card: string;
+  foreground: string;
+  muted: string;
+  border: string;
+  primary: string;
 }) {
   const [pressed, setPressed] = useState(false);
 
@@ -156,12 +174,12 @@ function AlbumCard({ album, index, onPress }: {
         onPressOut={() => setPressed(false)}
         activeOpacity={0.9}
       >
-        <View style={styles.imageContainer}>
+        <View style={[styles.imageContainer, { backgroundColor: card, borderColor: border }]}>
           {album.album_image ? (
             <Image source={{ uri: album.album_image }} style={styles.image} />
           ) : (
             <LinearGradient
-              colors={['#FF6B00', '#FF8C33']}
+              colors={[primary, `${primary}CC`]}
               style={styles.image}
             >
               <Ionicons name="musical-notes" size={36} color="rgba(255,255,255,0.9)" />
@@ -172,15 +190,15 @@ function AlbumCard({ album, index, onPress }: {
             colors={['transparent', 'rgba(0,0,0,0.55)']}
             style={styles.imageOverlay}
           />
-          <View style={styles.playBadge}>
+          <View style={[styles.playBadge, { shadowColor: primary }]}>
             <Ionicons name="play" size={14} color="#FFFFFF" />
           </View>
         </View>
-        <Text style={styles.albumName} numberOfLines={2}>
+        <Text style={[styles.albumName, { color: foreground }]} numberOfLines={2}>
           {album.album_name}
         </Text>
         {album.artist_ids ? (
-          <Text style={styles.albumMeta}>Album</Text>
+          <Text style={[styles.albumMeta, { color: muted }]}>Album</Text>
         ) : null}
       </TouchableOpacity>
     </Animated.View>
@@ -190,7 +208,6 @@ function AlbumCard({ album, index, onPress }: {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0D0D0D',
   },
   header: {
     flexDirection: 'row',
@@ -201,21 +218,17 @@ const styles = StyleSheet.create({
   },
   headerLabel: {
     fontSize: 13,
-    color: '#A0A0A0',
     fontWeight: '500',
   },
   headerTitle: {
     fontSize: 30,
     fontWeight: 'bold',
-    color: '#FFFFFF',
   },
   headerIcon: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#1A1A1A',
     borderWidth: 1,
-    borderColor: '#2A2A2A',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -226,7 +239,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   loadingText: {
-    color: '#A0A0A0',
     fontSize: 14,
   },
   errorContainer: {
@@ -237,7 +249,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
   },
   errorText: {
-    color: '#A0A0A0',
     fontSize: 14,
     textAlign: 'center',
   },
@@ -246,7 +257,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#FF6B00',
   },
   retryText: {
     color: '#FFFFFF',
@@ -272,9 +282,7 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: '#1A1A1A',
     borderWidth: 1,
-    borderColor: '#2A2A2A',
   },
   image: {
     width: '100%',
@@ -293,7 +301,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 107, 0, 0.95)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#FF6B00',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.5,
     shadowRadius: 6,
@@ -303,13 +310,11 @@ const styles = StyleSheet.create({
     marginTop: 10,
     fontSize: 15,
     fontWeight: '600',
-    color: '#FFFFFF',
     lineHeight: 20,
   },
   albumMeta: {
     marginTop: 2,
     fontSize: 12,
-    color: '#A0A0A0',
   },
   emptyContainer: {
     alignItems: 'center',
@@ -318,7 +323,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   emptyText: {
-    color: '#A0A0A0',
     fontSize: 15,
   },
 });

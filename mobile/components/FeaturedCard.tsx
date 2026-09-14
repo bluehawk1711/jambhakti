@@ -1,9 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { usePlayerStore } from '@/lib/store/usePlayerStore';
+import { usePlayerStore, addToQueue } from '@/lib/store/usePlayerStore';
+import { useApiStore } from '@/lib/store/useApiStore';
+import { useAuthStore } from '@/lib/store/useAuthStore';
 import { Song } from '@/types/song';
+import { useColor } from '@/hooks/useColor';
 
 interface FeaturedCardProps {
   title: string;
@@ -14,10 +17,26 @@ interface FeaturedCardProps {
 
 export function FeaturedCard({ title, subtitle, imageUrl, song }: FeaturedCardProps) {
   const { playSong } = usePlayerStore();
+  const primary = useColor('primary');
+  const toggleFavorite = useApiStore((s) => s.toggleFavorite);
+  const userId = useAuthStore((s) => s.userId);
 
   const handlePlay = () => {
     if (song) {
       playSong(song);
+    }
+  };
+
+  const handleToggleFavorite = () => {
+    if (song && userId) {
+      toggleFavorite(song, userId);
+    }
+  };
+
+  const handleAddToQueue = () => {
+    if (song) {
+      addToQueue([song]);
+      Alert.alert('Added', `"${song.title}" added to queue`);
     }
   };
 
@@ -46,14 +65,11 @@ export function FeaturedCard({ title, subtitle, imageUrl, song }: FeaturedCardPr
             <TouchableOpacity style={styles.playButton} onPress={handlePlay}>
               <Ionicons name="play" size={24} color="#FFFFFF" />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton}>
-              <Ionicons name="heart-outline" size={20} color="#FFFFFF" />
+            <TouchableOpacity style={styles.actionButton} onPress={handleToggleFavorite}>
+              <Ionicons name={song?.isFavorite ? 'heart' : 'heart-outline'} size={20} color="#FFFFFF" />
             </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton}>
+            <TouchableOpacity style={styles.actionButton} onPress={handleAddToQueue}>
               <Ionicons name="add" size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton}>
-              <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </View>

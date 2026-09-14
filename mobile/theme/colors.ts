@@ -47,7 +47,7 @@ const lightColors = {
   tabIconSelected: '#FF6B00',
 
   // Default buttons, links, Send button, selected tabs
-  blue: '#FF6B00',
+  blue: '#007AFF',
 
   // Success states, FaceTime buttons, completed tasks
   green: '#34C759',
@@ -133,7 +133,7 @@ const darkColors = {
   tabIconSelected: '#FF6B00',
 
   // Default buttons, links, Send button, selected tabs
-  blue: '#FF6B00',
+  blue: '#0A84FF',
 
   // Success states, FaceTime buttons, completed tasks
   green: '#30D158',

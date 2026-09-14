@@ -1,5 +1,7 @@
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { ThemeProvider } from '@/providers/theme-provider';
+import { AdMobProvider } from '@/providers/admob-provider';
+import { OneSignalProvider } from '@/providers/onesignal-provider';
 import { Colors } from '@/theme/colors';
 import { AudioProvider } from '@/lib/player/AudioProvider';
 import { osName } from 'expo-device';
@@ -14,6 +16,9 @@ import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ToastProvider } from '@/components/ui/toast';
+import { ForceUpdateModal } from '@/components/ForceUpdateModal';
+import { initWidgets, destroyWidgets } from '@/lib/widgetBridge';
+import { useConfigStore } from '@/lib/store/slices/configSlice';
 import 'react-native-reanimated';
 
 SplashScreen.setOptions({
@@ -25,11 +30,15 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider storage={SecureStore}>
-        <AudioProvider>
-          <ToastProvider>
-            <RootNavigator />
-          </ToastProvider>
-        </AudioProvider>
+        <OneSignalProvider>
+          <AdMobProvider>
+            <AudioProvider>
+              <ToastProvider>
+                <RootNavigator />
+              </ToastProvider>
+            </AudioProvider>
+          </AdMobProvider>
+        </OneSignalProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   );
@@ -37,12 +46,22 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const colorScheme = useColorScheme() || 'light';
+  const fetchAppDetails = useConfigStore((s) => s.fetchAppDetails);
+
+  useEffect(() => {
+    fetchAppDetails();
+  }, [fetchAppDetails]);
 
   useEffect(() => {
     if (Platform.OS === 'android') {
       NavigationBar.setStyle(colorScheme === 'light' ? 'dark' : 'light');
     }
   }, [colorScheme]);
+
+  useEffect(() => {
+    initWidgets();
+    return () => destroyWidgets();
+  }, []);
 
   useEffect(() => {
     setBackgroundColorAsync(
@@ -54,12 +73,15 @@ function RootNavigator() {
     <>
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} animated />
 
+      <ForceUpdateModal />
+
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name='index' options={{ headerShown: false }} />
         <Stack.Screen name='onboarding' options={{ headerShown: false }} />
         <Stack.Screen name='auth' options={{ headerShown: false }} />
         <Stack.Screen name='auth/login' options={{ headerShown: false }} />
         <Stack.Screen name='auth/register' options={{ headerShown: false }} />
+        <Stack.Screen name='auth/forgot-password' options={{ headerShown: false }} />
         <Stack.Screen name='(tabs)' options={{ headerShown: false }} />
         <Stack.Screen
           name='player'

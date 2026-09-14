@@ -23,6 +23,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToast } from '@/components/ui/toast';
 import { useOffline } from '@/hooks/useOffline';
+import { useColor } from '@/hooks/useColor';
 
 export default function FavoritesScreen() {
   const insets = useSafeAreaInsets();
@@ -31,6 +32,13 @@ export default function FavoritesScreen() {
   const { user } = useAuthStore();
   const { favorites, isLoading, error, fetchFavorites, toggleFavorite } = useApiStore();
   const { playSong } = usePlayerStore();
+
+  const background = useColor('background');
+  const foreground = useColor('foreground');
+  const card = useColor('card');
+  const muted = useColor('mutedForeground');
+  const primary = useColor('primary');
+  const border = useColor('border');
 
   const [refreshing, setRefreshing] = useState(false);
 
@@ -88,33 +96,33 @@ export default function FavoritesScreen() {
   const totalSongs = favorites.length;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: background }]}>
       {/* Hero */}
       <Animated.View entering={FadeInUp.duration(500)}>
         <LinearGradient
-          colors={['#FF6B0030', '#0D0D0D00']}
+          colors={[`${primary}30`, `${background}00`]}
           style={styles.heroGradient}
         >
           <View style={styles.header}>
             <View>
-              <Text style={styles.headerLabel}>Your collection</Text>
-              <Text style={styles.headerTitle}>Liked Songs</Text>
+              <Text style={[styles.headerLabel, { color: muted }]}>Your collection</Text>
+              <Text style={[styles.headerTitle, { color: foreground }]}>Liked Songs</Text>
             </View>
-            <View style={styles.headerIcon}>
-              <Ionicons name="heart" size={24} color="#FF6B00" />
+            <View style={[styles.headerIcon, { backgroundColor: card, borderColor: border }]}>
+              <Ionicons name="heart" size={24} color={primary} />
             </View>
           </View>
 
           {/* Stats */}
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
-              <Text style={styles.statValue}>{totalSongs}</Text>
-              <Text style={styles.statLabel}>Songs</Text>
+              <Text style={[styles.statValue, { color: primary }]}>{totalSongs}</Text>
+              <Text style={[styles.statLabel, { color: muted }]}>Songs</Text>
             </View>
-            <View style={styles.statDivider} />
+            <View style={[styles.statDivider, { backgroundColor: border }]} />
             <View style={styles.statItem}>
-              <Text style={styles.statValue}>{user?.name?.split(' ')[0] || 'You'}</Text>
-              <Text style={styles.statLabel}>Curator</Text>
+              <Text style={[styles.statValue, { color: primary }]}>{user?.name?.split(' ')[0] || 'You'}</Text>
+              <Text style={[styles.statLabel, { color: muted }]}>Curator</Text>
             </View>
           </View>
 
@@ -124,13 +132,13 @@ export default function FavoritesScreen() {
               entering={FadeInDown.delay(200).duration(400)}
               style={styles.actionsRow}
             >
-              <TouchableOpacity style={styles.playAllButton} onPress={handlePlayAll}>
+              <TouchableOpacity style={[styles.playAllButton, { backgroundColor: primary }]} onPress={handlePlayAll}>
                 <Ionicons name="play" size={18} color="#FFFFFF" />
                 <Text style={styles.playAllText}>Play</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.shuffleButton} onPress={handleShuffle}>
-                <Ionicons name="shuffle" size={18} color="#FF6B00" />
-                <Text style={styles.shuffleText}>Shuffle</Text>
+              <TouchableOpacity style={[styles.shuffleButton, { backgroundColor: card, borderColor: `${primary}40` }]} onPress={handleShuffle}>
+                <Ionicons name="shuffle" size={18} color={primary} />
+                <Text style={[styles.shuffleText, { color: primary }]}>Shuffle</Text>
               </TouchableOpacity>
             </Animated.View>
           )}
@@ -140,26 +148,26 @@ export default function FavoritesScreen() {
       {/* Content */}
       {isLoading && favorites.length === 0 ? (
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color="#FF6B00" />
-          <Text style={styles.loadingText}>Loading favorites...</Text>
+          <ActivityIndicator size="large" color={primary} />
+          <Text style={[styles.loadingText, { color: muted }]}>Loading favorites...</Text>
         </View>
       ) : error ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="cloud-offline-outline" size={48} color="#555" />
-          <Text style={styles.emptyText}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={onRefresh}>
+          <Ionicons name="cloud-offline-outline" size={48} color={muted} />
+          <Text style={[styles.emptyText, { color: muted }]}>{error}</Text>
+          <TouchableOpacity style={[styles.retryButton, { backgroundColor: primary }]} onPress={onRefresh}>
             <Text style={styles.retryText}>Try Again</Text>
           </TouchableOpacity>
         </View>
       ) : favorites.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconWrap}>
-            <Ionicons name="heart-outline" size={56} color="#FF6B00" />
+          <View style={[styles.emptyIconWrap, { backgroundColor: card, borderColor: `${primary}40` }]}>
+            <Ionicons name="heart-outline" size={56} color={primary} />
           </View>
-          <Text style={styles.emptyTitle}>
+          <Text style={[styles.emptyTitle, { color: foreground }]}>
             {isOffline ? "You're offline" : 'No favorites yet'}
           </Text>
-          <Text style={styles.emptyText}>
+          <Text style={[styles.emptyText, { color: muted }]}>
             {isOffline
               ? 'Favorites will load when you reconnect.'
               : 'Tap the heart on any song to add it here.'}
@@ -184,9 +192,9 @@ export default function FavoritesScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor="#FF6B00"
-              colors={['#FF6B00']}
-              progressBackgroundColor="#1A1A1A"
+              tintColor={primary}
+              colors={[primary]}
+              progressBackgroundColor={card}
             />
           }
         />
@@ -206,6 +214,10 @@ function FavoriteItem({
   onPress: () => void;
   onToggleFavorite: () => void;
 }) {
+  const foreground = useColor('foreground');
+  const muted = useColor('mutedForeground');
+  const primary = useColor('primary');
+
   const [pressed, setPressed] = useState(false);
   const [liked, setLiked] = useState(false);
 
@@ -237,17 +249,17 @@ function FavoriteItem({
         {song.coverArt ? (
           <Animated.Image source={{ uri: song.coverArt }} style={styles.cover} />
         ) : (
-          <LinearGradient colors={['#FF6B00', '#FF8C33']} style={styles.cover}>
+          <LinearGradient colors={[primary, `${primary}CC`]} style={styles.cover}>
             <Ionicons name="musical-notes" size={22} color="#FFFFFF" />
           </LinearGradient>
         )}
 
         {/* Info */}
         <View style={styles.songInfo}>
-          <Text style={styles.songTitle} numberOfLines={1}>
+          <Text style={[styles.songTitle, { color: foreground }]} numberOfLines={1}>
             {song.title}
           </Text>
-          <Text style={styles.songArtist} numberOfLines={1}>
+          <Text style={[styles.songArtist, { color: muted }]} numberOfLines={1}>
             {song.artist}
           </Text>
         </View>
@@ -266,7 +278,7 @@ function FavoriteItem({
             <Ionicons
               name={song.isFavorite ? 'heart' : 'heart-outline'}
               size={22}
-              color={song.isFavorite ? '#FF6B00' : '#A0A0A0'}
+              color={song.isFavorite ? primary : muted}
             />
           </Animated.View>
         </TouchableOpacity>
@@ -278,7 +290,6 @@ function FavoriteItem({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0D0D0D',
   },
   heroGradient: {
     paddingBottom: 20,
@@ -292,21 +303,17 @@ const styles = StyleSheet.create({
   },
   headerLabel: {
     fontSize: 13,
-    color: '#A0A0A0',
     fontWeight: '500',
   },
   headerTitle: {
     fontSize: 30,
     fontWeight: 'bold',
-    color: '#FFFFFF',
   },
   headerIcon: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#1A1A1A',
     borderWidth: 1,
-    borderColor: '#2A2A2A',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -323,17 +330,14 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#FF6B00',
   },
   statLabel: {
     fontSize: 12,
-    color: '#A0A0A0',
     marginTop: 2,
   },
   statDivider: {
     width: 1,
     height: 28,
-    backgroundColor: '#2A2A2A',
   },
   actionsRow: {
     flexDirection: 'row',
@@ -349,8 +353,6 @@ const styles = StyleSheet.create({
     gap: 8,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#FF6B00',
-    shadowColor: '#FF6B00',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.4,
     shadowRadius: 12,
@@ -369,12 +371,9 @@ const styles = StyleSheet.create({
     gap: 8,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#1A1A1A',
     borderWidth: 1,
-    borderColor: '#FF6B0040',
   },
   shuffleText: {
-    color: '#FF6B00',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -385,7 +384,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   loadingText: {
-    color: '#A0A0A0',
     fontSize: 14,
   },
   listContent: {
@@ -412,11 +410,9 @@ const styles = StyleSheet.create({
   songTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#FFFFFF',
   },
   songArtist: {
     fontSize: 13,
-    color: '#A0A0A0',
   },
   heartButton: {
     width: 40,
@@ -436,21 +432,17 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 48,
-    backgroundColor: '#1A1A1A',
     borderWidth: 1,
-    borderColor: '#FF6B0040',
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#FFFFFF',
     marginTop: 8,
   },
   emptyText: {
     fontSize: 14,
-    color: '#A0A0A0',
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -459,7 +451,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#FF6B00',
   },
   retryText: {
     color: '#FFFFFF',

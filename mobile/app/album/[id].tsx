@@ -19,6 +19,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useColor } from '@/hooks/useColor';
 import { api } from '@/lib/api/apiMethods';
 import { adaptApiSongs } from '@/lib/api/apiAdapter';
 
@@ -29,6 +30,10 @@ export default function AlbumDetailScreen() {
     image?: string;
   }>();
   const insets = useSafeAreaInsets();
+  const background = useColor('background');
+  const foreground = useColor('foreground');
+  const primary = useColor('primary');
+  const muted = useColor('mutedForeground');
   const { playSong } = usePlayerStore();
   const { user } = useAuthStore();
 
@@ -61,11 +66,11 @@ export default function AlbumDetailScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: background }]}>
       {/* Hero header */}
       <Animated.View entering={FadeInUp.duration(500)} style={styles.hero}>
         <LinearGradient
-          colors={['#FF6B0040', '#0D0D0D00']}
+          colors={[`${primary}40`, `${background}00`]}
           style={StyleSheet.absoluteFill}
         />
         {image ? (
@@ -78,18 +83,18 @@ export default function AlbumDetailScreen() {
           >
             <Ionicons name="chevron-back" size={26} color="#FFFFFF" />
           </TouchableOpacity>
-          <Text style={styles.heroLabel}>Album</Text>
-          <Text style={styles.heroTitle} numberOfLines={2}>
+          <Text style={[styles.heroLabel, { color: primary }]}>Album</Text>
+          <Text style={[styles.heroTitle, { color: foreground }]} numberOfLines={2}>
             {name || 'Unknown Album'}
           </Text>
-          <Text style={styles.heroCount}>{songs.length} songs</Text>
+          <Text style={[styles.heroCount, { color: muted }]}>{songs.length} songs</Text>
         </View>
       </Animated.View>
 
       {/* Play all button */}
       {songs.length > 0 && (
         <Animated.View entering={FadeInDown.delay(150).duration(400)}>
-          <TouchableOpacity style={styles.playAllButton} onPress={handlePlayAll}>
+          <TouchableOpacity style={[styles.playAllButton, { backgroundColor: primary }]} onPress={handlePlayAll}>
             <Ionicons name="play" size={20} color="#FFFFFF" />
             <Text style={styles.playAllText}>Play All</Text>
           </TouchableOpacity>
@@ -99,7 +104,7 @@ export default function AlbumDetailScreen() {
       {/* Songs */}
       {loading ? (
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color="#FF6B00" />
+          <ActivityIndicator size="large" color={primary} />
         </View>
       ) : (
         <Animated.View entering={FadeInDown.delay(250).duration(400)} style={styles.list}>
@@ -113,7 +118,6 @@ export default function AlbumDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0D0D0D',
   },
   hero: {
     height: 260,
@@ -142,18 +146,15 @@ const styles = StyleSheet.create({
   heroLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FF6B00',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
   },
   heroTitle: {
     fontSize: 30,
     fontWeight: 'bold',
-    color: '#FFFFFF',
   },
   heroCount: {
     fontSize: 14,
-    color: '#A0A0A0',
   },
   playAllButton: {
     flexDirection: 'row',
@@ -164,8 +165,6 @@ const styles = StyleSheet.create({
     marginVertical: 16,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#FF6B00',
-    shadowColor: '#FF6B00',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.4,
     shadowRadius: 12,

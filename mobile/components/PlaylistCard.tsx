@@ -4,6 +4,7 @@ import { Song } from '@/types/song';
 import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { useColor } from '@/hooks/useColor';
 
 const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 
@@ -18,6 +19,10 @@ interface PlaylistCardProps {
 export function PlaylistCard({ title, artist, songCount, imageUrl, songs }: PlaylistCardProps) {
   const { playSong } = usePlayerStore();
   const scale = useSharedValue(1);
+  const card = useColor('card');
+  const primary = useColor('primary');
+  const muted = useColor('mutedForeground');
+  const foreground = useColor('foreground');
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -49,21 +54,21 @@ export function PlaylistCard({ title, artist, songCount, imageUrl, songs }: Play
         {imageUrl ? (
           <Image source={{ uri: imageUrl }} style={styles.image} />
         ) : (
-          <View style={styles.imagePlaceholder}>
-            <Ionicons name="musical-notes" size={24} color="#A0A0A0" />
+          <View style={[styles.imagePlaceholder, { backgroundColor: card }]}>
+            <Ionicons name="musical-notes" size={24} color={muted} />
           </View>
         )}
-        <TouchableOpacity style={styles.playButton} onPress={handlePlay}>
+        <TouchableOpacity style={[styles.playButton, { backgroundColor: primary, shadowColor: primary }]} onPress={handlePlay}>
           <Ionicons name="play" size={16} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
       {/* Info */}
       <View style={styles.info}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={[styles.title, { color: foreground }]} numberOfLines={1}>
           {title}
         </Text>
-        <Text style={styles.artist} numberOfLines={1}>
+        <Text style={[styles.artist, { color: muted }]} numberOfLines={1}>
           By {artist} • {songCount} Songs
         </Text>
       </View>
@@ -91,7 +96,6 @@ const styles = StyleSheet.create({
   imagePlaceholder: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#1A1A1A',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -102,10 +106,8 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#FF6B00',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#FF6B00',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 4,
@@ -117,11 +119,9 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#FFFFFF',
     marginBottom: 4,
   },
   artist: {
     fontSize: 12,
-    color: '#A0A0A0',
   },
 });

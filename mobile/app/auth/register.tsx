@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { api } from '@/lib/api/apiMethods';
+import { useColor } from '@/hooks/useColor';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
@@ -22,6 +23,13 @@ export default function RegisterScreen() {
   const [isLoading, setIsLoading] = useState(false);
 
   const { register } = useAuthStore();
+
+  const background = useColor('background');
+  const foreground = useColor('foreground');
+  const card = useColor('card');
+  const mutedForeground = useColor('mutedForeground');
+  const primary = useColor('primary');
+  const border = useColor('border');
 
   const handleRegister = async () => {
     if (!name || !email || !password) {
@@ -58,33 +66,33 @@ export default function RegisterScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       {/* Back Button */}
       <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+        <Ionicons name="arrow-back" size={24} color={foreground} />
       </TouchableOpacity>
 
       {/* Icon */}
       <View style={styles.iconContainer}>
-        <View style={styles.iconCircle}>
+        <View style={[styles.iconCircle, { backgroundColor: primary, shadowColor: primary }]}>
           <Ionicons name="person-add" size={40} color="#FFFFFF" />
         </View>
       </View>
 
       {/* Title */}
-      <Text style={styles.title}>Create Your Account</Text>
+      <Text style={[styles.title, { color: foreground }]}>Create Your Account</Text>
 
       {/* Form */}
       <View style={styles.form}>
         {/* Name Input */}
-        <View style={styles.inputContainer}>
-          <Ionicons name="person-outline" size={20} color="#A0A0A0" style={styles.inputIcon} />
+        <View style={[styles.inputContainer, { backgroundColor: card, borderColor: border }]}>
+          <Ionicons name="person-outline" size={20} color={mutedForeground} style={styles.inputIcon} />
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: foreground }]}
             placeholder="Full Name"
-            placeholderTextColor="#666666"
+            placeholderTextColor={mutedForeground}
             value={name}
             onChangeText={setName}
             autoCapitalize="words"
@@ -92,12 +100,12 @@ export default function RegisterScreen() {
         </View>
 
         {/* Email Input */}
-        <View style={styles.inputContainer}>
-          <Ionicons name="mail-outline" size={20} color="#A0A0A0" style={styles.inputIcon} />
+        <View style={[styles.inputContainer, { backgroundColor: card, borderColor: border }]}>
+          <Ionicons name="mail-outline" size={20} color={mutedForeground} style={styles.inputIcon} />
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: foreground }]}
             placeholder="Email"
-            placeholderTextColor="#666666"
+            placeholderTextColor={mutedForeground}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -106,12 +114,12 @@ export default function RegisterScreen() {
         </View>
 
         {/* Password Input */}
-        <View style={styles.inputContainer}>
-          <Ionicons name="lock-closed-outline" size={20} color="#A0A0A0" style={styles.inputIcon} />
+        <View style={[styles.inputContainer, { backgroundColor: card, borderColor: border }]}>
+          <Ionicons name="lock-closed-outline" size={20} color={mutedForeground} style={styles.inputIcon} />
           <TextInput
-            style={styles.input}
+            style={[styles.input, { color: foreground }]}
             placeholder="Password"
-            placeholderTextColor="#666666"
+            placeholderTextColor={mutedForeground}
             value={password}
             onChangeText={setPassword}
             secureTextEntry={!showPassword}
@@ -123,7 +131,7 @@ export default function RegisterScreen() {
             <Ionicons
               name={showPassword ? 'eye-off-outline' : 'eye-outline'}
               size={20}
-              color="#A0A0A0"
+              color={mutedForeground}
             />
           </TouchableOpacity>
         </View>
@@ -131,7 +139,7 @@ export default function RegisterScreen() {
 
       {/* Sign Up Button */}
       <TouchableOpacity
-        style={[styles.signUpButton, isLoading && styles.signUpButtonDisabled]}
+        style={[styles.signUpButton, { backgroundColor: primary, shadowColor: primary }, isLoading && styles.signUpButtonDisabled]}
         onPress={handleRegister}
         disabled={isLoading}
         activeOpacity={0.8}
@@ -143,9 +151,9 @@ export default function RegisterScreen() {
 
       {/* Sign In Link */}
       <View style={styles.signInContainer}>
-        <Text style={styles.signInText}>Already have an account? </Text>
+        <Text style={[styles.signInText, { color: mutedForeground }]}>Already have an account? </Text>
         <TouchableOpacity onPress={() => router.push('/auth/login')}>
-          <Text style={styles.signInLink}>Sign in</Text>
+          <Text style={[styles.signInLink, { color: primary }]}>Sign in</Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -155,7 +163,6 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0D0D0D',
     paddingHorizontal: 24,
   },
   backButton: {
@@ -174,10 +181,8 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     borderRadius: 50,
-    backgroundColor: '#FF6B00',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#FF6B00',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.4,
     shadowRadius: 16,
@@ -186,7 +191,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#FFFFFF',
     textAlign: 'center',
     marginBottom: 40,
   },
@@ -197,12 +201,10 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1A1A1A',
     borderRadius: 16,
     paddingHorizontal: 16,
     height: 56,
     borderWidth: 1,
-    borderColor: '#2A2A2A',
   },
   inputIcon: {
     marginRight: 12,
@@ -210,19 +212,16 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 16,
-    color: '#FFFFFF',
   },
   eyeIcon: {
     padding: 4,
   },
   signUpButton: {
-    backgroundColor: '#FF6B00',
     height: 56,
     borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 24,
-    shadowColor: '#FF6B00',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -242,11 +241,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   signInText: {
-    color: '#A0A0A0',
     fontSize: 14,
   },
   signInLink: {
-    color: '#FF6B00',
     fontSize: 14,
     fontWeight: '600',
   },

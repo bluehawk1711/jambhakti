@@ -18,12 +18,18 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useColor } from '@/hooks/useColor';
 import { api } from '@/lib/api/apiMethods';
 import { adaptApiSongs } from '@/lib/api/apiAdapter';
 
 export default function ArtistDetailScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
   const insets = useSafeAreaInsets();
+  const background = useColor('background');
+  const foreground = useColor('foreground');
+  const primary = useColor('primary');
+  const muted = useColor('mutedForeground');
+  const purple = useColor('purple');
   const { playSong } = usePlayerStore();
   const { user } = useAuthStore();
 
@@ -56,11 +62,11 @@ export default function ArtistDetailScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: background }]}>
       {/* Hero header */}
       <Animated.View entering={FadeInUp.duration(500)} style={styles.hero}>
         <LinearGradient
-          colors={['#AF52DE40', '#0D0D0D00']}
+          colors={[`${purple}40`, `${background}00`]}
           style={StyleSheet.absoluteFill}
         />
         <View style={[styles.heroContent, { paddingTop: insets.top + 8 }]}>
@@ -72,27 +78,27 @@ export default function ArtistDetailScreen() {
           </TouchableOpacity>
 
           {/* Artist avatar */}
-          <View style={styles.avatar}>
+          <View style={[styles.avatar, { borderColor: purple, shadowColor: purple }]}>
             <LinearGradient
-              colors={['#AF52DE', '#FF6B00']}
+              colors={[purple, primary]}
               style={styles.avatarGradient}
             >
               <Ionicons name="person" size={40} color="#FFFFFF" />
             </LinearGradient>
           </View>
 
-          <Text style={styles.heroLabel}>Artist</Text>
-          <Text style={styles.heroTitle} numberOfLines={2}>
+          <Text style={[styles.heroLabel, { color: purple }]}>Artist</Text>
+          <Text style={[styles.heroTitle, { color: foreground }]} numberOfLines={2}>
             {name || 'Unknown Artist'}
           </Text>
-          <Text style={styles.heroCount}>{songs.length} songs</Text>
+          <Text style={[styles.heroCount, { color: muted }]}>{songs.length} songs</Text>
         </View>
       </Animated.View>
 
       {/* Play all */}
       {songs.length > 0 && (
         <Animated.View entering={FadeInDown.delay(150).duration(400)}>
-          <TouchableOpacity style={styles.playAllButton} onPress={handlePlayAll}>
+          <TouchableOpacity style={[styles.playAllButton, { backgroundColor: purple, shadowColor: purple }]} onPress={handlePlayAll}>
             <Ionicons name="play" size={20} color="#FFFFFF" />
             <Text style={styles.playAllText}>Play All</Text>
           </TouchableOpacity>
@@ -102,7 +108,7 @@ export default function ArtistDetailScreen() {
       {/* Songs */}
       {loading ? (
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color="#FF6B00" />
+          <ActivityIndicator size="large" color={primary} />
         </View>
       ) : (
         <Animated.View entering={FadeInDown.delay(250).duration(400)} style={styles.list}>
@@ -116,7 +122,6 @@ export default function ArtistDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0D0D0D',
   },
   hero: {
     height: 300,
@@ -145,8 +150,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginBottom: 8,
     borderWidth: 3,
-    borderColor: '#AF52DE',
-    shadowColor: '#AF52DE',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.5,
     shadowRadius: 16,
@@ -160,19 +163,16 @@ const styles = StyleSheet.create({
   heroLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#AF52DE',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
   },
   heroTitle: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#FFFFFF',
     textAlign: 'center',
   },
   heroCount: {
     fontSize: 14,
-    color: '#A0A0A0',
   },
   playAllButton: {
     flexDirection: 'row',
@@ -183,8 +183,6 @@ const styles = StyleSheet.create({
     marginVertical: 16,
     height: 52,
     borderRadius: 26,
-    backgroundColor: '#AF52DE',
-    shadowColor: '#AF52DE',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.4,
     shadowRadius: 12,

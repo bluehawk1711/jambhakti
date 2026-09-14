@@ -7,15 +7,20 @@ import { Text } from "@/components/ui/text";
 import { View } from "@/components/ui/view";
 import { Button } from "@/components/ui/button";
 import { useColor } from "@/hooks/useColor";
-import { useEffect, useState, useCallback } from "react";
+import { api } from "@/lib/api/apiMethods";
+import { useEffect, useState, useCallback, useRef } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Image,
   Pressable,
   StyleSheet,
+  TouchableOpacity,
 } from "react-native";
-import { Search, Music, Play } from "lucide-react-native";
+import { Search, Music, Play, Mic, Disc } from "lucide-react-native";
+
+const SEARCH_TABS = ["Songs", "Artists", "Albums"] as const;
+type SearchTab = (typeof SEARCH_TABS)[number];
 
 export default function SearchScreen() {
   const { searchResults, isLoading, searchSongs } = useApiStore();
@@ -23,18 +28,67 @@ export default function SearchScreen() {
   const { user } = useAuthStore();
 
   const [query, setQuery] = useState("");
+  const [selectedTab, setSelectedTab] = useState<SearchTab>("Songs");
+  const [artistResults, setArtistResults] = useState<any[]>([]);
+  const [albumResults, setAlbumResults] = useState<any[]>([]);
+  const [searchingArtists, setSearchingArtists] = useState(false);
+  const [searchingAlbums, setSearchingAlbums] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const background = useColor("background");
   const card = useColor("card");
   const foreground = useColor("foreground");
   const muted = useColor("muted");
   const primary = useColor("primary");
+  const border = useColor("border");
 
-  const handleSearch = useCallback(() => {
-    if (query.trim()) {
-      searchSongs(query.trim(), user?.id);
+  const handleSearch = useCallback(
+    async (text: string) => {
+      if (text.trim().length < 2) return;
+      const q = text.trim();
+
+      if (selectedTab === "Songs") {
+        searchSongs(q, user?.id);
+      } else if (selectedTab === "Artists") {
+        setSearchingArtists(true);
+        try {
+          const allArtists = await api.getArtists(1);
+          const filtered = allArtists.filter((a: any) =>
+            (a.artist_name || a.name || "").toLowerCase().includes(q.toLowerCase())
+          );
+          setArtistResults(filtered);
+        } catch {
+          setArtistResults([]);
+        } finally {
+          setSearchingArtists(false);
+        }
+      } else if (selectedTab === "Albums") {
+        setSearchingAlbums(true);
+        try {
+          const allAlbums = await api.getAlbums(1);
+          const filtered = allAlbums.filter((a: any) =>
+            (a.album_name || a.name || "").toLowerCase().includes(q.toLowerCase())
+          );
+          setAlbumResults(filtered);
+        } catch {
+          setAlbumResults([]);
+        } finally {
+          setSearchingAlbums(false);
+        }
+      }
+    },
+    [user?.id, searchSongs, selectedTab]
+  );
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (query.trim().length >= 2) {
+      debounceRef.current = setTimeout(() => handleSearch(query), 400);
     }
-  }, [query, user?.id]);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [query, handleSearch]);
 
   const handlePlaySong = (song: Song) => {
     playSong(song, searchResults);
@@ -78,6 +132,59 @@ export default function SearchScreen() {
     </Pressable>
   );
 
+  const renderArtist = ({ item }: { item: any }) => (
+    <Pressable
+      style={({ pressed }) => [
+        styles.songCard,
+        { backgroundColor: card, opacity: pressed ? 0.8 : 1 },
+      ]}
+    >
+      <View style={[styles.songImage, styles.songImagePlaceholder]}>
+        <Mic size={24} color={primary} />
+      </View>
+      <View style={styles.songInfo}>
+        <Text
+          variant="body"
+          numberOfLines={1}
+          style={{ color: foreground, fontWeight: "600" }}
+        >
+          {item.artist_name || item.name}
+        </Text>
+        <Text variant="caption" numberOfLines={1} style={{ color: muted }}>
+          Artist
+        </Text>
+      </View>
+    </Pressable>
+  );
+
+  const renderAlbum = ({ item }: { item: any }) => (
+    <Pressable
+      style={({ pressed }) => [
+        styles.songCard,
+        { backgroundColor: card, opacity: pressed ? 0.8 : 1 },
+      ]}
+    >
+      <View style={[styles.songImage, styles.songImagePlaceholder]}>
+        <Disc size={24} color={primary} />
+      </View>
+      <View style={styles.songInfo}>
+        <Text
+          variant="body"
+          numberOfLines={1}
+          style={{ color: foreground, fontWeight: "600" }}
+        >
+          {item.album_name || item.name}
+        </Text>
+        <Text variant="caption" numberOfLines={1} style={{ color: muted }}>
+          Album
+        </Text>
+      </View>
+    </Pressable>
+  );
+
+  const isSearching = selectedTab === "Songs" ? isLoading : selectedTab === "Artists" ? searchingArtists : searchingAlbums;
+  const results = selectedTab === "Songs" ? searchResults : selectedTab === "Artists" ? artistResults : albumResults;
+
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
       <View style={styles.header}>
@@ -91,32 +198,52 @@ export default function SearchScreen() {
           placeholder="Search songs, artists..."
           value={query}
           onChangeText={setQuery}
-          onSubmitEditing={handleSearch}
           returnKeyType="search"
           inputStyle={styles.searchInput}
         />
-        <Button onPress={handleSearch} style={styles.searchButton}>
+        <Button onPress={() => handleSearch(query)} style={styles.searchButton}>
           <Search size={20} color="white" />
         </Button>
       </View>
 
-      {isLoading ? (
+      {/* Tabs */}
+      <View style={[styles.tabsContainer, { borderBottomColor: border }]}>
+        {SEARCH_TABS.map((tab) => (
+          <TouchableOpacity
+            key={tab}
+            style={[styles.tab, selectedTab === tab && { borderBottomColor: primary }]}
+            onPress={() => setSelectedTab(tab)}
+          >
+            <Text
+              style={[
+                styles.tabText,
+                { color: muted },
+                selectedTab === tab && { color: primary, fontWeight: '600' },
+              ]}
+            >
+              {tab}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {isSearching ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={primary} />
         </View>
-      ) : searchResults.length === 0 ? (
+      ) : results.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text variant="body" style={{ color: muted, textAlign: "center" }}>
             {query
               ? "No results found"
-              : "Search for your favorite devotional songs"}
+              : `Search for ${selectedTab.toLowerCase()}`}
           </Text>
         </View>
       ) : (
         <FlatList
-          data={searchResults}
-          renderItem={renderSong}
-          keyExtractor={(item) => item.id || item.uri}
+          data={results}
+          renderItem={selectedTab === "Songs" ? renderSong : selectedTab === "Artists" ? renderArtist : renderAlbum}
+          keyExtractor={(item: any) => String(item.id || item.uri || item.artist_name || item.album_name)}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         />
@@ -138,7 +265,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     paddingHorizontal: 16,
     gap: 8,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   searchInput: {
     flex: 1,
@@ -147,6 +274,20 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
   },
+  tabsContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    marginBottom: 8,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabText: { fontSize: 14, fontWeight: '500' },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",

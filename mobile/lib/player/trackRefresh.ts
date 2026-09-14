@@ -16,7 +16,7 @@ export function isSignedUrl(url: string): boolean {
  */
 export async function refreshTrackUrl(apiId: number, currentUri: string): Promise<string> {
   try {
-    const userId = useAuthStore.getState().userId;
+    const userId = useAuthStore.getState().userId ?? undefined;
     const song = await api.getSong(apiId, userId);
     if (song && song.mp3_url) {
       const adapted = adaptApiSong(song);
@@ -53,7 +53,7 @@ export async function loadTrackWithRetry(
  */
 export async function getFreshTrackUrl(apiId: number): Promise<string | null> {
   try {
-    const userId = useAuthStore.getState().userId;
+    const userId = useAuthStore.getState().userId ?? undefined;
     const song = await api.getSong(apiId, userId);
     if (song && song.mp3_url) {
       const adapted = adaptApiSong(song);

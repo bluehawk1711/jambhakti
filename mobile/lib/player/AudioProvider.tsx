@@ -3,6 +3,7 @@ import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { expoAudioService } from './ExpoAudioService';
 import { restoreSleepTimer, clearSleepTimer } from './sleepTimer';
 import { isSignedUrl, getFreshTrackUrl } from './trackRefresh';
+import { logRecentPlay } from '@/lib/db/database';
 
 interface AudioProviderProps {
   children: React.ReactNode;
@@ -86,6 +87,12 @@ export function AudioProvider({ children }: AudioProviderProps) {
 
       if (status.isPlaying) {
         store.setPlaybackState('playing');
+        // Log recent play for new tracks
+        const currentTrack = store.getCurrentTrack();
+        if (currentTrack && currentTrack.id && lastTrackId.current !== currentTrack.id) {
+          lastTrackId.current = currentTrack.id;
+          logRecentPlay(currentTrack.id).catch(() => {});
+        }
       } else {
         store.setPlaybackState('paused');
       }

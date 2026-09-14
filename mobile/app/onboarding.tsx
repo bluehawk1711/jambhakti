@@ -101,7 +101,7 @@ export default function OnboardingScreen() {
           <View style={[styles.stepContainer, { width }]}>
             {/* Circular Background with Icon */}
             <View style={[styles.iconContainer, { backgroundColor: primaryColor + '20' }]}>
-              <View style={[styles.iconCircle, { backgroundColor: primaryColor }]}>
+              <View style={[styles.iconCircle, { backgroundColor: primaryColor, shadowColor: primaryColor }]}>
                 <Ionicons name={item.icon} size={60} color="#FFFFFF" />
               </View>
             </View>
@@ -206,7 +206,6 @@ const styles = StyleSheet.create({
     borderRadius: 80,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#FF6B00',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.3,
     shadowRadius: 20,

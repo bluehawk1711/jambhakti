@@ -63,6 +63,13 @@ async function initDatabase(database: SQLite.SQLiteDatabase) {
       addedAt INTEGER NOT NULL,
       FOREIGN KEY (songId) REFERENCES songs(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS recent_plays (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      songId TEXT NOT NULL,
+      playedAt INTEGER NOT NULL,
+      FOREIGN KEY (songId) REFERENCES songs(id) ON DELETE CASCADE
+    );
   `);
 }
 
@@ -236,6 +243,37 @@ export async function getPlaylistSongs(playlistId: string): Promise<Song[]> {
     [playlistId]
   );
   return rows.map(rowToSong);
+}
+
+// ---------- Recent Plays ----------
+
+export async function logRecentPlay(songId: string): Promise<void> {
+  const database = await getDatabase();
+  await database.runAsync(
+    "INSERT INTO recent_plays (songId, playedAt) VALUES (?, ?)",
+    [songId, Date.now()]
+  );
+  // Keep only last 100 plays
+  await database.runAsync(
+    "DELETE FROM recent_plays WHERE id NOT IN (SELECT id FROM recent_plays ORDER BY playedAt DESC LIMIT 100)"
+  );
+}
+
+export async function getRecentPlays(limit = 50): Promise<Song[]> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<any>(
+    `SELECT DISTINCT s.*, rp.playedAt FROM songs s
+     INNER JOIN recent_plays rp ON s.id = rp.songId
+     ORDER BY rp.playedAt DESC
+     LIMIT ?`,
+    [limit]
+  );
+  return rows.map(rowToSong);
+}
+
+export async function clearRecentPlays(): Promise<void> {
+  const database = await getDatabase();
+  await database.runAsync("DELETE FROM recent_plays");
 }
 
 function rowToSong(row: any): Song {
