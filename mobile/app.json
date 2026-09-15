@@ -23,7 +23,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.jambh.bhakti",
       "infoPlist": {
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
     },
     "android": {
@@ -74,13 +76,18 @@
               "name": "NowPlayingWidget",
               "displayName": "Now Playing",
               "description": "Shows current track info",
-              "supportedFamilies": ["systemSmall", "systemMedium"]
+              "supportedFamilies": [
+                "systemSmall",
+                "systemMedium"
+              ]
             },
             {
               "name": "QuickPlayWidget",
               "displayName": "Quick Play",
               "description": "Quick playback controls",
-              "supportedFamilies": ["systemSmall"]
+              "supportedFamilies": [
+                "systemSmall"
+              ]
             }
           ]
         }
@@ -99,7 +106,15 @@
           "iosAppId": "ca-app-pub-3940256099942544~1458002511",
           "skAdNetwork": true
         }
-      ]
+      ],
+      "expo-asset",
+      "expo-background-task",
+      "expo-font",
+      "expo-image",
+      "expo-secure-store",
+      "expo-sharing",
+      "expo-sqlite",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
