@@ -7,7 +7,7 @@ import { PlaylistCard } from '@/components/PlaylistCard';
 import { MusicList } from '@/components/MusicList';
 import { Song } from '@/types/song';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -21,6 +21,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useColor } from '@/hooks/useColor';
+import { api } from '@/lib/api/apiMethods';
+import { adaptApiSongs } from '@/lib/api/apiAdapter';
 
 const FALLBACK_CATEGORIES = ['All', 'Trending'];
 
@@ -53,12 +55,38 @@ export default function HomeScreen() {
 
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(0);
+  const [bannerSongs, setBannerSongs] = useState<Record<number, Song[]>>({});
 
   // Initial load
   useEffect(() => {
     fetchHome(user?.id);
     fetchCategories();
   }, [fetchHome, fetchCategories, user?.id]);
+
+  // Fetch songs for banners that don't have embedded songs
+  useEffect(() => {
+    const emptyBanners = homeBanners.filter((b) => b.songs.length === 0);
+    if (emptyBanners.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      const results: Record<number, Song[]> = {};
+      for (const banner of emptyBanners) {
+        try {
+          const apiSongs = await api.getBannerSongs(banner.bid, 1, user?.id);
+          if (apiSongs.length > 0) {
+            results[banner.bid] = adaptApiSongs(apiSongs);
+          }
+        } catch {
+          // Skip failed banners
+        }
+      }
+      if (!cancelled && Object.keys(results).length > 0) {
+        setBannerSongs((prev) => ({ ...prev, ...results }));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [homeBanners, user?.id]);
 
   // Category tabs: "All" + real backend categories
   const categoryNames = useMemo(
@@ -93,20 +121,22 @@ export default function HomeScreen() {
   // Featured song: first song of first banner, else first trending song
   const featuredSong = useMemo<Song | undefined>(() => {
     const bannerWithSongs = homeBanners.find((b) => b.songs.length > 0);
-    return bannerWithSongs?.songs[0] ?? allSongs[0];
-  }, [homeBanners, allSongs]);
+    if (bannerWithSongs?.songs[0]) return bannerWithSongs.songs[0];
+    const bannerWithFetched = homeBanners.find((b) => bannerSongs[b.bid]?.length > 0);
+    if (bannerWithFetched) return bannerSongs[bannerWithFetched.bid][0];
+    return allSongs[0];
+  }, [homeBanners, bannerSongs, allSongs]);
 
   const playlistCards = useMemo(() => {
-    // Use banner songs as playlist-like cards, fallback to trending songs
     const fromBanners = homeBanners
-      .filter((b) => b.songs.length > 0)
+      .filter((b) => b.songs.length > 0 || bannerSongs[b.bid]?.length > 0)
       .map((b) => ({
         id: `banner_${b.bid}`,
         title: b.title,
         artist: b.subtitle || 'Jambhakti',
-        songCount: b.songs.length,
+        songCount: (b.songs.length > 0 ? b.songs : bannerSongs[b.bid] || []).length,
         imageUrl: b.image,
-        songs: b.songs,
+        songs: b.songs.length > 0 ? b.songs : bannerSongs[b.bid] || [],
       }));
     if (fromBanners.length > 0) return fromBanners;
 

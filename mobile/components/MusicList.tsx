@@ -27,6 +27,9 @@ interface MusicListProps {
   contentContainerStyle?: ViewStyle;
   ListHeaderComponent?: React.ReactElement;
   ListEmptyComponent?: React.ReactElement;
+  onEndReached?: () => void;
+  onEndReachedThreshold?: number;
+  ListFooterComponent?: React.ReactElement;
 }
 
 export function MusicList({
@@ -42,6 +45,9 @@ export function MusicList({
   contentContainerStyle,
   ListHeaderComponent,
   ListEmptyComponent,
+  onEndReached,
+  onEndReachedThreshold = 0.5,
+  ListFooterComponent,
 }: MusicListProps) {
   const [selectedSongs, setSelectedSongs] = useState<Set<string>>(new Set());
   const [isSelectMode, setIsSelectMode] = useState(false);
@@ -199,6 +205,9 @@ export function MusicList({
         contentContainerStyle={[styles.listContent, contentContainerStyle]}
         ListHeaderComponent={ListHeaderComponent}
         ListEmptyComponent={ListEmpty}
+        ListFooterComponent={ListFooterComponent}
+        onEndReached={onEndReached}
+        onEndReachedThreshold={onEndReachedThreshold}
         showsVerticalScrollIndicator={false}
       />
 

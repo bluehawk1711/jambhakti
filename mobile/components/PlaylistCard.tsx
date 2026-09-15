@@ -2,7 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { Song } from '@/types/song';
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image } from 'expo-image';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useColor } from '@/hooks/useColor';
 

@@ -37,6 +37,22 @@ export default function RegisterScreen() {
       return;
     }
 
+    if (name.trim().length < 2) {
+      Alert.alert('Error', 'Name must be at least 2 characters');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      Alert.alert('Error', 'Please enter a valid email address');
+      return;
+    }
+
+    if (password.length < 6) {
+      Alert.alert('Error', 'Password must be at least 6 characters');
+      return;
+    }
+
     setIsLoading(true);
     try {
       // Backend: user_register -> { user_id, name, email, msg, success: "1" }

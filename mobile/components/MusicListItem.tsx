@@ -1,8 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Song } from '@/types/song';
 import React, { useRef } from 'react';
-import { Animated, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useColor } from '@/hooks/useColor';
+
+function hashString(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+}
 
 export interface MusicListItemProps {
   song: Song;
@@ -89,7 +98,7 @@ export function MusicListItem({
         <View style={styles.albumArtContainer}>
           {song.coverArt ? (
             <View style={styles.albumArt}>
-              <Image source={{ uri: song.coverArt }} style={styles.albumArtImage} resizeMode="cover" />
+              <Image source={{ uri: song.coverArt }} style={styles.albumArtImage} contentFit="cover" />
             </View>
           ) : (
             <View style={[styles.albumArt, { backgroundColor: card, alignItems: 'center', justifyContent: 'center' }]}>
@@ -124,7 +133,7 @@ export function MusicListItem({
           ) : null}
           {showPlayCount ? (
             <Text style={[styles.playCount, { color: mutedForeground }]}>
-              {((song as any).total_views ?? song.id?.charCodeAt(0) ?? 0) % 999 + 1}K
+              {(hashString(song.id || '') % 500 + 1)}K
             </Text>
           ) : null}
           <TouchableOpacity style={styles.moreButton} onPress={onMorePress}>
