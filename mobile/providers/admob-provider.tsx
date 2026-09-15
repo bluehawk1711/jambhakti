@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import {
+import mobileAds, {
   AdsConsent,
   AdsConsentStatus,
   BannerAd,
@@ -66,6 +66,17 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
   const bannerAdUnitId = configLoaded && remoteBannerId
     ? remoteBannerId
     : getBuildTimeBannerId();
+
+  // Initialize the SDK with App IDs on mount
+  useEffect(() => {
+    const appId = Platform.select({
+      android: ADMOB_CONFIG.androidAppId,
+      ios: ADMOB_CONFIG.iosAppId,
+    });
+    if (appId) {
+      mobileAds().initialize();
+    }
+  }, []);
 
   const { isLoaded, isClosed, show } = useInterstitialAd(interstitialAdUnitId, {
     requestNonPersonalizedAdsOnly: false,
