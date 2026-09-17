@@ -1,5 +1,5 @@
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
-import { getAudioService } from '@/lib/player/useAudioService';
+import { playbackController } from '@/lib/player/playbackController';
 import { Text } from '@/components/ui/text';
 import { View } from '@/components/ui/view';
 import { Button } from '@/components/ui/button';
@@ -13,30 +13,12 @@ export function PlayerBar() {
   const router = useRouter();
   const track = usePlayerStore((s) => s.queue.tracks[s.queue.currentIndex] || null);
   const playback = usePlayerStore((s) => s.playback);
-  const togglePlayPause = usePlayerStore((s) => s.togglePlayPause);
-
   const card = useColor('card');
   const foreground = useColor('foreground');
   const muted = useColor('muted');
   const primary = useColor('primary');
 
   if (!track) return null;
-
-  const handlePress = () => {
-    router.push('/player');
-  };
-
-  const handlePlayPause = () => {
-    const store = usePlayerStore.getState();
-    const newState = store.playback.state === 'playing' ? 'paused' : 'playing';
-    togglePlayPause();
-    
-    if (newState === 'playing') {
-      getAudioService().play();
-    } else {
-      getAudioService().pause();
-    }
-  };
 
   const progress = playback.duration > 0 ? playback.position / playback.duration : 0;
 
@@ -46,7 +28,7 @@ export function PlayerBar() {
         styles.container,
         { backgroundColor: card, opacity: pressed ? 0.9 : 1 },
       ]}
-      onPress={handlePress}
+      onPress={() => router.push('/player')}
     >
       <View style={[styles.progressBar, { backgroundColor: 'rgba(128,128,128,0.2)' }]}>
         <View
@@ -59,7 +41,12 @@ export function PlayerBar() {
 
       <View style={styles.content}>
         {track.coverArt ? (
-          <Image source={{ uri: track.coverArt }} style={styles.cover} contentFit="cover" />
+          <Image
+            source={{ uri: track.coverArt }}
+            style={styles.cover}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+          />
         ) : (
           <View style={[styles.cover, styles.coverPlaceholder]}>
             <Music size={20} color={muted} />
@@ -82,7 +69,7 @@ export function PlayerBar() {
         <Button
           size="icon"
           variant="ghost"
-          onPress={handlePlayPause}
+          onPress={() => playbackController.togglePlay()}
           style={styles.playButton}
         >
           {playback.state === 'playing' ? (

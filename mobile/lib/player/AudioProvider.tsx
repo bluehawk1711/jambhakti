@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useCallback } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { expoAudioService } from './ExpoAudioService';
+import { initPlaybackController, destroyPlaybackController, playbackController } from './playbackController';
 import { restoreSleepTimer, clearSleepTimer } from './sleepTimer';
 import { isSignedUrl, getFreshTrackUrl } from './trackRefresh';
 import { logRecentPlay, clearExpiredCache } from '@/lib/db/database';
@@ -11,103 +12,85 @@ interface AudioProviderProps {
 
 export function AudioProvider({ children }: AudioProviderProps) {
   const initRef = useRef(false);
-  const lastTrackId = useRef<string | null>(null);
+  const lastLoggedTrackId = useRef<string | null>(null);
 
-  const initAudio = useCallback(async () => {
+  useEffect(() => {
     if (initRef.current) return;
     initRef.current = true;
-    await expoAudioService.init();
-    restoreSleepTimer();
-    clearExpiredCache().catch(() => {});
 
-    // Refresh expired signed URLs in persisted queue on startup
-    refreshPersistedQueueUrls();
-  }, []);
+    (async () => {
+      await expoAudioService.init();
+      restoreSleepTimer();
+      clearExpiredCache().catch(() => {});
 
-  // Refresh all signed URLs in the persisted queue
-  const refreshPersistedQueueUrls = useCallback(async () => {
-    const store = usePlayerStore.getState();
-    const { tracks } = store.queue;
-    
-    for (let i = 0; i < tracks.length; i++) {
-      const track = tracks[i];
-      if (track.apiId && isSignedUrl(track.uri)) {
-        // Refresh in background - don't await
-        getFreshTrackUrl(track.apiId).then((newUrl) => {
-          if (newUrl && newUrl !== track.uri) {
-            // Update the queue item with the fresh URL
-            const currentStore = usePlayerStore.getState();
-            const currentTracks = [...currentStore.queue.tracks];
-            if (currentTracks[i] && currentTracks[i].uri === track.uri) {
-              currentTracks[i] = { ...currentTracks[i], uri: newUrl };
-              usePlayerStore.setState((state) => ({
-                queue: { ...state.queue, tracks: currentTracks },
-              }));
-            }
-          }
-        }).catch(() => {
-          // Silently fail - will retry when user plays the track
-        });
-      }
-    }
-  }, []);
+      // Refresh expired signed URLs in the persisted queue (background, parallel).
+      const { tracks } = usePlayerStore.getState().queue;
+      tracks.forEach((track, i) => {
+        if (track.apiId && isSignedUrl(track.uri)) {
+          getFreshTrackUrl(track.apiId)
+            .then((newUrl) => {
+              if (!newUrl || newUrl === track.uri) return;
+              const currentTracks = [...usePlayerStore.getState().queue.tracks];
+              if (currentTracks[i] && currentTracks[i].uri === track.uri) {
+                currentTracks[i] = { ...currentTracks[i], uri: newUrl };
+                usePlayerStore.setState((state) => ({
+                  queue: { ...state.queue, tracks: currentTracks },
+                }));
+              }
+            })
+            .catch(() => {});
+        }
+      });
+    })();
 
-  useEffect(() => {
-    initAudio();
-  }, [initAudio]);
+    // Owns load/play/pause/next/prev — fixes tap-to-play and removes the
+    // duplicated command logic that used to live in 4 components.
+    initPlaybackController();
 
-  useEffect(() => {
+    // Sync playbackStatusUpdate → store (position, buffering, errors, auto-advance).
     const statusUnsub = expoAudioService.addListener((status) => {
       const store = usePlayerStore.getState();
 
-      store.setPosition(status.currentTime);
-      if (status.duration > 0) {
-        store.setDuration(status.duration);
-      }
-
-      if (status.didJustFinish) {
-        const s = usePlayerStore.getState();
-        const { repeatMode } = s.settings;
-
-        if (repeatMode === 'one') {
-          expoAudioService.seekTo(0);
-          expoAudioService.play();
-        } else {
-          s.skipToNext();
-          const nextTrack = usePlayerStore.getState().getCurrentTrack();
-          const currentTrack = store.getCurrentTrack();
-          if (nextTrack && nextTrack.id !== currentTrack?.id) {
-            lastTrackId.current = null;
-          } else if (!nextTrack) {
-            store.setPlaybackState('ended');
-          }
-        }
-        expoAudioService.resetDidJustFinish();
+      if (status.error) {
+        store.setPlaybackState('ended');
         return;
       }
 
-      if (status.isPlaying) {
+      // Buffering overrides play/pause display while the player catches up.
+      if (status.isBuffering && status.isPlaying) {
+        store.setPlaybackState('buffering');
+      } else if (status.isPlaying) {
         store.setPlaybackState('playing');
-        // Log recent play for new tracks
         const currentTrack = store.getCurrentTrack();
-        if (currentTrack && currentTrack.id && lastTrackId.current !== currentTrack.id) {
-          lastTrackId.current = currentTrack.id;
+        if (currentTrack && currentTrack.id && lastLoggedTrackId.current !== currentTrack.id) {
+          lastLoggedTrackId.current = currentTrack.id;
           logRecentPlay(currentTrack.id).catch(() => {});
         }
       } else {
         store.setPlaybackState('paused');
       }
+
+      if (status.duration > 0) {
+        store.setDuration(status.duration);
+      }
+      store.setPosition(status.currentTime);
+
+      // Auto-advance at track end; repeat-one handled here.
+      if (status.didJustFinish) {
+        const s = usePlayerStore.getState();
+        if (s.settings.repeatMode === 'one') {
+          expoAudioService.resetDidJustFinish();
+          playbackController.playCurrent();
+          return;
+        }
+        expoAudioService.resetDidJustFinish();
+        playbackController.playNextTrack();
+      }
     });
 
-    return () => {
-      statusUnsub();
-    };
-  }, []);
-
-  useEffect(() => {
+    // Volume sync (throttled by the store subscriber in ExpoAudioService setVolume path).
     let prevVolume = usePlayerStore.getState().playback.volume;
-    
-    const unsub = usePlayerStore.subscribe((state) => {
+    const unsubVolume = usePlayerStore.subscribe((state) => {
       if (state.playback.volume !== prevVolume) {
         prevVolume = state.playback.volume;
         expoAudioService.setVolume(state.playback.volume);
@@ -115,12 +98,9 @@ export function AudioProvider({ children }: AudioProviderProps) {
     });
 
     return () => {
-      unsub();
-    };
-  }, []);
-
-  useEffect(() => {
-    return () => {
+      statusUnsub();
+      unsubVolume();
+      destroyPlaybackController();
       expoAudioService.clearLockScreenControls();
       expoAudioService.remove();
       clearSleepTimer();

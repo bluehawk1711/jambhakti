@@ -8,7 +8,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
-import { getAudioService } from '@/lib/player/useAudioService';
+import { playbackController } from '@/lib/player/playbackController';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
 import { useColor } from '@/hooks/useColor';
@@ -17,48 +17,12 @@ import type { QueueItem } from '@/lib/store/slices/queueSlice';
 export function QueueSheet() {
   const queue = usePlayerStore((s) => s.queue);
   const playback = usePlayerStore((s) => s.playback);
-  const jumpTo = usePlayerStore((s) => s.jumpTo);
-  const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
-  const clearQueue = usePlayerStore((s) => s.clearQueue);
-  const setPlaybackState = usePlayerStore((s) => s.setPlaybackState);
 
   const foreground = useColor('foreground');
   const muted = useColor('muted');
   const primary = useColor('primary');
   const card = useColor('card');
   const destructive = useColor('destructive');
-  const expoAudioService = getAudioService();
-
-  const handlePlayTrack = (index: number) => {
-    const isCurrent = index === queue.currentIndex;
-    const track = queue.tracks[index];
-
-    if (!track) return;
-
-    if (isCurrent && playback.state === 'playing') {
-      expoAudioService.pause();
-      setPlaybackState('paused');
-      return;
-    }
-
-    if (isCurrent && playback.state === 'paused') {
-      expoAudioService.play();
-      setPlaybackState('playing');
-      return;
-    }
-
-    jumpTo(index);
-    setPlaybackState('loading');
-    expoAudioService.load(track.uri);
-    expoAudioService.setVolume(usePlayerStore.getState().playback.volume);
-    expoAudioService.play();
-    setPlaybackState('playing');
-    expoAudioService.setActiveForLockScreen({
-      title: track.title,
-      artist: track.artist,
-      artworkUrl: track.coverArt,
-    });
-  };
 
   const renderTrack = ({ item, index }: { item: QueueItem; index: number }) => {
     const isCurrentTrack = index === queue.currentIndex;
@@ -69,7 +33,7 @@ export function QueueSheet() {
           styles.trackItem,
           { backgroundColor: isCurrentTrack ? 'rgba(255,107,0,0.1)' : 'transparent' },
         ]}
-        onPress={() => handlePlayTrack(index)}
+        onPress={() => playbackController.jumpTo(index)}
       >
         {item.coverArt ? (
           <Image source={{ uri: item.coverArt }} style={styles.trackCover} contentFit="cover" />
@@ -100,7 +64,7 @@ export function QueueSheet() {
         )}
 
         <Pressable
-          onPress={() => removeFromQueue(index)}
+          onPress={() => usePlayerStore.getState().removeFromQueue(index)}
           style={styles.removeButton}
         >
           <Ionicons name="close" size={16} color={muted} />
@@ -116,7 +80,7 @@ export function QueueSheet() {
           Queue ({queue.tracks.length})
         </Text>
         {queue.tracks.length > 0 && (
-          <Button variant="ghost" size="sm" onPress={clearQueue}>
+          <Button variant="ghost" size="sm" onPress={() => usePlayerStore.getState().clearQueue()}>
             <Text variant="caption" style={{ color: destructive }}>Clear</Text>
           </Button>
         )}

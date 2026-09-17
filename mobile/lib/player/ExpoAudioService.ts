@@ -19,13 +19,16 @@ interface PlaybackStatus {
   isBuffering: boolean;
   didJustFinish: boolean;
   volume: number;
+  error: string | null;
 }
 
 class ExpoAudioService {
   private player: AudioPlayer | null = null;
   private initialized = false;
   private didJustFinish = false;
-  private listeners: Array<(status: PlaybackStatus) => void> = [];
+  private isBuffering = false;
+  private lastError: string | null = null;
+  private listeners: ((status: PlaybackStatus) => void)[] = [];
 
   async init(): Promise<void> {
     if (this.initialized) return;
@@ -51,6 +54,8 @@ class ExpoAudioService {
 
     this.player.addListener('playbackStatusUpdate', (status) => {
       this.didJustFinish = status.didJustFinish;
+      this.isBuffering = status.isBuffering;
+      this.lastError = status.error ?? null;
       this.notifyListeners();
     });
   }
@@ -87,9 +92,10 @@ class ExpoAudioService {
       isPlaying: this.player.playing,
       currentTime: this.player.currentTime,
       duration: this.player.duration,
-      isBuffering: false,
+      isBuffering: this.isBuffering,
       didJustFinish: this.didJustFinish,
       volume: this.player.volume,
+      error: this.lastError,
     };
   }
 
@@ -146,6 +152,8 @@ class ExpoAudioService {
       this.player = null;
     }
     this.didJustFinish = false;
+    this.isBuffering = false;
+    this.lastError = null;
     this.listeners = [];
   }
 

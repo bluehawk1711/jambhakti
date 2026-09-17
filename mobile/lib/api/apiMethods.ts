@@ -280,6 +280,26 @@ export const api = {
     return extractList(data) as unknown as ApiSong[];
   },
 
+  /** Server-side artist search (replaces client-side filtering of all artists). */
+  searchArtists: async (searchText: string, page = 1): Promise<ApiArtist[]> => {
+    const data = await apiRequest("song_search", {
+      search_text: searchText,
+      search_type: "artist",
+      page,
+    });
+    return extractList(data) as unknown as ApiArtist[];
+  },
+
+  /** Server-side album search (replaces client-side filtering of all albums). */
+  searchAlbums: async (searchText: string, page = 1): Promise<ApiAlbum[]> => {
+    const data = await apiRequest("song_search", {
+      search_text: searchText,
+      search_type: "album",
+      page,
+    });
+    return extractList(data) as unknown as ApiAlbum[];
+  },
+
   // ---------- Favorites ----------
   toggleFavorite: async (
     postId: number,

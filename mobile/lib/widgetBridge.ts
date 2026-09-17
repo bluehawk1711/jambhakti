@@ -1,5 +1,6 @@
 import { addUserInteractionListener } from 'expo-widgets';
 import { usePlayerStore, type RootStore } from './store/usePlayerStore';
+import { playbackController } from './player/playbackController';
 
 let nowPlayingWidget: { updateSnapshot: (props: Record<string, unknown>) => void } | null = null;
 let quickPlayWidget: { updateSnapshot: (props: Record<string, unknown>) => void } | null = null;
@@ -14,32 +15,13 @@ export function initWidgets() {
 
     addUserInteractionListener((event) => {
       const { target } = event;
-      const store = usePlayerStore.getState();
-      const { getAudioService } = require('@/lib/player/useAudioService');
-      const audioService = getAudioService();
 
       if (target === 'toggle') {
-        if (store.playback.state === 'playing') {
-          audioService.pause();
-          store.togglePlayPause();
-        } else {
-          audioService.play();
-          store.togglePlayPause();
-        }
+        playbackController.togglePlay();
       } else if (target === 'next') {
-        store.skipToNext();
-        const next = usePlayerStore.getState().getCurrentTrack();
-        if (next) {
-          audioService.load(next.uri);
-          audioService.play();
-        }
+        playbackController.playNextTrack();
       } else if (target === 'prev') {
-        store.skipToPrevious();
-        const prev = usePlayerStore.getState().getCurrentTrack();
-        if (prev) {
-          audioService.load(prev.uri);
-          audioService.play();
-        }
+        playbackController.playPreviousTrack();
       }
     });
 

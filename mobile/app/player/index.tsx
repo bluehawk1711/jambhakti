@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import {
   Animated,
   Dimensions,
+  GestureResponderEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { useApiStore } from '@/lib/store/useApiStore';
 import { useAuthStore } from '@/lib/store/useAuthStore';
-import { getAudioService } from '@/lib/player/useAudioService';
+import { playbackController } from '@/lib/player/playbackController';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
 import { useColor } from '@/hooks/useColor';
@@ -40,17 +41,13 @@ export default function PlayerScreen() {
   const track = usePlayerStore((s) => s.queue.tracks[s.queue.currentIndex] || null);
   const playback = usePlayerStore((s) => s.playback);
   const settings = usePlayerStore((s) => s.settings);
-  const togglePlayPause = usePlayerStore((s) => s.togglePlayPause);
-  const skipToNext = usePlayerStore((s) => s.skipToNext);
-  const skipToPrevious = usePlayerStore((s) => s.skipToPrevious);
   const toggleRepeat = usePlayerStore((s) => s.toggleRepeat);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
-  const setPosition = usePlayerStore((s) => s.setPosition);
-  const expoAudioService = getAudioService();
   const toggleFavorite = useApiStore((s) => s.toggleFavorite);
   const userId = useAuthStore((s) => s.userId);
 
   const [showLyrics, setShowLyrics] = useState(false);
+  const [progressBarWidth, setProgressBarWidth] = useState(0);
   const rotation = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -80,54 +77,18 @@ export default function PlayerScreen() {
 
   const progress = playback.duration > 0 ? playback.position / playback.duration : 0;
 
-  const handleSeek = (event: any) => {
+  const handleSeek = (event: GestureResponderEvent) => {
+    if (progressBarWidth <= 0) return;
     const { locationX } = event.nativeEvent;
-    const barWidth = width - 60;
-    const percentage = Math.max(0, Math.min(1, locationX / barWidth));
-    const newPosition = percentage * playback.duration;
-    setPosition(newPosition);
-    expoAudioService.seekTo(newPosition);
+    const percentage = Math.max(0, Math.min(1, locationX / progressBarWidth));
+    playbackController.seekTo(percentage * playback.duration);
   };
 
-  const handlePlayPause = () => {
-    const store = usePlayerStore.getState();
-    const newState = store.playback.state === 'playing' ? 'paused' : 'playing';
-    togglePlayPause();
-    
-    if (newState === 'playing') {
-      expoAudioService.play();
-    } else {
-      expoAudioService.pause();
-    }
-  };
+  const handlePlayPause = () => playbackController.togglePlay();
 
-  const handleNext = () => {
-    skipToNext();
-    const nextTrack = usePlayerStore.getState().getCurrentTrack();
-    if (nextTrack) {
-      expoAudioService.load(nextTrack.uri);
-      expoAudioService.play();
-      expoAudioService.setActiveForLockScreen({
-        title: nextTrack.title,
-        artist: nextTrack.artist,
-        artworkUrl: nextTrack.coverArt,
-      });
-    }
-  };
+  const handleNext = () => playbackController.playNextTrack();
 
-  const handlePrevious = () => {
-    skipToPrevious();
-    const prevTrack = usePlayerStore.getState().getCurrentTrack();
-    if (prevTrack) {
-      expoAudioService.load(prevTrack.uri);
-      expoAudioService.play();
-      expoAudioService.setActiveForLockScreen({
-        title: prevTrack.title,
-        artist: prevTrack.artist,
-        artworkUrl: prevTrack.coverArt,
-      });
-    }
-  };
+  const handlePrevious = () => playbackController.playPreviousTrack();
 
   const handleToggleFavorite = () => {
     const current = usePlayerStore.getState().getCurrentTrack();
@@ -210,7 +171,11 @@ export default function PlayerScreen() {
         </View>
 
         <View style={styles.progressContainer}>
-          <Pressable style={styles.progressBar} onPress={handleSeek}>
+          <Pressable
+            style={styles.progressBar}
+            onPress={handleSeek}
+            onLayout={(e) => setProgressBarWidth(e.nativeEvent.layout.width)}
+          >
             <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: primary }]} />
             <View style={[styles.progressThumb, { left: `${progress * 100}%`, backgroundColor: primary }]} />
           </Pressable>

@@ -60,28 +60,6 @@ export function MusicList({
   const primary = useColor('primary');
   const mutedForeground = useColor('mutedForeground');
 
-  const handleSongPress = useCallback(
-    (song: Song, index: number) => {
-      if (isSelectMode && song.id) {
-        toggleSelect(song.id);
-      } else {
-        onSongPress?.(song, index) || playSong(song, songs);
-      }
-    },
-    [isSelectMode, onSongPress, playSong, songs]
-  );
-
-  const handleSongLongPress = useCallback(
-    (song: Song, index: number) => {
-      if (!isSelectMode && song.id) {
-        setIsSelectMode(true);
-        setSelectedSongs(new Set([song.id]));
-      }
-      onSongLongPress?.(song, index);
-    },
-    [isSelectMode, onSongLongPress]
-  );
-
   const toggleSelect = useCallback((songId: string) => {
     setSelectedSongs((prev) => {
       const newSet = new Set(prev);
@@ -96,6 +74,31 @@ export function MusicList({
       return newSet;
     });
   }, []);
+
+  const handleSongPress = useCallback(
+    (song: Song, index: number) => {
+      if (isSelectMode && song.id) {
+        toggleSelect(song.id);
+      } else if (onSongPress) {
+        // Custom handler replaces default playback — never both (double-play trap).
+        onSongPress(song, index);
+      } else {
+        playSong(song, songs);
+      }
+    },
+    [isSelectMode, onSongPress, playSong, songs, toggleSelect]
+  );
+
+  const handleSongLongPress = useCallback(
+    (song: Song, index: number) => {
+      if (!isSelectMode && song.id) {
+        setIsSelectMode(true);
+        setSelectedSongs(new Set([song.id]));
+      }
+      onSongLongPress?.(song, index);
+    },
+    [isSelectMode, onSongLongPress]
+  );
 
   const selectAll = useCallback(() => {
     if (selectedSongs.size === songs.length) {
