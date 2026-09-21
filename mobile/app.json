@@ -107,6 +107,7 @@
           "skAdNetwork": true
         }
       ],
+      "./plugins/withAdMobCompat",
       "expo-asset",
       "expo-background-task",
       "expo-font",
