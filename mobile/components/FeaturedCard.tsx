@@ -4,7 +4,7 @@ import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePlayerStore, addToQueue } from '@/lib/store/usePlayerStore';
-import { useApiStore } from '@/lib/store/useApiStore';
+import { useToggleFavorite } from '@/lib/api/queries';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { Song } from '@/types/song';
 import { useColor } from '@/hooks/useColor';
@@ -19,7 +19,7 @@ interface FeaturedCardProps {
 export function FeaturedCard({ title, subtitle, imageUrl, song }: FeaturedCardProps) {
   const { playSong } = usePlayerStore();
   const primary = useColor('primary');
-  const toggleFavorite = useApiStore((s) => s.toggleFavorite);
+  const toggleFavorite = useToggleFavorite();
   const userId = useAuthStore((s) => s.userId);
 
   const handlePlay = () => {
@@ -30,7 +30,7 @@ export function FeaturedCard({ title, subtitle, imageUrl, song }: FeaturedCardPr
 
   const handleToggleFavorite = () => {
     if (song && userId) {
-      toggleFavorite(song, userId);
+      toggleFavorite.mutate(song);
     }
   };
 

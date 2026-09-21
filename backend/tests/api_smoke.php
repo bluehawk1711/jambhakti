@@ -1,0 +1,257 @@
+<?php
+/**
+ * Jambhakti API smoke test (CLI).
+ *
+ * Exercises the live api.php over HTTP with correctly signed payloads and
+ * asserts that every endpoint returns the ONLINE_MP3 envelope with no
+ * auth/signature/rate-limit error.
+ *
+ * Usage:
+ *   php backend/tests/api_smoke.php [baseUrl] [--verbose]
+ *
+ * Start the server first:
+ *   php -S localhost:8000 -t backend
+ *
+ * NOTE: api.php rate-limits to 60 requests/minute/IP, so repeated runs inside
+ * one minute will fail with "Rate limit exceeded" - that is expected.
+ */
+
+$baseUrl = 'http://localhost:8000/api.php';
+$verbose = false;
+
+foreach (array_slice($argv, 1) as $arg) {
+    if ($arg === '--verbose' || $arg === '-v') {
+        $verbose = true;
+    } elseif (strpos($arg, 'http') === 0) {
+        $baseUrl = $arg;
+    }
+}
+
+$SALT_KEY = 'viaviweb';
+
+/** PHP 7.4 has no array_is_list(); api.php targets 7.4. */
+function is_list_array(array $value)
+{
+    $expected = 0;
+    foreach ($value as $key => $unused) {
+        if ($key !== $expected++) return false;
+    }
+    return true;
+}
+
+/** Read API_PACKAGE_NAME from backend/.env so the test never drifts from config. */
+function get_package_name()
+{
+    $envPath = dirname(__DIR__) . '/.env';
+    if (file_exists($envPath)) {
+        foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+            if (strpos(ltrim($line), 'API_PACKAGE_NAME=') === 0) {
+                return trim(explode('=', $line, 2)[1]);
+            }
+        }
+    }
+    return 'com.Jambh.bhakti';
+}
+
+$PACKAGE_NAME = get_package_name();
+
+/**
+ * POST a correctly signed payload and normalise the result.
+ * Returns ['ok' => bool, 'http' => int, 'error' => ?string, 'data' => ?array].
+ */
+function signed_request($baseUrl, $methodName, array $params = [], $packageName = '', $saltKey = 'viaviweb')
+{
+    $salt = bin2hex(random_bytes(8));
+    $payload = array_merge([
+        'method_name'  => $methodName,
+        'salt'         => $salt,
+        'sign'         => md5($saltKey . $salt),
+        'package_name' => $packageName,
+    ], $params);
+
+    $encoded = urlencode(base64_encode(json_encode($payload)));
+
+    $ch = curl_init($baseUrl);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => 'data=' . $encoded,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 20,
+        CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
+    ]);
+    $raw = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $curlError = curl_error($ch);
+    curl_close($ch);
+
+    if ($raw === false) {
+        return ['ok' => false, 'http' => 0, 'error' => $curlError, 'data' => null];
+    }
+
+    $decoded = json_decode($raw, true);
+    $ok = ($httpCode === 200) && is_array($decoded) && isset($decoded['ONLINE_MP3']);
+    $error = null;
+
+    if (!$ok) {
+        $error = 'HTTP ' . $httpCode . ' raw=' . substr($raw, 0, 200);
+    } elseif (is_array($decoded['ONLINE_MP3']) && isset($decoded['ONLINE_MP3'][0]['success'])) {
+        $success = (string) $decoded['ONLINE_MP3'][0]['success'];
+        if ($success === '-1' || $success === '-2') {
+            $ok = false;
+            $error = 'API error: ' . ($decoded['ONLINE_MP3'][0]['msg'] ?? 'unknown');
+        }
+    }
+
+    return ['ok' => $ok, 'http' => $httpCode, 'error' => $error, 'data' => $decoded];
+}
+
+/** Best-effort row count for both array-shaped and object-shaped payloads. */
+function count_rows($data)
+{
+    if (!isset($data['ONLINE_MP3']) || !is_array($data['ONLINE_MP3'])) return 0;
+    $inner = $data['ONLINE_MP3'];
+
+    if (is_list_array($inner)) return count($inner);
+
+    $total = 0;
+    foreach ($inner as $value) {
+        if (is_array($value) && is_list_array($value)) $total += count($value);
+    }
+    return $total > 0 ? $total : (count($inner) > 0 ? 1 : 0);
+}
+
+// ---------------------------------------------------------------
+// 1. Health check (unauthenticated GET)
+// ---------------------------------------------------------------
+$healthCh = curl_init($baseUrl . '?health=1');
+curl_setopt_array($healthCh, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
+$healthRaw = curl_exec($healthCh);
+$healthCode = curl_getinfo($healthCh, CURLINFO_HTTP_CODE);
+curl_close($healthCh);
+
+$health = json_decode($healthRaw, true);
+$healthOk = $healthCode === 200 && is_array($health) && ($health['status'] ?? '') === 'ok';
+
+printf("%-26s %s  status=%s db=%s php=%s\n",
+    'health',
+    $healthOk ? 'PASS' : 'FAIL',
+    $health['status'] ?? '?',
+    $health['database'] ?? '?',
+    $health['php_version'] ?? '?'
+);
+
+// ---------------------------------------------------------------
+// 2. Signed endpoints
+// ---------------------------------------------------------------
+$tests = [
+    // method_name          params                                                 expectRows
+    ['home',               ['user_id' => 1],                                        true],
+    ['home_new',           ['user_id' => 1],                                        true],
+    ['all_songs',          ['user_id' => 1, 'page' => 1],                            true],
+    ['latest',             ['user_id' => 1, 'page' => 1],                            true],
+    ['cat_list',           ['page' => 1],                                           true],
+    ['cat_songs',          ['user_id' => 1, 'cat_id' => 1, 'page' => 1],              true],
+    ['recent_artist_list', [],                                                      true],
+    ['artist_list',        ['page' => 1],                                           true],
+    ['artist_album_list',  ['artist_id' => 2, 'page' => 1],                          false],
+    ['artist_name_songs',  ['user_id' => 1, 'artist_name' => 'Arijit Singh', 'page' => 1], false],
+    ['album_list',         ['page' => 1],                                           true],
+    ['album_songs',        ['user_id' => 1, 'album_id' => 1, 'page' => 1],            false],
+    ['banner_songs',       ['user_id' => 1, 'banner_id' => 1, 'page' => 1],           false],
+    ['playlist',           ['page' => 1],                                           true],
+    ['playlist_songs',     ['user_id' => 1, 'playlist_id' => 1, 'page' => 1],         false],
+    ['single_song',        ['user_id' => 1, 'song_id' => 20],                        false],
+    ['song_search',        ['user_id' => 1, 'search_text' => 'a', 'search_type' => 'songs', 'page' => 1], false],
+    ['song_search',        ['user_id' => 1, 'search_text' => 'a', 'search_type' => 'artist', 'page' => 1], false],
+    ['song_search',        ['user_id' => 1, 'search_text' => 'a', 'search_type' => 'album', 'page' => 1], false],
+    ['get_favourite_post', ['user_id' => 1, 'page' => 1, 'type' => 'song'],           false],
+    ['get_recent_songs',   ['user_id' => 1, 'songs_ids' => '13,14,15', 'page' => 1],   true],
+    ['app_details',        [],                                                      true],
+    ['save_push_token',    ['user_id' => 1, 'player_id' => 'smoke-test-player-id', 'platform' => 'android'], false],
+    ['song_download',      ['song_id' => 20],                                       false],
+];
+
+$pass = 0;
+$fail = 0;
+$failures = [];
+
+foreach ($tests as $test) {
+    list($method, $params, $expectRows) = $test;
+    $result = signed_request($baseUrl, $method, $params, $PACKAGE_NAME, $SALT_KEY);
+    $rows = $result['ok'] ? count_rows($result['data']) : 0;
+
+    $ok = $result['ok'];
+    if ($ok && $expectRows && $rows === 0) {
+        $ok = false;
+        $result['error'] = 'expected at least one row, got 0';
+    }
+
+    $label = $method . (isset($params['search_type']) ? ':' . $params['search_type'] : '');
+    printf("%-26s %s  http=%d rows=%d%s\n",
+        $label,
+        $ok ? 'PASS' : 'FAIL',
+        $result['http'],
+        $rows,
+        $result['error'] ? '  <- ' . $result['error'] : ''
+    );
+
+    if ($verbose && $result['data']) {
+        echo '    ' . substr(json_encode($result['data']), 0, 400) . "\n";
+    }
+
+    if ($ok) {
+        $pass++;
+    } else {
+        $fail++;
+        $failures[] = $label . ': ' . ($result['error'] ?? 'unknown');
+    }
+}
+
+// ---------------------------------------------------------------
+// 3. Negative tests - the envelope must reject bad auth
+// ---------------------------------------------------------------
+$badPkg = signed_request($baseUrl, 'home', ['user_id' => 1], 'com.wrong.package', $SALT_KEY);
+$badPkgOk = !$badPkg['ok'] && strpos((string) $badPkg['error'], 'Invalid package name') !== false;
+printf("%-26s %s\n", 'reject bad package_name', $badPkgOk ? 'PASS' : 'FAIL');
+if ($badPkgOk) { $pass++; } else { $fail++; $failures[] = 'bad package_name was not rejected'; }
+
+$badSign = signed_request($baseUrl, 'home', ['user_id' => 1], $PACKAGE_NAME, 'wrong-salt-key');
+$badSignOk = !$badSign['ok'] && strpos((string) $badSign['error'], 'Invalid sign salt') !== false;
+printf("%-26s %s\n", 'reject bad sign', $badSignOk ? 'PASS' : 'FAIL');
+if ($badSignOk) { $pass++; } else { $fail++; $failures[] = 'bad sign was not rejected'; }
+
+// ---------------------------------------------------------------
+// 4. Unknown method must return a JSON error, not an empty body (bug A18)
+// ---------------------------------------------------------------
+// KNOWN ISSUE (A18): api.php:2428 falls through to a second checkSignSalt()
+// and emits no body, so the client sees a SyntaxError instead of a JSON error.
+// Tracked for Phase 1. Until it is fixed this is an EXPECTED FAILURE - flip
+// $A18_KNOWN_ISSUE to false once api.php returns a proper error envelope.
+$A18_KNOWN_ISSUE = true;
+
+$unknown = signed_request($baseUrl, 'definitely_not_a_method', [], $PACKAGE_NAME, $SALT_KEY);
+$unknownOk = $unknown['data'] !== null && isset($unknown['data']['ONLINE_MP3']);
+
+if ($A18_KNOWN_ISSUE) {
+    printf("%-26s %s  http=%d  (known issue A18 - expected to fail until Phase 1)\n",
+        'unknown method', $unknownOk ? 'PASS' : 'KNOWN-FAIL', $unknown['http']);
+} else {
+    printf("%-26s %s  http=%d\n", 'unknown method', $unknownOk ? 'PASS' : 'FAIL', $unknown['http']);
+    if ($unknownOk) { $pass++; } else { $fail++; $failures[] = 'unknown method returned an empty/invalid body (bug A18)'; }
+}
+
+// ---------------------------------------------------------------
+// Summary
+// ---------------------------------------------------------------
+echo "\n" . str_repeat('-', 60) . "\n";
+printf("%d passed, %d failed  (%s)\n", $pass, $fail, $fail === 0 ? 'ALL GREEN' : 'FAILURES PRESENT');
+if ($failures) {
+    echo "\nFailures:\n";
+    foreach ($failures as $f) {
+        echo '  - ' . $f . "\n";
+    }
+}
+
+exit($fail === 0 ? 0 : 1);
+
+

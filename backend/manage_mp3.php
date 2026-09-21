@@ -14,118 +14,140 @@
 
     if (isset($_GET['category'])) {
 
-      $category = trim($_GET['category']);
-      $album = '';
+      $category = intval($_GET['category']);
+      $album = isset($_GET['album']) ? intval($_GET['album']) : 0;
 
       $targetpage = "manage_mp3.php?category=" . $category;
 
-      $query = "SELECT COUNT(*) as num FROM $tableName WHERE `cat_id`=" . $category;
-
-      if (isset($_GET['album'])) {
-
-        $album = $_GET['album'];
-
-        $query = "SELECT COUNT(*) as num FROM $tableName WHERE `cat_id`= $category  AND `album_id` = $album";
-
+      if ($album > 0) {
+        $stmt = $mysqli->prepare("SELECT COUNT(*) as num FROM $tableName WHERE `cat_id` = ? AND `album_id` = ?");
+        $stmt->bind_param("ii", $category, $album);
+        $stmt->execute();
+        $count_result = $stmt->get_result();
+        $total_pages = mysqli_fetch_array($count_result);
+        $stmt->close();
         $targetpage = "manage_mp3.php?category=" . $category . "&album=" . $album;
+      } else {
+        $stmt = $mysqli->prepare("SELECT COUNT(*) as num FROM $tableName WHERE `cat_id` = ?");
+        $stmt->bind_param("i", $category);
+        $stmt->execute();
+        $count_result = $stmt->get_result();
+        $total_pages = mysqli_fetch_array($count_result);
+        $stmt->close();
       }
-
-      $total_pages = mysqli_fetch_array(mysqli_query($mysqli, $query));
       $total_pages = $total_pages['num'];
 
       $stages = 3;
-      $page = 0;
-      if (isset($_GET['page'])) {
-        $page = mysqli_real_escape_string($mysqli, $_GET['page']);
-      }
+      $page = isset($_GET['page']) ? intval($_GET['page']) : 0;
       if ($page) {
         $start = ($page - 1) * $limit;
       } else {
         $start = 0;
       }
 
-      if (isset($_GET['album'])) {
-        $sql_query = "SELECT tbl_mp3.*, tbl_category.`cid`, tbl_category.`category_name` FROM tbl_mp3 LEFT JOIN tbl_category ON tbl_mp3.`cat_id` = tbl_category.`cid` WHERE tbl_mp3.`cat_id` = '$category' AND tbl_mp3.`album_id` = '$album' ORDER BY tbl_mp3.`id` DESC LIMIT $start, $limit";
+      if ($album > 0) {
+        $stmt = $mysqli->prepare("SELECT tbl_mp3.*, tbl_category.`cid`, tbl_category.`category_name` FROM tbl_mp3 LEFT JOIN tbl_category ON tbl_mp3.`cat_id` = tbl_category.`cid` WHERE tbl_mp3.`cat_id` = ? AND tbl_mp3.`album_id` = ? ORDER BY tbl_mp3.`id` DESC LIMIT ?, ?");
+        $stmt->bind_param("iiii", $category, $album, $start, $limit);
       } else {
-        $sql_query = "SELECT tbl_mp3.*, tbl_category.`cid`, tbl_category.`category_name` FROM tbl_mp3 LEFT JOIN tbl_category ON tbl_mp3.`cat_id` = tbl_category.`cid` WHERE tbl_mp3.`cat_id` = '$category' ORDER BY tbl_mp3.`id` DESC LIMIT $start, $limit";
+        $stmt = $mysqli->prepare("SELECT tbl_mp3.*, tbl_category.`cid`, tbl_category.`category_name` FROM tbl_mp3 LEFT JOIN tbl_category ON tbl_mp3.`cat_id` = tbl_category.`cid` WHERE tbl_mp3.`cat_id` = ? ORDER BY tbl_mp3.`id` DESC LIMIT ?, ?");
+        $stmt->bind_param("iii", $category, $start, $limit);
       }
-    } else if (isset($_GET['album'])) {
+      $stmt->execute();
+      $result = $stmt->get_result();
+      $stmt->close();
+    }
+    else if (isset($_GET['album'])) {
 
-      $album = trim($_GET['album']);
+      $album = intval($_GET['album']);
 
-      $query = "SELECT COUNT(*) as num FROM $tableName WHERE `album_id` = $album";
+      $stmt = $mysqli->prepare("SELECT COUNT(*) as num FROM $tableName WHERE `album_id` = ?");
+      $stmt->bind_param("i", $album);
+      $stmt->execute();
+      $count_result = $stmt->get_result();
+      $total_pages = mysqli_fetch_array($count_result);
+      $stmt->close();
+      $total_pages = $total_pages['num'];
 
       $targetpage = "manage_mp3.php?album=" . $album;
 
-      $total_pages = mysqli_fetch_array(mysqli_query($mysqli, $query));
-      $total_pages = $total_pages['num'];
-
       $stages = 3;
-      $page = 0;
-      if (isset($_GET['page'])) {
-        $page = mysqli_real_escape_string($mysqli, $_GET['page']);
-      }
+      $page = isset($_GET['page']) ? intval($_GET['page']) : 0;
       if ($page) {
         $start = ($page - 1) * $limit;
       } else {
         $start = 0;
       }
 
-      $sql_query = "SELECT tbl_mp3.*, tbl_category.`cid`, tbl_category.`category_name` FROM tbl_mp3 LEFT JOIN tbl_category ON tbl_mp3.`cat_id` = tbl_category.`cid` WHERE tbl_mp3.`album_id` = '$album' ORDER BY tbl_mp3.`id` DESC LIMIT $start, $limit";
-    } 
+      $stmt = $mysqli->prepare("SELECT tbl_mp3.*, tbl_category.`cid`, tbl_category.`category_name` FROM tbl_mp3 LEFT JOIN tbl_category ON tbl_mp3.`cat_id` = tbl_category.`cid` WHERE tbl_mp3.`album_id` = ? ORDER BY tbl_mp3.`id` DESC LIMIT ?, ?");
+      $stmt->bind_param("iii", $album, $start, $limit);
+      $stmt->execute();
+      $result = $stmt->get_result();
+      $stmt->close();
+    }
     else if (isset($_GET['keyword'])) {
 
-      $keyword = addslashes(trim($_GET['keyword']));
+      $keyword = trim($_GET['keyword']);
+      $likePattern = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $keyword) . '%';
 
-      $query = "SELECT COUNT(*) as num FROM $tableName WHERE (`mp3_title` LIKE '%$keyword%' OR `mp3_description` LIKE '%$keyword%')";
-
-      $targetpage = "manage_mp3.php?keyword=" . $_GET['keyword'];
-
-      $total_pages = mysqli_fetch_array(mysqli_query($mysqli, $query));
+      $stmt = $mysqli->prepare("SELECT COUNT(*) as num FROM $tableName WHERE (`mp3_title` LIKE ? OR `mp3_description` LIKE ?)");
+      $stmt->bind_param("ss", $likePattern, $likePattern);
+      $stmt->execute();
+      $count_result = $stmt->get_result();
+      $total_pages = mysqli_fetch_array($count_result);
+      $stmt->close();
       $total_pages = $total_pages['num'];
 
+      $targetpage = "manage_mp3.php?keyword=" . urlencode($keyword);
+
       $stages = 3;
-      $page = 0;
-      if (isset($_GET['page'])) {
-        $page = mysqli_real_escape_string($mysqli, $_GET['page']);
-      }
+      $page = isset($_GET['page']) ? intval($_GET['page']) : 0;
       if ($page) {
         $start = ($page - 1) * $limit;
       } else {
         $start = 0;
       }
 
-      $sql_query = "SELECT tbl_mp3.*, tbl_category.`cid`, tbl_category.`category_name` FROM tbl_mp3 LEFT JOIN tbl_category ON tbl_mp3.`cat_id` = tbl_category.`cid` WHERE (`mp3_title` LIKE '%$keyword%' OR `mp3_description` LIKE '%$keyword%') ORDER BY tbl_mp3.`id` DESC LIMIT $start, $limit";
-    } 
+      $stmt = $mysqli->prepare("SELECT tbl_mp3.*, tbl_category.`cid`, tbl_category.`category_name` FROM tbl_mp3 LEFT JOIN tbl_category ON tbl_mp3.`cat_id` = tbl_category.`cid` WHERE (`mp3_title` LIKE ? OR `mp3_description` LIKE ?) ORDER BY tbl_mp3.`id` DESC LIMIT ?, ?");
+      $stmt->bind_param("ssii", $likePattern, $likePattern, $start, $limit);
+      $stmt->execute();
+      $result = $stmt->get_result();
+      $stmt->close();
+    }
     else {
       $query = "SELECT COUNT(*) as num FROM $tableName";
       $total_pages = mysqli_fetch_array(mysqli_query($mysqli, $query));
       $total_pages = $total_pages['num'];
 
       $stages = 3;
-      $page = 0;
-      if (isset($_GET['page'])) {
-        $page = mysqli_real_escape_string($mysqli, $_GET['page']);
-      }
+      $page = isset($_GET['page']) ? intval($_GET['page']) : 0;
       if ($page) {
         $start = ($page - 1) * $limit;
       } else {
         $start = 0;
       }
 
-      $sql_query = "SELECT tbl_mp3.`id`,tbl_mp3.`mp3_title`,tbl_mp3.`total_views`,tbl_mp3.`total_download`,tbl_mp3.`mp3_thumbnail`, tbl_category.`cid`, tbl_category.`category_name` FROM tbl_mp3 LEFT JOIN tbl_category ON tbl_mp3.`cat_id` = tbl_category.`cid` ORDER BY tbl_mp3.`id` DESC LIMIT $start, $limit";
+      $stmt = $mysqli->prepare("SELECT tbl_mp3.`id`,tbl_mp3.`mp3_title`,tbl_mp3.`total_views`,tbl_mp3.`total_download`,tbl_mp3.`mp3_thumbnail`, tbl_category.`cid`, tbl_category.`category_name` FROM tbl_mp3 LEFT JOIN tbl_category ON tbl_mp3.`cat_id` = tbl_category.`cid` ORDER BY tbl_mp3.`id` DESC LIMIT ?, ?");
+      $stmt->bind_param("ii", $start, $limit);
+      $stmt->execute();
+      $result = $stmt->get_result();
+      $stmt->close();
     }
 
-    $result = mysqli_query($mysqli, $sql_query) or die(mysqli_error($mysqli));
+    if (!$result) {
+        die(mysqli_error($mysqli));
+    }
 
     function get_total_songs($cat_id)
     {
-
       global $mysqli;
-      $qry_songs = "SELECT COUNT(*) as num FROM tbl_mp3 WHERE cat_id='" . $cat_id . "'";
-      $total_songs = mysqli_fetch_array(mysqli_query($mysqli, $qry_songs));
-      $total_songs = $total_songs['num'];
-      return $total_songs;
+      $cat_id = intval($cat_id);
+      $stmt = $mysqli->prepare("SELECT COUNT(*) as num FROM tbl_mp3 WHERE cat_id = ?");
+      $stmt->bind_param("i", $cat_id);
+      $stmt->execute();
+      $total_songs = $stmt->get_result();
+      $total_songs = mysqli_fetch_array($total_songs);
+      $stmt->close();
+      return $total_songs['num'];
     }
 ?>
 
@@ -140,7 +162,7 @@
           <div class="search_list">
             <div class="search_block">
               <form method="get" action="">
-                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if (isset($_GET['keyword'])) { echo $_GET['keyword']; } ?>" required="required">
+                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if (isset($_GET['keyword'])) { echo htmlspecialchars($_GET['keyword']); } ?>" required="required">
                 <button type="submit" class="btn-search"><i class="fa fa-search"></i></button>
               </form>
             </div>
@@ -155,11 +177,16 @@
               <?php
               if (!isset($_GET['category'])){
                 $sql = "SELECT * FROM tbl_category ORDER BY category_name LIMIT 10";
+                $res = mysqli_query($mysqli, $sql);
               }
               else{
-               $sql = "SELECT * FROM tbl_category WHERE `cid`='".$_GET['category']."' ORDER BY category_name LIMIT 10"; 
+                $filter_cat_id = intval($_GET['category']);
+                $stmt = $mysqli->prepare("SELECT * FROM tbl_category WHERE `cid` = ? ORDER BY category_name LIMIT 10");
+                $stmt->bind_param("i", $filter_cat_id);
+                $stmt->execute();
+                $res = $stmt->get_result();
+                $stmt->close();
               }
-              $res = mysqli_query($mysqli, $sql);
               while ($row = mysqli_fetch_array($res)) {
               ?>
                 <option value="<?php echo $row['cid']; ?>" <?php if (isset($_GET['category']) && $_GET['category'] == $row['cid']) { echo 'selected'; } ?>><?php echo $row['category_name'], ' (' . get_total_songs($row['cid']) . ')'; ?></option>
@@ -175,12 +202,16 @@
               <?php
               if (!isset($_GET['album'])){
                 $sql_album = "SELECT * FROM tbl_album ORDER BY album_name LIMIT 10";
+                $res_album = mysqli_query($mysqli, $sql_album);
               }
               else{
-                $sql_album = "SELECT * FROM tbl_album WHERE `aid`='".$_GET['album']."' ORDER BY album_name LIMIT 10";
+                $filter_album_id = intval($_GET['album']);
+                $stmt_album = $mysqli->prepare("SELECT * FROM tbl_album WHERE `aid` = ? ORDER BY album_name LIMIT 10");
+                $stmt_album->bind_param("i", $filter_album_id);
+                $stmt_album->execute();
+                $res_album = $stmt_album->get_result();
+                $stmt_album->close();
               }
-              
-              $res_album = mysqli_query($mysqli, $sql_album);
               while ($row_album = mysqli_fetch_array($res_album)) {
               ?>
                 <option value="<?php echo $row_album['aid']; ?>" <?php if (isset($_GET['album']) && $_GET['album'] == $row_album['aid']) { echo 'selected'; } ?>><?php echo $row_album['album_name']; ?></option>

@@ -1,4 +1,3 @@
-import { useApiStore } from "@/lib/store/useApiStore";
 import { usePlayerStore } from "@/lib/store/usePlayerStore";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { useSearch } from "@/providers/search-context";
@@ -9,17 +8,21 @@ import { Text } from "@/components/ui/text";
 import { View } from "@/components/ui/view";
 import { Button } from "@/components/ui/button";
 import { useColor } from "@/hooks/useColor";
-import { api } from "@/lib/api/apiMethods";
 import { router } from "expo-router";
-import { useEffect, useState, useCallback, useRef } from "react";
+import {
+  useSearchSongs,
+  useSearchArtists,
+  useSearchAlbums,
+} from "@/lib/api/queries";
+import React, { useEffect, useState, useRef } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Pressable,
   StyleSheet,
   TouchableOpacity,
 } from "react-native";
+import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { Search, Music, Play, Mic, Disc } from "lucide-react-native";
 
@@ -27,19 +30,30 @@ const SEARCH_TABS = ["Songs", "Artists", "Albums"] as const;
 type SearchTab = (typeof SEARCH_TABS)[number];
 
 export default function SearchScreen() {
-  const { searchResults, isLoading, searchSongs } = useApiStore();
   const { playSong } = usePlayerStore();
   const { user } = useAuthStore();
   const { searchText, setSearchText } = useSearch();
 
   const [selectedTab, setSelectedTab] = useState<SearchTab>("Songs");
-  const [artistResults, setArtistResults] = useState<ApiArtist[]>([]);
-  const [albumResults, setAlbumResults] = useState<ApiAlbum[]>([]);
-  const [searchingArtists, setSearchingArtists] = useState(false);
-  const [searchingAlbums, setSearchingAlbums] = useState(false);
+
+  // Debounce input into `debouncedQuery`; React Query keys per tab+query, so
+  // stale responses and duplicate requests are handled by the cache itself.
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Monotonic guard: only the newest request may render its results.
-  const requestSeq = useRef(0);
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    const trimmed = searchText.trim();
+    if (trimmed.length < 2) return;
+    debounceRef.current = setTimeout(() => setDebouncedQuery(trimmed), 400);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [searchText]);
+
+  const songsQuery = useSearchSongs(debouncedQuery);
+  const artistsQuery = useSearchArtists(debouncedQuery);
+  const albumsQuery = useSearchAlbums(debouncedQuery);
 
   const background = useColor("background");
   const card = useColor("card");
@@ -48,61 +62,9 @@ export default function SearchScreen() {
   const primary = useColor("primary");
   const border = useColor("border");
 
-  const handleSearch = useCallback(
-    async (text: string) => {
-      const q = text.trim();
-      if (q.length < 2) return;
-
-      const seq = ++requestSeq.current;
-
-      if (selectedTab === "Songs") {
-        searchSongs(q, user?.id);
-        return;
-      }
-
-      if (selectedTab === "Artists") {
-        setSearchingArtists(true);
-        try {
-          const artists = await api.searchArtists(q, 1);
-          if (seq !== requestSeq.current) return; // stale — a newer query finished first
-          setArtistResults(artists);
-        } catch {
-          if (seq !== requestSeq.current) return;
-          setArtistResults([]);
-        } finally {
-          if (seq === requestSeq.current) setSearchingArtists(false);
-        }
-        return;
-      }
-
-      setSearchingAlbums(true);
-      try {
-        const albums = await api.searchAlbums(q, 1);
-        if (seq !== requestSeq.current) return;
-        setAlbumResults(albums);
-      } catch {
-        if (seq !== requestSeq.current) return;
-        setAlbumResults([]);
-      } finally {
-        if (seq === requestSeq.current) setSearchingAlbums(false);
-      }
-    },
-    [user?.id, searchSongs, selectedTab]
-  );
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (searchText.trim().length >= 2) {
-      // Debounced (also covers tab switches: handleSearch identity changes with selectedTab)
-      debounceRef.current = setTimeout(() => handleSearch(searchText), 400);
-    }
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [searchText, handleSearch]);
-
   const handlePlaySong = (song: Song) => {
-    playSong(song, searchResults);
+    const results = songsQuery.data ?? [];
+    playSong(song, results.length > 0 ? results : [song]);
   };
 
   const openArtist = (artist: ApiArtist) => {
@@ -164,6 +126,8 @@ export default function SearchScreen() {
         { backgroundColor: card, opacity: pressed ? 0.8 : 1 },
       ]}
       onPress={() => openArtist(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`Artist ${item.artist_name}`}
     >
       {item.artist_image ? (
         <Image source={{ uri: item.artist_image }} style={styles.songImage} />
@@ -195,6 +159,8 @@ export default function SearchScreen() {
         { backgroundColor: card, opacity: pressed ? 0.8 : 1 },
       ]}
       onPress={() => openAlbum(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`Album ${item.album_name}`}
     >
       {item.album_image ? (
         <Image source={{ uri: item.album_image }} style={styles.songImage} />
@@ -221,16 +187,19 @@ export default function SearchScreen() {
 
   const isSearching =
     selectedTab === "Songs"
-      ? isLoading
+      ? songsQuery.isFetching && debouncedQuery.length >= 2
       : selectedTab === "Artists"
-        ? searchingArtists
-        : searchingAlbums;
-  const results =
+        ? artistsQuery.isFetching && debouncedQuery.length >= 2
+        : albumsQuery.isFetching && debouncedQuery.length >= 2;
+
+  const results: readonly unknown[] =
     selectedTab === "Songs"
-      ? searchResults
+      ? songsQuery.data ?? []
       : selectedTab === "Artists"
-        ? artistResults
-        : albumResults;
+        ? artistsQuery.data ?? []
+        : albumsQuery.data ?? [];
+
+  const hasQuery = searchText.trim().length >= 2;
 
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
@@ -248,7 +217,10 @@ export default function SearchScreen() {
           returnKeyType="search"
           inputStyle={styles.searchInput}
         />
-        <Button onPress={() => handleSearch(searchText)} style={styles.searchButton}>
+        <Button
+          onPress={() => setDebouncedQuery(searchText.trim())}
+          style={styles.searchButton}
+        >
           <Search size={20} color="white" />
         </Button>
       </View>
@@ -278,12 +250,16 @@ export default function SearchScreen() {
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={primary} />
         </View>
+      ) : !hasQuery ? (
+        <View style={styles.emptyContainer}>
+          <Text variant="body" style={{ color: muted, textAlign: "center" }}>
+            Search for {selectedTab.toLowerCase()}
+          </Text>
+        </View>
       ) : results.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text variant="body" style={{ color: muted, textAlign: "center" }}>
-            {searchText.trim().length >= 2
-              ? `No ${selectedTab.toLowerCase()} found for "${searchText.trim()}"`
-              : `Search for ${selectedTab.toLowerCase()}`}
+            No {selectedTab.toLowerCase()} found for “{debouncedQuery}”
           </Text>
         </View>
       ) : (

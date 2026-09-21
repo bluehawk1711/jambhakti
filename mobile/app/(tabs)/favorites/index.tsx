@@ -1,9 +1,9 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
-import { useApiStore } from '@/lib/store/useApiStore';
+import { useFavorites, useToggleFavorite } from '@/lib/api/queries';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { Song } from '@/types/song';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -20,6 +20,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToast } from '@/components/ui/toast';
 import { useOffline } from '@/hooks/useOffline';
@@ -30,7 +31,6 @@ export default function FavoritesScreen() {
   const toast = useToast();
   const isOffline = useOffline();
   const { user } = useAuthStore();
-  const { favorites, isLoading, error, fetchFavorites, toggleFavorite } = useApiStore();
   const { playSong } = usePlayerStore();
 
   const background = useColor('background');
@@ -44,29 +44,27 @@ export default function FavoritesScreen() {
 
   const userId = user?.id;
 
-  useEffect(() => {
-    if (!userId) return;
-    let cancelled = false;
-    (async () => {
-      if (!cancelled) await fetchFavorites(userId);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchFavorites, userId]);
+  // Cached + staleTime-managed by React Query.
+  const favoritesQuery = useFavorites(userId);
+  const favorites = favoritesQuery.data ?? [];
+  const isLoading = favoritesQuery.isLoading;
+  const error = favoritesQuery.error?.message ?? null;
+  const toggleFavoriteMutation = useToggleFavorite();
 
   const onRefresh = useCallback(async () => {
     if (!userId) return;
     setRefreshing(true);
-    await fetchFavorites(userId);
+    await favoritesQuery.refetch();
     setRefreshing(false);
-  }, [fetchFavorites, userId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [favoritesQuery.refetch, userId]);
 
+  // Optimistic: cache flips instantly, rolls back on failure.
   const handleToggleFavorite = async (song: Song) => {
     if (!userId || !song.apiId) return;
     const wasFavorite = song.isFavorite;
     try {
-      await toggleFavorite(song, userId);
+      await toggleFavoriteMutation.mutateAsync(song);
       toast.info(
         wasFavorite ? 'Removed' : 'Added',
         wasFavorite
@@ -247,7 +245,12 @@ function FavoriteItem({
       >
         {/* Cover */}
         {song.coverArt ? (
-          <Animated.Image source={{ uri: song.coverArt }} style={styles.cover} />
+          <ExpoImage
+            source={{ uri: song.coverArt }}
+            style={styles.cover}
+            cachePolicy="memory-disk"
+            recyclingKey={`fav_${song.id ?? song.uri}`}
+          />
         ) : (
           <LinearGradient colors={[primary, `${primary}CC`]} style={styles.cover}>
             <Ionicons name="musical-notes" size={22} color="#FFFFFF" />

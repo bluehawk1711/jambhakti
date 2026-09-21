@@ -7,5 +7,5 @@
     "theme": "theme",
     "lib": "lib"
   },
-  "packageManager": "pnpm"
+  "packageManager": "npm"
 }

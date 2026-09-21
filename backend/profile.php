@@ -9,12 +9,13 @@
   
   if(isset($_SESSION['id']))
   {
-       
-    $qry="SELECT * FROM tbl_admin WHERE id='".$_SESSION['id']."'";
-     
-    $result=mysqli_query($mysqli,$qry);
-    $row=mysqli_fetch_assoc($result);
-
+    $admin_id = intval($_SESSION['id']);
+    $stmt = $mysqli->prepare("SELECT * FROM tbl_admin WHERE id = ? LIMIT 1");
+    $stmt->bind_param("i", $admin_id);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $row = mysqli_fetch_assoc($result);
+    $stmt->close();
   }
   if(isset($_POST['submit']))
   {
@@ -33,24 +34,31 @@
  
         $data = array( 
                 'username'  =>  addslashes(trim($_POST['username'])),
-                'password'  =>  trim($_POST['password']),
                 'email'  =>  trim($_POST['email']),
                 'image'  =>  $image
                 );
+
+        $new_password = trim($_POST['password']);
+        if($new_password !== '') {
+            $data['password'] = password_hash($new_password, PASSWORD_BCRYPT);
+        }
 
      }
      else
      {
           $data = array( 
                   'username'  =>  addslashes(trim($_POST['username'])),
-                  'password'  =>  trim($_POST['password']),
                   'email'  =>  trim($_POST['email']), 
                   );
-          
+
+          $new_password = trim($_POST['password']);
+          if($new_password !== '') {
+              $data['password'] = password_hash($new_password, PASSWORD_BCRYPT);
+          }
           
     }
 
-    $update=Update('tbl_admin', $data, "WHERE id = '".$_SESSION['id']."'"); 
+    $update=Update('tbl_admin', $data, "WHERE id = " . intval($_SESSION['id'])); 
 
     $_SESSION['msg']="11";
     $_SESSION['class']="success"; 

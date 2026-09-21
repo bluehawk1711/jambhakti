@@ -6,8 +6,8 @@ Expo Router, light/dark theming, and a set of components already wired up.
 ## Getting started
 
 ```bash
-pnpm install
-pnpm start
+npm install
+npm start
 ```
 
 Then press `i` for iOS, `a` for Android, or `w` for web.
@@ -90,12 +90,11 @@ EXPO_PUBLIC_ONESIGNAL_APP_ID=your_onesignal_app_id
 ## Commands
 
 ```bash
-pnpm install          # Install dependencies
-pnpm start            # Start Expo dev server
-pnpm run typecheck    # Run TypeScript checks
-pnpm run lint         # Run linter
-pnpm expo run:android # Build Android
-pnpm expo run:ios     # Build iOS
+npm install          # Install dependencies
+npm start            # Start Expo dev server
+npm run typecheck    # Run TypeScript checks
+npm run lint         # Run linter
+npm run android      # Build Android
 ```
 
 ## Adding Components

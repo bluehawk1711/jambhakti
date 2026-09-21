@@ -15,24 +15,30 @@
 
     if(!isset($_GET['keyword'])){
       $query = "SELECT COUNT(*) as num FROM $tableName";
+      $total_pages = mysqli_fetch_array(mysqli_query($mysqli,$query));
     }
     else{
 
-      $keyword=addslashes(trim($_GET['keyword']));
+      $keyword = trim($_GET['keyword']);
+      $likePattern = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $keyword) . '%';
 
-      $query = "SELECT COUNT(*) as num FROM $tableName WHERE `category_name` LIKE '%$keyword%'";
+      $stmt = $mysqli->prepare("SELECT COUNT(*) as num FROM $tableName WHERE `category_name` LIKE ?");
+      $stmt->bind_param("s", $likePattern);
+      $stmt->execute();
+      $count_result = $stmt->get_result();
+      $total_pages = mysqli_fetch_array($count_result);
+      $stmt->close();
 
-      $targetpage = "manage_category.php?keyword=".$_GET['keyword'];
+      $targetpage = "manage_category.php?keyword=".urlencode($keyword);
 
     }
 
-    $total_pages = mysqli_fetch_array(mysqli_query($mysqli,$query));
     $total_pages = $total_pages['num'];
 
     $stages = 3;
     $page=0;
     if(isset($_GET['page'])){
-      $page = mysqli_real_escape_string($mysqli,$_GET['page']);
+      $page = intval($_GET['page']);
     }
     if($page){
       $start = ($page - 1) * $limit; 
@@ -41,23 +47,32 @@
     } 
 
     if(!isset($_GET['keyword'])){
-      $sql_query="SELECT * FROM tbl_category ORDER BY tbl_category.`cid` DESC LIMIT $start, $limit"; 
+      $stmt = $mysqli->prepare("SELECT * FROM tbl_category ORDER BY tbl_category.`cid` DESC LIMIT ?, ?");
+      $stmt->bind_param("ii", $start, $limit);
+      $stmt->execute();
+      $result = $stmt->get_result();
+      $stmt->close();
     }
     else{
-
-      $sql_query="SELECT * FROM tbl_category WHERE `category_name` LIKE '%$keyword%' ORDER BY tbl_category.`cid` DESC LIMIT $start, $limit"; 
+      $stmt = $mysqli->prepare("SELECT * FROM tbl_category WHERE `category_name` LIKE ? ORDER BY tbl_category.`cid` DESC LIMIT ?, ?");
+      $stmt->bind_param("sii", $likePattern, $start, $limit);
+      $stmt->execute();
+      $result = $stmt->get_result();
+      $stmt->close();
     }
-
-    $result=mysqli_query($mysqli,$sql_query) or die(mysqli_error($mysqli));
 
     function get_total_songs($cat_id)
     { 
 
       global $mysqli;   
-      $qry_songs="SELECT COUNT(*) as num FROM tbl_mp3 WHERE cat_id='".$cat_id."'";
-      $total_songs = mysqli_fetch_array(mysqli_query($mysqli,$qry_songs));
-      $total_songs = $total_songs['num'];
-      return $total_songs;
+      $cat_id = intval($cat_id);
+      $stmt = $mysqli->prepare("SELECT COUNT(*) as num FROM tbl_mp3 WHERE cat_id = ?");
+      $stmt->bind_param("i", $cat_id);
+      $stmt->execute();
+      $total_songs = $stmt->get_result();
+      $total_songs = mysqli_fetch_array($total_songs);
+      $stmt->close();
+      return $total_songs['num'];
 
     }
 
@@ -74,7 +89,7 @@
           <div class="search_list">
             <div class="search_block">
               <form method="get" action="">
-                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if(isset($_GET['keyword'])){ echo $_GET['keyword'];} ?>" required="required">
+                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if(isset($_GET['keyword'])){ echo htmlspecialchars($_GET['keyword']);} ?>" required="required">
                 <button type="submit" class="btn-search"><i class="fa fa-search"></i></button>
               </form>  
             </div>

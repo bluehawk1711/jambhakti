@@ -1,5 +1,5 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
-import { useApiStore } from '@/lib/store/useApiStore';
+import { useFavorites } from '@/lib/api/queries';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -17,7 +17,7 @@ const AVATAR_COLORS_LIGHT = ['#FF6B00', '#FF8C33', '#FFB366'] as const;
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuthStore();
-  const { favorites } = useApiStore();
+  const favorites = useFavorites(user?.id).data ?? [];
 
   const background = useColor('background');
   const foreground = useColor('foreground');

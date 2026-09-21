@@ -41,11 +41,13 @@
   
   if(isset($_GET['banner_id']))
   {
-       
-      $qry="SELECT * FROM tbl_banner where bid='".$_GET['banner_id']."'";
-      $result=mysqli_query($mysqli,$qry);
-      $row=mysqli_fetch_assoc($result);
-
+       $banner_id = intval($_GET['banner_id']);
+       $stmt = $mysqli->prepare("SELECT * FROM tbl_banner where bid = ?");
+       $stmt->bind_param("i", $banner_id);
+       $stmt->execute();
+       $result = $stmt->get_result();
+       $row = mysqli_fetch_assoc($result);
+       $stmt->close();
   }
   
   if(isset($_GET['banner_id'])){
@@ -84,7 +86,7 @@
           'banner_songs'  =>  implode(',',$_POST['banner_songs'])
         );
 
-        $update=Update('tbl_banner', $data, "WHERE bid = '".$_POST['banner_id']."'");
+        $update=Update('tbl_banner', $data, "WHERE bid = '".intval($_POST['banner_id'])."'");
      }
      else
      {
@@ -95,7 +97,7 @@
           'banner_songs'  =>  implode(',',$_POST['banner_songs'])
         );  
 
-        $update=Update('tbl_banner', $data, "WHERE bid = '".$_POST['banner_id']."'");
+        $update=Update('tbl_banner', $data, "WHERE bid = '".intval($_POST['banner_id'])."'");
      }
  
       $_SESSION['msg']="11";
@@ -124,7 +126,7 @@
       <div class="clearfix"></div>
       <div class="card-body mrg_bottom"> 
         <form action="" name="" method="post" class="form form-horizontal" enctype="multipart/form-data">
-          <input  type="hidden" name="banner_id" value="<?php echo $_GET['banner_id'];?>" />
+          <input  type="hidden" name="banner_id" value="<?php echo isset($_GET['banner_id']) ? intval($_GET['banner_id']) : '';?>" />
 
           <div class="section">
             <div class="section-body">

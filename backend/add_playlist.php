@@ -40,11 +40,13 @@
   
   if(isset($_GET['playlist_id']))
   {
-       
-      $qry="SELECT * FROM tbl_playlist where pid='".$_GET['playlist_id']."'";
-      $result=mysqli_query($mysqli,$qry);
-      $row=mysqli_fetch_assoc($result);
-
+       $playlist_id = intval($_GET['playlist_id']);
+       $stmt = $mysqli->prepare("SELECT * FROM tbl_playlist where pid = ?");
+       $stmt->bind_param("i", $playlist_id);
+       $stmt->execute();
+       $result = $stmt->get_result();
+       $row = mysqli_fetch_assoc($result);
+       $stmt->close();
   }
   
   if(isset($_GET['playlist_id'])){
@@ -82,7 +84,7 @@
           'playlist_songs'  =>  implode(',',$_POST['playlist_songs'])
         );
 
-        $update=Update('tbl_playlist', $data, "WHERE pid = '".$_POST['playlist_id']."'");
+        $update=Update('tbl_playlist', $data, "WHERE pid = '".intval($_POST['playlist_id'])."'");
      }
      else
      {
@@ -92,7 +94,7 @@
           'playlist_songs'  =>  implode(',',$_POST['playlist_songs'])
         );  
 
-        $update=Update('tbl_playlist', $data, "WHERE pid = '".$_POST['playlist_id']."'");
+        $update=Update('tbl_playlist', $data, "WHERE pid = '".intval($_POST['playlist_id'])."'");
      }
  
     $_SESSION['msg']="11";
@@ -121,7 +123,7 @@
       <div class="clearfix"></div>
       <div class="card-body mrg_bottom"> 
         <form action="" name="" method="post" class="form form-horizontal" enctype="multipart/form-data">
-          <input  type="hidden" name="playlist_id" value="<?php echo $_GET['playlist_id'];?>" />
+          <input  type="hidden" name="playlist_id" value="<?php echo isset($_GET['playlist_id']) ? intval($_GET['playlist_id']) : '';?>" />
 
           <div class="section">
             <div class="section-body">

@@ -13,34 +13,50 @@ Full-stack music streaming app for Jain devotional content (bhajans, aartis, man
 ```bash
 # 1. Start MySQL from XAMPP Control Panel (don't need Apache)
 
-# 2. Create database
-# Open phpMyAdmin: http://localhost/phpmyadmin
-# Create database: music_db
-# Import: D:\side-projects\Apps\jambhakti\backend\install\database.sql
+# 2. Configure database — copy backend/.env.example to backend/.env and edit:
+#    DB_HOST=localhost
+#    DB_USER=root
+#    DB_PASSWORD=
+#    DB_NAME=online_mp3_app_buyer
 
-# 3. Start PHP built-in server from project root
-cd D:\side-projects\Apps\jambhakti
+# 3. Create database
+# Open phpMyAdmin: http://localhost/phpmyadmin
+# Create database: online_mp3_app_buyer
+# Import: backend/install/database.sql
+
+# 4. MANDATORY: apply migrations
+#    install/database.sql ships PRIMARY KEYs only — every WHERE/ORDER BY was a
+#    full table scan until these indexes exist. add_indexes.sql also creates
+#    tbl_push_tokens, which the save_push_token API needs.
+mysql -u root --default-character-set=utf8mb4 online_mp3_app_buyer < backend/migrations/add_indexes.sql
+mysql -u root online_mp3_app_buyer < backend/migrations/001_create_tbl_push_tokens.sql
+
+# 5. Start PHP built-in server from project root
 php -S localhost:8000 -t backend
 
-# 4. Access
+# 6. Verify the API (expect "ALL GREEN", exit code 0)
+php backend/tests/api_smoke.php
+
+# 7. Access
 # API:       http://localhost:8000/api.php
+# Health:    http://localhost:8000/api.php?health=1
 # Admin:     http://localhost:8000/
 # Login:     admin / admin
 ```
 
-### Mobile App
+### Mobile App (ACTIVE PROJECT)
 
 ```bash
-cd D:\side-projects\Apps\jambhakti\rn-music-player
+cd mobile
 
 # Install dependencies
 npm install
 
 # Start development
-npx expo start
+npm start
 
 # Android
-npx expo run:android
+npm run android
 ```
 
 ---
@@ -52,20 +68,26 @@ jambhakti/
 ├── backend/              PHP backend + admin panel
 │   ├── api.php           Main API endpoint (32 methods)
 │   ├── install/          database.sql schema
-│   ├── includes/         connection, functions, helpers
+│   ├── includes/         connection, env, functions, helpers
 │   └── ...               Admin CRUD pages
 │
-├── rn-music-player/      React Native app (BASE PROJECT)
-│   ├── app/              Expo Router screens (27 screens)
-│   ├── components/       UI components (23+)
-│   ├── tools/            Zustand stores, utils, DB
+├── mobile/               React Native app (ACTIVE PROJECT — BNA UI)
+│   ├── app/              Expo Router screens
+│   ├── components/       UI components + components/ui (BNA UI)
+│   ├── lib/api/          API layer (config, signing, methods, adapter)
+│   ├── lib/store/        Zustand stores (auth, player, api)
+│   ├── lib/db/           SQLite database layer
+│   ├── hooks/            BNA UI hooks (useColor, useOffline)
+│   ├── theme/            BNA UI theme (colors, globals)
 │   └── types/            TypeScript definitions
 │
-├── mobile/               (Reference project - not used)
+├── rn-music-player/      (LEGACY — code reference only)
+├── web/                  Next.js web app (not active)
 ├── api.md                API documentation
 ├── security.md           Security audit
 ├── comparison.md         Project comparison
 ├── plan.md               Implementation plan
+├── memory.md             Work log
 └── PROJECT_LOCK.md       Decision lock file
 ```
 
@@ -97,15 +119,18 @@ Full documentation: `api.md`
 - MySQL/MariaDB
 - PHPMailer 6.0.7
 
-### Mobile App
-- React Native 0.79.6
-- Expo SDK 53
-- TypeScript
-- Expo Router 5
+### Mobile App (Active)
+- Expo SDK 57
+- React Native 0.86
+- React 19.2.3
+- TypeScript (strict)
+- Expo Router 57 (Native Tabs)
 - Zustand 5 (state)
-- SQLite (database)
-- react-native-track-player (audio)
-- NativeWind (styling)
+- expo-sqlite (database)
+- expo-audio (playback)
+- BNA UI + StyleSheet (styling — no NativeWind)
+- lucide-react-native icons
+- npm (locked package manager)
 
 ---
 
@@ -127,31 +152,30 @@ See `security.md` for full audit. Critical issues:
 
 | Phase | Status | Duration |
 |-------|--------|----------|
-| Phase 1: Core Integration | Pending | Week 1-2 |
-| Phase 2: User Features | Pending | Week 3-4 |
-| Phase 3: AdMob | Pending | Week 5 |
-| Phase 4: Polish & Launch | Pending | Week 6 |
+| Phase 1: Mobile App Foundation | **Done** | — |
+| Phase 2: API Integration | **In Progress** | Week 1-2 |
+| Phase 3: User Features | Pending | Week 3-4 |
+| Phase 4: AdMob | Pending | Week 5 |
+| Phase 5: Polish & Launch | Pending | Week 6 |
 
-Base project: `rn-music-player` (locked - see `PROJECT_LOCK.md`)
+Active project: `mobile/` (locked — see `AGENTS.md` and `PROJECT_LOCK.md`)
 
 ---
 
 ## Backend Configuration
 
 ### Database Connection
+Loaded from `backend/.env` (via `includes/env.php`):
 
-File: `backend/includes/connection.php`
-
-```php
-DEFINE ('DB_USER', 'root');
-DEFINE ('DB_PASSWORD', '');
-DEFINE ('DB_HOST', 'localhost');
-DEFINE ('DB_NAME', 'music_db');
+```
+DB_USER=root
+DB_PASSWORD=
+DB_HOST=localhost
+DB_NAME=music_db
 ```
 
 ### API Configuration
-
-File: `rn-music-player/src/config/api.ts` (to be created)
+File: `mobile/lib/api/apiConfig.ts` (reads from `mobile/app.json` `extra`)
 
 ```typescript
 export const API_CONFIG = {

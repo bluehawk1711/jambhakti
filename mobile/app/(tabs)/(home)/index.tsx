@@ -1,5 +1,5 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
-import { useApiStore } from '@/lib/store/useApiStore';
+import { useHome, useCategories, useBannerSongsBatch, useCategorySongs } from '@/lib/api/queries';
 import { HomeHeader } from '@/components/HomeHeader';
 import { CategoryTabs } from '@/components/CategoryTabs';
 import { FeaturedCard } from '@/components/FeaturedCard';
@@ -7,7 +7,7 @@ import { PlaylistCard } from '@/components/PlaylistCard';
 import { MusicList } from '@/components/MusicList';
 import { Song } from '@/types/song';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -16,31 +16,34 @@ import {
   Text,
   TouchableOpacity,
   View,
-  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useColor } from '@/hooks/useColor';
-import { api } from '@/lib/api/apiMethods';
-import { adaptApiSongs } from '@/lib/api/apiAdapter';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/api/queryKeys';
 
 const FALLBACK_CATEGORIES = ['All', 'Trending'];
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuthStore();
-  const {
-    homeBanners,
-    latestAlbums,
-    allSongs,
-    categories,
-    isLoading,
-    error,
-    fetchHome,
-    fetchCategories,
-    fetchCategorySongs,
-    clearError,
-  } = useApiStore();
+  const queryClient = useQueryClient();
+
+  const homeQuery = useHome();
+  const categoriesQuery = useCategories();
+
+  // "All" tab shows trending; a real category shows its songs (cached, deduped).
+  const [selectedCategory, setSelectedCategory] = useState(0);
+  const selectedCat = categoriesQuery.data?.[selectedCategory - 1];
+  const categorySongsQuery = useCategorySongs(selectedCategory > 0 ? selectedCat?.cid ?? null : null);
+
+  // Banner songs for banners without embedded lists — ONE parallel batch query.
+  const emptyBannerIds = useMemo(
+    () => (homeQuery.data?.banners ?? []).filter((b) => b.songs.length === 0).map((b) => b.bid),
+    [homeQuery.data?.banners]
+  );
+  const bannerSongsQuery = useBannerSongsBatch(emptyBannerIds);
 
   const background = useColor('background');
   const foreground = useColor('foreground');
@@ -53,40 +56,23 @@ export default function HomeScreen() {
   const blue = useColor('blue');
   const purple = useColor('purple');
 
-  const [refreshing, setRefreshing] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState(0);
-  const [bannerSongs, setBannerSongs] = useState<Record<number, Song[]>>({});
+  const isLoading = homeQuery.isLoading;
+  const error = homeQuery.error?.message ?? null;
 
-  // Initial load
-  useEffect(() => {
-    fetchHome(user?.id);
-    fetchCategories();
-  }, [fetchHome, fetchCategories, user?.id]);
+  // Pull to refresh: refetch the exact queries on screen.
+  const onRefresh = useCallback(async () => {
+    await Promise.all([
+      queryClient.refetchQueries({ queryKey: queryKeys.home(user?.id) }),
+      queryClient.refetchQueries({ queryKey: queryKeys.categories() }),
+      queryClient.refetchQueries({ queryKey: ['bannerSongsBatch'] }),
+    ]);
+  }, [queryClient, user?.id]);
 
-  // Fetch songs for banners that don't have embedded songs
-  useEffect(() => {
-    const emptyBanners = homeBanners.filter((b) => b.songs.length === 0);
-    if (emptyBanners.length === 0) return;
-
-    let cancelled = false;
-    (async () => {
-      const results: Record<number, Song[]> = {};
-      for (const banner of emptyBanners) {
-        try {
-          const apiSongs = await api.getBannerSongs(banner.bid, 1, user?.id);
-          if (apiSongs.length > 0) {
-            results[banner.bid] = adaptApiSongs(apiSongs);
-          }
-        } catch {
-          // Skip failed banners
-        }
-      }
-      if (!cancelled && Object.keys(results).length > 0) {
-        setBannerSongs((prev) => ({ ...prev, ...results }));
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [homeBanners, user?.id]);
+  const homeBanners = homeQuery.data?.banners ?? [];
+  const latestAlbums = homeQuery.data?.albums ?? [];
+  const allSongs = homeQuery.data?.trending ?? [];
+  const categories = categoriesQuery.data ?? [];
+  const bannerSongs = bannerSongsQuery.data ?? {};
 
   // Category tabs: "All" + real backend categories
   const categoryNames = useMemo(
@@ -94,29 +80,9 @@ export default function HomeScreen() {
     [categories]
   );
 
-  const handleCategorySelect = useCallback(
-    (index: number) => {
-      setSelectedCategory(index);
-      if (index === 0) {
-        // "All" -> refresh home trending
-        fetchHome(user?.id);
-      } else {
-        const category = categories[index - 1];
-        if (category) {
-          fetchCategorySongs(category.cid, user?.id);
-        }
-      }
-    },
-    [categories, fetchCategorySongs, fetchHome, user?.id]
-  );
-
-  // Pull to refresh
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    clearError();
-    await Promise.all([fetchHome(user?.id), fetchCategories()]);
-    setRefreshing(false);
-  }, [fetchHome, fetchCategories, clearError, user?.id]);
+  const handleCategorySelect = (index: number) => {
+    setSelectedCategory(index);
+  };
 
   // Featured song: first song of first banner, else first trending song
   const featuredSong = useMemo<Song | undefined>(() => {
@@ -148,9 +114,10 @@ export default function HomeScreen() {
       imageUrl: song.coverArt,
       songs: [song],
     }));
-  }, [homeBanners, allSongs]);
+  }, [homeBanners, bannerSongs, allSongs]);
 
-  const displaySongs = allSongs.slice(0, 8);
+  const displaySongs =
+    selectedCategory === 0 ? allSongs.slice(0, 8) : categorySongsQuery.data ?? [];
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: background }]}>
@@ -164,7 +131,7 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing || isLoading}
+            refreshing={(homeQuery.isFetching && !!homeQuery.data) || categoriesQuery.isFetching}
             onRefresh={onRefresh}
             tintColor={primary}
             colors={[primary]}
@@ -195,9 +162,7 @@ export default function HomeScreen() {
 
         {/* Category Tabs */}
         <CategoryTabs
-          categories={
-            categories.length > 0 ? categoryNames : FALLBACK_CATEGORIES
-          }
+          categories={categories.length > 0 ? categoryNames : FALLBACK_CATEGORIES}
           selectedIndex={selectedCategory}
           onSelect={handleCategorySelect}
         />
@@ -275,7 +240,9 @@ export default function HomeScreen() {
         {/* Trending Songs Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: foreground }]}>Trending now</Text>
+            <Text style={[styles.sectionTitle, { color: foreground }]}>
+              {selectedCategory === 0 ? 'Trending now' : selectedCat?.category_name ?? 'Songs'}
+            </Text>
           </View>
           {displaySongs.length > 0 ? (
             <MusicList
@@ -288,7 +255,9 @@ export default function HomeScreen() {
             !isLoading && (
               <View style={styles.emptySection}>
                 <Ionicons name="musical-notes-outline" size={40} color={muted} />
-                <Text style={[styles.emptyText, { color: muted }]}>No trending songs yet</Text>
+                <Text style={[styles.emptyText, { color: muted }]}>
+                  {selectedCategory === 0 ? 'No trending songs yet' : 'No songs in this category'}
+                </Text>
               </View>
             )
           )}
@@ -301,6 +270,8 @@ export default function HomeScreen() {
             <TouchableOpacity
               style={[styles.quickAccessItem, { backgroundColor: card, borderColor: border }]}
               onPress={() => router.push('/favorites')}
+              accessibilityRole="button"
+              accessibilityLabel="Liked Songs"
             >
               <View style={[styles.quickAccessIcon, { backgroundColor: `${primary}20` }]}>
                 <Ionicons name="heart" size={24} color={primary} />
@@ -309,16 +280,7 @@ export default function HomeScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.quickAccessItem, { backgroundColor: card, borderColor: border }]}
-              onPress={() => Alert.alert('Coming Soon', 'Downloads feature coming soon!')}
-            >
-              <View style={[styles.quickAccessIcon, { backgroundColor: `${green}20` }]}>
-                <Ionicons name="download" size={24} color={green} />
-              </View>
-              <Text style={[styles.quickAccessText, { color: foreground }]}>Downloads</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.quickAccessItem, { backgroundColor: card, borderColor: border }]}
-              onPress={() => router.push('/(tabs)/(home)/recent' as any)}
+              onPress={() => router.push('/(tabs)/(home)/recent')}
             >
               <View style={[styles.quickAccessIcon, { backgroundColor: `${blue}20` }]}>
                 <Ionicons name="time" size={24} color={blue} />
@@ -327,12 +289,21 @@ export default function HomeScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.quickAccessItem, { backgroundColor: card, borderColor: border }]}
-              onPress={() => router.push('/(tabs)/(home)/artists' as any)}
+              onPress={() => router.push('/(tabs)/(home)/artists')}
             >
               <View style={[styles.quickAccessIcon, { backgroundColor: `${purple}20` }]}>
                 <Ionicons name="mic" size={24} color={purple} />
               </View>
               <Text style={[styles.quickAccessText, { color: foreground }]}>Artists</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.quickAccessItem, { backgroundColor: card, borderColor: border }]}
+              onPress={() => router.push('/(tabs)/(home)/playlists')}
+            >
+              <View style={[styles.quickAccessIcon, { backgroundColor: `${green}20` }]}>
+                <Ionicons name="list" size={24} color={green} />
+              </View>
+              <Text style={[styles.quickAccessText, { color: foreground }]}>Playlists</Text>
             </TouchableOpacity>
           </View>
         </View>

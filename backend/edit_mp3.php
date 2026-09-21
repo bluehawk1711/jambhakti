@@ -23,9 +23,14 @@
     $art_qry="SELECT * FROM tbl_artist ORDER BY artist_name";
     $art_result=mysqli_query($mysqli,$art_qry); 
 
-    $qry="SELECT * FROM tbl_mp3 where id='".$_GET['mp3_id']."'";
-    $result=mysqli_query($mysqli,$qry);
-    $row=mysqli_fetch_assoc($result);
+    $mp3_id = intval($_GET['mp3_id']);
+
+    $stmt = $mysqli->prepare("SELECT * FROM tbl_mp3 where id = ?");
+    $stmt->bind_param("i", $mp3_id);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $row = mysqli_fetch_assoc($result);
+    $stmt->close();
 
     if(isset($_POST['submit']))
     {
@@ -108,7 +113,7 @@
         'mp3_description'  =>  addslashes(trim($_POST['mp3_description']))
       );
 
-      $qry=Update('tbl_mp3', $data, "WHERE id = '".$_POST['mp3_id']."'");
+      $qry=Update('tbl_mp3', $data, "WHERE id = '".intval($_POST['mp3_id'])."'");
 
 
       $_SESSION['msg']="11"; 
@@ -135,7 +140,7 @@
       <div class="clearfix"></div>
          <div class="card-body mrg_bottom"> 
           <form action=""  method="post" class="form form-horizontal" enctype="multipart/form-data">
-            <input  type="hidden" name="mp3_id" value="<?php echo $_GET['mp3_id'];?>" />
+            <input  type="hidden" name="mp3_id" value="<?php echo $mp3_id;?>" />
             <div class="section">
               <div class="section-body">
                <div class="form-group">

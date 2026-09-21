@@ -7,12 +7,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import Animated, {
   FadeInDown,
   FadeInUp,
@@ -20,8 +20,7 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColor } from '@/hooks/useColor';
-import { api } from '@/lib/api/apiMethods';
-import { adaptApiSongs } from '@/lib/api/apiAdapter';
+import { useAlbumSongs } from '@/lib/api/queries';
 
 export default function AlbumDetailScreen() {
   const { id, name, image } = useLocalSearchParams<{
@@ -37,27 +36,10 @@ export default function AlbumDetailScreen() {
   const { playSong } = usePlayerStore();
   const { user } = useAuthStore();
 
-  const [songs, setSongs] = useState<Song[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!id) return;
-      setLoading(true);
-      try {
-        const raw = await api.getAlbumSongs(Number(id), 1, user?.id);
-        if (!cancelled) setSongs(adaptApiSongs(raw));
-      } catch {
-        if (!cancelled) setSongs([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [id, user?.id]);
+  const songsQuery = useAlbumSongs(id ? Number(id) : undefined);
+  const songs = songsQuery.data ?? [];
+  const loading = songsQuery.isLoading;
+  void user;
 
   const handlePlayAll = () => {
     if (songs.length > 0) {
@@ -74,7 +56,12 @@ export default function AlbumDetailScreen() {
           style={StyleSheet.absoluteFill}
         />
         {image ? (
-          <Image source={{ uri: image }} style={styles.heroImage} blurRadius={20} />
+          <Image
+            source={{ uri: image }}
+            style={styles.heroImage}
+            blurRadius={20}
+            cachePolicy="memory-disk"
+          />
         ) : null}
         <View style={[styles.heroContent, { paddingTop: insets.top + 8 }]}>
           <TouchableOpacity

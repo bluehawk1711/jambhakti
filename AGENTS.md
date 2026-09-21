@@ -12,23 +12,23 @@
 
 ## Package Manager
 
-**LOCKED: pnpm**
+**LOCKED: npm**
 
 ```bash
 # Install dependencies
-pnpm install
+npm install
 
 # Add dependency
-pnpm add <package>
+npm install <package>
 
 # Add dev dependency
-pnpm add -D <package>
+npm install --save-dev <package>
 
 # Run scripts
-pnpm run dev
-pnpm run build
+npm run dev
+npm run build
 
-# Do NOT use npm or yarn
+# Do NOT use pnpm or yarn
 ```
 
 ---
@@ -123,8 +123,8 @@ refactor: extract API service layer
 ```
 
 ### Before Committing
-1. Run typecheck: `pnpm run typecheck`
-2. Run linter: `pnpm run lint`
+1. Run typecheck: `npm run typecheck`
+2. Run linter: `npm run lint`
 3. Ensure no console errors
 
 ---
@@ -294,7 +294,7 @@ App Launch → Check stored token
 | Decision | Status | Date |
 |----------|--------|------|
 | Active project: `mobile/` | LOCKED | 2026-09-08 |
-| Package manager: `pnpm` | LOCKED | 2026-09-08 |
+| Package manager: `npm` | LOCKED | 2026-09-08 |
 | Push notifications: OneSignal | LOCKED | 2026-09-08 |
 | Ads: AdMob | LOCKED | 2026-09-08 |
 | State management: Zustand | LOCKED | 2026-09-08 |

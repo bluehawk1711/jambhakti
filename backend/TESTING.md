@@ -1,6 +1,6 @@
 # Backend API Testing Documentation
 
-**Date:** 2026-09-12
+**Date:** 2026-09-12 (updated: migration + smoke-test steps)
 **Base URL:** `http://localhost:8000`
 **PHP Version:** 7.4.33 (XAMPP)
 **Database:** online_mp3_app_buyer (MySQL/MariaDB)
@@ -17,12 +17,50 @@ C:\xampp\mysql\bin\mysql.exe -u root -e "CREATE DATABASE IF NOT EXISTS online_mp
 C:\xampp\mysql\bin\mysql.exe -u root online_mp3_app_buyer < backend\install\database.sql
 C:\xampp\mysql\bin\mysql.exe -u root online_mp3_app_buyer -e "UPDATE tbl_settings SET package_name='com.Jambh.bhakti' WHERE id=1;"
 
-# 3. Seed test data (run from backend dir)
-C:\xampp\php\php.exe backend\seed_direct.php
+# 3. MANDATORY: apply migrations
+#    install/database.sql ships PRIMARY KEYs only, so every WHERE/ORDER BY
+#    was a full table scan. add_indexes.sql adds the missing secondary indexes
+#    and also creates tbl_push_tokens (required by the save_push_token API).
+C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 online_mp3_app_buyer < backend\migrations\add_indexes.sql
+C:\xampp\mysql\bin\mysql.exe -u root online_mp3_app_buyer < backend\migrations\001_create_tbl_push_tokens.sql
 
-# 4. Start dev server
+# Verify (expect 28 secondary index names):
+C:\xampp\mysql\bin\mysql.exe -u root online_mp3_app_buyer -e "SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='online_mp3_app_buyer' AND INDEX_NAME<>'PRIMARY';"
+
+# 4. Seed test data (run from backend dir)
+C:\xampp\php\php.exe backend\seed.php
+
+# 5. Start dev server
 C:\xampp\php\php.exe -S localhost:8000 -t backend
 ```
+
+---
+
+## Automated smoke test
+
+`backend/tests/api_smoke.php` exercises every endpoint over real HTTP with
+correctly signed payloads and asserts the `ONLINE_MP3` envelope. It is the
+regression gate for all backend work.
+
+```bash
+# With the dev server running on :8000
+C:\xampp\php\php.exe backend\tests\api_smoke.php
+C:\xampp\php\php.exe backend\tests\api_smoke.php http://localhost:8000/api.php --verbose
+```
+
+It exits `0` only when every check passes. It also covers three negative
+cases (bad `package_name`, bad `sign`, unknown `method_name`).
+
+**Note:** `api.php` rate-limits to 60 requests/minute/IP. Repeated runs inside
+one minute will report `Rate limit exceeded`. Clear the counters with:
+
+```powershell
+Remove-Item "$env:TEMP\api_rate_*" -Force -ErrorAction SilentlyContinue
+```
+
+**Known issues tracked by the harness:** the `unknown method` check is currently
+reported as `KNOWN-FAIL` (bug A18 in `plan.md`). Flip `$A18_KNOWN_ISSUE` to
+`false` in the script once Phase 1 lands.
 
 ---
 
@@ -154,9 +192,14 @@ All API calls use POST with Base64-encoded JSON in the `data` field:
 backend/
 ├── api.php              Main API endpoint
 ├── stream.php           Signed URL streaming
-├── seed_direct.php      CLI seed script (run once)
+├── seed.php             CLI seed script (run once)
 ├── install/
 │   └── database.sql     Full schema
+├── migrations/
+│   ├── add_indexes.sql              Secondary indexes for hot paths (MANDATORY)
+│   └── 001_create_tbl_push_tokens.sql  Push-token storage (MANDATORY)
+├── tests/
+│   └── api_smoke.php    Signed end-to-end API smoke test (regression gate)
 ├── includes/
 │   ├── cors.php         CORS handler
 │   ├── connection.php   DB connection
@@ -164,3 +207,14 @@ backend/
 │   └── bcrypt.php       Password hashing
 └── .env                 Environment config
 ```
+
+---
+
+## Known open issues (tracked in `plan.md`)
+
+| ID | Issue | Status |
+|----|-------|--------|
+| A18 | Unknown `method_name` returns an empty body instead of a JSON error | Open — harness reports `KNOWN-FAIL` |
+| F1 | `build_song_row()` runs one `SELECT` per song for `is_favourite` (N+1) | Open |
+| F2 | Album search COUNT uses an invalid `WHERE` clause (`api.php:1214`) | Open |
+| F3 | `single_song` increments `total_views` on read, so URL refreshes inflate counts | Open |

@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useApiStore } from '@/lib/store/useApiStore';
+import { useFavorites, useHome } from '@/lib/api/queries';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { router } from 'expo-router';
 import { useColor } from '@/hooks/useColor';
@@ -28,7 +28,11 @@ export default function LibraryScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const { user } = useAuthStore();
-  const { favorites, allSongs, isLoading, fetchFavorites } = useApiStore();
+  const favoritesQuery = useFavorites(user?.id);
+  const homeQuery = useHome();
+  const favorites = favoritesQuery.data ?? [];
+  const allSongs = homeQuery.data?.trending ?? [];
+  const isLoading = favoritesQuery.isLoading;
   const [recentSongs, setRecentSongs] = useState<Song[]>([]);
 
   const background = useColor('background');
@@ -41,18 +45,18 @@ export default function LibraryScreen() {
   const userId = user?.id;
 
   useEffect(() => {
-    if (userId) fetchFavorites(userId);
     getRecentPlays(20).then(setRecentSongs).catch(() => {});
-  }, [fetchFavorites, userId]);
+  }, []);
 
   const onRefresh = useCallback(async () => {
-    if (!userId) return;
     setRefreshing(true);
-    await fetchFavorites(userId);
-    const recent = await getRecentPlays(20);
-    setRecentSongs(recent);
+    await Promise.all([
+      userId ? favoritesQuery.refetch() : Promise.resolve(),
+      getRecentPlays(20).then(setRecentSongs),
+    ]);
     setRefreshing(false);
-  }, [fetchFavorites, userId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [favoritesQuery.refetch, userId]);
 
   const displaySongs: Song[] =
     selectedTab === 'Liked Songs'

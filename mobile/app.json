@@ -113,6 +113,7 @@
       "expo-image",
       "expo-secure-store",
       "expo-sharing",
+      "expo-navigation-bar",
       "expo-sqlite",
       "expo-web-browser"
     ],

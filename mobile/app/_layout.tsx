@@ -15,6 +15,7 @@ import { setBackgroundColorAsync } from 'expo-system-ui';
 import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { QueryProvider } from '@/providers/query-provider';
 import { ToastProvider } from '@/components/ui/toast';
 import { ForceUpdateModal } from '@/components/ForceUpdateModal';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -32,15 +33,17 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ErrorBoundary fallbackTitle="App Error" fallbackMessage="The app encountered an unexpected error.">
         <ThemeProvider storage={SecureStore}>
-          <OneSignalProvider>
-            <AdMobProvider>
-              <AudioProvider>
-                <ToastProvider>
-                  <RootNavigator />
-                </ToastProvider>
-              </AudioProvider>
-            </AdMobProvider>
-          </OneSignalProvider>
+          <QueryProvider>
+            <OneSignalProvider>
+              <AdMobProvider>
+                <AudioProvider>
+                  <ToastProvider>
+                    <RootNavigator />
+                  </ToastProvider>
+                </AudioProvider>
+              </AdMobProvider>
+            </OneSignalProvider>
+          </QueryProvider>
         </ThemeProvider>
       </ErrorBoundary>
     </GestureHandlerRootView>

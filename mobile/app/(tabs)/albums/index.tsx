@@ -1,18 +1,21 @@
-import { api } from '@/lib/api/apiMethods';
 import type { ApiAlbum } from '@/types/api';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useColor } from '@/hooks/useColor';
+import { useAlbums } from '@/lib/api/queries';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/api/queryKeys';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
-  Image,
   RefreshControl,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -21,7 +24,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useColor } from '@/hooks/useColor';
 
 const { width } = Dimensions.get('window');
 const CARD_GAP = 16;
@@ -29,10 +31,8 @@ const CARD_WIDTH = (width - 40 - CARD_GAP) / 2;
 
 export default function AlbumsScreen() {
   const insets = useSafeAreaInsets();
-  const [albums, setAlbums] = useState<ApiAlbum[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const background = useColor('background');
   const foreground = useColor('foreground');
@@ -41,27 +41,15 @@ export default function AlbumsScreen() {
   const primary = useColor('primary');
   const border = useColor('border');
 
-  const load = useCallback(async () => {
-    try {
-      const data = await api.getAlbums(1);
-      setAlbums(data);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load albums');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // Cached; staleTime 15 min so revisiting the tab is instant.
+  const albumsQuery = useAlbums(1);
+  const albums = albumsQuery.data ?? [];
+  const loading = albumsQuery.isLoading;
+  const error = albumsQuery.error?.message ?? null;
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!cancelled) await load();
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [load]);
+  const load = useCallback(async () => {
+    await queryClient.refetchQueries({ queryKey: queryKeys.albums(1) });
+  }, [queryClient]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -176,7 +164,12 @@ function AlbumCard({ album, index, onPress, card, foreground, muted, border, pri
       >
         <View style={[styles.imageContainer, { backgroundColor: card, borderColor: border }]}>
           {album.album_image ? (
-            <Image source={{ uri: album.album_image }} style={styles.image} />
+            <Image
+              source={{ uri: album.album_image }}
+              style={styles.image}
+              cachePolicy="memory-disk"
+              recyclingKey={`album_${album.aid}`}
+            />
           ) : (
             <LinearGradient
               colors={[primary, `${primary}CC`]}

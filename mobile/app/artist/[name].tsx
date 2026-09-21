@@ -19,8 +19,7 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColor } from '@/hooks/useColor';
-import { api } from '@/lib/api/apiMethods';
-import { adaptApiSongs } from '@/lib/api/apiAdapter';
+import { useArtistSongs } from '@/lib/api/queries';
 
 export default function ArtistDetailScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
@@ -33,27 +32,10 @@ export default function ArtistDetailScreen() {
   const { playSong } = usePlayerStore();
   const { user } = useAuthStore();
 
-  const [songs, setSongs] = useState<Song[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!name) return;
-      setLoading(true);
-      try {
-        const raw = await api.getArtistSongs(name, 1, user?.id);
-        if (!cancelled) setSongs(adaptApiSongs(raw));
-      } catch {
-        if (!cancelled) setSongs([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [name, user?.id]);
+  const songsQuery = useArtistSongs(name);
+  const songs = songsQuery.data ?? [];
+  const loading = songsQuery.isLoading;
+  void user;
 
   const handlePlayAll = () => {
     if (songs.length > 0) {

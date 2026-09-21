@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import { useColor } from '@/hooks/useColor';
-import { useApiStore } from '@/lib/store/useApiStore';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { api } from '@/lib/api/apiMethods';
 import { useToast } from '@/components/ui/toast';

@@ -19,6 +19,28 @@ import type {
 /** All 32 backend API methods (api.md). */
 export const api = {
   // ---------- Home & Content ----------
+  /**
+   * ONE request for the whole home payload. Replaces the previous 4 calls
+   * (getHome / getHomeTrending / getHomeLatestAlbums / getHomeLatestArtists)
+   * that each re-downloaded the identical `home` response.
+   */
+  getHomeAll: async (
+    userId?: string
+  ): Promise<{
+    banners: ApiBanner[];
+    trending: ApiSong[];
+    albums: ApiAlbum[];
+    artists: ApiArtist[];
+  }> => {
+    const data = await apiRequest("home", { user_id: userId ?? 0 });
+    return {
+      banners: extractSection(data, "home_banner") as unknown as ApiBanner[],
+      trending: extractSection(data, "trending_songs") as unknown as ApiSong[],
+      albums: extractSection(data, "latest_album") as unknown as ApiAlbum[],
+      artists: extractSection(data, "latest_artist") as unknown as ApiArtist[],
+    };
+  },
+
   getHome: async (userId?: string): Promise<ApiBanner[]> => {
     const data = await apiRequest("home", { user_id: userId ?? 0 });
     return extractSection(data, "home_banner") as unknown as ApiBanner[];

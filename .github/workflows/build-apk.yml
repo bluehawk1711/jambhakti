@@ -37,31 +37,6 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
-      - name: Get pnpm store path
-        id: pnpm-cache
-        run: echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
-
-      - name: Setup pnpm cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('mobile/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-pnpm-
-
-      - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
-        working-directory: mobile
-
-      - name: Build config plugins
-        run: cd mobile/node_modules/react-native-google-mobile-ads && npx tsc --build plugin
-        continue-on-error: true
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -71,8 +46,16 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Install dependencies
+        run: npm install
+        working-directory: mobile
+
+      - name: Build config plugins
+        run: cd node_modules/react-native-google-mobile-ads && npx tsc --build plugin
+        working-directory: mobile
+
       - name: Generate native Android project
-        run: pnpm expo prebuild --platform android --clean
+        run: npx expo prebuild --platform android --clean
         working-directory: mobile
         env:
           NODE_OPTIONS: '--no-experimental-strip-types'

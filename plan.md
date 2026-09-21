@@ -1,344 +1,258 @@
-# JAMBHAKTI MOBILE APP - FULL REVIEW & PLAN
+# Jambhakti — Full Review & Remediation Plan
 
-## Current State Summary
+**Status:** Phase 0 in progress
+**Baseline commit:** `30617b1`
+**Scope:** entire `backend/` (PHP 7.4 + MariaDB 10.4) and `mobile/` (Expo SDK 57 / RN 0.86 / TS strict)
+**Evidence:** every source file read; `tsc --noEmit` = 0 errors; scoped ESLint = 0 errors / ~96 warnings; live DB introspection against `online_mp3_app_buyer`.
 
-**28 screens**, **10 shared components**, **32 API methods**, **3 Zustand stores**. Core features work: auth, streaming, player, search, favorites, albums, theme. But there are **17 missing features**, **60+ hardcoded values**, and **6 architecture issues**.
-
----
-
-## PHASE 1: Dynamic Configuration (Critical)
-
-### 1A. AdMob IDs from Backend
-
-**Problem**: All 6 AdMob IDs are hardcoded in `app.json` and `.env`. Changing them requires a new build.
-
-**Solution**: The backend `app_details` already returns `interstital_ad_id`, `banner_ad_id`, `native_ad_id`, and enable/disable flags — but the mobile app ignores them.
-
-**Changes needed**:
-- `lib/api/apiConfig.ts` — keep App IDs only (required at build time by the plugin)
-- `providers/admob-provider.tsx` — after `app_details` loads, use the ad unit IDs from the API response instead of hardcoded values
-- `lib/store/useApiStore.ts` — add an `appConfig` slice to hold dynamic ad settings
-- `lib/api/apiMethods.ts` — already has `getAppDetails()`, just needs to store and expose the ad fields
-
-**Backend already returns these fields** (no backend changes needed):
-```
-publisher_id, interstital_ad, interstital_ad_id, interstital_ad_click,
-banner_ad, banner_ad_id, native_ad, native_ad_id, native_position
-```
-
-### 1B. OneSignal App ID from Backend
-
-**Problem**: `onesignal-provider.tsx` calls `OneSignal.initialize()` at module import time (line 6), before any API call can fetch the ID.
-
-**Solution**: Defer OneSignal initialization. Create a Zustand store for app config, fetch `app_details` early, then initialize OneSignal with the dynamic ID.
-
-**Changes needed**:
-- `providers/onesignal-provider.tsx` — remove top-level `OneSignal.initialize()`, move to a `useEffect` that waits for config
-- `lib/store/useApiStore.ts` — add `oneSignalAppId` to app config slice
-- `app/_layout.tsx` — ensure `app_details` is fetched before OneSignal provider mounts
-
-### 1C. Force-Update Check on Launch
-
-**Problem**: Settings screen shows a toast for updates but doesn't enforce them. Backend has `app_update_status`, `app_new_version`, `app_update_desc`, `app_redirect_url`, `cancel_update_status`.
-
-**Solution**: Check version on app launch. If force-update is enabled and current version < new version, show a blocking modal that redirects to app store.
-
-**Changes needed**:
-- `app/_layout.tsx` or a new `useForceUpdate` hook — fetch `app_details`, compare `app_version` with `app_new_version`
-- New component `ForceUpdateModal.tsx` — blocking modal with "Update" button that opens `app_redirect_url`
-- `app.json` `version` — used as the current version for comparison
+> Prior plan preserved as `plan-legacy.md`.
 
 ---
 
-## PHASE 2: Missing Features
+## 1. Executive summary
 
-### 2A. Artists Screen (from Home "Artists" button)
+The app is structurally sound — the API layer, player controller, theming and routing are all in place, and `tsc` is clean. What is broken is not the architecture but a set of **unwired seams**: features that exist in code but are never called, hooks called illegally, a database with **no secondary indexes at all**, and a config layer that ignores `.env` entirely.
 
-**Problem**: Home screen "Artists" button shows "Coming Soon". Backend has `getArtists()` and `getRecentArtists()` methods.
+Highest-value findings:
 
-**Changes needed**:
-- New screen `app/(tabs)/(home)/artists.tsx` — grid/list of artists with avatar, name, song count
-- `app/(tabs)/(home)/_layout.tsx` — add route for artists screen
-- `(home)/index.tsx` — wire "Artists" button to `router.push`
-
-### 2B. Recent Plays (persistent history)
-
-**Problem**: Home "Recent" button shows "Coming Soon". Library "Recent" tab only shows in-memory queue, not persistent history.
-
-**Changes needed**:
-- `lib/db/database.ts` — add `recent_plays` table (song_id, played_at) and CRUD methods
-- `lib/player/ExpoAudioService.ts` or `AudioProvider.tsx` — log each song play to SQLite
-- New screen `app/(tabs)/(home)/recent.tsx` — shows persistent listening history
-- `app/(tabs)/(home)/_layout.tsx` — add route
-- `(home)/index.tsx` — wire "Recent" button
-
-### 2C. Playlist Management
-
-**Problem**: Backend has playlist APIs but no UI. `useApiStore.fetchPlaylists()` exists but is never called.
-
-**Changes needed**:
-- New screen `app/(tabs)/playlists/index.tsx` — list of user's playlists
-- New screen `app/(tabs)/playlists/[id].tsx` — playlist detail with song list
-- `app/(tabs)/_layout.tsx` — add Playlists tab (or make it accessible from Library)
-- `app/(tabs)/library/index.tsx` — add Playlists section
-- Wire `useApiStore.fetchPlaylists()` to actually be called
-
-### 2D. Song Context Menu (Long-Press)
-
-**Problem**: `MusicList.tsx` has a "more" button per song but it does nothing.
-
-**Changes needed**:
-- `components/MusicList.tsx` — add `onPress` to the ellipsis button
-- New component `SongContextMenu.tsx` or use BNA Sheet — options: Add to Playlist, Add to Queue, Rate, Report, Suggest, Share
-- Wire to existing API methods: `rateSong()`, `reportSong()`, `suggestSong()`
-
-### 2E. FeaturedCard Action Buttons
-
-**Problem**: Heart, add, and ellipsis buttons on `FeaturedCard.tsx` have no handlers.
-
-**Changes needed**:
-- `components/FeaturedCard.tsx` — wire heart to `toggleFavorite()`, add to queue, ellipsis to context menu
-
-### 2F. Search by Artist/Album
-
-**Problem**: Search screen only searches songs. API supports `search_type` parameter.
-
-**Changes needed**:
-- `app/(tabs)/search/index.tsx` — add tab pills: Songs | Artists | Albums
-- `lib/store/useApiStore.ts` — add `searchArtists()`, `searchAlbums()` methods
-- `app/(tabs)/search/_layout.tsx` — pass search_type through context
-
-### 2G. Lyrics Display
-
-**Problem**: `Song` type has `lyrics` and `syncedLyrics` fields but no UI.
-
-**Changes needed**:
-- New component `LyricsDisplay.tsx` — scrollable lyrics view, highlight current line if synced
-- `app/player/index.tsx` — add lyrics tab or swipe-up panel
-- Sync lyrics highlighting with current playback position
+| Finding | Evidence |
+|---|---|
+| **Database has zero secondary indexes** — only PRIMARY keys | `information_schema.STATISTICS` on `online_mp3_app_buyer` |
+| **`tbl_push_tokens` does not exist** — migration never run | `SHOW TABLES` (16 tables, no push tokens) |
+| **`.env` is dead config** — `grep process.env` in `mobile/` = 0 hits | `lib/api/apiConfig.ts` reads only `Constants.expoConfig.extra` |
+| **Recent Plays can never show data** | `recent_plays` INNER JOINs `songs`, but `addSong()` has 0 callers |
+| **AdMob provider calls a React hook inside `useEffect`**, swallow by `try/catch` | `providers/admob-provider.tsx:111-127` |
+| **OneSignal never initialises** — backend never returns `onesignal_app_id` | `grep -i onesignal backend/api.php` = 0 hits |
+| **~11 of 32 API methods are dead code** on the client | grep counts = 1 (definition only) |
+| **9 components re-render ~4×/second** from full-store subscriptions | `usePlayerStore()` with no selector |
 
 ---
 
-## PHASE 3: Hardcoded Colors → Theme System
+## 2. Findings
 
-### 3A. Components with Hardcoded Colors
+### 2.1 Critical bugs (P0 — visibly broken)
 
-**60+ hardcoded color instances** across these files need to use `useColor()`:
+| # | Bug | Location | Impact |
+|---|-----|----------|--------|
+| A1 | Recent Plays permanently empty — `getRecentPlays` INNER JOINs `songs`, but `addSong()` is never called | `lib/db/database.ts:268`, `:82` | "Recent" screen + Library "Recent" tab always empty |
+| A2 | Interstitial hook called inside `useEffect` → React "Invalid hook call", swallowed | `providers/admob-provider.tsx:111-127` | Ads never load; failure invisible |
+| A3 | AdMob provider never consumed — `useAdMob` has 0 external callers, `BannerAd` never rendered | grep `useAdMob` = 1 | No banner, no interstitial, no N-play cadence |
+| A4 | Backend never emits `onesignal_app_id`; provider bails on empty | `api.php:2335-2392`, `configSlice.ts:69`, `onesignal-provider.tsx:18` | Push 100% dead; `savePushToken` never called |
+| A5 | `.env` unused — no `process.env` reads anywhere | `lib/api/apiConfig.ts` | Documented env config does nothing |
+| A6 | Force-update "Later" button has no `onPress` | `components/ForceUpdateModal.tsx:56` | Users permanently blocked |
+| A7 | End-of-queue with repeat off replays the last track forever | `queueSlice.ts:73-106` + `playbackController.ts:160-169` | Queue never finishes |
+| A8 | `muted: '#78788033'` identical in light **and** dark, used as text colour | `theme/colors.ts:23,109`; `PlayerBar.tsx:18`, `QueueSheet.tsx:22` | Unreadable mini-player/queue text |
+| A9 | `SongContextMenu` (absolute `bottom:0`) rendered inside a `ScrollView` child | `MusicList.tsx:217`, `(home)/index.tsx:128` | Song options menu renders off-screen |
+| A10 | `FlatList` nested inside `ScrollView` on Home | `MusicList.tsx:204` inside `(home)/index.tsx:128` | RN error + broken virtualisation |
+| A11 | Playlists always 0 songs — UI reads `songIds`, `SELECT *` has no such column | `playlists/index.tsx:52,54`, `database.ts:239` | Playlist counts always 0 |
+| A12 | Context-menu Add-to-Playlist / Favorite / Report are empty closures | `MusicList.tsx:223-225` | 3 features silently no-op |
+| A13 | False "No trending songs yet" while banner batch is in flight | `(home)/index.tsx:59,255` | Visual glitch |
+| A14 | Search fires **3** API calls per query regardless of selected tab | `search/index.tsx:54-56` | 3× network + backend cost |
+| A15 | `debouncedQuery` never cleared below 2 chars | `search/index.tsx:44-52` | Stale results after clearing input |
+| A16 | Malformed SQL in album-search COUNT | `api.php:1214` | Wrong pagination totals |
+| A17 | `<Directory>` block in `.htaccess` (illegal outside server config) | `backend/.htaccess` | HTTP 500 on some hosts |
+| A18 | Unknown `method_name` returns empty body → client `SyntaxError` | `api.php:2428-2430` | Garbage error messages |
+| A19 | **`tbl_push_tokens` table missing** — `save_push_token` silently fails | `migrations/001…sql` never applied | Push tokens never stored |
 
-| File | Issue |
-|------|-------|
-| `HomeHeader.tsx` | `#1A1A1A`, `#2A2A2A`, `#A0A0A0` hardcoded |
-| `CustomTabBar.tsx` | `#1A1A1A`, `#2A2A2A`, `#FF6B00` hardcoded |
-| `CategoryTabs.tsx` | `#1A1A1A`, `#2A2A2A`, `#A0A0A0`, `#FF6B00` hardcoded |
-| `PlaylistCard.tsx` | `#1A1A1A`, `#A0A0A0`, `#FF6B00` hardcoded |
-| `FeaturedCard.tsx` | `#FF6B00` in shadow |
-| `MusicList.tsx` | `#FF6B00` hardcoded |
-| `PlayerBar.tsx` | `#FF6B00` via direct color |
-| `onboarding.tsx` | `#FF6B00`, `#FFFFFF` hardcoded |
-| `login.tsx` | `#FF6B00`, `#FFFFFF`, `#000000` hardcoded |
-| `register.tsx` | Same as login |
-| `forgot-password.tsx` | Same |
-| `favorites/index.tsx` | `#30D158`, `#007AFF`, `#FF6B00` hardcoded |
-| `profile/index.tsx` | `#30D158`, `#007AFF` hardcoded |
-| `settings/index.tsx` | `#30D158`, `#007AFF` hardcoded |
-| `albums/index.tsx` | `#30D158` hardcoded |
-| `artist/[name].tsx` | `#AF52DE` (purple) entirely hardcoded |
-| `album/[id].tsx` | `#FF6B00` shadow hardcoded |
-| `Toast` (ui/toast.tsx) | `#1C1C1E`, `#8E8E93` hardcoded dark-only |
+### 2.2 Incomplete features (P1)
 
-**Approach**: Replace all hardcoded colors with `useColor('primary')`, `useColor('card')`, `useColor('muted')`, etc. Add missing semantic colors to `theme/colors.ts` if needed (e.g., `green`, `blue`, `purple`).
+1. Local playlists: create/delete only — **add song, rename, reorder, cover art missing** (`addSongToPlaylist` defined, 0 callers).
+2. Song options menu: Play Next + Add to Queue work; the other three are stubs (A12).
+3. `rateSong`, `reportSong`, `suggestSong`, `trackDownload` implemented, **0 callers**.
+4. `savePushToken` implemented, 0 callers (A4/A19).
+5. Server playlists (`usePlaylists`, `getPlaylistSongs`) — implemented, never used by a screen.
+6. Backend `get_recent_songs` — implemented + hardened, never called.
+7. Dead client methods: `getRecentSongs`, `getArtistAlbums`, `getRecentArtists`, `getHomeNew`, `getHomeTrending`, `getHomeLatestAlbums`, `getHomeLatestArtists`, `api.getHome`, `api.search`, `useSong`.
+8. Lyrics: plain `mp3_description` only; `syncedLyrics` + timestamp highlighting unimplemented.
+9. Pagination: `MusicList` supports `onEndReached`; **no screen passes it**.
+10. SQLite `api_cache` layer (`getCached`/`setCache`) is dead code — 0 callers.
+11. `useOffline` only gates the splash screen; no runtime offline handling.
+12. `components/CustomTabBar.tsx` still present (plan said delete).
+13. Web tabs broken — `_layout.web.tsx:18` declares `name='index'`, no such route.
+14. `album/[id].tsx:42`, `artist/[name].tsx:38` use `void user;` instead of removing imports.
+15. `(home)/artists.tsx` has 8 unused imports.
+16. **No tests at all**; no `test` script in `package.json`.
 
-### 3B. Missing Semantic Colors in Theme
+### 2.3 Performance, speed & caching
 
-Add to `theme/colors.ts`:
-```typescript
-green: '#30D158',
-blue: '#007AFF',
-purple: '#AF52DE',
-```
+| # | Issue | Location |
+|---|-------|----------|
+| C1 | **9 components subscribe to the whole player store** (`usePlayerStore()`) and re-render on every position tick (~4 Hz) | `MusicList.tsx:55`, `FeaturedCard.tsx:20`, `PlaylistCard.tsx:21`, `search/index.tsx:33`, `favorites/index.tsx:34`, `recent.tsx:32`, `playlists/[id].tsx:36`, `album/[id].tsx:36`, `artist/[name].tsx:32` |
+| C2 | **N+1 favourites**: `build_song_row()` calls `is_favourite()` per row → 1 extra SELECT per song | `api.php:113,135`; `function.php:11` |
+| C3 | Home = heaviest endpoint: 1 query **per banner** (loop), `DISTINCT` trending scan, second full `SELECT *`, `get_user_favourites()` called **twice** (160 + 279) | `api.php:148-329` |
+| C4 | `SELECT *` + `LEFT JOIN tbl_category` on hot paths drags category blobs into every row | `api.php:281,489,525,569,646,776,849,2314` |
+| C5 | `getRecentPlays` `DISTINCT` is a no-op (selects `s.*` **plus** `rp.playedAt`) | `database.ts:268-278` |
+| C6 | `logRecentPlay` runs a full-table `DELETE … NOT IN (…LIMIT 100)` on **every play**, with no index | `database.ts:263-265` |
+| C7 | Migration references non-existent `tbl_banner_songs`; missing `tbl_mp3_views(mp3_id,date)`, `tbl_mp3(status,cat_id)`, `tbl_album(status,aid)`, etc. | `migrations/add_indexes.sql` |
+| C8 | Custom `playerPersistStorage` (~40 lines) redundant — `partialize` already pins `position:0`/`state:'idle'` | `usePlayerStore.ts:56-71,123-133` |
+| C9 | Rate limiter: read-modify-write JSON in `sys_get_temp_dir()`, race-prone, files never pruned | `api.php:35-55` |
+| C10 | No HTTP caching (no ETag/Cache-Control) and `api_cache` unused → cold start always waits on network | `api.php`, `database.ts:287,305` |
+| C11 | `apiRequest` has no timeout/abort; React Query `signal` not forwarded | `lib/api/api.ts:60-70` |
+| C12 | AdMob SDK `require()`d 4× into module-level `any` globals | `admob-provider.tsx:6-9,52,60` |
+| C13 | `getRecentPlays` on Library mount has no cancellation | `library/index.tsx:47-49` |
 
----
+### 2.4 Data-fetching correctness & compactness
 
-## PHASE 4: Architecture Fixes
+- **`single_song` mutates on read** — increments `total_views` + writes `tbl_mp3_views` (`api.php:1060-1085`). `trackRefresh.getFreshTrackUrl()` calls it on every signed-URL refresh → **view counts inflated by URL refreshes**.
+- **Signed-URL secret hardcoded and duplicated** (`api.php:99`, `stream.php:36` = `'jambhakti_stream_secret_2024'`), never read from `.env`. 1 h expiry forces a queue-wide URL rewrite at every launch (`AudioProvider.tsx:26-43`).
+- **Duplicate-email check can never fire for self-update** — `$row` is the requesting user, so `$row['id'] != $user_id_safe` is false (`api.php:2090`).
+- **`apiMethods.ts` is 34 `as unknown as` casts** — the API layer claims type safety it does not have.
+- **`extractSection` silently returns `[]`** on a renamed backend key → "empty home", no telemetry (`api.ts:127-137`).
+- `useToggleFavorite.onSettled` flips the queue flag from a pre-mutation snapshot → desync on rapid double-tap (`queries.ts:166-185`).
+- Home renders `latestAlbums` with hardcoded `songCount={0}` and ignores `*_thumb` fields (`(home)/index.tsx:232`).
+- Two sources of truth for identity: `queryKeys.home(currentUserId())` in `useHome` vs `queryKeys.home(user?.id)` in `onRefresh` (`queries.ts:44`, `(home)/index.tsx:65`).
 
-### 4A. Remove Duplicate Tab System
+### 2.5 Type safety — `any` / `unknown` audit
 
-**Problem**: NativeTabs layout AND CustomTabBar both exist. Conflicting.
+`tsc` passes, but **37 explicit `any` + ~40 `as unknown as` casts** remain (AGENTS.md: "No `any` types - use proper typing").
 
-**Solution**: Remove `CustomTabBar` component entirely. The NativeTabs layout already provides tab navigation. The Library tab should be added to NativeTabs.
+| File | Lines |
+|---|---|
+| `lib/db/database.ts` | 117, 125, 177, 187, 237, 318 (`getAllAsync<any>`, `Promise<any[]>`, `rowToSong(row: any)`) |
+| `providers/admob-provider.tsx` | 6, 7, 8, 9, 99 |
+| `components/ui/input.tsx` | 113, 118, 321, 427, 432 |
+| `components/ui/button.tsx` | 213, 234 |
+| `components/ui/input-otp.tsx` | 150, 159 |
+| `components/ui/link.tsx` | 64 |
+| `components/ui/progress.tsx` | 139 |
+| `components/ui/sheet.tsx` | 98 |
+| `components/ui/audio-player.tsx` | 20 |
+| `app/onboarding.tsx` | 45, 71 |
+| `app/(tabs)/search/index.tsx` | 267, 272, 273, 275 |
+| `app/(tabs)/(home)/playlists/index.tsx` | 49 |
+| `app/auth/login.tsx` | 138 |
+| `app/(tabs)/library/index.tsx` | 143, 150, 157 |
+| `components/CustomTabBar.tsx` | 44 |
+| `lib/api/apiMethods.ts` | 34 cast sites |
+| `lib/store/usePlayerStore.ts` | 171, 174 |
+| `lib/api/queries.ts` | 116 |
 
-**Changes needed**:
-- `app/(tabs)/_layout.tsx` — add Library as a 7th tab (or replace Settings with a "More" tab)
-- `(home)/index.tsx` — remove `<CustomTabBar />` render
-- Delete `components/CustomTabBar.tsx`
+### 2.6 Backend review
 
-### 4B. Fix Double PlayerBar
+**Already hardened (verified by reading):** `checkSignSalt` uses prepared statements + package/sign validation + live user status check (`function.php:287`); `getData.php` / `processData.php` use prepared statements and table whitelists; `login_db.php` uses `password_verify` + `session_regenerate_id` + per-username throttle; `stream.php` has HMAC + `hash_equals` + Range + 416 + 50 MB cap; CORS is origin-whitelisted (`includes/cors.php`).
 
-**Problem**: PlayerBar is in tabs layout AND positioned at `bottom: 80` assuming a tab bar.
+**Remaining backend issues:**
 
-**Solution**: Single PlayerBar in tabs layout, positioned above the native tab bar.
-
-**Changes needed**:
-- `app/(tabs)/_layout.tsx` — keep PlayerBar, adjust positioning
-- Remove any PlayerBar from individual screens
-
-### 4C. Fix Search Context Disconnect
-
-**Problem**: SearchProvider holds text, search screen maintains separate local state.
-
-**Solution**: Search screen should read/write from SearchProvider exclusively.
-
-**Changes needed**:
-- `app/(tabs)/search/index.tsx` — use `useSearch()` context for query state
-- Remove local `query` state
-
-### 4D. Split Oversized Components
-
-| File | Lines | Action |
-|------|-------|--------|
-| `profile/index.tsx` | 610 | Split into `ProfileScreen.tsx`, `ProfileEditModal.tsx`, `ProfileMenu.tsx` |
-| `favorites/index.tsx` | 461 | Extract `FavoriteItem` to separate file |
-| `MusicList.tsx` | 494 | Extract `SongItem` to separate file |
-
-### 4E. Add Error Boundaries
-
-**Problem**: No error boundaries. Uncaught errors crash the app.
-
-**Changes needed**:
-- New component `ErrorBoundary.tsx` — class component with fallback UI
-- `app/_layout.tsx` — wrap Stack in ErrorBoundary
-- Each tab screen — wrap in ErrorBoundary
-
-### 4F. SQLite Database Usage
-
-**Problem**: `lib/db/database.ts` (267 lines) is never imported anywhere.
-
-**Solution**: Use SQLite for:
-- Recent plays history (Phase 2B)
-- Cache API responses for faster cold starts
-- Store user preferences locally
-
----
-
-## PHASE 5: Polish & Quality
-
-### 5A. Fix Random Play Counts
-
-**Problem**: `MusicList.tsx:341` — `Math.floor(Math.random() * 1000)` changes on every render.
-
-**Solution**: Generate stable random counts based on song ID (seeded random), or remove if not real data.
-
-### 5B. Fix Onboarding Text
-
-**Problem**: `app/onboarding.tsx` uses raw RN `Text` instead of BNA `Text`.
-
-**Solution**: Replace `import { Text } from 'react-native'` with `import { Text } from '@/components/ui/text'`.
-
-### 5C. Consistent Image Usage
-
-**Problem**: Some files use `expo-image`, others use RN `Image`.
-
-**Solution**: Standardize on `expo-image` everywhere for caching and performance.
-
-### 5D. Input Validation
-
-**Problem**: Login/register only check for empty fields.
-
-**Solution**:
-- Email format validation with regex
-- Password minimum 6 characters
-- Name minimum 2 characters
-
-### 5E. Home Header Heart Button
-
-**Problem**: Heart icon in `HomeHeader.tsx` has no handler.
-
-**Solution**: Wire to navigate to Favorites tab.
-
-### 5F. Banner Songs Loading
-
-**Problem**: Home banners only show songs embedded in `getHome()` response.
-
-**Solution**: Call `api.getBannerSongs()` for each banner and display the songs.
-
-### 5G. Pagination / Infinite Scroll
-
-**Problem**: All lists show only page 1.
-
-**Solution**: Add `onEndReached` handler to FlatLists in:
-- Home trending songs
-- Favorites list
-- Albums grid
-- Search results
-- Artist songs
+| # | Issue | Location |
+|---|---|---|
+| F1 | N+1 favourites per song row | `api.php:135`, `function.php:11` |
+| F2 | Malformed `WHERE` in album search | `api.php:1214` |
+| F3 | `single_song` mutates views on read | `api.php:1060-1085` |
+| F4 | Duplicate-email check never triggers | `api.php:2090` |
+| F5 | Hardcoded duplicated stream secret | `api.php:99`, `stream.php:36` |
+| F6 | Unknown `method_name` → empty body | `api.php:2428` |
+| F7 | Double `checkSignSalt` for unknown methods | `api.php:2429` |
+| F8 | `addslashes()` instead of prepared statements | `api.php:1411,1426,1427,1446,1453` |
+| F9 | `$column` not whitelisted in `toggle_status` | `processData.php:69` |
+| F10 | Illegal `<Directory>` in `.htaccess` | `backend/.htaccess` |
+| F11 | Migration broken + unwired into setup docs | `migrations/` |
+| F12 | `install/` tracked in git and shipped | `backend/install/` |
+| F13 | Dev artifacts in deployable root incl. unauthenticated DB probe | `check_count.php`, `verification.php`, `seed.php`, `import_*`, `TESTING.md` |
+| F14 | `error_reporting(0)` globally hides real SQL failures | `connection.php:2-3` |
+| F15 | `session.cookie_secure=1` breaks local HTTP admin login | `connection.php:7` |
+| F16 | 88 raw `mysqli_query`; ~12 interpolate request data | `api.php` |
+| F17 | No caching/ETag; no `LIMIT` on `tbl_banner` | `api.php:154` |
+| F18 | **No secondary indexes anywhere** | live DB introspection |
+| F19 | **`tbl_push_tokens` missing** → `save_push_token` fails silently | `SHOW TABLES` |
 
 ---
 
-## Implementation Order
+## 3. Decisions taken
 
-| Priority | Phase | Effort | Impact |
-|----------|-------|--------|--------|
-| 1 | 1A: Dynamic AdMob IDs | Medium | High — change ads without rebuild |
-| 2 | 1B: Dynamic OneSignal | Medium | High — change push config without rebuild |
-| 3 | 3A: Fix hardcoded colors | Low | Medium — light mode currently broken |
-| 4 | 4A: Remove duplicate tabs | Low | Medium — cleaner navigation |
-| 5 | 4B: Fix double PlayerBar | Low | Medium — UI overlap fix |
-| 6 | 2A: Artists screen | Medium | Medium — fill "Coming Soon" gap |
-| 7 | 2B: Recent plays | Medium | Medium — persistent history |
-| 8 | 2D: Song context menu | Low | Medium — unlock existing API methods |
-| 9 | 1C: Force update | Low | Medium — version management |
-| 10 | 4D: Split oversized files | Low | Low — code quality |
-| 11 | 4E: Error boundaries | Low | Low — crash resilience |
-| 12 | 2C: Playlists | High | Medium — new feature |
-| 13 | 2F: Search by type | Low | Low — enhanced search |
-| 14 | 2G: Lyrics | High | Low — nice to have |
-| 15 | 5A-5G: Polish items | Low | Low — quality |
+| Decision | Choice |
+|---|---|
+| AdMob unit IDs | **Keep Google test IDs** in `app.json` + `.env` for testing; still resolve from backend `app_details` at runtime when present |
+| Config source of truth | **`process.env.EXPO_PUBLIC_*` first**, `Constants.expoConfig.extra` as fallback |
+| Package manager | `npm` (locked) |
+| Verification gate | `node node_modules/typescript/lib/tsc.js --noEmit` + scoped `eslint` after each phase |
 
 ---
 
-## Files to Create
+## 4. Phases
 
-| File | Purpose |
-|------|---------|
-| `app/(tabs)/(home)/artists.tsx` | Artists browse screen |
-| `app/(tabs)/(home)/recent.tsx` | Persistent recent plays |
-| `app/(tabs)/playlists/_layout.tsx` | Playlists tab layout |
-| `app/(tabs)/playlists/index.tsx` | Playlists list |
-| `app/(tabs)/playlists/[id].tsx` | Playlist detail |
-| `components/SongContextMenu.tsx` | Song long-press menu |
-| `components/LyricsDisplay.tsx` | Lyrics view |
-| `components/ErrorBoundary.tsx` | Crash boundary |
-| `components/ForceUpdateModal.tsx` | Force update dialog |
-| `lib/store/slices/configSlice.ts` | Dynamic app config store |
+### Phase 0 — Baseline & database (current)
 
-## Files to Modify
+1. Preserve prior plan as `plan-legacy.md`.
+2. Rewrite `backend/migrations/add_indexes.sql`:
+   - remove the non-existent `tbl_banner_songs` index;
+   - add every missing hot-path index (users, favourites, mp3, mp3_views, album, rating, reports, active_log, playlist, push_tokens);
+   - keep `CREATE INDEX IF NOT EXISTS` (supported by MariaDB ≥ 10.1.4).
+3. Create `backend/migrations/002_create_tbl_push_tokens.sql` and **apply it** — A19/F19.
+4. Apply migration to `online_mp3_app_buyer`, verify via `information_schema.STATISTICS`.
+5. Re-check `tsc` + ESLint to confirm the baseline is unchanged.
+6. Document the migration step in `README.md` and `backend/TESTING.md`.
 
-| File | Changes |
-|------|---------|
-| `providers/admob-provider.tsx` | Use dynamic ad IDs from config store |
-| `providers/onesignal-provider.tsx` | Defer init, use dynamic App ID |
-| `app/_layout.tsx` | Fetch config early, add ErrorBoundary |
-| `app/(tabs)/_layout.tsx` | Add Library tab, remove duplicate PlayerBar |
-| `app/(tabs)/settings/index.tsx` | Remove hardcoded `APP_VERSION`, use config |
-| `app/(tabs)/(home)/index.tsx` | Wire Artists/Recent buttons, remove CustomTabBar |
-| `app/(tabs)/search/index.tsx` | Add search type tabs, fix context disconnect |
-| `app/(tabs)/favorites/index.tsx` | Use theme colors |
-| `app/(tabs)/profile/index.tsx` | Split into smaller files, fix stats |
-| `app/(tabs)/albums/index.tsx` | Use theme colors, add pagination |
-| `app/player/index.tsx` | Add lyrics panel |
-| `app/auth/login.tsx` | Add input validation, fix hardcoded colors |
-| `app/auth/register.tsx` | Add input validation, fix hardcoded colors |
-| `app/onboarding.tsx` | Use BNA Text, fix hardcoded colors |
-| `components/MusicList.tsx` | Fix play count, wire context menu, add pagination |
-| `components/HomeHeader.tsx` | Use theme colors, wire heart button |
-| `components/FeaturedCard.tsx` | Wire action buttons, fix colors |
-| `components/PlaylistCard.tsx` | Use theme colors |
-| `components/PlayerBar.tsx` | Fix positioning |
-| `components/QueueSheet.tsx` | Minor fixes |
-| `lib/api/apiConfig.ts` | Add dynamic config fields |
-| `lib/store/useApiStore.ts` | Add appConfig slice, playlist fetch, search variants |
-| `lib/player/ExpoAudioService.ts` | Log recent plays to SQLite |
-| `lib/db/database.ts` | Add recent_plays table |
-| `theme/colors.ts` | Add green, blue, purple semantic colors |
-| `app.json` | Keep AdMob App IDs only, remove unit IDs from extra |
-| `.env` | Simplify to only build-time values |
+### Phase 1 — P0 bug fixes (mobile + backend)
+
+| Fix | Files |
+|---|---|
+| A1 + A11 | `lib/db/database.ts` — `getAllPlaylists` returns `songCount` via `LEFT JOIN playlist_songs`; persist `Song` before `logRecentPlay`; `getRecentPlays` → `GROUP BY s.id` (`MAX(rp.playedAt)`); index `recent_plays(playedAt)` |
+| A2 + A3 | Rewrite `providers/admob-provider.tsx` — typed top-level `useInterstitialAd`, real `<BannerAd>` rendering, play-counter honouring `interstitialClickInterval`. **Test IDs retained.** |
+| A4 + A19 | Add `onesignal_app_id` to backend `app_details`; call `api.savePushToken()` after OneSignal login |
+| A5 | `lib/api/apiConfig.ts` — read `process.env.EXPO_PUBLIC_*` first, `extra` fallback |
+| A6 | `ForceUpdateModal` — working dismiss + persisted dismissed-version |
+| A7 | `queueSlice.skipToNext` reports "no next"; `playbackController.playNextTrack` honours `ended` |
+| A8 | Replace text/icon `useColor('muted')` with `mutedForeground` in `PlayerBar`, `QueueSheet`, `ui/tabs.tsx` |
+| A9 + A10 | Move `SongContextMenu` to a viewport-anchored `Modal`; convert Home to a single `FlatList` with `ListHeaderComponent` |
+| A12 | Wire favourite toggle, add-to-playlist sheet, and report dialog |
+| A13 | Include `bannerSongsQuery.isPending` in the empty-state guard |
+| A14 + A15 | Gate search queries on `selectedTab`; clear `debouncedQuery` below 2 chars |
+| A16 + F3 | Fix `api.php:1214`; make view tracking opt-in via `track_view=1` |
+| A17 + F10 | Replace `<Directory>` with `<FilesMatch "install/">` |
+| A18 + F6 + F7 | Proper JSON error for unknown methods; drop the second `checkSignSalt` |
+| F4 | Fix the duplicate-email comparison |
+
+### Phase 2 — Performance & caching
+
+1. **C1** — convert all 9 full-store subscriptions to selectors / module-level helpers.
+2. **C2** — `build_song_row()` takes the pre-fetched `$favourites` map; remove per-row `is_favourite()`.
+3. **C3** — home → ≤6 queries: one batched banner-song query, single favourites fetch, explicit columns, drop `mp3_description` from list rows.
+4. **C4 + F16** — explicit column lists + prepared statements on remaining interpolated queries.
+5. **C6** — `recent_plays(playedAt)` index + prune on cold start instead of every play.
+6. **C8** — delete the redundant custom persist storage.
+7. **C10 + C11** — `AbortController` timeout + React Query `signal`; `ETag`/`Cache-Control` on list responses; wire `api_cache` as persisted cache for the home payload.
+8. **C12** — single typed SDK import, no `require()`.
+9. **C13** — cancel `getRecentPlays` on unmount; shared `useRecentPlays` hook.
+10. **C9** — bounded, self-pruning rate-limit store.
+11. **F17** — `LIMIT` on banner query.
+
+### Phase 3 — Type safety (0 `any`, no unknown leakage)
+
+1. `lib/api/validators.ts` with narrowing guards → remove all 34 `as unknown as` casts.
+2. `lib/db/types.ts` (`SongRow`, `PlaylistRow`, `ApiCacheRow`) → typed `rowToSong`, `getAllPlaylists`.
+3. Typed AdMob SDK surface → remove 4 module-level `any`.
+4. Replace `(e: any)` with proper RN event types across `components/ui/*`; `useRef<FlatList<OnboardingStep>>`; `ViewToken[]`.
+5. Remove router `as any` casts after regenerating typed routes.
+6. `eslint.config.js` → `@typescript-eslint/no-explicit-any: 'error'`.
+
+### Phase 4 — Completeness & polish
+
+1. Pagination via `useInfiniteQuery` + `onEndReached` on Home / Library / Favorites / Albums / Artists / Search.
+2. Wire unused APIs: server playlists screen, rating UI, report dialog, download counter.
+3. Delete dead code: `CustomTabBar.tsx`, `ui/audio-player.tsx`, `ui/audio-waveform.tsx`, `ui/parallax-scrollview.tsx`, `ui/avoid-keyboard.tsx`, `ui/alert-dialog.tsx` (after final usage check), `lib/player/useAudioService.ts`, 8 deprecated `apiMethods` entries, `useSong`.
+4. Fix or delete `app/(tabs)/_layout.web.tsx`.
+5. Clear all 96 lint warnings; add `mobile/.env.example`; correct `README.md`.
+6. Backend hygiene: relocate dev artifacts out of the deployable root; read stream secret from `.env`.
+7. Add `jest-expo` + tests for `apiAdapter`, `database.ts` mappers, `queueSlice` end-of-queue, `queryKeys`.
+
+### Files to create
+
+`lib/api/validators.ts` · `lib/db/types.ts` · `hooks/useRecentPlays.ts` · `components/AddToPlaylistSheet.tsx` · `components/ReportSongDialog.tsx` · `components/AdBanner.tsx` · `mobile/.env.example` · `__tests__/*` · `backend/migrations/002_*.sql`
+
+### Files to delete
+
+`components/CustomTabBar.tsx` · `lib/player/useAudioService.ts` · `components/ui/audio-player.tsx` · `components/ui/audio-waveform.tsx` · `components/ui/parallax-scrollview.tsx` · `components/ui/avoid-keyboard.tsx` · `components/ui/alert-dialog.tsx` (pending usage check)
+
+---
+
+## 5. Verification log
+
+| Step | Result |
+|---|---|
+| `tsc --noEmit` (baseline) | 0 errors |
+| ESLint `app components lib providers hooks widgets` (baseline) | 0 errors, ~96 warnings |
+| DB index introspection (baseline) | PRIMARY keys only — **no secondary indexes** |
+| `SHOW TABLES` (baseline) | 16 tables — **`tbl_push_tokens` missing** |
+| Phase 0: `add_indexes.sql` rewritten | _pending_ |
+| Phase 0: migration applied + verified | _pending_ |
+| Phase 0: `tsc` + ESLint re-check | _pending_ |

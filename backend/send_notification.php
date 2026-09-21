@@ -13,9 +13,13 @@
     {
       global $mysqli;
 
-      $cat_qry = "SELECT * FROM tbl_category WHERE cid='" . $cat_id . "'";
-      $cat_result = mysqli_query($mysqli, $cat_qry);
+      $cat_id = intval($cat_id);
+      $stmt = $mysqli->prepare("SELECT * FROM tbl_category WHERE cid = ?");
+      $stmt->bind_param("i", $cat_id);
+      $stmt->execute();
+      $cat_result = $stmt->get_result();
       $cat_row = mysqli_fetch_assoc($cat_result);
+      $stmt->close();
 
       return $cat_row['category_name'];
     }
@@ -24,9 +28,13 @@
     {
       global $mysqli;
 
-      $cat_qry = "SELECT * FROM tbl_artist WHERE id='" . $artist_id . "'";
-      $cat_result = mysqli_query($mysqli, $cat_qry);
+      $artist_id = intval($artist_id);
+      $stmt = $mysqli->prepare("SELECT * FROM tbl_artist WHERE id = ?");
+      $stmt->bind_param("i", $artist_id);
+      $stmt->execute();
+      $cat_result = $stmt->get_result();
       $cat_row = mysqli_fetch_assoc($cat_result);
+      $stmt->close();
 
       return $cat_row['artist_name'];
     }
@@ -35,9 +43,13 @@
     {
       global $mysqli;
 
-      $cat_qry = "SELECT * FROM tbl_mp3 WHERE id='" . $song_id . "'";
-      $cat_result = mysqli_query($mysqli, $cat_qry);
+      $song_id = intval($song_id);
+      $stmt = $mysqli->prepare("SELECT * FROM tbl_mp3 WHERE id = ?");
+      $stmt->bind_param("i", $song_id);
+      $stmt->execute();
+      $cat_result = $stmt->get_result();
       $cat_row = mysqli_fetch_assoc($cat_result);
+      $stmt->close();
 
       return $cat_row['mp3_title'];
     }
@@ -46,9 +58,13 @@
     {
       global $mysqli;
 
-      $cat_qry = "SELECT * FROM tbl_album WHERE aid='" . $album_id . "'";
-      $cat_result = mysqli_query($mysqli, $cat_qry);
+      $album_id = intval($album_id);
+      $stmt = $mysqli->prepare("SELECT * FROM tbl_album WHERE aid = ?");
+      $stmt->bind_param("i", $album_id);
+      $stmt->execute();
+      $cat_result = $stmt->get_result();
       $cat_row = mysqli_fetch_assoc($cat_result);
+      $stmt->close();
 
       return $cat_row['album_name'];
     }

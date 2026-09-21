@@ -1,6 +1,6 @@
 import { Song } from '@/types/song';
 import { create } from 'zustand';
-import { devtools, persist, createJSONStorage } from 'zustand/middleware';
+import { devtools, persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createPlaybackSlice, type PlaybackSlice } from './slices/playbackSlice';
@@ -35,6 +35,40 @@ function songToQueueItem(song: Song, index?: number): QueueItem {
 function songsToQueueItems(songs: Song[]): QueueItem[] {
   return songs.map((s, i) => songToQueueItem(s, i));
 }
+
+type PersistedPlayerPartial = {
+  queue: RootStore['queue'];
+  settings: RootStore['settings'];
+  playback: {
+    state: 'idle';
+    position: number;
+    duration: number;
+    rate: number;
+    volume: number;
+  };
+};
+
+/**
+ * PersistStorage that JSON-serializes once and skips writes whose serialized
+ * payload is unchanged. Zustand's persist calls setItem on every store update;
+ * position ticks serialize identically, so they no longer hit AsyncStorage.
+ */
+const playerPersistStorage: PersistStorage<PersistedPlayerPartial> = (() => {
+  let lastSerialized: string | null = null;
+  return {
+    getItem: async (name) => {
+      const str = await AsyncStorage.getItem(name);
+      return str ? (JSON.parse(str) as StorageValue<PersistedPlayerPartial>) : null;
+    },
+    setItem: async (name, value) => {
+      const str = JSON.stringify(value);
+      if (str === lastSerialized) return;
+      lastSerialized = str;
+      await AsyncStorage.setItem(name, str);
+    },
+    removeItem: (name) => AsyncStorage.removeItem(name),
+  };
+})();
 
 const createCompatSlice: (
   ...args: Parameters<typeof createPlaybackSlice>
@@ -82,7 +116,10 @@ export const usePlayerStore = create<RootStore>()(
     ),
     {
       name: 'player-storage',
-      storage: createJSONStorage(() => AsyncStorage),
+      // Dedupe storage: persist fires on EVERY store change including ~4x/sec
+      // position ticks. Skipping identical JSON writes removes the redundant
+      // JSON.stringify + AsyncStorage.setItem round-trip (battery + jank fix).
+      storage: playerPersistStorage,
       partialize: (state) => ({
         queue: state.queue,
         settings: state.settings,
@@ -131,10 +168,10 @@ export const usePlayerStore = create<RootStore>()(
               rate: 1,
               volume: legacy.volume ?? 1,
             },
-          } as unknown as RootStore;
+          } as unknown as PersistedPlayerPartial;
         }
 
-        return state as unknown as RootStore;
+        return state as unknown as PersistedPlayerPartial;
       },
     }
   )

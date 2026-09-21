@@ -21,14 +21,25 @@
 
       if($_FILES['app_logo']['name'] != "") {
 
-        unlink('images/' . $img_row['app_logo']);
-
-        $app_logo = $_FILES['app_logo']['name'];
-        $pic1 = $_FILES['app_logo']['tmp_name'];
-
-        $tpath1 = 'images/' . $app_logo;
-        copy($pic1, $tpath1);
-
+        $allowed_img_exts = ['png', 'jpg', 'jpeg'];
+        $allowed_img_mimes = ['image/png', 'image/jpeg'];
+        
+        $logo_ext = strtolower(pathinfo($_FILES['app_logo']['name'], PATHINFO_EXTENSION));
+        
+        if (!in_array($logo_ext, $allowed_img_exts)) {
+            echo '<div class="alert alert-danger">Invalid image type. Allowed: png, jpg, jpeg</div>';
+        } else {
+          $finfo = new finfo(FILEINFO_MIME_TYPE);
+          $real_mime = $finfo->file($_FILES['app_logo']['tmp_name']);
+          
+          if (!in_array($real_mime, $allowed_img_mimes)) {
+              echo '<div class="alert alert-danger">Invalid image content.</div>';
+          } else {
+            unlink('images/' . $img_row['app_logo']);
+            
+            $app_logo = rand(0,99999) . '_' . sanitize_filename($_FILES['app_logo']['name']);
+            $tpath1 = 'images/' . $app_logo;
+            move_uploaded_file($_FILES['app_logo']['tmp_name'], $tpath1);
 
         $data = array(
           'email_from'  =>  '-',
@@ -44,7 +55,7 @@
 
         );
       }
-      else {
+      } else {
 
         $data = array(
           'email_from'  =>  '-',

@@ -14,7 +14,8 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
-import { useApiStore } from '@/lib/store/useApiStore';
+import { useToggleFavorite } from '@/lib/api/queries';
+import type { Song } from '@/types/song';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { playbackController } from '@/lib/player/playbackController';
 import { Text } from '@/components/ui/text';
@@ -43,7 +44,7 @@ export default function PlayerScreen() {
   const settings = usePlayerStore((s) => s.settings);
   const toggleRepeat = usePlayerStore((s) => s.toggleRepeat);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
-  const toggleFavorite = useApiStore((s) => s.toggleFavorite);
+  const toggleFavorite = useToggleFavorite();
   const userId = useAuthStore((s) => s.userId);
 
   const [showLyrics, setShowLyrics] = useState(false);
@@ -93,7 +94,8 @@ export default function PlayerScreen() {
   const handleToggleFavorite = () => {
     const current = usePlayerStore.getState().getCurrentTrack();
     if (current && userId) {
-      toggleFavorite(current, userId);
+      // Optimistic — cache flips instantly, rolls back on failure.
+      toggleFavorite.mutate(current as Song);
     }
   };
 

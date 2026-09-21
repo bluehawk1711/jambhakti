@@ -123,7 +123,7 @@ Keep: NativeTabs, glass sheet, rotating vinyl, favorites hero with stats, long-p
 14. Skeleton loaders matching layouts; unify toast feedback; haptics on play/favorite
 15. Consolidate 7 tabs → 5; accessibility labels on all touchables
 
-**Verification gate after each phase:** `pnpm run typecheck` + `pnpm run lint`
+**Verification gate after each phase:** `npm run typecheck` + `npm run lint`
 
 ---
 

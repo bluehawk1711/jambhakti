@@ -16,9 +16,10 @@ import {
 } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColor } from '@/hooks/useColor';
-import { api } from '@/lib/api/apiMethods';
+import { useArtists } from '@/lib/api/queries';
 import type { ApiArtist } from '@/types/api';
 
 const { width } = Dimensions.get('window');
@@ -34,24 +35,10 @@ export default function ArtistsScreen() {
   const primary = useColor('primary');
   const border = useColor('border');
 
-  const [artists, setArtists] = useState<ApiArtist[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await api.getArtists(1);
-        if (!cancelled) setArtists(data);
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : 'Failed to load artists');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+  const artistsQuery = useArtists(1);
+  const artists = artistsQuery.data ?? [];
+  const loading = artistsQuery.isLoading;
+  const error = artistsQuery.error?.message ?? null;
 
   const renderArtist = ({ item, index }: { item: ApiArtist; index: number }) => (
     <TouchableOpacity
@@ -61,7 +48,12 @@ export default function ArtistsScreen() {
     >
       <View style={[styles.artistImageContainer, { backgroundColor: card, borderColor: border }]}>
         {item.artist_image ? (
-          <Animated.Image source={{ uri: item.artist_image }} style={styles.artistImage} />
+          <ExpoImage
+            source={{ uri: item.artist_image }}
+            style={styles.artistImage}
+            cachePolicy="memory-disk"
+            recyclingKey={`artist_${item.id}`}
+          />
         ) : (
           <LinearGradient colors={[primary, `${primary}CC`]} style={styles.artistImage}>
             <Ionicons name="person" size={36} color="#FFFFFF" />

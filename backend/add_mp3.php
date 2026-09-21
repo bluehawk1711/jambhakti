@@ -25,34 +25,60 @@
           $mp3_url=htmlentities(trim($_POST['mp3_url']));
       }
       else{
-          $path = "uploads/"; //set your folder path
-
-          $mp3_local=rand(0,99999)."_".str_replace(" ", "-", $_FILES['mp3_local']['name']);
-
-          $tmp = $_FILES['mp3_local']['tmp_name'];
-
-          if (move_uploaded_file($tmp, $path.$mp3_local)) 
-          {
-            $mp3_url=$mp3_local;
-          } else {
-            echo "Error in uploading mp3 file !!";
-            exit;
+          $path = "uploads/";
+          $allowed_audio_exts = ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'];
+          $allowed_audio_mimes = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/flac'];
+          
+          $original_name = $_FILES['mp3_local']['name'];
+          $ext = strtolower(pathinfo($original_name, PATHINFO_EXTENSION));
+          
+          if (!in_array($ext, $allowed_audio_exts)) {
+              echo "Invalid file type. Allowed: mp3, wav, ogg, m4a, aac, flac";
+              exit;
           }
+          
+          $finfo = new finfo(FILEINFO_MIME_TYPE);
+          $real_mime = $finfo->file($_FILES['mp3_local']['tmp_name']);
+          if (!in_array($real_mime, $allowed_audio_mimes)) {
+              echo "Invalid file content. File does not match expected audio format.";
+              exit;
+          }
+          
+          $mp3_local = rand(0,99999) . "_" . sanitize_filename($original_name);
+          $tmp = $_FILES['mp3_local']['tmp_name'];
+          
+          if (!move_uploaded_file($tmp, $path . $mp3_local)) {
+              echo "Error in uploading mp3 file !!";
+              exit;
+          }
+          $mp3_url = $mp3_local;
       }
 
       if($_FILES['mp3_thumbnail']['name']!="")
       {
-          $ext = pathinfo($_FILES['mp3_thumbnail']['name'], PATHINFO_EXTENSION);
-
-          $mp3_thumbnail=rand(0,99999)."_mp3_thumb.".$ext;
-
-          //Main Image
-          $tpath1='images/'.$mp3_thumbnail;   
-
-          if($ext!='png')  {
-            $pic1=compress_image($_FILES["mp3_thumbnail"]["tmp_name"], $tpath1, 80);
+          $allowed_img_exts = ['png', 'jpg', 'jpeg'];
+          $allowed_img_mimes = ['image/png', 'image/jpeg'];
+          
+          $thumb_ext = strtolower(pathinfo($_FILES['mp3_thumbnail']['name'], PATHINFO_EXTENSION));
+          
+          if (!in_array($thumb_ext, $allowed_img_exts)) {
+              echo "Invalid image type. Allowed: png, jpg, jpeg";
+              exit;
           }
-          else{
+          
+          $finfo = new finfo(FILEINFO_MIME_TYPE);
+          $real_mime = $finfo->file($_FILES['mp3_thumbnail']['tmp_name']);
+          if (!in_array($real_mime, $allowed_img_mimes)) {
+              echo "Invalid image content. File does not match expected image format.";
+              exit;
+          }
+          
+          $mp3_thumbnail = rand(0,99999)."_mp3_thumb.".$thumb_ext;
+          $tpath1 = 'images/'.$mp3_thumbnail;
+          
+          if($thumb_ext != 'png') {
+            $pic1 = compress_image($_FILES["mp3_thumbnail"]["tmp_name"], $tpath1, 80);
+          } else {
             $tmp = $_FILES['mp3_thumbnail']['tmp_name'];
             move_uploaded_file($tmp, $tpath1);
           }
