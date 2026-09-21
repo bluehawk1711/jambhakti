@@ -47,10 +47,6 @@ jobs:
         run: npm install
         working-directory: mobile
 
-      - name: Build config plugins
-        run: cd node_modules/react-native-google-mobile-ads && npx tsc --build plugin
-        working-directory: mobile
-
       - name: Generate native Android project
         run: npx expo prebuild --platform android --clean
         working-directory: mobile
