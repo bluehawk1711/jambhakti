@@ -1,36 +1,79 @@
-const { withProjectBuildGradle } = require("expo/config-plugins");
+const { withDangerousMod } = require("expo/config-plugins");
+const fs = require("fs");
+const path = require("path");
 
-module.exports = function withAdMobCompat(config) {
-  return withProjectBuildGradle(config, (config) => {
-    // Force play-services-ads to 24.7.0 (compatible with Kotlin 2.1.20 used by RN 0.86)
-    // react-native-google-mobile-ads@16.5.0 pulls play-services-ads:25.4.0 which requires Kotlin 2.3.0
-    const subprojectsBlock = `
-subprojects {
-    configurations.all {
-        resolutionStrategy {
-            force 'com.google.android.gms:play-services-ads:24.7.0'
-        }
-    }
-}`;
+const KOTLIN_VERSION = "2.3.20";
 
-    if (!config.modResults.contents.includes("play-services-ads:24.7.0")) {
-      // Insert after buildscript but before allprojects or before closing brace
-      if (config.modResults.contents.includes("allprojects {")) {
-        config.modResults.contents = config.modResults.contents.replace(
-          /allprojects\s*\{/,
-          `allprojects {\n${subprojectsBlock}`
-        );
-      } else {
-        // Fallback: append before the last closing brace
-        const lastBrace = config.modResults.contents.lastIndexOf("}");
-        config.modResults.contents =
-          config.modResults.contents.slice(0, lastBrace) +
-          subprojectsBlock +
-          "\n" +
-          config.modResults.contents.slice(lastBrace);
+function withKotlinClasspath(config) {
+  return withDangerousMod(config, [
+    "android",
+    (config) => {
+      const buildGradlePath = path.join(
+        config.modRequest.platformProjectRoot,
+        "build.gradle"
+      );
+
+      if (!fs.existsSync(buildGradlePath)) {
+        console.log("build.gradle not found, skipping Kotlin classpath patch");
+        return config;
       }
-    }
 
-    return config;
-  });
-};
+      let content = fs.readFileSync(buildGradlePath, "utf-8");
+
+      const kotlinClasspathRegex =
+        /classpath\s*\(\s*['"]org\.jetbrains\.kotlin:kotlin-gradle-plugin['"]\s*\)/;
+      const replacement = `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:${KOTLIN_VERSION}")`;
+
+      if (kotlinClasspathRegex.test(content)) {
+        content = content.replace(kotlinClasspathRegex, replacement);
+        fs.writeFileSync(buildGradlePath, content, "utf-8");
+        console.log(`Patched Kotlin Gradle plugin to ${KOTLIN_VERSION}`);
+      } else {
+        console.log("Kotlin classpath pattern not found, skipping patch");
+      }
+
+      return config;
+    },
+  ]);
+}
+
+function withKotlinVersionProperty(config) {
+  return withDangerousMod(config, [
+    "android",
+    (config) => {
+      const propsPath = path.join(
+        config.modRequest.platformProjectRoot,
+        "gradle.properties"
+      );
+
+      if (!fs.existsSync(propsPath)) {
+        console.log("gradle.properties not found, skipping kotlinVersion property");
+        return config;
+      }
+
+      let content = fs.readFileSync(propsPath, "utf-8");
+
+      const kotlinPropRegex = /android\.kotlinVersion\s*=.*/;
+      const replacement = `android.kotlinVersion=${KOTLIN_VERSION}`;
+
+      if (kotlinPropRegex.test(content)) {
+        content = content.replace(kotlinPropRegex, replacement);
+      } else {
+        content = content.trimEnd() + `\n${replacement}\n`;
+      }
+
+      fs.writeFileSync(propsPath, content, "utf-8");
+      console.log(`Set android.kotlinVersion=${KOTLIN_VERSION} in gradle.properties`);
+
+      return config;
+    },
+  ]);
+}
+
+function withKotlinVersion(config) {
+  config = withKotlinClasspath(config);
+  config = withKotlinVersionProperty(config);
+  return config;
+}
+
+module.exports = withKotlinVersion;
