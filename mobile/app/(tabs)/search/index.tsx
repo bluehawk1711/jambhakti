@@ -1,5 +1,4 @@
 import { usePlayerStore } from "@/lib/store/usePlayerStore";
-import { useAuthStore } from "@/lib/store/useAuthStore";
 import { useSearch } from "@/providers/search-context";
 import { Song } from "@/types/song";
 import type { ApiArtist, ApiAlbum } from "@/types/api";
@@ -31,7 +30,6 @@ type SearchTab = (typeof SEARCH_TABS)[number];
 
 export default function SearchScreen() {
   const { playSong } = usePlayerStore();
-  const { user } = useAuthStore();
   const { searchText, setSearchText } = useSearch();
 
   const [selectedTab, setSelectedTab] = useState<SearchTab>("Songs");

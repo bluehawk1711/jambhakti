@@ -17,9 +17,15 @@
 // Allowed origins (add your admin panel domain, Expo web URL, etc.)
 $CORS_ALLOWED_ORIGINS = [
     'http://localhost:8000',          // Local dev admin panel
-    'http://localhost:19006',         // Expo web dev server
+    'http://localhost:19006',         // Expo web dev server (classic)
+    'http://localhost:8081',          // Expo web dev server (Metro)
+    'http://127.0.0.1:8081',
     'http://localhost:3000',          // Common React dev port
     'https://admin.jambhakti.com',   // Production admin panel
+    // Private-LAN origins so Expo web on a phone/browser over WiFi works in dev.
+    // The wildcard becomes (.*) so these match any port on the private ranges.
+    'http://10.*',
+    'http://192.168.*',
 ];
 
 // CORS settings for API endpoints

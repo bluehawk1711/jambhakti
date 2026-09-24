@@ -2426,6 +2426,18 @@
 		die();
 	}
 	else {
-		$get_method = checkSignSalt($_POST['data']);
+		// Unknown method_name — return a proper JSON error envelope instead of
+		// falling through to the second checkSignSalt() call (which emitted
+		// HTTP 200 with an empty body).
+		$set['ONLINE_MP3'] = array(
+			array(
+				'msg' => 'Unknown method_name: ' . htmlspecialchars($get_method['method_name'] ?? ''),
+				'success' => '-1',
+			),
+		);
+		header('Content-Type: application/json; charset=utf-8');
+		http_response_code(400);
+		echo json_encode($set);
+		die();
 	}
 ?>

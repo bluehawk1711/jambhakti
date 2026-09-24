@@ -253,6 +253,17 @@ Highest-value findings:
 | ESLint `app components lib providers hooks widgets` (baseline) | 0 errors, ~96 warnings |
 | DB index introspection (baseline) | PRIMARY keys only — **no secondary indexes** |
 | `SHOW TABLES` (baseline) | 16 tables — **`tbl_push_tokens` missing** |
-| Phase 0: `add_indexes.sql` rewritten | _pending_ |
-| Phase 0: migration applied + verified | _pending_ |
-| Phase 0: `tsc` + ESLint re-check | _pending_ |
+| Phase 0: `add_indexes.sql` rewritten | ✅ done (idempotent, EXPLAIN-verified) |
+| Phase 0: migration applied + verified | ✅ 28 indexes live; `SHOW INDEX` verified |
+| Phase 0: `tsc` + ESLint re-check | ✅ tsc 0 errors; ESLint 0 errors / 9 real warnings |
+| Smoke test (baseline) | ✅ 26 passed / 0 failed / exit 0 (A19 fixed, A18 known-issue) |
+| Migration `002` | duplicates `001` — superseded by `add_indexes.sql` |
+| **Dev API failure (user-reported)** | ✅ ROOT CAUSE: `apiConfig.ts` never read `process.env.EXPO_PUBLIC_*` → fell back to `app.json` `http://localhost:8000` (unreachable from device). Fixed: env vars first, `extra` fallback. Added `mobile/.env.example` (LAN IP + emulator `10.0.2.2` guidance). Backend verified healthy over LAN (smoke 26/0 via `http://10.107.19.4:8000`). CORS updated for Metro 8081 + private-LAN wildcard origins (verified 204 preflights). `api.ts` fetch now has a 15s `AbortController` timeout with clear error messages. |
+| Lint cleanup (home + search) | ✅ home: stable module-level `EMPTY_*` constants replace unstable `?? []` fallbacks (memo-dep churn gone); removed unused `useEffect` import; search: removed unused `user`/`useAuthStore` import. Scoped ESLint: 0 errors / 0 warnings |
+| **A18 (unknown method)** | ✅ FIXED in `api.php` (~line 2428): returns JSON error envelope `{ONLINE_MP3:[{msg,success:'-1'}]}` with HTTP 400 instead of falling through to second `checkSignSalt()` (HTTP 200, empty body). `$A18_KNOWN_ISSUE=false` → smoke **27 passed / 0 failed / exit 0 (ALL GREEN)** |
+| React Query migration (working tree) | ✅ verified — queries/queryClient/queryKeys/provider wired, ~10 screens migrated, no dangling `useApiStore` refs, `getHomeAll` single-request, tsc 0 errors |
+
+### Next (Phase 1 P0)
+1. F1 — N+1 `is_favourite` (batch via single query)
+2. F2 — album search COUNT invalid WHERE at `api.php:1214`
+3. F3 — `single_song` view inflation

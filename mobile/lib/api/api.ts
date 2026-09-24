@@ -57,13 +57,31 @@ export async function apiRequest(
     Buffer.from(JSON.stringify(payload), "utf-8").toString("base64")
   );
 
-  const response = await fetch(API_CONFIG.baseUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: `data=${encodedData}`,
-  });
+  // Abort after 15s so a dead backend surfaces as an error instead of an
+  // infinite spinner (React Query retry handles the actual retrying).
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15_000);
+
+  let response: Response;
+  try {
+    response = await fetch(API_CONFIG.baseUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: `data=${encodedData}`,
+      signal: controller.signal,
+    });
+  } catch (error) {
+    throw new ApiRequestError(
+      error instanceof Error && error.name === "AbortError"
+        ? "API request timed out — is the backend server running?"
+        : "Network error — check your connection and API URL",
+      -1
+    );
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   if (!response.ok) {
     throw new ApiRequestError(`API request failed: ${response.status}`, -1);

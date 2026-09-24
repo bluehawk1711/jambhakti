@@ -1,13 +1,14 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
-import { useHome, useCategories, useBannerSongsBatch, useCategorySongs } from '@/lib/api/queries';
+import { useHome, useCategories, useBannerSongsBatch, useCategorySongs, type HomeData } from '@/lib/api/queries';
 import { HomeHeader } from '@/components/HomeHeader';
 import { CategoryTabs } from '@/components/CategoryTabs';
 import { FeaturedCard } from '@/components/FeaturedCard';
 import { PlaylistCard } from '@/components/PlaylistCard';
 import { MusicList } from '@/components/MusicList';
 import { Song } from '@/types/song';
+import type { ApiAlbum, ApiCategory } from '@/types/api';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -24,6 +25,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/api/queryKeys';
 
 const FALLBACK_CATEGORIES = ['All', 'Trending'];
+
+// Stable identities for empty query results. Inline `?? []` created a new
+// array on every render, which invalidated every useMemo below (and churned
+// the FlatLists consuming them).
+const EMPTY_BANNERS: HomeData['banners'] = [];
+const EMPTY_TRENDING: Song[] = [];
+const EMPTY_ALBUMS: ApiAlbum[] = [];
+const EMPTY_CATEGORIES: ApiCategory[] = [];
+const EMPTY_BANNER_SONGS: Record<number, Song[]> = {};
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -68,11 +78,11 @@ export default function HomeScreen() {
     ]);
   }, [queryClient, user?.id]);
 
-  const homeBanners = homeQuery.data?.banners ?? [];
-  const latestAlbums = homeQuery.data?.albums ?? [];
-  const allSongs = homeQuery.data?.trending ?? [];
-  const categories = categoriesQuery.data ?? [];
-  const bannerSongs = bannerSongsQuery.data ?? {};
+  const homeBanners = homeQuery.data?.banners ?? EMPTY_BANNERS;
+  const latestAlbums = homeQuery.data?.albums ?? EMPTY_ALBUMS;
+  const allSongs = homeQuery.data?.trending ?? EMPTY_TRENDING;
+  const categories = categoriesQuery.data ?? EMPTY_CATEGORIES;
+  const bannerSongs = bannerSongsQuery.data ?? EMPTY_BANNER_SONGS;
 
   // Category tabs: "All" + real backend categories
   const categoryNames = useMemo(

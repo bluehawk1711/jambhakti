@@ -227,7 +227,7 @@ if ($badSignOk) { $pass++; } else { $fail++; $failures[] = 'bad sign was not rej
 // and emits no body, so the client sees a SyntaxError instead of a JSON error.
 // Tracked for Phase 1. Until it is fixed this is an EXPECTED FAILURE - flip
 // $A18_KNOWN_ISSUE to false once api.php returns a proper error envelope.
-$A18_KNOWN_ISSUE = true;
+$A18_KNOWN_ISSUE = false;
 
 $unknown = signed_request($baseUrl, 'definitely_not_a_method', [], $PACKAGE_NAME, $SALT_KEY);
 $unknownOk = $unknown['data'] !== null && isset($unknown['data']['ONLINE_MP3']);
