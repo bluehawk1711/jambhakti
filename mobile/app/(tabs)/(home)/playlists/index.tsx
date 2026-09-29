@@ -1,59 +1,56 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  Alert,
-  TextInput,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn, useAnimatedScrollHandler } from 'react-native-reanimated';
 import { useColor } from '@/hooks/useColor';
+import { triggerHaptic } from '@/hooks/useHaptics';
+import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
+import { useToast } from '@/components/ui/toast';
 import {
   getAllPlaylists,
   createPlaylist,
   deletePlaylist,
+  renamePlaylist,
+  type PlaylistRow,
 } from '@/lib/db/database';
-
-interface LocalPlaylist {
-  id: string;
-  name: string;
-  songCount: number;
-  createdAt: number;
-  songIds?: string[];
-}
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { useTranslation } from '@/lib/i18n';
+import { AlertDialog, useAlertDialog } from '@/components/ui/alert-dialog';
+import { PromptDialog } from '@/components/ui/prompt-dialog';
+import { ListMusic, Pencil, Plus, Trash } from 'lucide-react-native';
 
 export default function PlaylistsScreen() {
-  const insets = useSafeAreaInsets();
   const background = useColor('background');
   const foreground = useColor('foreground');
   const card = useColor('card');
   const muted = useColor('mutedForeground');
   const primary = useColor('primary');
+  const primaryForeground = useColor('primaryForeground');
   const border = useColor('border');
   const destructive = useColor('destructive');
+  const { t } = useTranslation();
+  const toast = useToast();
+  const deleteDialog = useAlertDialog();
+  const { onScrollWorklet } = useTabBarScrollSync();
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    onScrollWorklet(event);
+  });
 
-  const [playlists, setPlaylists] = useState<LocalPlaylist[]>([]);
+  const [playlists, setPlaylists] = useState<PlaylistRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showCreate, setShowCreate] = useState(false);
-  const [newName, setNewName] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<PlaylistRow | null>(null);
+  const [renaming, setRenaming] = useState<PlaylistRow | null>(null);
 
   const loadPlaylists = useCallback(async () => {
     try {
-      const data = await getAllPlaylists();
-      const mapped = data.map((p: any) => ({
-        id: p.id,
-        name: p.name,
-        songCount: p.songIds ? JSON.parse(p.songIds).length : 0,
-        createdAt: p.createdAt,
-        songIds: p.songIds ? JSON.parse(p.songIds) : [],
-      }));
-      setPlaylists(mapped);
+      setPlaylists(await getAllPlaylists());
     } catch {
       setPlaylists([]);
     } finally {
@@ -62,167 +59,227 @@ export default function PlaylistsScreen() {
   }, []);
 
   useEffect(() => {
-    loadPlaylists();
+    void (async () => {
+      await loadPlaylists();
+    })();
   }, [loadPlaylists]);
 
-  const handleCreate = async () => {
-    const trimmed = newName.trim();
-    if (!trimmed) return;
-    const id = await createPlaylist(trimmed);
-    setNewName('');
-    setShowCreate(false);
-    setPlaylists((prev) => [
-      { id, name: trimmed, songCount: 0, createdAt: Date.now() },
-      ...prev,
-    ]);
-  };
-
-  const handleDelete = (item: LocalPlaylist) => {
-    Alert.alert(
-      'Delete Playlist',
-      `Delete "${item.name}"?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            await deletePlaylist(item.id);
-            setPlaylists((prev) => prev.filter((p) => p.id !== item.id));
+  /** Dialog callback: create the playlist, refresh the list, confirm via toast. */
+  const handleCreate = (name: string) => {
+    triggerHaptic('success');
+    createPlaylist(name)
+      .then((id) => {
+        setPlaylists((prev) => [
+          {
+            id,
+            name,
+            description: '',
+            type: 'user',
+            createdAt: Date.now(),
+            songCount: 0,
           },
-        },
-      ]
-    );
+          ...prev,
+        ]);
+        toast.success(t('playlists.created', 'Playlist created'), name);
+      })
+      .catch(() => {
+        toast.error(t('common.error'), t('playlists.createError', "Couldn't create the playlist"));
+      });
   };
 
-  const renderPlaylist = ({ item, index }: { item: LocalPlaylist; index: number }) => (
-    <Animated.View entering={FadeInDown.delay(index * 50)} style={styles.item}>
+  const openRename = (item: PlaylistRow) => {
+    setRenaming(item);
+  };
+
+  /** Dialog callback: persist the new name and update the row in place. */
+  const handleRename = (name: string) => {
+    const target = renaming;
+    if (!target) return;
+    if (name === target.name) return; // unchanged — just close
+    triggerHaptic('success');
+    renamePlaylist(target.id, name)
+      .then(() => {
+        setPlaylists((prev) =>
+          prev.map((p) => (p.id === target.id ? { ...p, name } : p))
+        );
+        toast.success(t('playlists.renamed', 'Playlist renamed'), name);
+      })
+      .catch(() => {
+        toast.error(t('common.error'), t('playlists.renameError', "Couldn't rename the playlist"));
+      });
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    triggerHaptic('warning');
+    await deletePlaylist(pendingDelete.id);
+    setPlaylists((prev) => prev.filter((p) => p.id !== pendingDelete.id));
+    setPendingDelete(null);
+    deleteDialog.close();
+  };
+
+  const renderPlaylist = ({ item, index }: { item: PlaylistRow; index: number }) => (
+    <Animated.View entering={FadeIn.duration(250)} style={styles.item}>
       <TouchableOpacity
         style={[styles.itemContent, { backgroundColor: card, borderColor: border }]}
-          onPress={() =>
-            router.push({
-              pathname: '/(tabs)/(home)/playlists/[id]' as any,
-              params: { id: item.id, name: item.name },
-            })
-        }
+        onPress={() => {
+          triggerHaptic('impact-light');
+          router.push({
+            pathname: '/(tabs)/(home)/playlists/[id]',
+            params: { id: item.id, name: item.name },
+          });
+        }}
+        onLongPress={() => {
+          triggerHaptic('selection');
+          openRename(item);
+        }}
         activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}, ${item.songCount} songs`}
+        accessibilityHint={t('playlists.longPressHint', 'Long press to rename')}
       >
         <View style={[styles.itemIconWrap, { backgroundColor: primary }]}>
-          <Ionicons name="list" size={20} color="#FFFFFF" />
+          <ListMusic size={20} color={primaryForeground} />
         </View>
         <View style={styles.itemInfo}>
           <Text style={[styles.itemName, { color: foreground }]} numberOfLines={1}>
             {item.name}
           </Text>
           <Text style={[styles.itemCount, { color: muted }]}>
-            {item.songCount || 0} songs
+            {item.songCount} {t('common.songs', 'songs')}
           </Text>
         </View>
         <TouchableOpacity
-          style={styles.deleteBtn}
-          onPress={() => handleDelete(item)}
+          style={styles.iconBtn}
+          onPress={() => {
+            triggerHaptic('impact-light');
+            openRename(item);
+          }}
           hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('playlists.rename', 'Rename')} ${item.name}`}
         >
-          <Ionicons name="trash-outline" size={18} color={destructive} />
+          <Pencil size={18} color={muted} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.iconBtn}
+          onPress={() => {
+            triggerHaptic('impact-light');
+            setPendingDelete(item);
+            deleteDialog.open();
+          }}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('common.delete', 'Delete')} ${item.name}`}
+        >
+          <Trash size={18} color={destructive} />
         </TouchableOpacity>
       </TouchableOpacity>
     </Animated.View>
   );
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: background }]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={[styles.headerLabel, { color: muted }]}>Library</Text>
-          <Text style={[styles.headerTitle, { color: foreground }]}>Playlists</Text>
-        </View>
-        <TouchableOpacity
-          style={[styles.addButton, { backgroundColor: primary }]}
-          onPress={() => setShowCreate(true)}
-        >
-          <Ionicons name="add" size={24} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Create Input */}
-      {showCreate && (
-        <View style={[styles.createContainer, { backgroundColor: card, borderColor: border }]}>
-          <TextInput
-            style={[styles.createInput, { color: foreground }]}
-            placeholder="Playlist name..."
-            placeholderTextColor={muted}
-            value={newName}
-            onChangeText={setNewName}
-            autoFocus
-            onSubmitEditing={handleCreate}
-          />
-          <TouchableOpacity onPress={handleCreate} style={styles.createBtn}>
-            <Ionicons name="checkmark-circle" size={28} color={primary} />
+    <View style={[styles.container, { backgroundColor: background }]}>
+      <ScreenHeader
+        title={t('playlists.myTitle', 'My Playlists')}
+        subtitle={t('playlists.mySub', 'Playlists you created')}
+        showBack
+        showSearch
+        right={
+          <TouchableOpacity
+            style={[styles.addButton, { backgroundColor: primary }]}
+            onPress={() => {
+              triggerHaptic('impact-light');
+              setCreateOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('playlists.create')}
+          >
+            <Plus size={24} color={primaryForeground} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => { setShowCreate(false); setNewName(''); }}>
-            <Ionicons name="close-circle" size={28} color={muted} />
-          </TouchableOpacity>
-        </View>
-      )}
+        }
+      />
 
-      {/* Content */}
       {loading ? (
         <View style={styles.loading}>
           <ActivityIndicator size="large" color={primary} />
-          <Text style={[styles.loadingText, { color: muted }]}>Loading playlists...</Text>
+          <Text style={[styles.loadingText, { color: muted }]}>
+            {t('playlists.loading', 'Loading playlists...')}
+          </Text>
         </View>
       ) : playlists.length === 0 ? (
         <View style={styles.emptyContainer}>
           <View style={[styles.emptyIconWrap, { backgroundColor: card, borderColor: `${primary}40` }]}>
-            <Ionicons name="list-outline" size={56} color={primary} />
+            <ListMusic size={56} color={primary} />
           </View>
-          <Text style={[styles.emptyTitle, { color: foreground }]}>No playlists yet</Text>
+          <Text style={[styles.emptyTitle, { color: foreground }]}>
+            {t('playlists.empty', 'No playlists yet')}
+          </Text>
           <Text style={[styles.emptyText, { color: muted }]}>
-            Create your first playlist to organize songs
+            {t('playlists.emptySub', 'Create your first playlist to organize songs')}
           </Text>
         </View>
       ) : (
-        <FlatList
+        <Animated.FlatList
           data={playlists}
           keyExtractor={(item) => item.id}
           renderItem={renderPlaylist}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
         />
       )}
+
+      <PromptDialog
+        isVisible={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title={t('playlists.create', 'New playlist')}
+        description={t('playlists.createSub', 'Give your playlist a name.')}
+        placeholder={t('playlists.newName', 'Playlist name')}
+        confirmText={t('playlists.create', 'Create')}
+        cancelText={t('common.cancel')}
+        requiredError={t('playlists.nameRequired', 'Playlist name is required')}
+        onSubmit={handleCreate}
+      />
+
+      <PromptDialog
+        isVisible={!!renaming}
+        onClose={() => setRenaming(null)}
+        title={t('playlists.rename', 'Rename playlist')}
+        description={renaming?.name}
+        placeholder={t('playlists.newName', 'Playlist name')}
+        initialValue={renaming?.name ?? ''}
+        confirmText={t('common.save', 'Save')}
+        cancelText={t('common.cancel')}
+        requiredError={t('playlists.nameRequired', 'Playlist name is required')}
+        onSubmit={handleRename}
+      />
+
+      <AlertDialog
+        isVisible={deleteDialog.isVisible}
+        onClose={deleteDialog.close}
+        title={t('queue.deleteTitle', 'Delete Playlist')}
+        description={
+          pendingDelete
+            ? `${t('queue.deleteMsg', 'This playlist will be permanently removed.')} ("${pendingDelete.name}")`
+            : undefined
+        }
+        confirmText={t('queue.deleteConfirm', 'Delete')}
+        cancelText={t('common.cancel')}
+        onConfirm={() => void confirmDelete()}
+        onCancel={deleteDialog.close}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-  },
-  headerLabel: { fontSize: 13, fontWeight: '500' },
-  headerTitle: { fontSize: 30, fontWeight: 'bold' },
   addButton: {
     width: 48, height: 48, borderRadius: 24,
     alignItems: 'center', justifyContent: 'center',
   },
-  createContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 20,
-    marginBottom: 16,
-    paddingHorizontal: 16,
-    height: 52,
-    borderRadius: 16,
-    borderWidth: 1,
-    gap: 8,
-  },
-  createInput: { flex: 1, fontSize: 15 },
-  createBtn: {},
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   loadingText: { fontSize: 14 },
   emptyContainer: {
@@ -253,5 +310,5 @@ const styles = StyleSheet.create({
   itemInfo: { flex: 1 },
   itemName: { fontSize: 15, fontWeight: '600' },
   itemCount: { fontSize: 12, marginTop: 2 },
-  deleteBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,6 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Heart, MoreHorizontal, Play } from 'lucide-react-native';
 import React from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { usePlayerStore, addToQueue } from '@/lib/store/usePlayerStore';
@@ -8,6 +8,12 @@ import { useToggleFavorite } from '@/lib/api/queries';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { Song } from '@/types/song';
 import { useColor } from '@/hooks/useColor';
+import { triggerHaptic } from '@/hooks/useHaptics';
+import { useToast } from '@/components/ui/toast';
+import { Text } from '@/components/ui/text';
+import { useTranslation } from '@/lib/i18n';
+import { withOpacity } from '@/theme/colors';
+import { RADIUS } from '@/theme/globals';
 
 interface FeaturedCardProps {
   title: string;
@@ -16,65 +22,99 @@ interface FeaturedCardProps {
   song?: Song;
 }
 
+/**
+ * Mockup-style featured card: brand gradient card with the text block on the
+ * left, cover art hugging the right edge, and a play button overlapping the
+ * bottom-left with secondary actions beside it.
+ */
 export function FeaturedCard({ title, subtitle, imageUrl, song }: FeaturedCardProps) {
-  const { playSong } = usePlayerStore();
+  const playSong = usePlayerStore((s) => s.playSong);
   const primary = useColor('primary');
+  const primaryFg = useColor('primaryForeground');
   const toggleFavorite = useToggleFavorite();
   const userId = useAuthStore((s) => s.userId);
+  const toast = useToast();
+  const { t } = useTranslation();
 
   const handlePlay = () => {
     if (song) {
+      triggerHaptic('impact-light');
       playSong(song);
     }
   };
 
   const handleToggleFavorite = () => {
     if (song && userId) {
+      triggerHaptic('selection');
       toggleFavorite.mutate(song);
     }
   };
 
   const handleAddToQueue = () => {
     if (song) {
+      triggerHaptic('tick');
       addToQueue([song]);
-      Alert.alert('Added', `"${song.title}" added to queue`);
+      toast.success(t('queue.added', 'Added to queue'), song.title);
     }
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: primary }]}>
+      {/* Artwork pinned to the right edge, vertically centered */}
+      {imageUrl ? (
+        <Image source={{ uri: imageUrl }} style={styles.artwork} contentFit="cover" />
+      ) : null}
+      {/* Soft blend so text always wins over the artwork */}
       <LinearGradient
-        colors={['#FF6B00', '#FF8C33', '#FFB366']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradient}
-      >
-        {/* Background Image */}
-        {imageUrl && (
-          <Image source={{ uri: imageUrl }} style={styles.backgroundImage} />
-        )}
+        colors={[withOpacity(primary, 0.98), withOpacity(primary, 0.55), 'rgba(0,0,0,0)']}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.blend}
+      />
 
-        {/* Content */}
-        <View style={styles.content}>
-          <View style={styles.textContainer}>
-            <Text style={styles.title}>{title}</Text>
-            <Text style={styles.subtitle}>{subtitle}</Text>
-          </View>
-
-          {/* Action Buttons */}
-          <View style={styles.actions}>
-            <TouchableOpacity style={styles.playButton} onPress={handlePlay}>
-              <Ionicons name="play" size={24} color="#FFFFFF" />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton} onPress={handleToggleFavorite}>
-              <Ionicons name={song?.isFavorite ? 'heart' : 'heart-outline'} size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton} onPress={handleAddToQueue}>
-              <Ionicons name="add" size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
+      <View style={styles.content}>
+        <View style={styles.textContainer}>
+          <Text variant="title" style={[styles.title, { color: primaryFg }]} numberOfLines={2}>
+            {title}
+          </Text>
+          <Text variant="body" style={[styles.subtitle, { color: withOpacity(primaryFg, 0.85) }]} numberOfLines={2}>
+            {subtitle}
+          </Text>
         </View>
-      </LinearGradient>
+
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={[styles.playButton, { backgroundColor: primaryFg }]}
+            onPress={handlePlay}
+            accessibilityRole="button"
+            accessibilityLabel={t('a11y.play').replace('{name}', title)}
+          >
+            <Play size={20} color={primary} fill={primary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleToggleFavorite}
+            accessibilityRole="button"
+            accessibilityLabel={
+              song?.isFavorite
+                ? t('contextMenu.removeFromFavorites')
+                : t('contextMenu.addToFavorites')
+            }
+          >
+            <Heart
+              size={22}
+              color={primaryFg}
+              fill={song?.isFavorite ? primaryFg : 'none'}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleAddToQueue}
+            accessibilityRole="button"
+            accessibilityLabel={t('contextMenu.addToQueue')}
+          >
+            <MoreHorizontal size={22} color={primaryFg} />
+          </TouchableOpacity>
+        </View>
+      </View>
     </View>
   );
 }
@@ -82,19 +122,19 @@ export function FeaturedCard({ title, subtitle, imageUrl, song }: FeaturedCardPr
 const styles = StyleSheet.create({
   container: {
     marginHorizontal: 20,
-    borderRadius: 20,
+    borderRadius: RADIUS.xl,
     overflow: 'hidden',
-    height: 200,
+    height: 190,
   },
-  gradient: {
-    flex: 1,
-    position: 'relative',
+  artwork: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: '45%',
   },
-  backgroundImage: {
+  blend: {
     ...StyleSheet.absoluteFill,
-    width: '100%',
-    height: '100%',
-    opacity: 0.3,
   },
   content: {
     flex: 1,
@@ -103,38 +143,34 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
+    maxWidth: '62%',
+    gap: 6,
+    marginTop: 4,
   },
   title: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
-    marginBottom: 8,
+    fontWeight: '800',
+    letterSpacing: -0.4,
   },
   subtitle: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.8)',
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 20,
   },
   playButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#FFFFFF',
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  actionButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 8,
   },
 });

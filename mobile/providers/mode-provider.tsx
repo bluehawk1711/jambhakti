@@ -73,7 +73,8 @@ export const ModeProvider = ({
   children,
   storage,
   storageKey = 'bna-ui.mode',
-  defaultMode = 'system',
+  /** Dark-first product: dark until the user picks (or a saved value loads). */
+  defaultMode = 'dark',
 }: Props) => {
   const [mode, setModeState] = useState<Mode>(defaultMode);
   const systemScheme = useRNColorScheme() === 'dark' ? 'dark' : 'light';

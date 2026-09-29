@@ -31,8 +31,15 @@
 		exit;
 	}
 
-	// Rate limiting: max 60 requests per minute per IP
-	$rate_limit_file = sys_get_temp_dir() . '/api_rate_' . md5($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+	// Rate limiting: max 60 requests per minute per IP.
+	// Behind ngrok all traffic shares the proxy REMOTE_ADDR — use X-Forwarded-For
+	// (first hop = real client) when present so clients don't share one bucket.
+	$client_ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+	if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+		$xff_parts = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
+		$client_ip = trim($xff_parts[0]);
+	}
+	$rate_limit_file = sys_get_temp_dir() . '/api_rate_' . md5($client_ip);
 	$rate_limit = 60;
 	$rate_window = 60; // seconds
 
@@ -1211,7 +1218,7 @@
 		else if($get_method['search_type'] == "album") {
 
 			$query_rec = "SELECT COUNT(*) as num FROM tbl_album
-			WHERE tbl_album.`album_name` AND tbl_album.`status`='1' like '%" . addslashes($get_method['search_text']) . "%' 
+			WHERE tbl_album.`album_name` like '%" . addslashes($get_method['search_text']) . "%' AND tbl_album.`status`='1'
 			ORDER BY tbl_album.album_name";
 			$total_pages = mysqli_fetch_array(mysqli_query($mysqli, $query_rec));
 
@@ -2354,6 +2361,10 @@
 
 			$row['package_name'] = $data['package_name'];
 			$row['publisher_id'] = $data['publisher_id'];
+
+			// The mobile client reads this to initialise OneSignal. It was never
+			// emitted, so push registration was silently skipped in every build.
+			$row['onesignal_app_id'] = $data['onesignal_app_id'];
 
 			$row['interstital_ad'] = $data['interstital_ad'];
 			$row['interstital_ad_type'] = $data['interstital_ad_type'];

@@ -1,102 +1,142 @@
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
-import { useAuthStore } from '@/lib/store/useAuthStore';
 import { MusicList } from '@/components/MusicList';
-import { Song } from '@/types/song';
-import { Ionicons } from '@expo/vector-icons';
+import { Mic, Play, Shuffle } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import Animated, {
-  FadeInDown,
-  FadeInUp,
-} from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
+import React from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColor } from '@/hooks/useColor';
+import { triggerHaptic } from '@/hooks/useHaptics';
+import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
+import { BackButton } from '@/components/ui/back-button';
 import { useArtistSongs } from '@/lib/api/queries';
+import { ParallaxScrollView } from '@/components/ui/parallax-scrollview';
+import { Text } from '@/components/ui/text';
+import { ErrorState, SongSkeleton } from '@/components/ui/skeleton';
+import { useTranslation } from '@/lib/i18n';
+import { RADIUS, SPACING } from '@/theme/globals';
 
+/**
+ * Artist detail: same parallax hero pattern as the album screen (flat
+ * background, no gradient wash). Mic glyph in a saffron disc stands in for the
+ * avatar since the API does not return per-artist artwork here.
+ */
 export default function ArtistDetailScreen() {
   const { name } = useLocalSearchParams<{ name: string }>();
   const insets = useSafeAreaInsets();
   const background = useColor('background');
   const foreground = useColor('foreground');
   const primary = useColor('primary');
+  const primaryFg = useColor('primaryForeground');
   const muted = useColor('mutedForeground');
-  const purple = useColor('purple');
-  const { playSong } = usePlayerStore();
-  const { user } = useAuthStore();
+  const card = useColor('card');
+  const playSong = usePlayerStore((s) => s.playSong);
+  const setShuffle = usePlayerStore((s) => s.setShuffle);
+  const { t } = useTranslation();
+  const { onScrollWorklet } = useTabBarScrollSync();
 
   const songsQuery = useArtistSongs(name);
   const songs = songsQuery.data ?? [];
   const loading = songsQuery.isLoading;
-  void user;
+  const hasError = songsQuery.isError && !loading;
 
   const handlePlayAll = () => {
     if (songs.length > 0) {
+      triggerHaptic('impact-light');
+      setShuffle(false);
       playSong(songs[0], songs);
+    }
+  };
+
+  const handleShufflePlay = () => {
+    if (songs.length > 0) {
+      triggerHaptic('impact-medium');
+      setShuffle(true);
+      const start = Math.floor(Math.random() * songs.length);
+      playSong(songs[start], songs);
     }
   };
 
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
-      {/* Hero header */}
-      <Animated.View entering={FadeInUp.duration(500)} style={styles.hero}>
-        <LinearGradient
-          colors={[`${purple}40`, `${background}00`]}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={[styles.heroContent, { paddingTop: insets.top + 8 }]}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-          >
-            <Ionicons name="chevron-back" size={26} color="#FFFFFF" />
-          </TouchableOpacity>
+      <BackButton
+        style={[styles.backButton, { top: insets.top + 8 }]}
+        onPress={() => router.back()}
+        accessibilityLabel={t('common.back')}
+      />
 
-          {/* Artist avatar */}
-          <View style={[styles.avatar, { borderColor: purple, shadowColor: purple }]}>
-            <LinearGradient
-              colors={[purple, primary]}
-              style={styles.avatarGradient}
-            >
-              <Ionicons name="person" size={40} color="#FFFFFF" />
-            </LinearGradient>
+      <ParallaxScrollView
+        headerHeight={280}
+        contentStyle={{ padding: 0, gap: 0 }}
+        contentContainerStyle={{ paddingBottom: 120 }}
+        onScrollHandler={onScrollWorklet}
+        headerImage={
+          <View style={styles.hero}>
+            <View style={styles.heroContent}>
+              <View style={[styles.avatarDisc, { backgroundColor: primary, shadowColor: primary }]}>
+                <Mic size={38} color={primaryFg} />
+              </View>
+              <Text variant="caption" style={[styles.heroLabel, { color: primary }]}>
+                {t('artists.label')}
+              </Text>
+              <Text
+                variant="title"
+                style={[styles.heroTitle, { color: foreground }]}
+                numberOfLines={2}
+              >
+                {name || t('artists.unknown')}
+              </Text>
+              <Text variant="caption" style={[styles.heroCount, { color: muted }]}>
+                {`${songs.length} ${t('common.songs')}`}
+              </Text>
+            </View>
           </View>
+        }
+      >
+        {/* Play / shuffle actions */}
+        {songs.length > 0 && (
+          <View style={styles.actionsRow}>
+            <TouchableOpacity
+              style={[styles.playAllButton, { backgroundColor: primary, shadowColor: primary }]}
+              onPress={handlePlayAll}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.playAll')}
+            >
+              <Play size={20} color={primaryFg} fill={primaryFg} />
+              <Text style={[styles.playAllText, { color: primaryFg }]}>
+                {t('common.playAll')}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.shuffleButton, { backgroundColor: card, borderColor: `${primary}55` }]}
+              onPress={handleShufflePlay}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.shuffle')}
+            >
+              <Shuffle size={20} color={primary} />
+            </TouchableOpacity>
+          </View>
+        )}
 
-          <Text style={[styles.heroLabel, { color: purple }]}>Artist</Text>
-          <Text style={[styles.heroTitle, { color: foreground }]} numberOfLines={2}>
-            {name || 'Unknown Artist'}
-          </Text>
-          <Text style={[styles.heroCount, { color: muted }]}>{songs.length} songs</Text>
-        </View>
-      </Animated.View>
-
-      {/* Play all */}
-      {songs.length > 0 && (
-        <Animated.View entering={FadeInDown.delay(150).duration(400)}>
-          <TouchableOpacity style={[styles.playAllButton, { backgroundColor: purple, shadowColor: purple }]} onPress={handlePlayAll}>
-            <Ionicons name="play" size={20} color="#FFFFFF" />
-            <Text style={styles.playAllText}>Play All</Text>
-          </TouchableOpacity>
-        </Animated.View>
-      )}
-
-      {/* Songs */}
-      {loading ? (
-        <View style={styles.loading}>
-          <ActivityIndicator size="large" color={primary} />
-        </View>
-      ) : (
-        <Animated.View entering={FadeInDown.delay(250).duration(400)} style={styles.list}>
-          <MusicList songs={songs} showIndex showArtist />
-        </Animated.View>
-      )}
+        {/* Songs */}
+        {loading ? (
+          <View style={styles.listPad}>
+            <SongSkeleton count={6} />
+          </View>
+        ) : hasError ? (
+          <ErrorState
+            title={t('common.error')}
+            message={songsQuery.error?.message}
+            retryLabel={t('common.retry')}
+            onRetry={() => {
+              songsQuery.refetch();
+            }}
+            style={styles.errorState}
+          />
+        ) : (
+          <MusicList songs={songs} showIndex showArtist nestedInScroll />
+        )}
+      </ParallaxScrollView>
     </View>
   );
 }
@@ -105,42 +145,31 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  backButton: {
+    position: 'absolute',
+    left: SPACING.md,
+    zIndex: 20,
+  },
   hero: {
-    height: 300,
+    flex: 1,
     justifyContent: 'flex-end',
-    overflow: 'hidden',
   },
   heroContent: {
-    padding: 20,
+    padding: SPACING.md + 4,
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+  avatarDisc: {
+    width: 92,
+    height: 92,
+    borderRadius: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
-    alignSelf: 'flex-start',
-  },
-  avatar: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    overflow: 'hidden',
-    marginBottom: 8,
-    borderWidth: 3,
+    marginBottom: 6,
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
+    shadowOpacity: 0.35,
     shadowRadius: 16,
-    elevation: 10,
-  },
-  avatarGradient: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    elevation: 8,
   },
   heroLabel: {
     fontSize: 12,
@@ -150,37 +179,50 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     fontSize: 28,
-    fontWeight: 'bold',
+    fontWeight: '800',
+    letterSpacing: -0.5,
     textAlign: 'center',
   },
   heroCount: {
     fontSize: 14,
   },
+  actionsRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm + 4,
+    paddingHorizontal: SPACING.md + 4,
+    paddingTop: SPACING.lg,
+    marginBottom: SPACING.md,
+  },
   playAllButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginHorizontal: 20,
-    marginVertical: 16,
+    height: 52,
+    borderRadius: RADIUS.xxl,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+  shuffleButton: {
+    width: 52,
     height: 52,
     borderRadius: 26,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  playAllText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  loading: {
-    flex: 1,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  list: {
+  playAllText: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  listPad: {
+    paddingHorizontal: SPACING.sm,
+  },
+  errorState: {
     flex: 1,
+    justifyContent: 'center',
   },
 });

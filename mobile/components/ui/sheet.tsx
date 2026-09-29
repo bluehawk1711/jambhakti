@@ -109,6 +109,7 @@ export function SheetContent({ children, style }: SheetContentProps) {
   const insets = useSafeAreaInsets();
   const sheetWidth = Math.min(screenWidth * 0.8, 400);
   const [isVisible, setIsVisible] = React.useState(open);
+  const [prevOpen, setPrevOpen] = React.useState(open);
 
   const backgroundColor = useColor('background');
   const borderColor = useColor('border');
@@ -118,23 +119,37 @@ export function SheetContent({ children, style }: SheetContentProps) {
   const initialPosition = side === 'left' ? -sheetWidth : sheetWidth;
   const translateX = useSharedValue(initialPosition);
   const overlayOpacity = useSharedValue(0);
+  const lastInitialPosition = React.useRef(initialPosition);
 
-  // Effect to handle the animation based on the `open` prop
-  useEffect(() => {
-    // Reset position if side changes while closed
-    if (open && !isVisible) {
-      translateX.value = side === 'left' ? -sheetWidth : sheetWidth;
-    }
-
+  // Mount the modal during render (React's documented prev-prop adjustment)
+  // instead of a setState-in-effect; closing still waits for the exit
+  // animation below.
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (open) {
-      setIsVisible(true); // Mount the modal
+      setIsVisible(true);
+    }
+  }
+
+  // Effect to handle the animation based on the `open` prop.
+  // Declared before useAnimatedStyle, which satisfies react-hooks/immutability
+  // ordering, with every value it uses in the dependency array.
+  useEffect(() => {
+    if (open) {
+      // Snap first if the side changed while the sheet was closed, so the
+      // slide-in starts from the correct edge.
+      if (lastInitialPosition.current !== initialPosition) {
+        translateX.value = initialPosition;
+      }
+      lastInitialPosition.current = initialPosition;
       // Animate in
       translateX.value = withTiming(0, {
         duration: 300,
         easing: Easing.out(Easing.quad),
       });
       overlayOpacity.value = withTiming(1, { duration: 300 });
-    } else if (isVisible) {
+    } else {
+      lastInitialPosition.current = initialPosition;
       // Animate out, then hide modal in the callback
       translateX.value = withTiming(
         initialPosition,
@@ -148,7 +163,7 @@ export function SheetContent({ children, style }: SheetContentProps) {
       );
       overlayOpacity.value = withTiming(0, { duration: 250 });
     }
-  }, [open, side, sheetWidth]); // Rerun if these change
+  }, [open, initialPosition, translateX, overlayOpacity]);
 
   // Animated style for the sheet content
   const animatedSheetStyle = useAnimatedStyle(() => {

@@ -55,33 +55,20 @@ export function AlertDialog({
 }: AlertDialogProps) {
   const cardColor = useColor('card');
 
-  const [modalVisible, setModalVisible] = React.useState(false);
+  const [modalVisible, setModalVisible] = React.useState(isVisible);
   const backdropOpacity = useSharedValue(0);
   const cardOpacity = useSharedValue(0);
 
-  useEffect(() => {
+  // Open the modal during render (React's documented prev-prop adjustment)
+  // instead of a setState-in-effect; closing still waits for the exit
+  // animation below.
+  const [prevIsVisible, setPrevIsVisible] = React.useState(isVisible);
+  if (isVisible !== prevIsVisible) {
+    setPrevIsVisible(isVisible);
     if (isVisible) {
       setModalVisible(true);
-      backdropOpacity.value = withTiming(1, { duration: 250 });
-      cardOpacity.value = withTiming(1, { duration: 200 });
-    } else {
-      backdropOpacity.value = withTiming(0, { duration: 250 }, (finished) => {
-        if (finished) {
-          runOnJS(setModalVisible)(false);
-        }
-      });
-      cardOpacity.value = withTiming(0, { duration: 200 });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isVisible]);
-
-  const rBackdropStyle = useAnimatedStyle(() => ({
-    opacity: backdropOpacity.value,
-  }));
-
-  const rCardFadeStyle = useAnimatedStyle(() => ({
-    opacity: cardOpacity.value,
-  }));
+  }
 
   const animateClose = () => {
     'worklet';
@@ -109,6 +96,30 @@ export function AlertDialog({
     if (onConfirm) onConfirm();
     animateClose();
   };
+
+  // Declared after every handler that writes these shared values and before
+  // useAnimatedStyle, which satisfies react-hooks/immutability ordering.
+  useEffect(() => {
+    if (isVisible) {
+      backdropOpacity.value = withTiming(1, { duration: 250 });
+      cardOpacity.value = withTiming(1, { duration: 200 });
+    } else {
+      backdropOpacity.value = withTiming(0, { duration: 250 }, (finished) => {
+        if (finished) {
+          runOnJS(setModalVisible)(false);
+        }
+      });
+      cardOpacity.value = withTiming(0, { duration: 200 });
+    }
+  }, [isVisible, backdropOpacity, cardOpacity]);
+
+  const rBackdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  const rCardFadeStyle = useAnimatedStyle(() => ({
+    opacity: cardOpacity.value,
+  }));
 
   return (
     <Modal

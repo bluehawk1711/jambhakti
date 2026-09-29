@@ -1,0 +1,446 @@
+import { useAuthStore } from '@/lib/store/useAuthStore';
+import { useTranslation, LANGUAGES, Language } from '@/lib/i18n';
+import React, { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ModeToggle } from '@/components/ui/mode-toggle';
+import { useToast } from '@/components/ui/toast';
+import { router } from 'expo-router';
+import { useColor } from '@/hooks/useColor';
+import { triggerHaptic } from '@/hooks/useHaptics';
+import { useConfigStore } from '@/lib/store/slices/configSlice';
+import Constants from 'expo-constants';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import {
+  ChevronRight,
+  CircleCheck,
+  Contrast,
+  FileText,
+  Globe,
+  Heart,
+  Info,
+  LogOut,
+  Mail,
+  Shield,
+  Star,
+  User,
+  type LucideIcon,
+} from 'lucide-react-native';
+
+const APP_VERSION = Constants.expoConfig?.version || '1.0.0';
+
+export default function SettingsScreen() {
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
+  const { user, logout } = useAuthStore();
+  const { t, language, setLanguage } = useTranslation();
+  const appDetails = useConfigStore((s) => s.appDetails);
+  const loading = !useConfigStore((s) => s.isLoaded);
+  const [langOpen, setLangOpen] = useState(false);
+
+  const background = useColor('background');
+  const foreground = useColor('foreground');
+  const card = useColor('card');
+  const muted = useColor('mutedForeground');
+  const primary = useColor('primary');
+  const border = useColor('border');
+  const destructive = useColor('destructive');
+  const green = useColor('green');
+  const blue = useColor('blue');
+  const purple = useColor('purple');
+  const orange = useColor('orange');
+  const yellow = useColor('yellow');
+
+  const handleContact = () => {
+    if (appDetails?.app_email) {
+      Linking.openURL(`mailto:${appDetails.app_email}`).catch(() => {
+        toast.error(t('common.error'), t('settings.notConfigured'));
+      });
+    } else {
+      toast.info(t('settings.contact'), t('settings.notConfigured'));
+    }
+  };
+
+  const handleWebsite = () => {
+    if (appDetails?.app_website) {
+      Linking.openURL(appDetails.app_website).catch(() => {
+        toast.error(t('common.error'), t('settings.notConfigured'));
+      });
+    }
+  };
+
+  const handleLogout = useCallback(() => {
+    logout();
+    router.replace('/auth');
+  }, [logout]);
+
+  const currentLangLabel =
+    LANGUAGES.find((l) => l.code === language)?.nativeLabel ?? 'English';
+
+  return (
+    <View style={[styles.container, { backgroundColor: background }]}>
+      <ScreenHeader title={t('settings.title')} subtitle={t('settings.customize')} showBack />
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 60 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Appearance */}
+        <Animated.View entering={FadeInDown.delay(40).duration(400)}>
+          <Text style={[styles.sectionTitle, { color: muted }]}>{t('settings.appearance')}</Text>
+          <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
+            <View style={styles.row}>
+              <View style={[styles.rowIcon, { backgroundColor: `${primary}20` }]}>
+                <Contrast size={20} color={primary} />
+              </View>
+              <View style={styles.rowText}>
+                <Text style={[styles.rowLabel, { color: foreground }]}>{t('settings.theme')}</Text>
+                <Text style={[styles.rowSubtext, { color: muted }]}>{t('settings.themeSub')}</Text>
+              </View>
+              <ModeToggle />
+            </View>
+            <TouchableOpacity
+              style={[styles.row, { borderBottomWidth: 0 }]}
+              onPress={() => {
+                triggerHaptic('impact-light');
+                setLangOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('settings.language')} ${currentLangLabel}`}
+            >
+              <View style={[styles.rowIcon, { backgroundColor: `${purple}20` }]}>
+                <Globe size={20} color={purple} />
+              </View>
+              <View style={styles.rowText}>
+                <Text style={[styles.rowLabel, { color: foreground }]}>{t('settings.language')}</Text>
+                <Text style={[styles.rowSubtext, { color: muted }]}>{t('settings.languageSub')}</Text>
+              </View>
+              <Text style={[styles.rowValue, { color: muted }]}>{currentLangLabel}</Text>
+              <ChevronRight size={16} color={muted} />
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+
+        {/* App */}
+        <Animated.View entering={FadeInDown.delay(120).duration(400)}>
+          <Text style={[styles.sectionTitle, { color: muted }]}>{t('settings.app')}</Text>
+          <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
+            {loading ? (
+              <View style={styles.loadingRow}>
+                <ActivityIndicator size="small" color={primary} />
+              </View>
+            ) : (
+              <>
+                <SettingRow
+                  icon={Info}
+                  color={blue}
+                  label={t('settings.version')}
+                  value={appDetails?.app_version || APP_VERSION}
+                  border={border}
+                  foreground={foreground}
+                  muted={muted}
+                />
+                <SettingRow
+                  icon={FileText}
+                  color={orange}
+                  label={t('settings.terms')}
+                  value={t('settings.view')}
+                  onPress={() => router.push('/terms')}
+                  chevron
+                  border={border}
+                  foreground={foreground}
+                  muted={muted}
+                />
+                <SettingRow
+                  icon={Shield}
+                  color={green}
+                  label={t('settings.privacyPolicy')}
+                  value={t('settings.view')}
+                  onPress={() => router.push('/privacy')}
+                  chevron
+                  last
+                  border={border}
+                  foreground={foreground}
+                  muted={muted}
+                />
+              </>
+            )}
+          </View>
+        </Animated.View>
+
+        {/* Support */}
+        <Animated.View entering={FadeInDown.delay(200).duration(400)}>
+          <Text style={[styles.sectionTitle, { color: muted }]}>{t('settings.support')}</Text>
+          <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
+            <SettingRow
+              icon={Mail}
+              color={primary}
+              label={t('settings.contact')}
+              value={appDetails?.app_email || t('settings.notConfigured')}
+              onPress={handleContact}
+              chevron
+              border={border}
+              foreground={foreground}
+              muted={muted}
+            />
+            {appDetails?.app_website ? (
+              <SettingRow
+                icon={Globe}
+                color={blue}
+                label={t('settings.website')}
+                value={appDetails.app_website.replace(/^https?:\/\//, '')}
+                onPress={handleWebsite}
+                chevron
+                border={border}
+                foreground={foreground}
+                muted={muted}
+              />
+            ) : null}
+            <SettingRow
+              icon={Star}
+              color={yellow}
+              label={t('settings.rate')}
+              value={t('settings.rateSub')}
+              chevron
+              last
+              border={border}
+              foreground={foreground}
+              muted={muted}
+            />
+          </View>
+        </Animated.View>
+
+        {/* Account */}
+        {user && (
+          <Animated.View entering={FadeInDown.delay(280).duration(400)}>
+            <Text style={[styles.sectionTitle, { color: muted }]}>{t('settings.account')}</Text>
+            <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
+              <SettingRow
+                icon={User}
+                color={green}
+                label={t('settings.profile')}
+                value={user.name}
+                onPress={() => router.push('/(tabs)/profile/edit')}
+                chevron
+                border={border}
+                foreground={foreground}
+                muted={muted}
+              />
+              <TouchableOpacity
+                style={styles.logoutRow}
+                onPress={handleLogout}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.logout')}
+              >
+                <View style={[styles.rowIcon, { backgroundColor: `${destructive}20` }]}>
+                  <LogOut size={20} color={destructive} />
+                </View>
+                <Text style={[styles.logoutText, { color: destructive }]}>{t('common.logout')}</Text>
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        )}
+
+        {/* Footer */}
+        <Animated.View entering={FadeIn.delay(400).duration(500)} style={styles.footer}>
+          <View style={[styles.footerCard, { backgroundColor: card, borderColor: border }]}>
+            <Heart size={20} color={primary} />
+            <Text style={[styles.footerText, { color: foreground }]}>
+              {appDetails?.app_name || 'Jambhakti'} • {t('settings.madeWith')}
+            </Text>
+            {appDetails?.app_developed_by ? (
+              <Text style={[styles.footerSubtext, { color: muted }]}>
+                {t('settings.developedBy')} {appDetails.app_developed_by}
+              </Text>
+            ) : null}
+          </View>
+        </Animated.View>
+      </ScrollView>
+
+      {/* Language picker */}
+      <Modal visible={langOpen} transparent animationType="fade" onRequestClose={() => setLangOpen(false)}>
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setLangOpen(false)}
+        >
+          <View style={[styles.modalCard, { backgroundColor: card, borderColor: border }]}>
+            <Text style={[styles.modalTitle, { color: foreground }]}>{t('lang.title')}</Text>
+            {LANGUAGES.map((lang) => {
+              const selected = language === lang.code;
+              return (
+                <TouchableOpacity
+                  key={lang.code}
+                  style={[
+                    styles.langRow,
+                    {
+                      backgroundColor: selected ? `${primary}15` : 'transparent',
+                      borderColor: selected ? primary : border,
+                    },
+                  ]}
+                  onPress={() => {
+                    setLanguage(lang.code as Language);
+                    setLangOpen(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={lang.nativeLabel}
+                  accessibilityState={{ selected }}
+                >
+                  <Text style={[styles.langLabel, { color: foreground }]}>{lang.nativeLabel}</Text>
+                  {selected && <CircleCheck size={20} color={primary} />}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+    </View>
+  );
+}
+
+function SettingRow({
+  icon: Icon,
+  color,
+  label,
+  value,
+  onPress,
+  chevron,
+  last,
+  border: borderColor,
+  foreground,
+  muted,
+}: {
+  icon: LucideIcon;
+  color: string;
+  label: string;
+  value: string;
+  onPress?: () => void;
+  chevron?: boolean;
+  last?: boolean;
+  border: string;
+  foreground: string;
+  muted: string;
+}) {
+  return (
+    <TouchableOpacity
+      style={[styles.row, !last && { borderBottomWidth: 1, borderBottomColor: borderColor }]}
+      onPress={
+        onPress
+          ? () => {
+              triggerHaptic('impact-light');
+              onPress();
+            }
+          : undefined
+      }
+      disabled={!onPress}
+      activeOpacity={onPress ? 0.7 : 1}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={label}
+    >
+      <View style={[styles.rowIcon, { backgroundColor: `${color}20` }]}>
+        <Icon size={20} color={color} />
+      </View>
+      <View style={styles.rowText}>
+        <Text style={[styles.rowLabel, { color: foreground }]}>{label}</Text>
+      </View>
+      <Text style={[styles.rowValue, { color: muted }]} numberOfLines={1}>
+        {value}
+      </Text>
+      {chevron && <ChevronRight size={16} color={muted} />}
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  scrollContent: {
+    paddingTop: 20,
+    paddingHorizontal: 20,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    marginBottom: 10,
+    marginTop: 8,
+  },
+  card: {
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: 20,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    gap: 14,
+  },
+  rowIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowText: { flex: 1 },
+  rowLabel: { fontSize: 15, fontWeight: '600' },
+  rowSubtext: { fontSize: 12, marginTop: 1 },
+  rowValue: { fontSize: 13, maxWidth: 140, textAlign: 'right' },
+  loadingRow: { padding: 20, alignItems: 'center' },
+  logoutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    gap: 14,
+  },
+  logoutText: { fontSize: 15, fontWeight: '600' },
+  footer: { marginTop: 16 },
+  footerCard: {
+    alignItems: 'center',
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 6,
+  },
+  footerText: { fontSize: 14, fontWeight: '600' },
+  footerSubtext: { fontSize: 12 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  modalCard: {
+    width: '100%',
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 16 },
+  langRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  langLabel: { fontSize: 16, fontWeight: '600' },
+});

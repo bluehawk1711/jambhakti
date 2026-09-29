@@ -1,35 +1,37 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Song } from '@/types/song';
-import React, { useRef } from 'react';
-import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { usePlayerStore } from '@/lib/store/usePlayerStore';
+import { Check, Ellipsis, Music } from 'lucide-react-native';
+import React, { memo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Image } from 'expo-image';
 import { useColor } from '@/hooks/useColor';
-
-function hashString(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash);
-}
+import { useTranslation } from '@/lib/i18n';
+import { formatTime } from '@/lib/formatTime';
 
 export interface MusicListItemProps {
   song: Song;
   index: number;
   isSelected: boolean;
   isSelectMode: boolean;
-  onPress: () => void;
-  onLongPress: () => void;
-  onSelect: () => void;
-  onMorePress: () => void;
+  /** Stable list-level callbacks (song passed in) — required for React.memo to pay off. */
+  onPress: (song: Song, index: number) => void;
+  onLongPress: (song: Song, index: number) => void;
+  onSelect: (song: Song) => void;
+  onMorePress: (song: Song) => void;
   showIndex?: boolean;
-  showPlayCount?: boolean;
   showDuration?: boolean;
   showArtist?: boolean;
   showAlbum?: boolean;
 }
 
-export function MusicListItem({
+export const MusicListItem = memo(function MusicListItem({
   song,
   index,
   isSelected,
@@ -39,17 +41,28 @@ export function MusicListItem({
   onSelect,
   onMorePress,
   showIndex,
-  showPlayCount,
   showDuration,
   showArtist,
   showAlbum,
 }: MusicListItemProps) {
-  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const [scaleAnim] = useState(() => new Animated.Value(1));
+  const { t } = useTranslation();
 
   const foreground = useColor('foreground');
   const card = useColor('card');
   const primary = useColor('primary');
+  const primaryForeground = useColor('primaryForeground');
   const mutedForeground = useColor('mutedForeground');
+
+  // Primitive selectors: re-render this row only when ITS current-track flag
+  // or the playback phase changes — never on the 4×/sec position ticks.
+  // `!!song.id` keeps id-less rows from matching each other (undefined === undefined).
+  const isCurrent = usePlayerStore(
+    (s) => !!song.id && s.queue.tracks[s.queue.currentIndex]?.id === song.id
+  );
+  const playbackState = usePlayerStore((s) => s.playback.state);
+  const showSpinner =
+    isCurrent && (playbackState === 'loading' || playbackState === 'buffering');
 
   const handlePressIn = () => {
     Animated.spring(scaleAnim, { toValue: 0.97, useNativeDriver: true }).start();
@@ -59,24 +72,27 @@ export function MusicListItem({
     Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true }).start();
   };
 
-  const formatDuration = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <TouchableOpacity
-        style={[styles.itemContainer, isSelected && styles.itemSelected]}
-        onPress={onPress}
-        onLongPress={onLongPress}
+        style={[styles.itemContainer, isSelected && { backgroundColor: primary + '10' }]}
+        onPress={() => onPress(song, index)}
+        onLongPress={() => onLongPress(song, index)}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`${song.title}, ${song.artist}`}
+        accessibilityState={{ selected: isSelected, busy: showSpinner }}
       >
         {isSelectMode && (
-          <TouchableOpacity onPress={onSelect} style={styles.checkbox}>
+          <TouchableOpacity
+            onPress={() => onSelect(song)}
+            style={styles.checkbox}
+            accessibilityRole="checkbox"
+            accessibilityLabel={song.title}
+            accessibilityState={{ checked: isSelected }}
+          >
             <View
               style={[
                 styles.checkboxInner,
@@ -86,7 +102,7 @@ export function MusicListItem({
                 },
               ]}
             >
-              {isSelected && <Ionicons name="checkmark" size={12} color="#FFFFFF" />}
+              {isSelected && <Check size={12} color={primaryForeground} strokeWidth={3} />}
             </View>
           </TouchableOpacity>
         )}
@@ -102,13 +118,16 @@ export function MusicListItem({
             </View>
           ) : (
             <View style={[styles.albumArt, { backgroundColor: card, alignItems: 'center', justifyContent: 'center' }]}>
-              <Ionicons name="musical-notes" size={20} color={mutedForeground} />
+              <Music size={20} color={mutedForeground} />
             </View>
           )}
         </View>
 
         <View style={styles.songInfo}>
-          <Text style={[styles.songTitle, { color: foreground }]} numberOfLines={1}>
+          <Text
+            style={[styles.songTitle, { color: isCurrent ? primary : foreground }]}
+            numberOfLines={1}
+          >
             {song.title}
           </Text>
           <View style={styles.songMeta}>
@@ -126,24 +145,27 @@ export function MusicListItem({
         </View>
 
         <View style={styles.rightSection}>
-          {showDuration && song.duration ? (
+          {showSpinner ? (
+            <ActivityIndicator size="small" color={primary} />
+          ) : showDuration && song.duration ? (
             <Text style={[styles.duration, { color: mutedForeground }]}>
-              {formatDuration(song.duration)}
+              {formatTime(song.duration)}
             </Text>
           ) : null}
-          {showPlayCount ? (
-            <Text style={[styles.playCount, { color: mutedForeground }]}>
-              {(hashString(song.id || '') % 500 + 1)}K
-            </Text>
-          ) : null}
-          <TouchableOpacity style={styles.moreButton} onPress={onMorePress}>
-            <Ionicons name="ellipsis-horizontal" size={16} color={mutedForeground} />
+          <TouchableOpacity
+            style={styles.moreButton}
+            onPress={() => onMorePress(song)}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('musicList.more')}: ${song.title}`}
+            hitSlop={8}
+          >
+            <Ellipsis size={16} color={mutedForeground} />
           </TouchableOpacity>
         </View>
       </TouchableOpacity>
     </Animated.View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   itemContainer: {
@@ -153,7 +175,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     gap: 12,
   },
-  itemSelected: { backgroundColor: '#FF6B0010' },
   checkbox: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   checkboxInner: {
     width: 18,
@@ -174,6 +195,5 @@ const styles = StyleSheet.create({
   songAlbum: { fontSize: 12 },
   rightSection: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   duration: { fontSize: 12 },
-  playCount: { fontSize: 12 },
   moreButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
 });

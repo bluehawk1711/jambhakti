@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useColor } from '@/hooks/useColor';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -15,7 +16,7 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 
 export interface OnboardingStep {
@@ -39,13 +40,6 @@ export interface OnboardingProps {
   nextButtonText?: string;
   backButtonText?: string;
   style?: ViewStyle;
-  children?: React.ReactNode;
-}
-
-// Enhanced Onboarding Step Component for complex layouts
-interface OnboardingStepContentProps {
-  step: OnboardingStep;
-  isActive: boolean;
   children?: React.ReactNode;
 }
 
@@ -88,25 +82,24 @@ export function Onboarding({
     if (isLastStep) {
       onComplete();
     } else {
-      const nextStep = currentStep + 1;
-      setCurrentStep(nextStep);
-      scrollViewRef.current?.scrollTo({
-        x: nextStep * screenWidth,
-        animated: true,
-      });
+      setCurrentStep(currentStep + 1);
     }
   };
 
   const handleBack = () => {
     if (!isFirstStep) {
-      const prevStep = currentStep - 1;
-      setCurrentStep(prevStep);
-      scrollViewRef.current?.scrollTo({
-        x: prevStep * screenWidth,
-        animated: true,
-      });
+      setCurrentStep(currentStep - 1);
     }
   };
+
+  // Scroll position follows the active step; keeping the ref access here (an
+  // effect) instead of inside the gesture callbacks satisfies react-hooks/refs.
+  useEffect(() => {
+    scrollViewRef.current?.scrollTo({
+      x: currentStep * screenWidth,
+      animated: true,
+    });
+  }, [currentStep, screenWidth]);
 
   const handleSkip = () => {
     if (onSkip) {
@@ -137,7 +130,7 @@ export function Onboarding({
         }
       }
 
-      translateX.value = withSpring(0);
+      translateX.value = withTiming(0, { duration: 180 });
     });
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -334,9 +327,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
-
-// Onboarding Hook for managing state with AsyncStorage persistence
-import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const ONBOARDING_KEY = '@jambhakti_onboarding_completed';
 

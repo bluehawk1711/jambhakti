@@ -1,108 +1,113 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { Heart, Search, User } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColor } from '@/hooks/useColor';
+import { triggerHaptic } from '@/hooks/useHaptics';
+import { useTranslation } from '@/lib/i18n';
+import { TYPE } from '@/theme/globals';
 
 interface HomeHeaderProps {
   userName: string;
   avatarUrl?: string;
 }
 
+/**
+ * Mockup-style home header: circular avatar + floating search/favorite buttons
+ * on the first row, then a large greeting ("Hi, <name>") below. Saffron accent
+ * stays on the name for brand continuity.
+ */
 export function HomeHeader({ userName, avatarUrl }: HomeHeaderProps) {
   const insets = useSafeAreaInsets();
-  const primary = useColor('primary');
   const card = useColor('card');
   const border = useColor('border');
-  const muted = useColor('mutedForeground');
   const foreground = useColor('foreground');
+  const primary = useColor('primary');
+  const { t } = useTranslation();
+
+  const firstName = userName.split(' ')[0] || userName;
+
+  const nav = (path: Parameters<typeof router.push>[0]) => {
+    triggerHaptic('impact-light');
+    router.push(path);
+  };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 16 }]}>
-      {/* Left - Avatar + Greeting */}
-      <View style={styles.leftSection}>
-        <View style={[styles.avatarContainer, { borderColor: primary }]}>
+    <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
+      {/* Row 1: avatar + circular actions */}
+      <View style={styles.topRow}>
+        <TouchableOpacity
+          onPress={() => nav('/(tabs)/profile')}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={t('profile.title')}
+        >
           {avatarUrl ? (
-            <Image source={{ uri: avatarUrl }} style={styles.avatar} />
+            <Image source={{ uri: avatarUrl }} style={styles.avatar} cachePolicy="memory-disk" />
           ) : (
-            <View style={[styles.avatarPlaceholder, { backgroundColor: card }]}>
-              <Ionicons name="person" size={24} color={foreground} />
+            <View style={[styles.avatar, styles.avatarPlaceholder, { backgroundColor: card }]}>
+              <User size={22} color={foreground} />
             </View>
           )}
-        </View>
-        <View style={styles.greetingContainer}>
-          <Text style={[styles.greeting, { color: muted }]}>Hey,</Text>
-          <Text style={[styles.userName, { color: primary }]}>{userName}</Text>
+        </TouchableOpacity>
+
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={[styles.iconButton, { backgroundColor: card, borderColor: border }]}
+            onPress={() => nav('/(tabs)/search')}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={t('search.title')}
+          >
+            <Search size={20} color={foreground} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.iconButton, { backgroundColor: card, borderColor: border }]}
+            onPress={() => nav('/(tabs)/favorites')}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={t('favorites.title')}
+          >
+            <Heart size={20} color={foreground} />
+          </TouchableOpacity>
         </View>
       </View>
 
-      {/* Right - Search + Favorites */}
-      <View style={styles.rightSection}>
-        <TouchableOpacity
-          style={[styles.iconButton, { backgroundColor: card, borderColor: border }]}
-          onPress={() => router.push('/(tabs)/search')}
-        >
-          <Ionicons name="search" size={22} color={foreground} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.iconButton, { backgroundColor: card, borderColor: border }]}
-          onPress={() => router.push('/(tabs)/favorites')}
-        >
-          <Ionicons name="heart-outline" size={22} color={foreground} />
-        </TouchableOpacity>
-      </View>
+      {/* Row 2: big greeting */}
+      <Text style={[styles.greeting, { color: foreground }]}>
+        {t('home.hey')}{' '}
+        <Text style={{ color: primary }}>{firstName}</Text>
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+  },
+  topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-  },
-  leftSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  avatarContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    overflow: 'hidden',
-    borderWidth: 2,
+    marginBottom: 14,
   },
   avatar: {
-    width: '100%',
-    height: '100%',
+    width: 52,
+    height: 52,
+    borderRadius: 26,
   },
   avatarPlaceholder: {
-    width: '100%',
-    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  greetingContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
-  },
-  greeting: {
-    fontSize: 16,
-  },
-  userName: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  rightSection: {
+  actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   iconButton: {
     width: 44,
@@ -111,5 +116,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+  },
+  greeting: {
+    fontSize: TYPE.display,
+    fontWeight: '800',
+    letterSpacing: -0.8,
   },
 });

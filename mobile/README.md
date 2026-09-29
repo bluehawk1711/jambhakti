@@ -31,10 +31,12 @@ app/                 Screens and routing (Expo Router — files become routes)
 ├── onboarding.tsx   Onboarding (once per device)
 └── _layout.tsx      Root layout with providers
 components/
-├── ui/              BNA UI components (19 pre-installed)
+├── ui/              BNA UI components (toast, option-sheet, sortable-list/, …)
+├── player/          WaveformSeekBar, SeekBar, LyricsPreview
 ├── MusicList.tsx     Song list with cover art
-├── PlayerBar.tsx    Mini player
-└── QueueSheet.tsx   Queue management
+├── PlayerBar.tsx    Global mini player (root layout)
+├── QueueSheet.tsx   Queue management (drag-to-sort + header dismiss)
+└── LyricsDisplay.tsx Full-screen lyrics
 hooks/               useColor, useColorScheme, useKeyboardHeight, useModeToggle
 theme/               colors.ts, globals.ts, theme-provider.tsx
 providers/
@@ -63,6 +65,15 @@ widgets/             iOS widgets (NowPlaying, QuickPlay)
 - **Theme System:** BNA UI light/dark theming via `useColor()` hook
 - **Search:** 400ms debounce, min 2 characters
 - **Authentication:** Mandatory login/register with bcrypt
+- **Drag-to-Sort Queue:** long-press 500ms lifts a row, drag to reorder with edge auto-scroll (`components/ui/sortable-list/`); same track keeps playing after a drop
+- **Toast System:** BNA `Toast` with `top` **and** `bottom` positions (bottom pins at 80% screen height and slides up), swipe-dismiss, max 2
+- **Haptics:** `triggerHaptic` in nearly all press handlers (selection, tick, toggle-on/off, impact-light/medium, success, warning, error)
+- **Lyrics:** inline preview on the player plus full-screen `LyricsDisplay`
+- **Sleep Timer:** 5/15/30/60 min with live countdown
+- **Playback Speed:** 0.5×–2× via `OptionSheet`
+- **Animated Waveform Seek Bar:** travelling pulse while playing, settles on pause, reduced-motion aware
+- **Shuffle / Repeat:** mutually exclusive modes (store-enforced) with bottom toasts stating the resulting mode
+- **Global Mini-Player:** `PlayerBar` rendered from the root layout on every screen
 
 ## Theming
 

@@ -19,8 +19,12 @@ import { QueryProvider } from '@/providers/query-provider';
 import { ToastProvider } from '@/components/ui/toast';
 import { ForceUpdateModal } from '@/components/ForceUpdateModal';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { PlayerBar } from '@/components/PlayerBar';
+import { TabBarVisibilityProvider } from '@/providers/tabbar-visibility';
 import { initWidgets, destroyWidgets } from '@/lib/widgetBridge';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
+import { loadApiUrlOverride } from '@/lib/api/apiConfig';
+import { I18nProvider } from '@/lib/i18n';
 import 'react-native-reanimated';
 
 SplashScreen.setOptions({
@@ -32,19 +36,23 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ErrorBoundary fallbackTitle="App Error" fallbackMessage="The app encountered an unexpected error.">
-        <ThemeProvider storage={SecureStore}>
-          <QueryProvider>
-            <OneSignalProvider>
-              <AdMobProvider>
-                <AudioProvider>
-                  <ToastProvider>
-                    <RootNavigator />
-                  </ToastProvider>
-                </AudioProvider>
-              </AdMobProvider>
-            </OneSignalProvider>
-          </QueryProvider>
-        </ThemeProvider>
+        <I18nProvider>
+          <ThemeProvider storage={SecureStore}>
+            <QueryProvider>
+              <OneSignalProvider>
+                <AdMobProvider>
+                  <AudioProvider>
+                    <TabBarVisibilityProvider>
+                      <ToastProvider>
+                        <RootNavigator />
+                      </ToastProvider>
+                    </TabBarVisibilityProvider>
+                  </AudioProvider>
+                </AdMobProvider>
+              </OneSignalProvider>
+            </QueryProvider>
+          </ThemeProvider>
+        </I18nProvider>
       </ErrorBoundary>
     </GestureHandlerRootView>
   );
@@ -55,7 +63,9 @@ function RootNavigator() {
   const fetchAppDetails = useConfigStore((s) => s.fetchAppDetails);
 
   useEffect(() => {
-    fetchAppDetails();
+    loadApiUrlOverride().finally(() => {
+      fetchAppDetails();
+    });
   }, [fetchAppDetails]);
 
   useEffect(() => {
@@ -137,8 +147,14 @@ function RootNavigator() {
         />
         <Stack.Screen name='album/[id]' options={{ headerShown: false }} />
         <Stack.Screen name='artist/[name]' options={{ headerShown: false }} />
+        <Stack.Screen name='terms' options={{ headerShown: false }} />
+        <Stack.Screen name='privacy' options={{ headerShown: false }} />
         <Stack.Screen name='+not-found' />
       </Stack>
+
+      {/* Global mini player — floats above every screen except the full
+          player, auth, onboarding and other noise-prone routes. */}
+      <PlayerBar />
     </>
   );
 }

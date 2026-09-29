@@ -44,6 +44,7 @@ export const AvoidKeyboard = ({ offset = 0, duration = 0 }: Props) => {
     offset,
     duration,
     reduceMotion,
+    keyboardValue,
   ]);
 
   // Animated style

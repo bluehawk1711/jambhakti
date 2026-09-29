@@ -1,6 +1,7 @@
 import { expoAudioService } from './ExpoAudioService';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import type { QueueItem } from '@/lib/store/slices/queueSlice';
+import { isSignedUrl, getFreshTrackUrl } from './trackRefresh';
 
 /**
  * playbackController — single owner of all audio commands.
@@ -19,14 +20,70 @@ import type { QueueItem } from '@/lib/store/slices/queueSlice';
  * restored queue does not start playing on app launch.
  */
 
+/** Seconds moved by the ±10s skip buttons. */
+export const SKIP_SECONDS = 10;
+
+/**
+ * How long a load may sit in 'loading' before the watchdog resolves it from
+ * the last engine status. Real loads resolve on the first status event (ms to
+ * a few seconds); this only catches a load whose events never arrive.
+ */
+const LOAD_WATCHDOG_MS = 6000;
+
 let initialized = false;
 let armed = false;
 let lastTrackId: string | null = null;
 let isHandlingLoad = false;
 let unsubStore: (() => void) | null = null;
 let unsubHydration: (() => void) | null = null;
+/** Bumped per arm so a superseded load's watchdog can't fire. */
+let loadToken = 0;
+let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
 
-function loadCurrentTrack(track: QueueItem): void {
+/**
+ * Safety net for a load that never resolves (missed status events, stalled
+ * source): resolve 'loading' from the last known engine status — or surface a
+ * retryable error — instead of leaving the transport controls dead.
+ */
+function armLoadWatchdog(): void {
+  if (watchdogTimer) clearTimeout(watchdogTimer);
+  const token = ++loadToken;
+  watchdogTimer = setTimeout(() => {
+    watchdogTimer = null;
+    const store = usePlayerStore.getState();
+    // A newer load superseded this one, or something already resolved it.
+    if (token !== loadToken || store.playback.state !== 'loading') return;
+    const status = expoAudioService.getPlaybackStatus();
+    if (status?.isLoaded) {
+      store.setPlaybackState(status.isPlaying ? 'playing' : 'paused');
+    } else {
+      store.setPlaybackError(null);
+    }
+  }, LOAD_WATCHDOG_MS);
+}
+
+function cancelLoadWatchdog(): void {
+  loadToken++;
+  if (watchdogTimer) {
+    clearTimeout(watchdogTimer);
+    watchdogTimer = null;
+  }
+}
+
+/**
+ * Loads the current track, transparently recovering from expired signed URLs.
+ * A signed stream.php?token= URL that has expired fails on load; before giving
+ * up we re-fetch a fresh URL once (per track, per session) and retry.
+ *
+ * `startAt` resumes at a saved position (restored session); 0 starts at the top.
+ *
+ * The store deliberately STAYS in 'loading': AudioProvider's status listener
+ * flips it to buffering/playing once the engine reports ready (watchdog as
+ * backstop). The old synchronous loading→playing flip committed both states in
+ * one batch, so no loading frame ever rendered — and a throw here used to
+ * strand the state at 'loading' forever.
+ */
+function loadCurrentTrack(track: QueueItem, startAt = 0): void {
   // Zustand notifies subscribers synchronously: setPlaybackState('loading') below
   // re-enters the store subscription, which would call this again. Guard it.
   if (isHandlingLoad) return;
@@ -38,17 +95,52 @@ function loadCurrentTrack(track: QueueItem): void {
     expoAudioService.load(track.uri);
     // New players start at default volume — re-apply the persisted volume.
     expoAudioService.setVolume(store.playback.volume);
+    if (startAt > 0) {
+      expoAudioService.seekTo(startAt);
+      store.setPosition(startAt);
+    }
     expoAudioService.play();
-    store.setPlaybackState('playing');
+    armLoadWatchdog();
 
     expoAudioService.setActiveForLockScreen({
       title: track.title,
       artist: track.artist,
       artworkUrl: track.coverArt,
     });
+  } catch {
+    // createAudioPlayer/replace can throw synchronously (malformed URI, etc).
+    // `null` message → the player screen shows its localized generic copy.
+    cancelLoadWatchdog();
+    usePlayerStore.getState().setPlaybackError(null);
   } finally {
     isHandlingLoad = false;
   }
+}
+
+/** Try to recover the current track by refreshing an expired signed URL. */
+async function recoverWithFreshUrl(track: QueueItem): Promise<boolean> {
+  if (!track.apiId) return false;
+  const freshUrl = await getFreshTrackUrl(track.apiId).catch(() => null);
+  if (!freshUrl || freshUrl === track.uri) return false;
+
+  const store = usePlayerStore.getState();
+  const idx = store.queue.currentIndex;
+  const current = store.queue.tracks[idx];
+  // The queue may have moved on while the request was in flight.
+  if (!current || current.id !== track.id) return false;
+
+  usePlayerStore.setState((state) => {
+    const tracks = [...state.queue.tracks];
+    if (tracks[idx] && tracks[idx].id === track.id) {
+      tracks[idx] = { ...tracks[idx], uri: freshUrl };
+    }
+    return { queue: { ...state.queue, tracks } };
+  });
+  const refreshed = usePlayerStore.getState().getCurrentTrack();
+  if (!refreshed || refreshed.id !== track.id) return false;
+
+  loadCurrentTrack(refreshed);
+  return true;
 }
 
 export function initPlaybackController(): void {
@@ -85,12 +177,15 @@ export function initPlaybackController(): void {
       if (armed && lastTrackId !== null) {
         lastTrackId = null;
         expoAudioService.pause();
+        expoAudioService.clearLockScreenControls();
         usePlayerStore.getState().setPlaybackState('paused');
       }
       return;
     }
 
     // Track changed (skip / jump / removal / auto-advance): load and play.
+    // loadCurrentTrack re-activates the lock screen with fresh metadata on the
+    // new player instance, so no separate metadata push is needed here.
     if (!armed) return;
     if (track.id !== lastTrackId) {
       lastTrackId = track.id;
@@ -104,6 +199,7 @@ export function destroyPlaybackController(): void {
   unsubStore = null;
   unsubHydration?.();
   unsubHydration = null;
+  cancelLoadWatchdog();
   initialized = false;
   armed = false;
   lastTrackId = null;
@@ -121,6 +217,19 @@ export const playbackController = {
     const store = usePlayerStore.getState();
     const { state } = store.playback;
 
+    // Restored session: the persisted state is 'paused' but no native player
+    // exists yet. Calling play() on it would silently do nothing while the UI
+    // flipped to "playing" — reload the track and resume from the saved spot.
+    if (
+      !expoAudioService.hasPlayer() &&
+      state !== 'loading' &&
+      state !== 'error'
+    ) {
+      const track = store.getCurrentTrack();
+      if (track) loadCurrentTrack(track, store.playback.position);
+      return;
+    }
+
     if (state === 'playing') {
       expoAudioService.pause();
       store.setPlaybackState('paused');
@@ -137,6 +246,13 @@ export const playbackController = {
       // Finished the queue — restart the current track from the top.
       const track = store.getCurrentTrack();
       if (track) loadCurrentTrack(track);
+      return;
+    }
+
+    if (state === 'error') {
+      // The previous stream failed. Calling play() on that player cannot
+      // recover, so re-create it from the URL (same path the retry button uses).
+      void this.retry();
       return;
     }
 
@@ -160,12 +276,57 @@ export const playbackController = {
   /** Skip forward; handles 1-track queues where the index doesn't change. */
   playNextTrack(): void {
     const store = usePlayerStore.getState();
+    // No loading guard here: loads are token-guarded (one source swap per
+    // press), and while 'loading' is a real, visible state the transport must
+    // stay responsive. The store watcher handles index changes — the manual
+    // reload below only runs when the index did NOT change (the watcher never
+    // fired, because a same-index set() is a no-op and notifies nobody).
     const beforeId = store.getCurrentTrack()?.id ?? null;
     store.skipToNext();
-    const after = usePlayerStore.getState().getCurrentTrack();
-    if (after && after.id === beforeId) {
-      loadCurrentTrack(after);
+    const after = usePlayerStore.getState();
+
+    // repeat off + last track = queue is over. Stop here — reloading would
+    // replay the final track forever (the old behavior).
+    if (after.playback.state === 'ended') {
+      expoAudioService.pause();
+      expoAudioService.clearLockScreenControls();
+      return;
     }
+
+    const track = after.getCurrentTrack();
+    if (track && track.id === beforeId) {
+      loadCurrentTrack(track);
+    }
+  },
+
+  /** Jump `seconds` forward (positive) or backward (negative), clamped to the track. */
+  skip(seconds: number): void {
+    const { playback } = usePlayerStore.getState();
+    const max = playback.duration > 0 ? playback.duration : Number.POSITIVE_INFINITY;
+    const target = Math.min(Math.max(playback.position + seconds, 0), max);
+    this.seekTo(target);
+  },
+
+  /**
+   * Retry the current track after a playback error. For signed URLs the most
+   * common cause is an expired token: refresh the URL once and reload. If the
+   * refresh finds nothing new (offline, non-signed URL) replay as-is — the
+   * error path remains available.
+   */
+  retry(): void {
+    const track = usePlayerStore.getState().getCurrentTrack();
+    if (!track) return;
+
+    if (isSignedUrl(track.uri) && track.apiId) {
+      void recoverWithFreshUrl(track).then((recovered) => {
+        if (!recovered) {
+          const t = usePlayerStore.getState().getCurrentTrack();
+          if (t && t.id === track.id) loadCurrentTrack(t);
+        }
+      });
+      return;
+    }
+    loadCurrentTrack(track);
   },
 
   /** Skip back; restarts the current track if >3s in (standard behavior). */
@@ -178,10 +339,18 @@ export const playbackController = {
     if (!track) return;
 
     if (track.id === beforeId) {
+      // Fresh session (no engine): restart from the top instead of seeking a
+      // player that does not exist.
+      if (!expoAudioService.hasPlayer()) {
+        loadCurrentTrack(track);
+        return;
+      }
       // Index didn't change: restart from the top and keep playing.
       after.setPosition(0);
       expoAudioService.seekTo(0);
-      if (after.playback.state !== 'playing') {
+      // 'loading' keeps its own transition (status listener / watchdog) —
+      // don't force 'playing' on a source that hasn't opened yet.
+      if (after.playback.state !== 'playing' && after.playback.state !== 'loading') {
         expoAudioService.play();
         after.setPlaybackState('playing');
       }
@@ -214,3 +383,6 @@ export const playbackController = {
     expoAudioService.setVolume(volume);
   },
 };
+
+/** Exposed for AudioProvider: error recovery for expired signed URLs. */
+export { recoverWithFreshUrl };

@@ -75,39 +75,45 @@ interface AnimatedShapeProps {
   style: ViewStyle;
 }
 
-const AnimatedDot = React.memo(
-  ({ anim, color, size, style }: AnimatedShapeProps) => {
-    const animatedStyle = useAnimatedStyle(() => ({
-      opacity: anim.value,
-    }));
-    return (
-      <Animated.View
-        style={[
-          style,
-          { width: size, height: size, backgroundColor: color },
-          animatedStyle,
-        ]}
-      />
-    );
-  }
-);
+const AnimatedDot = React.memo(function AnimatedDot({
+  anim,
+  color,
+  size,
+  style,
+}: AnimatedShapeProps) {
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: anim.value,
+  }));
+  return (
+    <Animated.View
+      style={[
+        style,
+        { width: size, height: size, backgroundColor: color },
+        animatedStyle,
+      ]}
+    />
+  );
+});
 
-const AnimatedBar = React.memo(
-  ({ anim, color, size, style }: AnimatedShapeProps) => {
-    const animatedStyle = useAnimatedStyle(() => ({
-      opacity: anim.value,
-    }));
-    return (
-      <Animated.View
-        style={[
-          style,
-          { width: size / 6, height: size, backgroundColor: color },
-          animatedStyle,
-        ]}
-      />
-    );
-  }
-);
+const AnimatedBar = React.memo(function AnimatedBar({
+  anim,
+  color,
+  size,
+  style,
+}: AnimatedShapeProps) {
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: anim.value,
+  }));
+  return (
+    <Animated.View
+      style={[
+        style,
+        { width: size / 6, height: size, backgroundColor: color },
+        animatedStyle,
+      ]}
+    />
+  );
+});
 
 // Main Spinner Component
 export function Spinner({

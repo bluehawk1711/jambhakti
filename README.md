@@ -31,14 +31,17 @@ Full-stack music streaming app for Jain devotional content (bhajans, aartis, man
 mysql -u root --default-character-set=utf8mb4 online_mp3_app_buyer < backend/migrations/add_indexes.sql
 mysql -u root online_mp3_app_buyer < backend/migrations/001_create_tbl_push_tokens.sql
 
-# 5. Start PHP built-in server from project root
-php -S localhost:8000 -t backend
+# 5. Start PHP + ngrok tunnel from project root (double-click or run):
+start-backend.bat
+# Equivalent long form (if .ps1 opens in Notepad, use the .bat instead):
+# powershell -NoProfile -ExecutionPolicy Bypass -File .\start-backend.ps1
 
 # 6. Verify the API (expect "ALL GREEN", exit code 0)
 php backend/tests/api_smoke.php
 
 # 7. Access
 # API:       http://localhost:8000/api.php
+# Public:    https://countdown-rocket-hatred.ngrok-free.dev/api.php
 # Health:    http://localhost:8000/api.php?health=1
 # Admin:     http://localhost:8000/
 # Login:     admin / admin

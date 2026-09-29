@@ -133,19 +133,78 @@ Keep: NativeTabs, glass sheet, rotating vinyl, favorites hero with stats, long-p
 - [x] P0.2 rewire PlayerBar / PlayerScreen / QueueSheet / widgetBridge ✅ all 4 call playbackController now; AudioProvider inits it and syncs real buffering/error; PlayerBar + QueueSheet + PlayerScreen deleted their duplicated audio logic; PlayerScreen seek uses onLayout-measured width (was hardcoded width-60)
 - [x] P0.3 MusicList double-play, dead trackRefresh, real buffering ✅ onSongPress replaces playback (no `||` trap); deleted refreshTrackUrl + loadTrackWithRetry; isBuffering + error now flow from expo-audio status into store ('buffering' state surfaces)
 - [x] P0.4 search dead rows + stale guard ✅ server-side searchArtists/searchAlbums added to apiMethods; artist/album rows navigate; debounce effect covers tab switch; monotonic requestSeq guard kills stale responses
-- [ ] P1.5 react-query install + provider
-- [ ] P1.6 RQ hooks conversion
-- [ ] P1.7 optimistic favorites
-- [ ] P1.8 perf fixes (ticks, persist, banners, images)
-- [ ] P2.9 seek drag + speed + sleep timer UI
-- [ ] P2.10 queue reorder + context menu
-- [ ] P2.11 search recents + pagination
-- [ ] P2.12 remove downloads + rating UI
-- [ ] P3.13 icons + colors
-- [ ] P3.14 skeletons + toasts + haptics
-- [ ] P3.15 tabs 7→5 + a11y
+Status below re-verified against the code during the 2026-09-26 audit wave:
+
+- [x] P1.5 react-query install + provider ✅ `lib/api/queryClient.ts` (staleTime/retry/offlineFirst) + `providers/query-provider.tsx` + NetInfo `onlineManager`
+- [x] P1.6 RQ hooks conversion ✅ `lib/api/queries.ts` — home is ONE query (`getHomeAll`), all lists paginated infinite queries
+- [x] P1.7 optimistic favorites ✅ `useToggleFavorite` — snapshots every cached list, rolls back on error, syncs the player queue flag
+- [x] P1.8 perf fixes ✅ persist write-dedupe (`playerPersistStorage`), parallel banner fetch (`useBannerSongsBatch`), expo-image cachePolicy/recyclingKey on list artwork. Position ticks still flow through the store (deliberate: SeekBar needs them).
+- [x] P2.9 seek drag + speed + sleep timer UI ✅ gesture `SeekBar` (Pan + tap, a11y adjustable); speed + sleep timer added 2026-09-26 via `OptionSheet`
+- [x] P2.10 queue reorder + context menu ✅ drag-to-sort via `components/ui/sortable-list/` + `queueSlice.reorderQueue(order)` (chevrons/`moveTrack` removed 2026-09-28; play-next + remove kept; same track keeps playing after a drop); context menu fully live incl. report (2026-09-26)
+- [~] P2.11 search recents + pagination — pagination ✅ (infinite queries + onEndReached everywhere); recents/trending strip still open
+- [~] P2.12 remove downloads + rating UI — Downloads quick-access gone (spec: no offline downloads) ✅; rating UI still open
+- [x] P3.13 icons + colors ✅ lucide-only; hardcoded-color sweep mostly done, leftovers tracked in ISSUES.md #41
+- [x] P3.14 skeletons + toasts + haptics ✅ `ui/skeleton.tsx` used across async screens, BNA Toast everywhere, `useHaptics` on key interactions
+- [x] P3.15 tabs 7→5 + a11y ✅ 4 tabs (home/albums/library/profile) + hidden routes; a11y labels/roles/states on interactive controls
 
 **P0 verification:** `tsc --noEmit` clean ✅ · eslint on all touched files: 0 errors ✅
 (pre-existing repo-wide lint debt in BNA UI files + player rotation refs noted for P3)
 
 **Note:** playbackController exposes `setPlaybackRate`/`setVolume` — P2 speed/sleep-timer UI plugs straight in.
+
+---
+
+# Audit Wave (2026-09-26) — full codebase review & implementation
+
+Second complete pass over architecture, audio, API, auth, components, theme.
+Research artifacts: expo-audio API surface verified against `node_modules/expo-audio/build/*.d.ts`.
+Full fix log with file references lives in `ISSUES.md` (items 28–41).
+
+## Implemented
+
+| Area | Change |
+|---|---|
+| Streaming resilience | Expired signed URLs now auto-recover: error → `recoverWithFreshUrl()` → reload, once per failure, guarded against re-entrancy (`playbackController.ts`, `AudioProvider.tsx`) |
+| Media notification | Lock screen gained ±10s seek (`showSeekForward/Backward`); `updateLockScreenMetadata()` added; notification cleared when queue ends/clears (`ExpoAudioService.ts`) |
+| Player UI | Playback speed (0.5×–2×) + sleep timer (5/15/30/60 min, live countdown) wired to the previously dead `setPlaybackRate` / `sleepTimer.ts` via new reusable `OptionSheet` (`components/ui/option-sheet.tsx`) |
+| Auth | Shared `lib/validation.ts` (email/password/name + `translateError`), full i18n EN+HI, `t()` interpolation support, password strength meter, submit-on-keyboard-done (`app/auth/login.tsx`, `register.tsx`) |
+| Profile | Optional change-password field in Edit Profile using the existing `updateProfile` password param; `Input` gained `sublabel` prop |
+| Context menu | Report flow live: reason `OptionSheet` → `api.reportSong`, gated on `song.apiId && userId` (`SongContextMenu.tsx`) |
+| Dedup | `lib/formatTime.ts` single source (was 3 copies); `CompatSlice` deleted (its store-only seek/toggle would desync audio); `playSong` moved into `playbackSlice`; unused `useSong`, `ui/audio-player.tsx`, `ui/audio-waveform.tsx` removed |
+| Theme | New `overlay` scrim token; migrated option-sheet/context-menu scrims, QueueSheet destructive text, player error card, PlayerBar shadows to theme colors |
+| Navigation | Double headers removed: `settings/_layout.tsx` and `(tabs)/search/_layout.tsx` now `headerShown: false`; search input restored on native |
+
+## Verification
+
+- `tsc --noEmit` clean ✅
+- `eslint app components lib` — 0 errors, 0 warnings ✅ (single remaining `as any` is in BNA `grouped-input.tsx`, untouched vendor-style file)
+
+## Known limits (not implementable client-side)
+
+- **Account verification flow** — backend has no verification endpoints (all 32 api methods audited). Needs `user_verify` / resend endpoints in `api.php` first.
+- **Avatar upload** — no upload endpoint; profile edit updates name/email/phone/password only.
+
+## Remaining backlog (post-audit)
+
+- [ ] Search recents + trending strip on empty search state
+- [ ] Rating UI (`api.rateSong` still unused)
+- [ ] Migrate remaining `rgba(0,0,0,0.5)` scrims to the `overlay` token (`settings/index.tsx`, `AddToPlaylistSheet.tsx`, `ApiUrlButton.tsx`)
+- [ ] `grouped-input.tsx` `as any` cleanup
+- [ ] FlashList evaluation for large song lists (P8)
+
+---
+
+# Update Wave (2026-09-28) — queue drag-to-sort, toast positions, player polish
+
+- [x] Queue drag-to-sort + QueueSheet dismiss ✅ new `components/ui/sortable-list/` (`SortableList.tsx`, `SortableItem.tsx`, `types.ts`) — long-press 500ms lift, drag to reorder, edge auto-scroll, worklet-driven (`scheduleOnRN`), `triggerHaptic` on lift/drop. `onDragEnd` → new `queueSlice.reorderQueue(order)` validates the permutation, `resetShuffleHistory()`, rebuilds tracks, remaps `currentIndex` so the SAME track keeps playing (no audio reload). Chevron move-up/down "reorder mode" removed from `QueueSheet.tsx` (~370 lines: 66px rows in 76px slots, header X dismiss, centered empty state)
+- [x] Toast position API ✅ `components/ui/toast.tsx` — `ToastData.position?: 'top' | 'bottom'`; bottom pins the pill at 80% of screen height and slides UP (top keeps the under-status-bar stack sliding down); stack indices grouped per position so top+bottom never offset each other. Variants, swipe-dismiss, max 2, reduce-motion unchanged
+- [x] Player polish batch ✅ `app/player/index.tsx` (~726 lines): animated waveform seek bar (`components/player/WaveformSeekBar.tsx`, 312 lines — shared 1600ms clock, per-bar `scaleY = 1 + 0.09·sin(...)`, playing-only, 400ms settle, reduced-motion off); blur halo circle → rounded square (radius 36, same `ALBUM_SIZE*1.8` box) lifted −20px → −64px; control row reshuffled to shuffle · prev · PLAY · next · **repeat** with lyrics mic moved to the secondary row (speed · sleep · lyrics · queue · share). NEW `handleRepeat` + updated `handleShuffle` → haptic + store toggle + read via `getState()` + bottom toast (1500ms): "Shuffle on/off", "Repeat all/one/off". Note: shuffle/repeat mutual exclusivity was ALREADY enforced in `settingsSlice.ts` — `toggleRepeat` was dead code with no UI until now. New i18n keys (`player.shuffleOn/shuffleOff/repeatAll/repeatOne/repeatOff`) in `lib/i18n/en.ts` + `hi.ts`
+
+---
+
+# Music-Screen Optimization (2026-09-29) — phases 4–6
+
+- [x] Queue/player skip controls ✅ Mini `PlayerBar` expanded row now carries prev · play · next · minimize (was play · minimize only; gap tightened 10→8, ghost buttons 30px to keep the title readable). `QueueSheet` gained a centered transport footer (prev · play/pause-or-spinner · next) shown while the queue has tracks; list `bottomPadding` dropped from `32 + insets.bottom` to `SPACING.md` because the footer owns the home-indicator area now.
+- [x] Widget bridge ✅ `lib/widgetBridge.ts`: QuickPlay's `openFavorites` button target was unhandled (dead "Play Favorites" tap) — now routes to `/favorites` (try/catch for cold-start race). Bridge also pushes the CURRENT store snapshot on init so widgets don't show a stale previous-session state until playback first changes.
+- [x] Player screen split <500 lines ✅ `app/player/index.tsx` 739 → **220** lines. Extracted to `components/player/`: `PlayerHeader`, `PlayerBackground` (halo + gradient), `ArtworkDisc` (owns the rotation loop), `ControlRow` (shuffle/repeat toasts self-contained), `BottomActions`, `PlaybackSheets` (speed + sleep OptionSheets + countdown tick), `PlaybackErrorCard`, shared `layout.ts` (window width / `ALBUM_SIZE`). Index is now just store subs + transport handlers + JSX shell.
+- **Verification:** `tsc --noEmit` clean ✅ · `npx eslint` on all touched files: 0 ✅ · every mobile file ≤ 500 lines ✅

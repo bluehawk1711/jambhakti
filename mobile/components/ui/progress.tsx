@@ -41,13 +41,6 @@ export function Progress({
   const containerWidth = useSharedValue(200); // Default width, will be updated
   const isDragging = useSharedValue(false);
 
-  // Update animation when value prop changes (only if not dragging)
-  useEffect(() => {
-    if (!isDragging.value) {
-      progressWidth.value = withTiming(clampedValue, { duration: 300 });
-    }
-  }, [clampedValue]);
-
   const updateValue = (newValue: number) => {
     const clamped = Math.max(0, Math.min(100, newValue));
     onValueChange?.(clamped);
@@ -118,6 +111,15 @@ export function Progress({
 
   // Combine gestures
   const combinedGesture = Gesture.Race(panGesture, tapGesture);
+
+  // Update animation when value prop changes (only if not dragging).
+  // Declared after every handler that writes these shared values and before
+  // useAnimatedStyle, which satisfies react-hooks/immutability ordering.
+  useEffect(() => {
+    if (!isDragging.value) {
+      progressWidth.value = withTiming(clampedValue, { duration: 300 });
+    }
+  }, [clampedValue, progressWidth, isDragging]);
 
   const animatedProgressStyle = useAnimatedStyle(() => {
     return {

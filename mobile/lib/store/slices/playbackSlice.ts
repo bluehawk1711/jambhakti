@@ -1,7 +1,18 @@
 import type { StateCreator } from 'zustand';
 import type { RootStore } from '../usePlayerStore';
+import type { Song } from '@/types/song';
+import type { QueueItem } from './queueSlice';
+import { resetShuffleHistory } from './queueSlice';
 
-export type PlaybackState = 'idle' | 'loading' | 'playing' | 'paused' | 'buffering' | 'ended';
+export type PlaybackState =
+  | 'idle'
+  | 'loading'
+  | 'playing'
+  | 'paused'
+  | 'buffering'
+  | 'ended'
+  /** Playback failed (bad/expired stream, network loss). Retryable. */
+  | 'error';
 
 export interface PlaybackSlice {
   playback: {
@@ -10,12 +21,39 @@ export interface PlaybackSlice {
     duration: number;
     rate: number;
     volume: number;
+    /** Human-readable reason when `state === 'error'`, else null. */
+    error: string | null;
   };
+  /**
+   * Bridges the UI's Song shape to queue items and signals the playback
+   * controller via the 'loading' state (the controller watches for it).
+   * `startIndex` forces the queue position (shuffle play); when omitted the
+   * index is inferred by matching the song's id inside `queue`.
+   */
+  playSong: (song: Song, queue?: Song[], startIndex?: number) => void;
   setPlaybackState: (state: PlaybackState) => void;
+  /** `null` message → UI falls back to its localized generic error copy. */
+  setPlaybackError: (message: string | null) => void;
   setPosition: (position: number) => void;
   setDuration: (duration: number) => void;
   setRate: (rate: number) => void;
   setVolume: (volume: number) => void;
+}
+
+function songToQueueItem(song: Song, index?: number): QueueItem {
+  return {
+    id: song.id || `song_${index ?? Date.now()}`,
+    apiId: song.apiId,
+    title: song.title,
+    artist: song.artist,
+    uri: song.localUri || song.streamUrl || song.uri,
+    coverArt: song.coverArt || song.thumbnailUrl,
+    duration: song.duration,
+    category: song.category,
+    categoryName: song.categoryName,
+    isFavorite: song.isFavorite,
+    lyrics: song.lyrics,
+  };
 }
 
 export const createPlaybackSlice: StateCreator<
@@ -30,11 +68,40 @@ export const createPlaybackSlice: StateCreator<
     duration: 0,
     rate: 1,
     volume: 1,
+    error: null,
+  },
+
+  playSong: (song: Song, queue?: Song[], startIndex?: number) => {
+    const items = queue ? queue.map((s, i) => songToQueueItem(s, i)) : [songToQueueItem(song)];
+    // Explicit index wins (shuffle play): id matching can land on the wrong
+    // track when the backend returns songs with duplicate/zero ids.
+    const targetIndex =
+      startIndex != null && startIndex >= 0 && startIndex < items.length
+        ? startIndex
+        : items.findIndex((t) => t.id === (song.id || items[0]?.id));
+
+    // Queue + 'loading' in ONE set(): the old pair of set() calls notified
+    // the playback subscriber twice, loading the audio twice per song tap
+    // (two AudioPlayer source swaps back to back).
+    resetShuffleHistory();
+    set((draft) => {
+      draft.queue.tracks = items;
+      draft.queue.currentIndex = targetIndex >= 0 ? targetIndex : 0;
+      draft.playback.state = 'loading';
+      draft.playback.error = null;
+    });
   },
 
   setPlaybackState: (state) =>
     set((draft) => {
       draft.playback.state = state;
+      if (state !== 'error') draft.playback.error = null;
+    }),
+
+  setPlaybackError: (message) =>
+    set((draft) => {
+      draft.playback.state = 'error';
+      draft.playback.error = message;
     }),
 
   setPosition: (position) =>

@@ -64,6 +64,62 @@ reported as `KNOWN-FAIL` (bug A18 in `plan.md`). Flip `$A18_KNOWN_ISSUE` to
 
 ---
 
+## Admin REST API (Phase A — see `admin-plan.md`)
+
+New JSON surface for the Next.js + shadcn admin panel (`web/`). Separate
+from the mobile API: different envelope, bearer-token auth, no PHP sessions.
+
+### Setup
+
+```bash
+# One-time migration (idempotent) — creates tbl_admin_tokens
+C:\xampp\mysql\bin\mysql.exe -u root online_mp3_app_buyer < backend\migrations\002_create_tbl_admin_tokens.sql
+```
+
+`admin_api.php` also auto-creates the table on first use, so the migration is
+belt-and-braces.
+
+### Endpoints
+
+| Method | URL | Auth | Body / Returns |
+|---|---|---|---|
+| POST | `admin_api.php?action=login` | No | `{username, password}` → `{token, expires_at, admin}` |
+| POST | `admin_api.php?action=logout` | Bearer | `{revoked: true}` |
+| GET | `admin_api.php?action=me` | Bearer | `{admin}` |
+| GET | `admin_api.php?action=dashboard` | Bearer | counts, 12-month registration series, top songs, recent users, active users, SMTP + system health |
+| GET | `admin_api.php?action=health` | No | `{status, database, php_version}` |
+
+Envelope: `{"success": 1, "data": {...}}` / `{"success": 0, "msg": "..."}`.
+Auth: `Authorization: Bearer <token>` (tokens are sha256-hashed at rest,
+7-day expiry, revocable).
+
+### Automated smoke test
+
+```bash
+# With the dev server running on :8000
+C:\xampp\php\php.exe backend\tests\admin_api_smoke.php --verbose
+# Non-default credentials:
+C:\xampp\php\php.exe backend\tests\admin_api_smoke.php --user=admin --pass=secret
+```
+
+13 checks: health, auth negatives (401/422), login, me, dashboard shape,
+unknown action (404), logout revocation. Exits `0` only when all pass.
+
+**Rate limits:** failed logins are throttled 5 / 15 min per username+IP;
+every login attempt counts 20 / 15 min per IP. Repeated failing runs can 429 —
+clear the counters with:
+
+```powershell
+Remove-Item "$env:TEMP\admin_login_*" -Force -ErrorAction SilentlyContinue
+```
+
+**Admin credentials:** `tbl_admin` must hold a bcrypt or legacy-MD5 hash —
+`verify_password()` rejects the vendor's plaintext default (which also breaks
+the legacy `login_db.php`). The local dev DB was normalized to bcrypt
+(`admin` / `admin`). Change it via the panel's Profile page.
+
+---
+
 ## Request Format
 
 All API calls use POST with Base64-encoded JSON in the `data` field:

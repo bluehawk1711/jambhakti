@@ -1,0 +1,379 @@
+<?php
+/**
+ * Jambhakti Admin REST API (Phase A — see admin-plan.md)
+ *
+ * Thin JSON layer in front of the existing MySQL schema so the new
+ * Next.js + shadcn admin panel (web/) never touches PHP sessions.
+ *
+ * Auth: bearer token (tbl_admin_tokens) — see includes/admin_auth.php.
+ * Envelope: {"success": 1, "data": {...}} | {"success": 0, "msg": "..."}
+ * (The mobile API's ONLINE_MP3 envelope is untouched; this is a separate surface.)
+ *
+ * Endpoints (Phase A):
+ *   POST admin_api.php?action=login        {username, password} -> {token, expires_at, admin}
+ *   POST admin_api.php?action=logout       Bearer -> {revoked: true}
+ *   GET  admin_api.php?action=me           Bearer -> {admin}
+ *   GET  admin_api.php?action=dashboard    Bearer -> counts, series, top songs, health
+ *   GET  admin_api.php?action=health       (no auth) -> {status, database, php_version}
+ */
+
+// CORS must run before any output/session (same rule as api.php).
+require_once __DIR__ . '/includes/cors.php';
+require_once __DIR__ . '/includes/connection.php';
+require_once __DIR__ . '/includes/function.php';
+require_once __DIR__ . '/includes/bcrypt.php';
+require_once __DIR__ . '/includes/admin_auth.php';
+require_once __DIR__ . '/includes/admin_content.php';
+require_once __DIR__ . '/includes/admin_push.php';
+require_once __DIR__ . '/includes/admin_settings.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+// Match api.php's timezone so month bucketing agrees with the app (IST).
+// Both sides must be set: PHP for strtotime/date, MySQL for FROM_UNIXTIME.
+date_default_timezone_set('Asia/Kolkata');
+if (isset($mysqli) && $mysqli) {
+    $mysqli->query("SET time_zone = '+05:30'");
+}
+
+// ------------------------------------------------------------------
+// Helpers
+// ------------------------------------------------------------------
+
+function admin_api_ok(array $data, int $code = 200): void
+{
+    http_response_code($code);
+    echo json_encode(['success' => 1, 'data' => $data]);
+    exit;
+}
+
+function admin_api_err(string $msg, int $code = 400): void
+{
+    http_response_code($code);
+    echo json_encode(['success' => 0, 'msg' => $msg]);
+    exit;
+}
+
+/** Raw request body, read once and cached (safe if php://input is re-read). */
+function admin_api_raw_body(): string
+{
+    static $raw = null;
+    if ($raw === null) {
+        $r = file_get_contents('php://input');
+        $raw = ($r === false) ? '' : $r;
+    }
+    return $raw;
+}
+
+/** Read JSON body (falls back to $_POST so curl -d works too). */
+function admin_api_body(): array
+{
+    $raw = admin_api_raw_body();
+    if (trim($raw) !== '') {
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded)) return $decoded;
+    }
+    return $_POST ?: [];
+}
+
+/** Client IP (first X-Forwarded-For hop wins, same as api.php). */
+function admin_api_client_ip(): string
+{
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        $parts = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
+        $ip = trim($parts[0]);
+    }
+    return $ip;
+}
+
+/** Require a valid bearer token; returns the admin row or exits 401. */
+function admin_api_require_auth($mysqli): array
+{
+    $token = admin_auth_extract_token();
+    if ($token === '') {
+        admin_api_err('Missing bearer token', 401);
+    }
+    $admin = admin_auth_verify($mysqli, $token);
+    if ($admin === null) {
+        admin_api_err('Invalid or expired token', 401);
+    }
+    return $admin;
+}
+
+/** COUNT(*) helper — returns int. */
+function admin_api_count($mysqli, string $table): int
+{
+    $res = mysqli_query($mysqli, "SELECT COUNT(*) AS c FROM `$table`");
+    if (!$res) return 0;
+    $row = mysqli_fetch_assoc($res);
+    return intval($row['c'] ?? 0);
+}
+
+// ------------------------------------------------------------------
+// Actions
+// ------------------------------------------------------------------
+
+$action = $_GET['action'] ?? '';
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+// Tolerate clients that pass the action in the request body ({"action": ...}
+// JSON or a form field) instead of the query string. Without this, a login
+// POST that omits ?action=login falls through to the bearer-token gate below
+// and wrongly answers 401 "Missing bearer token" — login must never need one.
+if ($action === '') {
+    if (isset($_POST['action'])) {
+        $action = trim((string)$_POST['action']);
+    } elseif ($method !== 'GET' && $method !== 'HEAD') {
+        $peek = json_decode(admin_api_raw_body(), true);
+        if (is_array($peek) && isset($peek['action']) && is_string($peek['action'])) {
+            $action = trim($peek['action']);
+        }
+    }
+}
+
+// ---- Health (unauthenticated, for the dashboard "system" strip) ----
+if ($action === 'health') {
+    $db = (isset($mysqli) && $mysqli) ? ($mysqli->ping() ? 'connected' : 'disconnected') : 'disconnected';
+    admin_api_ok([
+        'status' => 'ok',
+        'database' => $db,
+        'php_version' => phpversion(),
+        'server_time' => time(),
+        'timezone' => date_default_timezone_get(),
+    ]);
+}
+
+// ---- Login ----
+if ($action === 'login') {
+    if ($method !== 'POST') admin_api_err('Method not allowed', 405);
+
+    $body = admin_api_body();
+    $username = trim((string)($body['username'] ?? ''));
+    $password = (string)($body['password'] ?? '');
+    $ip = admin_api_client_ip();
+
+    if ($username === '' || $password === '') {
+        admin_api_err('Username and password are required', 422);
+    }
+
+    // Two tiers: per username+IP (5 *failures* / 15min) and per IP (20 attempts / 15min).
+    $userKey = 'user:' . md5(strtolower($username) . '|' . $ip);
+    $ipKey = 'ip:' . $ip;
+    if (!admin_auth_rate_check($userKey, 5, 900)) {
+        admin_api_err('Too many failed attempts for this account. Try again in 15 minutes.', 429);
+    }
+    if (!admin_auth_rate_check($ipKey, 20, 900)) {
+        admin_api_err('Too many login attempts from this network. Try again later.', 429);
+    }
+    admin_auth_rate_hit($ipKey, 900); // every attempt counts against the IP tier
+
+    $stmt = $mysqli->prepare("SELECT id, username, password, email, image FROM tbl_admin WHERE username = ? LIMIT 1");
+    if (!$stmt) admin_api_err('Internal server error', 500);
+    $stmt->bind_param('s', $username);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    // verify_password() handles bcrypt + legacy MD5 with silent upgrade.
+    if (!$row) {
+        admin_auth_rate_hit($userKey, 900); // failures burn the per-user budget
+        admin_api_err('Invalid username or password', 401);
+    }
+    $check = verify_password($password, $row['password']);
+    if (!$check['ok']) {
+        admin_auth_rate_hit($userKey, 900);
+        admin_api_err('Invalid username or password', 401);
+    }
+    if ($check['needs_upgrade']) {
+        $upd = $mysqli->prepare("UPDATE tbl_admin SET password = ? WHERE id = ?");
+        if ($upd) {
+            $hash = $check['upgraded_hash'];
+            $uid = intval($row['id']);
+            $upd->bind_param('si', $hash, $uid);
+            $upd->execute();
+            $upd->close();
+        }
+    }
+
+    $issued = admin_auth_issue($mysqli, $row['id']);
+    if ($issued === null) {
+        admin_api_err('Could not create session token', 500);
+    }
+
+    admin_api_ok([
+        'token' => $issued['token'],
+        'expires_at' => $issued['expires_at'],
+        'admin' => [
+            'id' => intval($row['id']),
+            'username' => $row['username'],
+            'email' => $row['email'],
+            'image' => $row['image'],
+        ],
+    ]);
+}
+
+// ---- Logout ----
+if ($action === 'logout') {
+    if ($method !== 'POST') admin_api_err('Method not allowed', 405);
+    $token = admin_auth_extract_token();
+    if ($token === '') admin_api_err('Missing bearer token', 401);
+    $revoked = admin_auth_revoke($mysqli, $token);
+    admin_api_ok(['revoked' => $revoked]);
+}
+
+// ---- Authenticated endpoints below ----
+$admin = admin_api_require_auth($mysqli);
+$GLOBALS['admin_api_admin_id'] = intval($admin['id'] ?? 0); // used by push send log
+
+// ---- Push composer (Phase F — settings, history, manual send) ----
+if (admin_api_push_action($mysqli, $action, $method)) {
+    exit; // handled (admin_api_push_action echoes and exits on its own paths)
+}
+
+// ---- App settings + SMTP (Phase E — replaces settings.php handlers) ----
+if (admin_api_settings_action($mysqli, $action, $method)) {
+    exit; // handled (admin_api_settings_action echoes and exits on its own paths)
+}
+
+// ---- Content CRUD (lists + writes, see includes/admin_content.php) ----
+if (admin_api_content_action($mysqli, $action, $method)) {
+    exit; // handled (admin_api_content_action echoes and exits on its own paths)
+}
+
+// ---- Me ----
+if ($action === 'me') {
+    admin_api_ok(['admin' => $admin]);
+}
+
+// ---- Dashboard ----
+if ($action === 'dashboard') {
+    if ($method !== 'GET') admin_api_err('Method not allowed', 405);
+
+    // 1. Counts
+    $counts = [
+        'categories' => admin_api_count($mysqli, 'tbl_category'),
+        'artists' => admin_api_count($mysqli, 'tbl_artist'),
+        'songs' => admin_api_count($mysqli, 'tbl_mp3'),
+        'albums' => admin_api_count($mysqli, 'tbl_album'),
+        'playlists' => admin_api_count($mysqli, 'tbl_playlist'),
+        'banners' => admin_api_count($mysqli, 'tbl_banner'),
+        'users' => admin_api_count($mysqli, 'tbl_users'),
+        'reports' => admin_api_count($mysqli, 'tbl_reports'),
+        'suggestions' => admin_api_count($mysqli, 'tbl_song_suggest'),
+    ];
+
+    // 2. Registration series — last 12 months, single grouped query.
+    $series = [];
+    $cutoff = strtotime('-11 months', strtotime(date('Y-m-01')));
+    $sql = "SELECT DATE_FORMAT(FROM_UNIXTIME(CAST(registered_on AS UNSIGNED)), '%Y-%m') AS ym,
+                   COUNT(*) AS c
+            FROM tbl_users
+            WHERE id <> 0
+              AND registered_on REGEXP '^[0-9]+$'
+              AND CAST(registered_on AS UNSIGNED) >= " . intval($cutoff) . "
+            GROUP BY ym";
+    $byMonth = [];
+    if ($res = mysqli_query($mysqli, $sql)) {
+        while ($r = mysqli_fetch_assoc($res)) {
+            $byMonth[$r['ym']] = intval($r['c']);
+        }
+    }
+    for ($i = 11; $i >= 0; $i--) {
+        $ts = strtotime(date('Y-m-01', strtotime("-$i months")));
+        $key = date('Y-m', $ts);
+        $series[] = [
+            'month' => date('M Y', $ts),
+            'count' => $byMonth[$key] ?? 0,
+        ];
+    }
+
+    // 3. Top songs by views
+    $topSongs = [];
+    $res = mysqli_query(
+        $mysqli,
+        "SELECT id, mp3_title, mp3_thumbnail, total_views, total_download, rate_avg
+         FROM tbl_mp3
+         ORDER BY CAST(total_views AS UNSIGNED) DESC, id DESC
+         LIMIT 10"
+    );
+    if ($res) {
+        while ($r = mysqli_fetch_assoc($res)) {
+            $topSongs[] = [
+                'id' => intval($r['id']),
+                'title' => $r['mp3_title'],
+                'thumbnail' => $r['mp3_thumbnail'],
+                'views' => intval($r['total_views']),
+                'downloads' => intval($r['total_download']),
+                'rating' => floatval($r['rate_avg']),
+            ];
+        }
+    }
+
+    // 4. Recent users
+    $recentUsers = [];
+    $res = mysqli_query(
+        $mysqli,
+        "SELECT id, name, email, registered_on, status
+         FROM tbl_users WHERE id <> 0
+         ORDER BY id DESC LIMIT 8"
+    );
+    if ($res) {
+        while ($r = mysqli_fetch_assoc($res)) {
+            $recentUsers[] = [
+                'id' => intval($r['id']),
+                'name' => $r['name'],
+                'email' => $r['email'],
+                'registered_on' => intval($r['registered_on']),
+                'status' => intval($r['status']),
+            ];
+        }
+    }
+
+    // 5. Active users (tbl_active_log, written by checkSignSalt on API calls)
+    $activeUsers = 0;
+    $activeCutoff = time() - 300;
+    $res = mysqli_query($mysqli, "SELECT COUNT(*) AS c FROM tbl_active_log WHERE date_time >= " . $activeCutoff);
+    if ($res) {
+        $r = mysqli_fetch_assoc($res);
+        $activeUsers = intval($r['c'] ?? 0);
+    }
+
+    // 6. SMTP configured? (mirrors home.php warning logic)
+    $smtpConfigured = false;
+    $res = mysqli_query($mysqli, "SELECT * FROM tbl_smtp_settings WHERE id='1'");
+    if ($res && ($smtp = mysqli_fetch_assoc($res))) {
+        if (($smtp['smtp_type'] ?? '') === 'server') {
+            $smtpConfigured = ($smtp['smtp_host'] ?? '') !== '' && ($smtp['smtp_email'] ?? '') !== '';
+        } elseif (($smtp['smtp_type'] ?? '') === 'gmail') {
+            $smtpConfigured = ($smtp['smtp_ghost'] ?? '') !== '' && ($smtp['smtp_gemail'] ?? '') !== '';
+        }
+    }
+
+    // 7. System health
+    $dbConnected = $mysqli->ping() ? 'connected' : 'disconnected';
+
+    admin_api_ok([
+        'counts' => $counts,
+        'registrations' => $series,
+        'top_songs' => $topSongs,
+        'recent_users' => $recentUsers,
+        'moderation' => [
+            'reports' => $counts['reports'],
+            'suggestions' => $counts['suggestions'],
+        ],
+        'active_users' => $activeUsers,
+        'system' => [
+            'database' => $dbConnected,
+            'php_version' => phpversion(),
+            'smtp_configured' => $smtpConfigured,
+            'app_name' => APP_NAME,
+            'app_version' => $settings_details['app_version'] ?? '',
+            'package_name' => $settings_details['package_name'] ?? '',
+        ],
+    ]);
+}
+
+// ---- Unknown action ----
+admin_api_err('Unknown action: ' . $action, 404);

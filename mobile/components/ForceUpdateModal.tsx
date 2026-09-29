@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Linking, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { CircleArrowUp } from 'lucide-react-native';
 import { useColor } from '@/hooks/useColor';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
 import Constants from 'expo-constants';
@@ -9,7 +9,10 @@ export function ForceUpdateModal() {
   const foreground = useColor('foreground');
   const card = useColor('card');
   const primary = useColor('primary');
+  const primaryForeground = useColor('primaryForeground');
   const muted = useColor('mutedForeground');
+
+  const [dismissed, setDismissed] = useState(false);
 
   const forceUpdateEnabled = useConfigStore((s) => s.forceUpdateEnabled);
   const forceUpdateVersion = useConfigStore((s) => s.forceUpdateVersion);
@@ -23,7 +26,7 @@ export function ForceUpdateModal() {
   const currentVersion = Constants.expoConfig?.version || '1.0.0';
   const needsUpdate = forceUpdateEnabled && forceUpdateVersion && forceUpdateVersion !== currentVersion;
 
-  if (!needsUpdate) return null;
+  if (!needsUpdate || dismissed) return null;
 
   const handleUpdate = () => {
     if (forceUpdateUrl) {
@@ -36,7 +39,7 @@ export function ForceUpdateModal() {
       <View style={styles.overlay}>
         <View style={[styles.content, { backgroundColor: card }]}>
           <View style={[styles.iconContainer, { backgroundColor: primary + '20' }]}>
-            <Ionicons name="arrow-up-circle" size={48} color={primary} />
+            <CircleArrowUp size={48} color={primary} />
           </View>
           <Text style={[styles.title, { color: foreground }]}>Update Available</Text>
           <Text style={[styles.version, { color: primary }]}>
@@ -50,10 +53,18 @@ export function ForceUpdateModal() {
             onPress={handleUpdate}
             activeOpacity={0.8}
           >
-            <Text style={styles.updateButtonText}>Update Now</Text>
+            <Text style={[styles.updateButtonText, { color: primaryForeground }]}>
+              Update Now
+            </Text>
           </TouchableOpacity>
           {cancelUpdateAllowed && (
-            <TouchableOpacity style={styles.cancelButton}>
+            <TouchableOpacity
+              style={styles.cancelButton}
+              onPress={() => setDismissed(true)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Later"
+            >
               <Text style={[styles.cancelText, { color: muted }]}>Later</Text>
             </TouchableOpacity>
           )}
@@ -112,7 +123,6 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   updateButtonText: {
-    color: '#FFFFFF',
     fontSize: 17,
     fontWeight: '700',
   },

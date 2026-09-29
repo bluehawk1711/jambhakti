@@ -1,55 +1,66 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
-import { useFavorites, useToggleFavorite } from '@/lib/api/queries';
+import { useFavoritesInfinite, useToggleFavorite } from '@/lib/api/queries';
+import { flattenPages } from '@/lib/api/pagination';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { Song } from '@/types/song';
-import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeInDown,
-  FadeInUp,
-  useAnimatedStyle,
-  withSpring,
-} from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { FadeIn, FadeInDown, FadeInUp, useAnimatedScrollHandler } from 'react-native-reanimated';
 import { Image as ExpoImage } from 'expo-image';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Heart, Music, Play, Shuffle } from 'lucide-react-native';
 import { useToast } from '@/components/ui/toast';
 import { useOffline } from '@/hooks/useOffline';
 import { useColor } from '@/hooks/useColor';
+import { triggerHaptic } from '@/hooks/useHaptics';
+import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { Text } from '@/components/ui/text';
+import { EmptyState, ErrorState } from '@/components/ui/skeleton';
+import { useTranslation } from '@/lib/i18n';
 
 export default function FavoritesScreen() {
-  const insets = useSafeAreaInsets();
   const toast = useToast();
   const isOffline = useOffline();
   const { user } = useAuthStore();
-  const { playSong } = usePlayerStore();
+  const playSong = usePlayerStore((s) => s.playSong);
+  const { t } = useTranslation();
 
   const background = useColor('background');
-  const foreground = useColor('foreground');
   const card = useColor('card');
   const muted = useColor('mutedForeground');
   const primary = useColor('primary');
+  const primaryForeground = useColor('primaryForeground');
   const border = useColor('border');
 
   const [refreshing, setRefreshing] = useState(false);
+  const { onScrollWorklet } = useTabBarScrollSync();
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    onScrollWorklet(event);
+  });
 
   const userId = user?.id;
 
-  // Cached + staleTime-managed by React Query.
-  const favoritesQuery = useFavorites(userId);
-  const favorites = favoritesQuery.data ?? [];
+  // Cached + staleTime-managed by React Query; paginated 10 at a time.
+  const favoritesQuery = useFavoritesInfinite(userId);
+  const favorites = useMemo(
+    () => flattenPages(favoritesQuery.data),
+    [favoritesQuery.data]
+  );
   const isLoading = favoritesQuery.isLoading;
   const error = favoritesQuery.error?.message ?? null;
   const toggleFavoriteMutation = useToggleFavorite();
+
+  const loadMore = useCallback(() => {
+    if (favoritesQuery.hasNextPage && !favoritesQuery.isFetchingNextPage) {
+      void favoritesQuery.fetchNextPage();
+    }
+  }, [favoritesQuery]);
 
   const onRefresh = useCallback(async () => {
     if (!userId) return;
@@ -63,6 +74,7 @@ export default function FavoritesScreen() {
   const handleToggleFavorite = async (song: Song) => {
     if (!userId || !song.apiId) return;
     const wasFavorite = song.isFavorite;
+    triggerHaptic(wasFavorite ? 'toggle-off' : 'toggle-on');
     try {
       await toggleFavoriteMutation.mutateAsync(song);
       toast.info(
@@ -94,33 +106,27 @@ export default function FavoritesScreen() {
   const totalSongs = favorites.length;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: background }]}>
-      {/* Hero */}
-      <Animated.View entering={FadeInUp.duration(500)}>
-        <LinearGradient
-          colors={[`${primary}30`, `${background}00`]}
-          style={styles.heroGradient}
-        >
+    <View style={[styles.container, { backgroundColor: background }]}>
+      <ScreenHeader
+        title={t('favorites.title')}
+        subtitle={t('favorites.subtitle')}
+        showBack
+        showSearch
+      />
+      {/* Hero — count + actions only. The old stats row (name/"Curator")
+          repeated the header and cluttered the screen. */}
+      <Animated.View entering={FadeInUp.duration(500)} style={styles.hero}>
           <View style={styles.header}>
             <View>
-              <Text style={[styles.headerLabel, { color: muted }]}>Your collection</Text>
-              <Text style={[styles.headerTitle, { color: foreground }]}>Liked Songs</Text>
+              <Text variant="body" style={[styles.headerTitle, { color: primary }]}>
+                {totalSongs}
+              </Text>
+              <Text variant="caption" style={[styles.headerLabel, { color: muted }]}>
+                {t('favorites.subtitle')}
+              </Text>
             </View>
             <View style={[styles.headerIcon, { backgroundColor: card, borderColor: border }]}>
-              <Ionicons name="heart" size={24} color={primary} />
-            </View>
-          </View>
-
-          {/* Stats */}
-          <View style={styles.statsRow}>
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: primary }]}>{totalSongs}</Text>
-              <Text style={[styles.statLabel, { color: muted }]}>Songs</Text>
-            </View>
-            <View style={[styles.statDivider, { backgroundColor: border }]} />
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: primary }]}>{user?.name?.split(' ')[0] || 'You'}</Text>
-              <Text style={[styles.statLabel, { color: muted }]}>Curator</Text>
+              <Heart size={24} color={primary} fill={primary} />
             </View>
           </View>
 
@@ -130,47 +136,55 @@ export default function FavoritesScreen() {
               entering={FadeInDown.delay(200).duration(400)}
               style={styles.actionsRow}
             >
-              <TouchableOpacity style={[styles.playAllButton, { backgroundColor: primary }]} onPress={handlePlayAll}>
-                <Ionicons name="play" size={18} color="#FFFFFF" />
-                <Text style={styles.playAllText}>Play</Text>
+              <TouchableOpacity
+                style={[styles.playAllButton, { backgroundColor: primary }]}
+                onPress={handlePlayAll}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.playAll')}
+              >
+                <Play size={18} color={primaryForeground} fill={primaryForeground} />
+                <Text variant="body" style={[styles.playAllText, { color: primaryForeground }]}>
+                  {t('common.playAll')}
+                </Text>
               </TouchableOpacity>
-              <TouchableOpacity style={[styles.shuffleButton, { backgroundColor: card, borderColor: `${primary}40` }]} onPress={handleShuffle}>
-                <Ionicons name="shuffle" size={18} color={primary} />
-                <Text style={[styles.shuffleText, { color: primary }]}>Shuffle</Text>
+              <TouchableOpacity
+                style={[styles.shuffleButton, { backgroundColor: card, borderColor: `${primary}40` }]}
+                onPress={handleShuffle}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.shuffle')}
+              >
+                <Shuffle size={18} color={primary} />
+                <Text variant="body" style={[styles.shuffleText, { color: primary }]}>
+                  {t('common.shuffle')}
+                </Text>
               </TouchableOpacity>
             </Animated.View>
           )}
-        </LinearGradient>
       </Animated.View>
 
       {/* Content */}
       {isLoading && favorites.length === 0 ? (
         <View style={styles.loading}>
           <ActivityIndicator size="large" color={primary} />
-          <Text style={[styles.loadingText, { color: muted }]}>Loading favorites...</Text>
+          <Text variant="caption" style={{ color: muted }}>
+            {t('common.loading')}
+          </Text>
         </View>
       ) : error ? (
-        <View style={styles.emptyContainer}>
-          <Ionicons name="cloud-offline-outline" size={48} color={muted} />
-          <Text style={[styles.emptyText, { color: muted }]}>{error}</Text>
-          <TouchableOpacity style={[styles.retryButton, { backgroundColor: primary }]} onPress={onRefresh}>
-            <Text style={styles.retryText}>Try Again</Text>
-          </TouchableOpacity>
-        </View>
+        <ErrorState
+          title={isOffline ? t('favorites.offline') : t('common.error')}
+          message={isOffline ? t('favorites.offlineSub') : error}
+          onRetry={onRefresh}
+          retryLabel={t('common.retry')}
+          style={styles.stateFill}
+        />
       ) : favorites.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <View style={[styles.emptyIconWrap, { backgroundColor: card, borderColor: `${primary}40` }]}>
-            <Ionicons name="heart-outline" size={56} color={primary} />
-          </View>
-          <Text style={[styles.emptyTitle, { color: foreground }]}>
-            {isOffline ? "You're offline" : 'No favorites yet'}
-          </Text>
-          <Text style={[styles.emptyText, { color: muted }]}>
-            {isOffline
-              ? 'Favorites will load when you reconnect.'
-              : 'Tap the heart on any song to add it here.'}
-          </Text>
-        </View>
+        <EmptyState
+          icon={<Heart size={32} color={primary} />}
+          title={isOffline ? t('favorites.offline') : t('favorites.empty')}
+          subtitle={isOffline ? t('favorites.offlineSub') : t('favorites.emptySub')}
+          style={styles.stateFill}
+        />
       ) : (
         <Animated.FlatList
           entering={FadeIn.duration(400)}
@@ -186,6 +200,15 @@ export default function FavoritesScreen() {
           )}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={
+            favoritesQuery.isFetchingNextPage ? (
+              <ActivityIndicator style={styles.footer} color={primary} />
+            ) : null
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -215,33 +238,17 @@ function FavoriteItem({
   const foreground = useColor('foreground');
   const muted = useColor('mutedForeground');
   const primary = useColor('primary');
-
-  const [pressed, setPressed] = useState(false);
-  const [liked, setLiked] = useState(false);
-
-  const itemStyle = useAnimatedStyle(() => ({
-    transform: [
-      { scale: withSpring(pressed ? 0.98 : 1, { damping: 15, stiffness: 400 }) },
-    ],
-  }));
-
-  const heartStyle = useAnimatedStyle(() => ({
-    transform: [
-      { scale: withSpring(liked ? 1.4 : 1, { damping: 8, stiffness: 300 }) },
-    ],
-  }));
+  const { t } = useTranslation();
 
   return (
     <Animated.View
-      entering={FadeInDown.delay(index * 50).duration(350).springify().damping(15)}
-      style={itemStyle}
+      entering={FadeInDown.delay(Math.min(index, 8) * 50).duration(300)}
     >
       <TouchableOpacity
         style={styles.songItem}
         onPress={onPress}
-        onPressIn={() => setPressed(true)}
-        onPressOut={() => setPressed(false)}
         activeOpacity={0.85}
+        accessibilityRole="button"
       >
         {/* Cover */}
         {song.coverArt ? (
@@ -252,17 +259,17 @@ function FavoriteItem({
             recyclingKey={`fav_${song.id ?? song.uri}`}
           />
         ) : (
-          <LinearGradient colors={[primary, `${primary}CC`]} style={styles.cover}>
-            <Ionicons name="musical-notes" size={22} color="#FFFFFF" />
-          </LinearGradient>
+          <View style={[styles.cover, { backgroundColor: `${primary}1A` }]}>
+            <Music size={22} color={primary} />
+          </View>
         )}
 
         {/* Info */}
         <View style={styles.songInfo}>
-          <Text style={[styles.songTitle, { color: foreground }]} numberOfLines={1}>
+          <Text variant="body" style={[styles.songTitle, { color: foreground }]} numberOfLines={1}>
             {song.title}
           </Text>
-          <Text style={[styles.songArtist, { color: muted }]} numberOfLines={1}>
+          <Text variant="caption" style={[styles.songArtist, { color: muted }]} numberOfLines={1}>
             {song.artist}
           </Text>
         </View>
@@ -270,20 +277,23 @@ function FavoriteItem({
         {/* Heart toggle */}
         <TouchableOpacity
           onPress={() => {
-            setLiked(true);
-            setTimeout(() => setLiked(false), 250);
             onToggleFavorite();
           }}
           style={styles.heartButton}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityRole="button"
+          accessibilityLabel={
+            song.isFavorite
+              ? t('contextMenu.removeFromFavorites')
+              : t('contextMenu.addToFavorites')
+          }
+          accessibilityState={{ selected: song.isFavorite }}
         >
-          <Animated.View style={heartStyle}>
-            <Ionicons
-              name={song.isFavorite ? 'heart' : 'heart-outline'}
-              size={22}
-              color={song.isFavorite ? primary : muted}
-            />
-          </Animated.View>
+          <Heart
+            size={22}
+            color={song.isFavorite ? primary : muted}
+            fill={song.isFavorite ? primary : 'none'}
+          />
         </TouchableOpacity>
       </TouchableOpacity>
     </Animated.View>
@@ -294,7 +304,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  heroGradient: {
+  hero: {
     paddingBottom: 20,
   },
   header: {
@@ -327,21 +337,6 @@ const styles = StyleSheet.create({
     gap: 24,
     paddingVertical: 8,
   },
-  statItem: {
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  statLabel: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  statDivider: {
-    width: 1,
-    height: 28,
-  },
   actionsRow: {
     flexDirection: 'row',
     gap: 12,
@@ -362,7 +357,6 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   playAllText: {
-    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
   },
@@ -386,12 +380,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
   },
-  loadingText: {
-    fontSize: 14,
+  stateFill: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingBottom: 80,
   },
   listContent: {
     paddingBottom: 120,
   },
+  footer: { paddingVertical: 20 },
   songItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -422,42 +419,5 @@ const styles = StyleSheet.create({
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    paddingHorizontal: 40,
-    paddingBottom: 80,
-  },
-  emptyIconWrap: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  retryButton: {
-    marginTop: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-    borderRadius: 20,
-  },
-  retryText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 14,
   },
 });

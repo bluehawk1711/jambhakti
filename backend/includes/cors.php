@@ -22,6 +22,7 @@ $CORS_ALLOWED_ORIGINS = [
     'http://127.0.0.1:8081',
     'http://localhost:3000',          // Common React dev port
     'https://admin.jambhakti.com',   // Production admin panel
+    'https://countdown-rocket-hatred.ngrok-free.dev', // ngrok reserved domain
     // Private-LAN origins so Expo web on a phone/browser over WiFi works in dev.
     // The wildcard becomes (.*) so these match any port on the private ranges.
     'http://10.*',
@@ -30,7 +31,9 @@ $CORS_ALLOWED_ORIGINS = [
 
 // CORS settings for API endpoints
 $CORS_ALLOW_METHODS = 'GET, POST, OPTIONS';
-$CORS_ALLOW_HEADERS = 'Content-Type, Authorization, X-Requested-With, X-Base64-Data';
+// ngrok-skip-browser-warning: client header that bypasses ngrok free-tier
+// interstitial (ERR_NGROK_6024). Must be allowed for Expo web preflights.
+$CORS_ALLOW_HEADERS = 'Content-Type, Authorization, X-Requested-With, X-Base64-Data, ngrok-skip-browser-warning';
 $CORS_MAX_AGE = 86400; // 24 hours
 
 // ===========================================

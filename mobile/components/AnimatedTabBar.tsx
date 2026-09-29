@@ -1,0 +1,275 @@
+import { useColor } from '@/hooks/useColor';
+import { triggerHaptic } from '@/hooks/useHaptics';
+import { useTranslation } from '@/lib/i18n';
+import { CollapsibleTabBarContainer, useTabBarVisibility } from '@/providers/tabbar-visibility';
+import { Disc, Home, Library, User, type LucideIcon } from 'lucide-react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+
+type TabRouteLike = { key: string; name: string };
+
+type BottomTabBarProps = {
+  state: { index: number; routes: readonly TabRouteLike[] };
+  navigation: {
+    emit: (event: {
+      type: 'tabPress';
+      target?: string;
+      canPreventDefault: true;
+    }) => { defaultPrevented: boolean };
+    navigate: (name: string) => void;
+  };
+};
+
+const TAB_ICONS: Record<string, LucideIcon> = {
+  '(home)': Home,
+  albums: Disc,
+  library: Library,
+  profile: User,
+};
+
+const VISIBLE_TABS = ['(home)', 'albums', 'library', 'profile'];
+
+/** Horizontal gap between the sliding pill and its slot. */
+const PILL_INSET = 3;
+/** Horizontal padding of the bar's inner row (kept in sync with styles). */
+const INNER_PADDING = 6;
+/** Single, restrained easing for the pill — springs read as bouncy here. */
+const PILL_ANIMATION = {
+  duration: 280,
+  easing: Easing.out(Easing.cubic),
+};
+
+/**
+ * Mockup-style tab bar: a floating rounded bar with icon + title items. The
+ * focused item sits on a filled accent pill that *slides* between slots when a
+ * different tab is tapped, instead of popping in place.
+ */
+function TabItem({
+  name,
+  focused,
+  label,
+  onPress,
+}: {
+  name: string;
+  focused: boolean;
+  label: string;
+  onPress: () => void;
+}) {
+  const primaryFg = useColor('primaryForeground');
+  const muted = useColor('mutedForeground');
+  const pressed = useSharedValue(0);
+
+  useEffect(() => {
+    pressed.value = withTiming(focused ? 1 : 0, { duration: 200 });
+  }, [focused, pressed]);
+
+  const iconWrapStyle = useAnimatedStyle(() => ({
+    // Focused item settles at full size; unfocused ones sit slightly smaller.
+    transform: [{ scale: 0.96 + pressed.value * 0.04 }],
+  }));
+
+  const Icon = TAB_ICONS[name] ?? TAB_ICONS['(home)'];
+  const tint = focused ? primaryFg : muted;
+
+  return (
+    <TouchableOpacity
+      style={styles.item}
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: focused }}
+      accessibilityLabel={label}
+      activeOpacity={0.8}
+    >
+      <Animated.View style={[styles.itemInner, iconWrapStyle]}>
+        <Icon size={21} strokeWidth={focused ? 2.4 : 1.9} color={tint} />
+        <Animated.Text
+          numberOfLines={1}
+          style={[
+            styles.label,
+            { color: tint, fontWeight: focused ? '700' : '500' },
+          ]}
+        >
+          {label}
+        </Animated.Text>
+      </Animated.View>
+    </TouchableOpacity>
+  );
+}
+
+export function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  const card = useColor('card');
+  const primary = useColor('primary');
+  const { t } = useTranslation();
+
+  const [innerWidth, setInnerWidth] = useState(0);
+  const pillX = useSharedValue(0);
+  const pillWidth = useSharedValue(0);
+  const laidOutOnce = useRef(false);
+  // Switching tabs always restores the bar — a screen that hid it mid-scroll
+  // must not leave the next screen without navigation. Keyed on the visible
+  // focused route (not state.index): returning from a pushed detail screen
+  // (album/artist) lands back on the same index, so only the route-key
+  // transition (undefined → key) catches the pop and re-shows the bar.
+  const { show } = useTabBarVisibility();
+
+  const labelFor = (routeName: string): string => {
+    switch (routeName) {
+      case '(home)':
+        return t('tab.home');
+      case 'albums':
+        return t('tab.albums');
+      case 'library':
+        return t('tab.library');
+      case 'profile':
+        return t('tab.profile');
+      default:
+        return routeName;
+    }
+  };
+
+  const visibleRoutes = state.routes.filter((r) => VISIBLE_TABS.includes(r.name));
+  const visibleIndex = visibleRoutes.findIndex((r) => r.key === state.routes[state.index]?.key);
+  const currentVisibleKey =
+    visibleIndex >= 0 ? visibleRoutes[visibleIndex]?.key ?? null : null;
+  useEffect(() => {
+    show();
+  }, [currentVisibleKey, show]);
+  const contentWidth = innerWidth > 0 ? innerWidth - INNER_PADDING * 2 : 0;
+  const slotWidth = visibleRoutes.length > 0 && contentWidth > 0 ? contentWidth / visibleRoutes.length : 0;
+
+  // Sliding background: move the pill to the focused slot. The first layout
+  // jump is instant (no animation from a cold zero), later taps ease over.
+  useEffect(() => {
+    if (slotWidth <= 0) return;
+    const targetX =
+      INNER_PADDING + (visibleIndex < 0 ? 0 : visibleIndex) * slotWidth + PILL_INSET;
+    const targetWidth = Math.max(slotWidth - PILL_INSET * 2, 0);
+    if (!laidOutOnce.current) {
+      laidOutOnce.current = true;
+      pillX.value = targetX;
+      pillWidth.value = targetWidth;
+      return;
+    }
+    pillX.value = withTiming(targetX, PILL_ANIMATION);
+    pillWidth.value = withTiming(targetWidth, PILL_ANIMATION);
+  }, [slotWidth, visibleIndex, pillX, pillWidth]);
+
+  const pillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: pillX.value }],
+    width: pillWidth.value,
+  }));
+
+  return (
+    // Collapsible host: screens drive `visible` through useTabBarScrollSync,
+    // so the bar slides away on scroll down and returns on scroll up.
+    <CollapsibleTabBarContainer>
+      <View style={[styles.wrapper, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+        <View
+          style={[
+            styles.bar,
+            {
+              backgroundColor: card,
+            },
+          ]}
+        >
+        <View
+          style={[
+            styles.barInner,
+            { backgroundColor: card },
+          ]}
+          onLayout={(e) => setInnerWidth(e.nativeEvent.layout.width)}
+        >
+          {/* One background pill shared by all tabs — slides on switch.
+              Hidden while a non-visible route is focused (favorites/search):
+              otherwise the pill parks on the Home slot with nothing on it. */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.pill,
+              { backgroundColor: primary, opacity: visibleIndex < 0 ? 0 : 1 },
+              pillStyle,
+            ]}
+          />
+          {visibleRoutes.map((route) => {
+            const tabIndex = state.routes.findIndex((r) => r.key === route.key);
+            const focused = state.index === tabIndex;
+            return (
+              <TabItem
+                key={route.key}
+                name={route.name}
+                focused={focused}
+                label={labelFor(route.name)}
+                onPress={() => {
+                  const event = navigation.emit({
+                    type: 'tabPress',
+                    target: route.key,
+                    canPreventDefault: true,
+                  });
+                  if (!focused && !event.defaultPrevented) {
+                    triggerHaptic('selection');
+                    navigation.navigate(route.name);
+                  }
+                }}
+              />
+            );
+          })}
+          </View>
+        </View>
+      </View>
+    </CollapsibleTabBarContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrapper: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 24,
+    backgroundColor: 'transparent',
+  },
+  bar: {
+    borderRadius: 28,
+    overflow: 'hidden',
+    // No border/blur/shadow: the hairline outline and the light-material
+    // BlurView both read as a white halo around the bar.
+  },
+  barInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+  },
+  pill: {
+    position: 'absolute',
+    top: 5,
+    bottom: 5,
+    left: 0,
+    borderRadius: 20,
+  },
+  item: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 3,
+  },
+  itemInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  label: {
+    fontSize: 10,
+    letterSpacing: 0.1,
+  },
+});

@@ -1,49 +1,65 @@
 import { api } from '@/lib/api/apiMethods';
 import { useColor } from '@/hooks/useColor';
-import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from '@/lib/i18n';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/ui/back-button';
+import { useToast } from '@/components/ui/toast';
+import { Mail, MailOpen, KeyRound } from 'lucide-react-native';
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | undefined>();
   const [sent, setSent] = useState(false);
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
 
   const background = useColor('background');
   const foreground = useColor('foreground');
   const card = useColor('card');
   const mutedForeground = useColor('mutedForeground');
   const primary = useColor('primary');
-  const border = useColor('border');
+  const primaryForeground = useColor('primaryForeground');
 
   const handleResetPassword = async () => {
     if (!email) {
-      Alert.alert('Error', 'Please enter your email address');
+      setError('Email is required');
+      toast.error('Email required', 'Please enter your email address.');
       return;
     }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setError('Enter a valid email');
+      return;
+    }
+    setError(undefined);
 
     setIsLoading(true);
     try {
       const result = await api.forgotPassword(email);
       if (String(result.success) === '1') {
         setSent(true);
+        toast.success('Email sent', 'Check your inbox for the reset link.');
       } else {
-        Alert.alert('Error', result.msg || 'Could not send reset email');
+        toast.error('Error', result.msg || 'Could not send reset email');
       }
-    } catch (error) {
-      Alert.alert(
+    } catch (err) {
+      toast.error(
         'Error',
-        error instanceof Error ? error.message : 'Network error. Please try again.'
+        err instanceof Error ? err.message : 'Network error. Please try again.'
       );
     } finally {
       setIsLoading(false);
@@ -53,25 +69,24 @@ export default function ForgotPasswordScreen() {
   if (sent) {
     return (
       <View style={[styles.container, { backgroundColor: background }]}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color={foreground} />
-        </TouchableOpacity>
+        <BackButton
+          style={{ marginTop: insets.top + 16 }}
+          onPress={() => router.back()}
+          accessibilityLabel={t('common.back')}
+        />
 
         <View style={styles.successContainer}>
           <View style={[styles.successIcon, { backgroundColor: card, borderColor: primary + '40' }]}>
-            <Ionicons name="mail-open-outline" size={48} color={primary} />
+            <MailOpen size={48} color={primary} />
           </View>
           <Text style={[styles.successTitle, { color: foreground }]}>Check your email</Text>
           <Text style={[styles.successText, { color: mutedForeground }]}>
-            We've sent a password reset link to{'\n'}
+            We&apos;ve sent a password reset link to{'\n'}
             <Text style={{ fontWeight: '600', color: foreground }}>{email}</Text>
           </Text>
-          <TouchableOpacity
-            style={[styles.backToLoginButton, { backgroundColor: primary }]}
-            onPress={() => router.replace('/auth/login')}
-          >
-            <Text style={styles.backToLoginText}>Back to Sign In</Text>
-          </TouchableOpacity>
+          <Button size="lg" onPress={() => router.replace('/auth/login')} style={{ marginTop: 16 }}>
+            Back to Sign In
+          </Button>
         </View>
       </View>
     );
@@ -82,58 +97,54 @@ export default function ForgotPasswordScreen() {
       style={[styles.container, { backgroundColor: background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      {/* Back Button */}
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color={foreground} />
-      </TouchableOpacity>
+      <BackButton
+        style={{ marginTop: insets.top + 16 }}
+        onPress={() => router.back()}
+        accessibilityLabel={t('common.back')}
+      />
 
-      {/* Icon */}
       <View style={styles.iconContainer}>
         <View style={[styles.iconCircle, { backgroundColor: primary, shadowColor: primary }]}>
-          <Ionicons name="key-outline" size={40} color="#FFFFFF" />
+          <KeyRound size={40} color={primaryForeground} />
         </View>
       </View>
 
-      {/* Title */}
       <Text style={[styles.title, { color: foreground }]}>Forgot Password?</Text>
       <Text style={[styles.subtitle, { color: mutedForeground }]}>
-        Enter your email address and we'll send you a link to reset your password.
+        Enter your email address and we&apos;ll send you a link to reset your password.
       </Text>
 
-      {/* Form */}
       <View style={styles.form}>
-        <View style={[styles.inputContainer, { backgroundColor: card, borderColor: border }]}>
-          <Ionicons name="mail-outline" size={20} color={mutedForeground} style={styles.inputIcon} />
-          <TextInput
-            style={[styles.input, { color: foreground }]}
-            placeholder="Email address"
-            placeholderTextColor={mutedForeground}
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoFocus
-          />
-        </View>
+        <Input
+          label="Email"
+          icon={Mail}
+          placeholder="you@example.com"
+          value={email}
+          onChangeText={(v) => {
+            setEmail(v);
+            if (error) setError(undefined);
+          }}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          autoFocus
+          error={error}
+          returnKeyType="send"
+        />
       </View>
 
-      {/* Reset Button */}
-      <TouchableOpacity
-        style={[styles.resetButton, { backgroundColor: primary, shadowColor: primary }, isLoading && styles.resetButtonDisabled]}
-        onPress={handleResetPassword}
-        disabled={isLoading}
-        activeOpacity={0.8}
-      >
-        <Text style={styles.resetButtonText}>
-          {isLoading ? 'Sending...' : 'Send Reset Link'}
-        </Text>
-      </TouchableOpacity>
+      <Button size="lg" onPress={handleResetPassword} disabled={isLoading} loading={isLoading} style={{ marginBottom: 24 }}>
+        {isLoading ? 'Sending...' : 'Send Reset Link'}
+      </Button>
 
-      {/* Back to Login */}
       <View style={styles.signInContainer}>
-        <Text style={[styles.signInText, { color: mutedForeground }]}>Remember your password? </Text>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text style={[styles.signInLink, { color: primary }]}>Sign in</Text>
+        <Text style={[styles.signInText, { color: mutedForeground }]}>{t('auth.haveAccount')} </Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel={t('auth.signIn')}
+        >
+          <Text style={[styles.signInLink, { color: primary }]}>{t('auth.signIn')}</Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -144,13 +155,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: 24,
-  },
-  backButton: {
-    marginTop: 60,
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   iconContainer: {
     alignItems: 'center',
@@ -182,42 +186,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   form: {
-    gap: 16,
     marginBottom: 24,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    height: 56,
-    borderWidth: 1,
-  },
-  inputIcon: {
-    marginRight: 12,
-  },
-  input: {
-    flex: 1,
-    fontSize: 16,
-  },
-  resetButton: {
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 24,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  resetButtonDisabled: {
-    opacity: 0.7,
-  },
-  resetButtonText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '600',
   },
   signInContainer: {
     flexDirection: 'row',
@@ -254,16 +223,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
-  },
-  backToLoginButton: {
-    marginTop: 16,
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 28,
-  },
-  backToLoginText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
   },
 });

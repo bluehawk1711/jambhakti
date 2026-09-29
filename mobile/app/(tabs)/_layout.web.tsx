@@ -2,7 +2,7 @@ import React from 'react';
 import { Icon } from '@/components/ui/icon';
 import { useColor } from '@/hooks/useColor';
 import { Tabs } from 'expo-router';
-import { Home, Search, Settings } from 'lucide-react-native';
+import { Home, Library, User, Disc } from 'lucide-react-native';
 
 export default function WebTabsLayout() {
   const primary = useColor('primary');
@@ -15,34 +15,35 @@ export default function WebTabsLayout() {
       }}
     >
       <Tabs.Screen
-        name='index'
+        name="(home)"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color }) => (
-            <Icon name={Home} size={24} color={color} />
-          ),
+          tabBarIcon: ({ color }) => <Icon name={Home} size={24} color={color} />,
         }}
       />
-
       <Tabs.Screen
-        name='settings'
+        name="albums"
         options={{
-          title: 'Settings',
-          tabBarIcon: ({ color }) => (
-            <Icon name={Settings} size={24} color={color} />
-          ),
+          title: 'Albums',
+          tabBarIcon: ({ color }) => <Icon name={Disc} size={24} color={color} />,
         }}
       />
-
       <Tabs.Screen
-        name='search'
+        name="library"
         options={{
-          title: 'Search',
-          tabBarIcon: ({ color }) => (
-            <Icon name={Search} size={24} color={color} />
-          ),
+          title: 'Library',
+          tabBarIcon: ({ color }) => <Icon name={Library} size={24} color={color} />,
         }}
       />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ color }) => <Icon name={User} size={24} color={color} />,
+        }}
+      />
+      <Tabs.Screen name="favorites" options={{ href: null }} />
+      <Tabs.Screen name="search" options={{ href: null }} />
     </Tabs>
   );
 }

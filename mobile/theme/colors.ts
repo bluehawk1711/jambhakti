@@ -82,11 +82,14 @@ const lightColors = {
   infoForeground: '#ffffff',
   error: '#ef4444',
   errorForeground: '#ffffff',
+
+  // Scrim behind modals / sheets / context menus
+  overlay: 'rgba(0,0,0,0.5)',
 };
 
 const darkColors = {
-  // Base colors
-  background: '#0D0D0D',
+  // Base colors — pure black, per the mockup design language
+  background: '#000000',
   foreground: '#FFFFFF',
 
   // Card colors
@@ -168,6 +171,9 @@ const darkColors = {
   infoForeground: '#ffffff',
   error: '#dc2626',
   errorForeground: '#ffffff',
+
+  // Scrim behind modals / sheets / context menus
+  overlay: 'rgba(0,0,0,0.5)',
 };
 
 export const Colors = {

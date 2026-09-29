@@ -1,6 +1,6 @@
 import { Buffer } from "buffer";
 import * as Crypto from "expo-crypto";
-import { API_CONFIG } from "./apiConfig";
+import { API_CONFIG, getApiUrl, shouldSendNgrokSkipHeader } from "./apiConfig";
 import type {
   ApiResponse,
   ApiError,
@@ -64,11 +64,19 @@ export async function apiRequest(
 
   let response: Response;
   try {
-    response = await fetch(API_CONFIG.baseUrl, {
+    // Optional: bypass ngrok free-tier browser interstitial (ERR_NGROK_6024).
+    // Only sent when flag is on AND the API URL host contains "ngrok".
+    // Controlled by EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING (see apiConfig.ts).
+    const headers: Record<string, string> = {
+      "Content-Type": "application/x-www-form-urlencoded",
+    };
+    if (shouldSendNgrokSkipHeader()) {
+      headers["ngrok-skip-browser-warning"] = "true";
+    }
+
+    response = await fetch(getApiUrl(), {
       method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
+      headers,
       body: `data=${encodedData}`,
       signal: controller.signal,
     });

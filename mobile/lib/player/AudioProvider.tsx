@@ -1,10 +1,15 @@
 import React, { useEffect, useRef } from 'react';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { expoAudioService } from './ExpoAudioService';
-import { initPlaybackController, destroyPlaybackController, playbackController } from './playbackController';
+import {
+  initPlaybackController,
+  destroyPlaybackController,
+  playbackController,
+  recoverWithFreshUrl,
+} from './playbackController';
 import { restoreSleepTimer, clearSleepTimer } from './sleepTimer';
 import { isSignedUrl, getFreshTrackUrl } from './trackRefresh';
-import { logRecentPlay, clearExpiredCache } from '@/lib/db/database';
+import { recordRecentPlay, clearExpiredCache } from '@/lib/db/database';
 
 interface AudioProviderProps {
   children: React.ReactNode;
@@ -13,6 +18,8 @@ interface AudioProviderProps {
 export function AudioProvider({ children }: AudioProviderProps) {
   const initRef = useRef(false);
   const lastLoggedTrackId = useRef<string | null>(null);
+  /** Guards against multiple concurrent URL-recovery attempts per failure. */
+  const recoveringRef = useRef(false);
 
   useEffect(() => {
     if (initRef.current) return;
@@ -51,10 +58,36 @@ export function AudioProvider({ children }: AudioProviderProps) {
     const statusUnsub = expoAudioService.addListener((status) => {
       const store = usePlayerStore.getState();
 
+      // Stream failure (bad/expired URL, dropped network). An expired signed
+      // URL is recoverable: refresh it once and reload. Anything else surfaces
+      // a distinct, retryable error state instead of a fake track end.
       if (status.error) {
-        store.setPlaybackState('ended');
+        const failed = store.getCurrentTrack();
+        if (failed && failed.apiId && isSignedUrl(failed.uri) && !recoveringRef.current) {
+          recoveringRef.current = true;
+          recoverWithFreshUrl(failed)
+            .then((recovered) => {
+              if (!recovered) store.setPlaybackError(status.error!);
+            })
+            .catch(() => store.setPlaybackError(status.error!))
+            .finally(() => {
+              recoveringRef.current = false;
+            });
+          return;
+        }
+        store.setPlaybackError(status.error);
         return;
       }
+
+      // Stay in the error state until the user retries or picks another track:
+      // the failed player keeps emitting isPlaying:false ticks that would
+      // otherwise overwrite 'error' with 'paused' a moment later.
+      if (store.playback.state === 'error') return;
+
+      // Pre-start ticks (isPlaying:false before the new source opens) must not
+      // replace the observable 'loading' state with a false 'paused' — the UI
+      // spinner owns the screen until the engine reports ready below.
+      const wasLoading = store.playback.state === 'loading';
 
       // Buffering overrides play/pause display while the player catches up.
       if (status.isBuffering && status.isPlaying) {
@@ -64,20 +97,33 @@ export function AudioProvider({ children }: AudioProviderProps) {
         const currentTrack = store.getCurrentTrack();
         if (currentTrack && currentTrack.id && lastLoggedTrackId.current !== currentTrack.id) {
           lastLoggedTrackId.current = currentTrack.id;
-          logRecentPlay(currentTrack.id).catch(() => {});
+          // Persists the song row first — `recent_plays` joins `songs`, and
+          // streamed tracks were never written there, so Recent stayed empty.
+          recordRecentPlay(currentTrack).catch(() => {});
         }
-      } else {
+      } else if (!wasLoading) {
         store.setPlaybackState('paused');
       }
 
-      if (status.duration > 0) {
-        store.setDuration(status.duration);
+      // Position/duration from a tick that predates the source swap describe
+      // the OLD track — skip them while still loading, unless this very event
+      // is the one that reports the new source ready (then its data is valid).
+      if (!wasLoading || status.isPlaying || status.isBuffering) {
+        if (status.duration > 0) {
+          store.setDuration(status.duration);
+        }
+        store.setPosition(status.currentTime);
       }
-      store.setPosition(status.currentTime);
 
       // Auto-advance at track end; repeat-one handled here.
       if (status.didJustFinish) {
         const s = usePlayerStore.getState();
+        // A stale end event arriving mid-load must not trigger a second
+        // load/auto-advance for the track that is still settling.
+        if (s.playback.state === 'loading') {
+          expoAudioService.resetDidJustFinish();
+          return;
+        }
         if (s.settings.repeatMode === 'one') {
           expoAudioService.resetDidJustFinish();
           playbackController.playCurrent();

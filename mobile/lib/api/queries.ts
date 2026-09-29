@@ -1,12 +1,21 @@
 import {
   useQuery,
+  useInfiniteQuery,
   useMutation,
   useQueryClient,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
 import { queryKeys } from './queryKeys';
 import { api } from './apiMethods';
-import { adaptApiSong, adaptApiSongs } from './apiAdapter';
+import { adaptApiSongs } from './apiAdapter';
+import {
+  makePage,
+  mapInfinitePages,
+  nextPageParam,
+  type ApiPage,
+} from './pagination';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import type {
   ApiAlbum,
@@ -22,6 +31,17 @@ import { usePlayerStore } from '@/lib/store/usePlayerStore';
 /** Reads the logged-in user id outside React (queries accept plain params). */
 export function currentUserId(): string | undefined {
   return useAuthStore.getState().userId ?? undefined;
+}
+
+/** True for an infinite-query cache entry holding paginated song pages. */
+function isInfiniteSongPages(
+  value: unknown
+): value is InfiniteData<ApiPage<Song>> {
+  return (
+    !!value &&
+    typeof value === 'object' &&
+    Array.isArray((value as { pages?: unknown }).pages)
+  );
 }
 
 // ---------- Home (ONE request powers banners + trending + albums + artists) ----------
@@ -68,17 +88,6 @@ export function useCategories(): UseQueryResult<ApiCategory[], Error> {
     queryKey: queryKeys.categories(),
     queryFn: () => api.getCategories(1),
     staleTime: 30 * 60 * 1000,
-  });
-}
-
-export function useCategorySongs(
-  catId: number | null
-): UseQueryResult<Song[], Error> {
-  return useQuery({
-    queryKey: queryKeys.categorySongs(catId ?? 0, currentUserId()),
-    queryFn: async () =>
-      adaptApiSongs(await api.getCategorySongs(catId!, 1, currentUserId())),
-    enabled: catId != null,
   });
 }
 
@@ -143,14 +152,20 @@ export function useToggleFavorite() {
         s.apiId === song.apiId ? { ...s, isFavorite: !wasFavorite } : s;
 
       for (const key of relevantKeys) {
-        queryClient.setQueryData<Song[]>(key, (old) => {
-          if (!old || !Array.isArray(old)) return old;
-          if (key[0] === 'favorites') {
-            return wasFavorite
-              ? old.filter((s) => s.apiId !== song.apiId)
-              : [{ ...song, isFavorite: true }, ...old];
-          }
-          return old.map(flip);
+        const isFavoritesList = key[0] === 'favorites';
+        const transform = (songs: Song[]): Song[] =>
+          isFavoritesList
+            ? wasFavorite
+              ? songs.filter((s) => s.apiId !== song.apiId)
+              : [{ ...song, isFavorite: true }, ...songs]
+            : songs.map(flip);
+
+        queryClient.setQueryData(key, (old: unknown) => {
+          // Screens using `useInfiniteQuery` cache pages, not a flat array.
+          if (isInfiniteSongPages(old)) return mapInfinitePages(old, transform);
+          if (Array.isArray(old)) return transform(old as Song[]);
+          // Object payloads (e.g. the home bundle) are left to the refetch.
+          return old;
         });
       }
 
@@ -165,9 +180,9 @@ export function useToggleFavorite() {
 
     onSettled: (_data, _error, song) => {
       if (userId) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.favorites(userId),
-        });
+        // Prefix match, so BOTH the flat favourites query and the paginated
+        // `['favorites', 'infinite', userId]` variant are refreshed.
+        queryClient.invalidateQueries({ queryKey: ['favorites'] });
       }
       // Keep the player queue's favorite flag in sync (PlayerBar/queue hearts).
       const { queue } = usePlayerStore.getState();
@@ -188,52 +203,7 @@ export function useToggleFavorite() {
 
 // ---------- Search ----------
 
-export function useSearchSongs(
-  query: string
-): UseQueryResult<Song[], Error> {
-  const trimmed = query.trim();
-  return useQuery({
-    queryKey: queryKeys.search('songs', trimmed, currentUserId()),
-    queryFn: async () =>
-      adaptApiSongs(await api.searchSongs(trimmed, 1, currentUserId())),
-    enabled: trimmed.length >= 2,
-    staleTime: 60 * 1000,
-  });
-}
-
-export function useSearchArtists(
-  query: string
-): UseQueryResult<ApiArtist[], Error> {
-  const trimmed = query.trim();
-  return useQuery({
-    queryKey: queryKeys.search('artists', trimmed),
-    queryFn: () => api.searchArtists(trimmed, 1),
-    enabled: trimmed.length >= 2,
-    staleTime: 60 * 1000,
-  });
-}
-
-export function useSearchAlbums(
-  query: string
-): UseQueryResult<ApiAlbum[], Error> {
-  const trimmed = query.trim();
-  return useQuery({
-    queryKey: queryKeys.search('albums', trimmed),
-    queryFn: () => api.searchAlbums(trimmed, 1),
-    enabled: trimmed.length >= 2,
-    staleTime: 60 * 1000,
-  });
-}
-
 // ---------- Browse: albums / artists / playlists ----------
-
-export function useAlbums(page = 1): UseQueryResult<ApiAlbum[], Error> {
-  return useQuery({
-    queryKey: queryKeys.albums(page),
-    queryFn: () => api.getAlbums(page),
-    staleTime: 15 * 60 * 1000,
-  });
-}
 
 export function useAlbumSongs(
   albumId: number | undefined
@@ -243,14 +213,6 @@ export function useAlbumSongs(
     queryFn: async () =>
       adaptApiSongs(await api.getAlbumSongs(albumId!, 1, currentUserId())),
     enabled: albumId != null,
-  });
-}
-
-export function useArtists(page = 1): UseQueryResult<ApiArtist[], Error> {
-  return useQuery({
-    queryKey: queryKeys.artists(page),
-    queryFn: () => api.getArtists(page),
-    staleTime: 15 * 60 * 1000,
   });
 }
 
@@ -299,18 +261,118 @@ export function useBannerSongsBatch(
   });
 }
 
-// ---------- Single song (used by signed-URL refresh) ----------
+// ---------- Paginated (infinite) variants ----------
+//
+// These drive list screens with `onEndReached`. Each page is a `makePage`
+// wrapper so `getNextPageParam` can compare against the backend's own row
+// count instead of guessing when the list ends.
 
-export function useSong(
-  songId: number | null
-): UseQueryResult<Song | null, Error> {
-  return useQuery({
-    queryKey: queryKeys.song(songId ?? 0, currentUserId()),
-    queryFn: async () => {
-      const raw = await api.getSong(songId!, currentUserId());
-      return raw ? adaptApiSong(raw) : null;
-    },
-    enabled: songId != null,
-    staleTime: 5 * 60 * 1000,
+export function useFavoritesInfinite(
+  userId: string | undefined
+): UseInfiniteQueryResult<InfiniteData<ApiPage<Song>>, Error> {
+  return useInfiniteQuery({
+    queryKey: queryKeys.favoritesInfinite(userId ?? ''),
+    queryFn: ({ pageParam }) =>
+      api
+        .getFavorites(userId!, pageParam)
+        .then((raw) => makePage(raw, adaptApiSongs, pageParam)),
+    initialPageParam: 1,
+    getNextPageParam: nextPageParam,
+    enabled: !!userId,
+    staleTime: 2 * 60 * 1000,
   });
 }
+
+export function useAlbumsInfinite(): UseInfiniteQueryResult<
+  InfiniteData<ApiPage<ApiAlbum>>,
+  Error
+> {
+  return useInfiniteQuery({
+    queryKey: queryKeys.albumsInfinite(),
+    queryFn: ({ pageParam }) =>
+      api.getAlbums(pageParam).then((raw) => makePage(raw, (rows) => rows, pageParam)),
+    initialPageParam: 1,
+    getNextPageParam: nextPageParam,
+    staleTime: 15 * 60 * 1000,
+  });
+}
+
+export function useArtistsInfinite(): UseInfiniteQueryResult<
+  InfiniteData<ApiPage<ApiArtist>>,
+  Error
+> {
+  return useInfiniteQuery({
+    queryKey: queryKeys.artistsInfinite(),
+    queryFn: ({ pageParam }) =>
+      api.getArtists(pageParam).then((raw) => makePage(raw, (rows) => rows, pageParam)),
+    initialPageParam: 1,
+    getNextPageParam: nextPageParam,
+    staleTime: 15 * 60 * 1000,
+  });
+}
+
+export function useCategorySongsInfinite(
+  catId: number | null
+): UseInfiniteQueryResult<InfiniteData<ApiPage<Song>>, Error> {
+  return useInfiniteQuery({
+    queryKey: queryKeys.categorySongsInfinite(catId ?? 0, currentUserId()),
+    queryFn: ({ pageParam }) =>
+      api
+        .getCategorySongs(catId!, pageParam, currentUserId())
+        .then((raw) => makePage(raw, adaptApiSongs, pageParam)),
+    initialPageParam: 1,
+    getNextPageParam: nextPageParam,
+    enabled: catId != null,
+  });
+}
+
+export function useSearchSongsInfinite(
+  query: string,
+  enabled = true
+): UseInfiniteQueryResult<InfiniteData<ApiPage<Song>>, Error> {
+  const trimmed = query.trim();
+  return useInfiniteQuery({
+    queryKey: queryKeys.searchInfinite('songs', trimmed, currentUserId()),
+    queryFn: ({ pageParam }) =>
+      api
+        .searchSongs(trimmed, pageParam, currentUserId())
+        .then((raw) => makePage(raw, adaptApiSongs, pageParam)),
+    initialPageParam: 1,
+    getNextPageParam: nextPageParam,
+    enabled: enabled && trimmed.length >= 2,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useSearchArtistsInfinite(
+  query: string,
+  enabled = true
+): UseInfiniteQueryResult<InfiniteData<ApiPage<ApiArtist>>, Error> {
+  const trimmed = query.trim();
+  return useInfiniteQuery({
+    queryKey: queryKeys.searchInfinite('artists', trimmed),
+    queryFn: ({ pageParam }) =>
+      api.searchArtists(trimmed, pageParam).then((raw) => makePage(raw, (rows) => rows, pageParam)),
+    initialPageParam: 1,
+    getNextPageParam: nextPageParam,
+    enabled: enabled && trimmed.length >= 2,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useSearchAlbumsInfinite(
+  query: string,
+  enabled = true
+): UseInfiniteQueryResult<InfiniteData<ApiPage<ApiAlbum>>, Error> {
+  const trimmed = query.trim();
+  return useInfiniteQuery({
+    queryKey: queryKeys.searchInfinite('albums', trimmed),
+    queryFn: ({ pageParam }) =>
+      api.searchAlbums(trimmed, pageParam).then((raw) => makePage(raw, (rows) => rows, pageParam)),
+    initialPageParam: 1,
+    getNextPageParam: nextPageParam,
+    enabled: enabled && trimmed.length >= 2,
+    staleTime: 60 * 1000,
+  });
+}
+

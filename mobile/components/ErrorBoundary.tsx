@@ -1,6 +1,9 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { CircleAlert, RefreshCw } from 'lucide-react-native';
+import { useColor } from '@/hooks/useColor';
+import { Text } from '@/components/ui/text';
+import { useTranslation } from '@/lib/i18n';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -34,26 +37,60 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render() {
     if (this.state.hasError) {
       return (
-        <View style={styles.container}>
-          <View style={styles.iconWrap}>
-            <Ionicons name="alert-circle-outline" size={64} color="#FF3B30" />
-          </View>
-          <Text style={styles.title}>
-            {this.props.fallbackTitle || 'Something went wrong'}
-          </Text>
-          <Text style={styles.message}>
-            {this.props.fallbackMessage || 'An unexpected error occurred. Please try again.'}
-          </Text>
-          <TouchableOpacity style={styles.retryButton} onPress={this.handleRetry}>
-            <Ionicons name="refresh" size={20} color="#FFFFFF" />
-            <Text style={styles.retryText}>Try Again</Text>
-          </TouchableOpacity>
-        </View>
+        <ErrorFallback
+          title={this.props.fallbackTitle}
+          message={this.props.fallbackMessage}
+          onRetry={this.handleRetry}
+        />
       );
     }
 
     return this.props.children;
   }
+}
+
+function ErrorFallback({
+  title,
+  message,
+  onRetry,
+}: {
+  title?: string;
+  message?: string;
+  onRetry: () => void;
+}) {
+  const background = useColor('background');
+  const text = useColor('text');
+  const textMuted = useColor('textMuted');
+  const primary = useColor('primary');
+  const primaryForeground = useColor('primaryForeground');
+  const destructive = useColor('destructive');
+  const { t } = useTranslation();
+
+  return (
+    <View style={[styles.container, { backgroundColor: background }]}>
+      <View style={styles.iconWrap}>
+        <CircleAlert size={64} color={destructive} />
+      </View>
+      <Text variant="subtitle" style={[styles.title, { color: text }]}>
+        {title || t('common.error')}
+      </Text>
+      <Text variant="caption" style={[styles.message, { color: textMuted }]}>
+        {message || t('errorBoundary.message')}
+      </Text>
+      <TouchableOpacity
+        style={[styles.retryButton, { backgroundColor: primary }]}
+        onPress={onRetry}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={t('common.retry')}
+      >
+        <RefreshCw size={20} color={primaryForeground} />
+        <Text style={[styles.retryText, { color: primaryForeground }]}>
+          {t('common.retry')}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -69,13 +106,10 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1C1C1E',
     textAlign: 'center',
   },
   message: {
     fontSize: 14,
-    color: '#8E8E93',
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -86,11 +120,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 24,
-    backgroundColor: '#FF6B00',
     marginTop: 8,
   },
   retryText: {
-    color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '600',
   },

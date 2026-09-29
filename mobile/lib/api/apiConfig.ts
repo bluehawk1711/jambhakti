@@ -1,4 +1,9 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
+
+const API_URL_STORAGE_KEY = "@jambhakti_api_url";
+
+let apiUrlOverride: string | null = null;
 
 /**
  * Config resolution: `process.env.EXPO_PUBLIC_*` first (from mobile/.env,
@@ -11,6 +16,7 @@ interface AppEnv {
   EXPO_PUBLIC_API_URL?: string;
   EXPO_PUBLIC_SALT_KEY?: string;
   EXPO_PUBLIC_PACKAGE_NAME?: string;
+  EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING?: string;
   EXPO_PUBLIC_ADMOB_ANDROID_APP_ID?: string;
   EXPO_PUBLIC_ADMOB_ANDROID_BANNER?: string;
   EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL?: string;
@@ -48,3 +54,56 @@ export const ADMOB_CONFIG = {
 export const ONESIGNAL_CONFIG = {
   appId: env.EXPO_PUBLIC_ONESIGNAL_APP_ID || extra.onesignalAppId || "",
 };
+
+/**
+ * ngrok free-tier interstitial (ERR_NGROK_6024): ngrok shows a browser warning
+ * page in front of HTML-looking / browser-like requests on free accounts
+ * (anti-phishing). Programmatic clients can bypass it by sending the request
+ * header `ngrok-skip-browser-warning` with any value.
+ *
+ * - Only sent when the flag is on AND the API URL host contains "ngrok".
+ * - To remove later: set EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING=false in
+ *   mobile/.env (or extra.ngrokSkipBrowserWarning in app.json).
+ * Docs: https://ngrok.com/docs/pricing-limits/free-plan-limits
+ */
+const ngrokSkipFlag = (
+  env.EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING ??
+  (extra as { ngrokSkipBrowserWarning?: string }).ngrokSkipBrowserWarning ??
+  "true"
+)
+  .toLowerCase()
+  .trim();
+
+export function shouldSendNgrokSkipHeader(): boolean {
+  if (ngrokSkipFlag !== "true" && ngrokSkipFlag !== "1") return false;
+  try {
+    return new URL(getApiUrl()).hostname.includes("ngrok");
+  } catch {
+    return false;
+  }
+}
+
+export function getApiUrl(): string {
+  return apiUrlOverride || API_CONFIG.baseUrl;
+}
+
+export async function loadApiUrlOverride(): Promise<void> {
+  try {
+    const stored = await AsyncStorage.getItem(API_URL_STORAGE_KEY);
+    if (stored) {
+      apiUrlOverride = stored;
+    }
+  } catch {
+    apiUrlOverride = null;
+  }
+}
+
+export async function saveApiUrlOverride(url: string): Promise<void> {
+  apiUrlOverride = url;
+  await AsyncStorage.setItem(API_URL_STORAGE_KEY, url);
+}
+
+export async function clearApiUrlOverride(): Promise<void> {
+  apiUrlOverride = null;
+  await AsyncStorage.removeItem(API_URL_STORAGE_KEY);
+}

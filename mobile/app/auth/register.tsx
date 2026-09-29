@@ -1,19 +1,37 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { api } from '@/lib/api/apiMethods';
 import { useColor } from '@/hooks/useColor';
-import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from '@/lib/i18n';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ApiUrlButton } from '@/components/ApiUrlButton';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/ui/back-button';
+import { useToast } from '@/components/ui/toast';
+import {
+  validateEmail,
+  validatePassword,
+  validateName,
+  translateError,
+  passwordStrength,
+  STRENGTH_LABEL_KEYS,
+  MIN_PASSWORD_LENGTH,
+} from '@/lib/validation';
+import { withOpacity } from '@/theme/colors';
+import { SPACING } from '@/theme/globals';
+import { Mail, Lock, Eye, EyeOff, User, UserPlus } from 'lucide-react-native';
+
+const STRENGTH_COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#16a34a'] as const;
 
 export default function RegisterScreen() {
   const [name, setName] = useState('');
@@ -21,58 +39,55 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; email?: string; password?: string }>({});
+  const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
 
   const { register } = useAuthStore();
 
   const background = useColor('background');
   const foreground = useColor('foreground');
-  const card = useColor('card');
-  const mutedForeground = useColor('mutedForeground');
   const primary = useColor('primary');
-  const border = useColor('border');
+  const primaryForeground = useColor('primaryForeground');
+  const mutedForeground = useColor('mutedForeground');
+
+  const strength = useMemo(() => passwordStrength(password), [password]);
 
   const handleRegister = async () => {
-    if (!name || !email || !password) {
-      Alert.alert('Error', 'Please fill in all fields');
-      return;
-    }
+    const nextErrors: typeof errors = {};
+    const nameError = validateName(name);
+    const emailError = validateEmail(email);
+    const passwordError = validatePassword(password);
+    if (nameError) nextErrors.name = translateError(t, nameError);
+    if (emailError) nextErrors.email = translateError(t, emailError);
+    if (passwordError) nextErrors.password = translateError(t, passwordError);
 
-    if (name.trim().length < 2) {
-      Alert.alert('Error', 'Name must be at least 2 characters');
-      return;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      Alert.alert('Error', 'Please enter a valid email address');
-      return;
-    }
-
-    if (password.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters');
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      toast.error(t('validation.checkDetails'), t('validation.fixFields'));
       return;
     }
 
     setIsLoading(true);
     try {
-      // Backend: user_register -> { user_id, name, email, msg, success: "1" }
-      const result = await api.register(name, email, password);
+      const result = await api.register(name.trim(), email, password);
       if (String(result.success) === '1' && result.user_id) {
         register(
           {
             id: String(result.user_id),
-            name: result.name || name,
+            name: result.name || name.trim(),
             email: result.email || email,
           },
-          String(result.user_id) // backend has no token; use user_id as session key
+          String(result.user_id)
         );
         router.replace('/(tabs)/(home)');
       } else {
-        Alert.alert('Registration Failed', result.msg || 'Registration failed');
+        toast.error(t('auth.register'), result.msg || 'Registration failed');
       }
     } catch (error) {
-      Alert.alert(
-        'Error',
+      toast.error(
+        t('common.error'),
         error instanceof Error ? error.message : 'Network error. Please try again.'
       );
     } finally {
@@ -85,91 +100,122 @@ export default function RegisterScreen() {
       style={[styles.container, { backgroundColor: background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      {/* Back Button */}
-      <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={24} color={foreground} />
-      </TouchableOpacity>
+      <View style={[styles.topBar, { marginTop: insets.top + 16 }]}>
+        <BackButton onPress={() => router.back()} accessibilityLabel={t('common.back')} />
+        <ApiUrlButton />
+      </View>
 
-      {/* Icon */}
       <View style={styles.iconContainer}>
         <View style={[styles.iconCircle, { backgroundColor: primary, shadowColor: primary }]}>
-          <Ionicons name="person-add" size={40} color="#FFFFFF" />
+          <UserPlus size={40} color={primaryForeground} />
         </View>
       </View>
 
-      {/* Title */}
-      <Text style={[styles.title, { color: foreground }]}>Create Your Account</Text>
+      <Text style={[styles.title, { color: foreground }]}>{t('auth.signUp')}</Text>
 
-      {/* Form */}
       <View style={styles.form}>
-        {/* Name Input */}
-        <View style={[styles.inputContainer, { backgroundColor: card, borderColor: border }]}>
-          <Ionicons name="person-outline" size={20} color={mutedForeground} style={styles.inputIcon} />
-          <TextInput
-            style={[styles.input, { color: foreground }]}
-            placeholder="Full Name"
-            placeholderTextColor={mutedForeground}
-            value={name}
-            onChangeText={setName}
-            autoCapitalize="words"
-          />
-        </View>
+        <Input
+          label={t('auth.fullName')}
+          icon={User}
+          placeholder="Your full name"
+          value={name}
+          onChangeText={(v) => {
+            setName(v);
+            if (errors.name) setErrors((e) => ({ ...e, name: undefined }));
+          }}
+          autoCapitalize="words"
+          autoComplete="name"
+          error={errors.name}
+          returnKeyType="next"
+        />
 
-        {/* Email Input */}
-        <View style={[styles.inputContainer, { backgroundColor: card, borderColor: border }]}>
-          <Ionicons name="mail-outline" size={20} color={mutedForeground} style={styles.inputIcon} />
-          <TextInput
-            style={[styles.input, { color: foreground }]}
-            placeholder="Email"
-            placeholderTextColor={mutedForeground}
-            value={email}
-            onChangeText={setEmail}
-            keyboardType="email-address"
-            autoCapitalize="none"
-          />
-        </View>
+        <Input
+          label={t('auth.email')}
+          icon={Mail}
+          placeholder="you@example.com"
+          value={email}
+          onChangeText={(v) => {
+            setEmail(v);
+            if (errors.email) setErrors((e) => ({ ...e, email: undefined }));
+          }}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          error={errors.email}
+          returnKeyType="next"
+        />
 
-        {/* Password Input */}
-        <View style={[styles.inputContainer, { backgroundColor: card, borderColor: border }]}>
-          <Ionicons name="lock-closed-outline" size={20} color={mutedForeground} style={styles.inputIcon} />
-          <TextInput
-            style={[styles.input, { color: foreground }]}
-            placeholder="Password"
-            placeholderTextColor={mutedForeground}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-          />
-          <TouchableOpacity
-            onPress={() => setShowPassword(!showPassword)}
-            style={styles.eyeIcon}
-          >
-            <Ionicons
-              name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-              size={20}
-              color={mutedForeground}
-            />
-          </TouchableOpacity>
-        </View>
+        <Input
+          label={t('auth.password')}
+          icon={Lock}
+          placeholder={`Min ${MIN_PASSWORD_LENGTH} characters`}
+          value={password}
+          onChangeText={(v) => {
+            setPassword(v);
+            if (errors.password) setErrors((e) => ({ ...e, password: undefined }));
+          }}
+          secureTextEntry={!showPassword}
+          autoComplete="password-new"
+          error={errors.password}
+          rightComponent={
+            <TouchableOpacity
+              onPress={() => setShowPassword(!showPassword)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={
+                showPassword ? t('auth.hidePassword') : t('auth.showPassword')
+              }
+            >
+              {showPassword ? <EyeOff size={18} color={mutedForeground} /> : <Eye size={18} color={mutedForeground} />}
+            </TouchableOpacity>
+          }
+          returnKeyType="done"
+          onSubmitEditing={handleRegister}
+        />
+
+        {password.length > 0 && (
+          <View style={styles.strengthRow}>
+            <View style={styles.strengthBars}>
+              {[0, 1, 2, 3].map((i) => (
+                <View
+                  key={i}
+                  style={[
+                    styles.strengthBar,
+                    {
+                      backgroundColor:
+                        i <= strength
+                          ? STRENGTH_COLORS[strength]
+                          : withOpacity(mutedForeground, 0.25),
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+            <Text style={[styles.strengthLabel, { color: STRENGTH_COLORS[strength] }]}>
+              {t(STRENGTH_LABEL_KEYS[strength])}
+            </Text>
+          </View>
+        )}
       </View>
 
-      {/* Sign Up Button */}
-      <TouchableOpacity
-        style={[styles.signUpButton, { backgroundColor: primary, shadowColor: primary }, isLoading && styles.signUpButtonDisabled]}
+      <Button
+        size="lg"
         onPress={handleRegister}
         disabled={isLoading}
-        activeOpacity={0.8}
+        loading={isLoading}
+        style={{ marginBottom: 24 }}
       >
-        <Text style={styles.signUpButtonText}>
-          {isLoading ? 'Creating account...' : 'Sign up'}
-        </Text>
-      </TouchableOpacity>
+        {t('auth.signUp')}
+      </Button>
 
-      {/* Sign In Link */}
       <View style={styles.signInContainer}>
-        <Text style={[styles.signInText, { color: mutedForeground }]}>Already have an account? </Text>
-        <TouchableOpacity onPress={() => router.push('/auth/login')}>
-          <Text style={[styles.signInLink, { color: primary }]}>Sign in</Text>
+        <Text style={[styles.signInText, { color: mutedForeground }]}>{t('auth.haveAccount')} </Text>
+        <TouchableOpacity
+          onPress={() => router.push('/auth/login')}
+          accessibilityRole="button"
+          accessibilityLabel={t('auth.signIn')}
+        >
+          <Text style={[styles.signInLink, { color: primary }]}>{t('auth.signIn')}</Text>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -181,12 +227,10 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 24,
   },
-  backButton: {
-    marginTop: 60,
-    width: 44,
-    height: 44,
+  topBar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
   },
   iconContainer: {
     alignItems: 'center',
@@ -208,47 +252,30 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: 'bold',
     textAlign: 'center',
-    marginBottom: 40,
+    marginBottom: 32,
   },
   form: {
     gap: 16,
     marginBottom: 24,
   },
-  inputContainer: {
+  strengthRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    height: 56,
-    borderWidth: 1,
+    gap: SPACING.sm + 4,
+    marginTop: -4,
   },
-  inputIcon: {
-    marginRight: 12,
-  },
-  input: {
+  strengthBars: {
+    flexDirection: 'row',
+    gap: 4,
     flex: 1,
-    fontSize: 16,
   },
-  eyeIcon: {
-    padding: 4,
+  strengthBar: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
   },
-  signUpButton: {
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 24,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  signUpButtonDisabled: {
-    opacity: 0.7,
-  },
-  signUpButtonText: {
-    color: '#FFFFFF',
-    fontSize: 18,
+  strengthLabel: {
+    fontSize: 12,
     fontWeight: '600',
   },
   signInContainer: {

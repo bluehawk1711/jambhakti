@@ -1,34 +1,30 @@
-import React, { createContext, useCallback, useContext, useEffect, useState, useRef } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Platform } from 'react-native';
 import { ADMOB_CONFIG } from '@/lib/api/apiConfig';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
-
-let mobileAdsModule: any = null;
-let interstitialAdFn: any = null;
-let bannerAdModule: any = null;
-let adsConsentModule: any = null;
-let adSdkAvailable = false;
-
-function loadAdSdk() {
-  try {
-    const sdk = require('react-native-google-mobile-ads');
-    mobileAdsModule = sdk.default ?? sdk.mobileAds;
-    interstitialAdFn = sdk.useInterstitialAd;
-    bannerAdModule = sdk.BannerAd;
-    adsConsentModule = sdk.AdsConsent;
-    adSdkAvailable = true;
-  } catch {
-    adSdkAvailable = false;
-  }
-}
+import { usePlayerStore } from '@/lib/store/usePlayerStore';
+import { adsSdk } from '@/providers/ads/adsSdk';
+import {
+  InterstitialAdHost,
+  type InterstitialAdController,
+} from '@/providers/ads/InterstitialAdHost';
 
 interface AdMobContextType {
+  /** Present the loaded interstitial, if any. No-op otherwise. */
   showInterstitial: () => void;
   isInterstitialReady: boolean;
   bannerAdUnitId: string;
   interstitialAdUnitId: string;
   interstitialEnabled: boolean;
   bannerEnabled: boolean;
+  /** Show an interstitial every N track changes. */
   interstitialClickInterval: number;
 }
 
@@ -37,8 +33,8 @@ const AdMobContext = createContext<AdMobContextType>({
   isInterstitialReady: false,
   bannerAdUnitId: '',
   interstitialAdUnitId: '',
-  interstitialEnabled: true,
-  bannerEnabled: true,
+  interstitialEnabled: false,
+  bannerEnabled: false,
   interstitialClickInterval: 5,
 });
 
@@ -46,22 +42,24 @@ export function useAdMob() {
   return useContext(AdMobContext);
 }
 
-export { bannerAdModule as BannerAd };
-
 function getBuildTimeInterstitialId(): string {
-  const TestIds = adSdkAvailable ? require('react-native-google-mobile-ads').TestIds : null;
-  return Platform.select({
-    android: ADMOB_CONFIG.androidInterstitial || TestIds?.INTERSTITIAL || '',
-    ios: ADMOB_CONFIG.iosInterstitial || TestIds?.INTERSTITIAL || '',
-  }) ?? '';
+  const testIds = adsSdk?.TestIds;
+  return (
+    Platform.select({
+      android: ADMOB_CONFIG.androidInterstitial || testIds?.INTERSTITIAL || '',
+      ios: ADMOB_CONFIG.iosInterstitial || testIds?.INTERSTITIAL || '',
+    }) ?? ''
+  );
 }
 
 function getBuildTimeBannerId(): string {
-  const TestIds = adSdkAvailable ? require('react-native-google-mobile-ads').TestIds : null;
-  return Platform.select({
-    android: ADMOB_CONFIG.androidBanner || TestIds?.BANNER || '',
-    ios: ADMOB_CONFIG.iosBanner || TestIds?.BANNER || '',
-  }) ?? '';
+  const testIds = adsSdk?.TestIds;
+  return (
+    Platform.select({
+      android: ADMOB_CONFIG.androidBanner || testIds?.BANNER || '',
+      ios: ADMOB_CONFIG.iosBanner || testIds?.BANNER || '',
+    }) ?? ''
+  );
 }
 
 export function AdMobProvider({ children }: { children: React.ReactNode }) {
@@ -71,66 +69,78 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
   const interstitialEnabled = useConfigStore((s) => s.interstitialAdEnabled);
   const bannerEnabled = useConfigStore((s) => s.bannerAdEnabled);
   const interstitialClickInterval = useConfigStore((s) => s.interstitialAdClick);
-  const [sdkReady, setSdkReady] = useState(false);
+
   const [isLoaded, setIsLoaded] = useState(false);
-  const interstitialRef = useRef<any>(null);
+  const controllerRef = useRef<InterstitialAdController | null>(null);
 
-  const interstitialAdUnitId = configLoaded && remoteInterstitialId
-    ? remoteInterstitialId
-    : getBuildTimeInterstitialId();
+  // Remote config wins when the backend supplies it; test IDs are the fallback.
+  const interstitialAdUnitId =
+    configLoaded && remoteInterstitialId ? remoteInterstitialId : getBuildTimeInterstitialId();
+  const bannerAdUnitId =
+    configLoaded && remoteBannerId ? remoteBannerId : getBuildTimeBannerId();
 
-  const bannerAdUnitId = configLoaded && remoteBannerId
-    ? remoteBannerId
-    : getBuildTimeBannerId();
-
+  // Initialise the SDK + gather UMP consent once, and only when it resolved.
   useEffect(() => {
-    loadAdSdk();
-    if (!adSdkAvailable) return;
+    const sdk = adsSdk;
+    if (!sdk) return;
 
     const appId = Platform.select({
       android: ADMOB_CONFIG.androidAppId,
       ios: ADMOB_CONFIG.iosAppId,
     });
-    if (appId && mobileAdsModule) {
-      mobileAdsModule().initialize().then(() => setSdkReady(true)).catch(() => {});
+    if (appId) {
+      sdk.default()
+        .initialize()
+        .catch(() => {});
     }
 
-    if (adsConsentModule) {
-      adsConsentModule.requestInfoUpdate().then((consentInfo: any) => {
+    void (async () => {
+      try {
+        const info = await sdk.AdsConsent.requestInfoUpdate();
+        // `status` is an enum of strings ('UNKNOWN' | 'REQUIRED' | ...) — the
+        // old code compared it to numbers 0/1, so the form never appeared.
         if (
-          consentInfo.status === 0 ||
-          consentInfo.status === 1
+          info.status === sdk.AdsConsentStatus.REQUIRED ||
+          info.status === sdk.AdsConsentStatus.UNKNOWN
         ) {
-          return;
+          await sdk.AdsConsent.showForm();
         }
-        adsConsentModule.showForm();
-      }).catch(() => {});
-    }
+      } catch {
+        // Consent SDK unavailable (e.g. non-EEA device) — carry on.
+      }
+    })();
   }, []);
 
-  useEffect(() => {
-    if (!adSdkAvailable || !interstitialAdFn || !interstitialAdUnitId) return;
-    try {
-      const sub = interstitialAdFn(interstitialAdUnitId, {
-        requestNonPersonalizedAdsOnly: false,
-      });
-      interstitialRef.current = sub;
-      const unsubLoaded = sub.addAdEventListener?.('loaded', () => setIsLoaded(true));
-      const unsubClosed = sub.addAdEventListener?.('closed', () => setIsLoaded(false));
-      return () => {
-        unsubLoaded?.();
-        unsubClosed?.();
-      };
-    } catch {
-      // Ad SDK not available
-    }
-  }, [interstitialAdUnitId, sdkReady]);
+  const handleControllerReady = useCallback((controller: InterstitialAdController) => {
+    controllerRef.current = controller;
+    setIsLoaded(controller.isLoaded);
+  }, []);
 
   const showInterstitial = useCallback(() => {
-    if (isLoaded && interstitialEnabled && interstitialRef.current?.show) {
-      interstitialRef.current.show();
-    }
-  }, [isLoaded, interstitialEnabled]);
+    const controller = controllerRef.current;
+    if (controller?.isLoaded) controller.show();
+  }, []);
+
+  // Show an interstitial every N tracks, never on the first one.
+  const currentTrackId = usePlayerStore(
+    (s) => s.queue.tracks[s.queue.currentIndex]?.id ?? null
+  );
+  const lastTrackRef = useRef<string | null>(null);
+  const trackCountRef = useRef(0);
+
+  useEffect(() => {
+    if (!currentTrackId) return;
+    if (lastTrackRef.current === currentTrackId) return;
+    lastTrackRef.current = currentTrackId;
+    trackCountRef.current += 1;
+
+    if (!interstitialEnabled) return;
+    const interval = Math.max(2, interstitialClickInterval);
+    if (trackCountRef.current % interval === 0) showInterstitial();
+  }, [currentTrackId, interstitialEnabled, interstitialClickInterval, showInterstitial]);
+
+  const shouldMountInterstitial =
+    adsSdk !== null && interstitialEnabled && interstitialAdUnitId.length > 0;
 
   return (
     <AdMobContext.Provider
@@ -144,6 +154,13 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
         interstitialClickInterval,
       }}
     >
+      {shouldMountInterstitial && adsSdk ? (
+        <InterstitialAdHost
+          sdk={adsSdk}
+          adUnitId={interstitialAdUnitId}
+          onReady={handleControllerReady}
+        />
+      ) : null}
       {children}
     </AdMobContext.Provider>
   );

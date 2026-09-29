@@ -1,18 +1,23 @@
 import { useOnboarding } from '@/components/ui/onboarding';
 import { Text } from '@/components/ui/text';
 import { useColor } from '@/hooks/useColor';
-import { Ionicons } from '@expo/vector-icons';
+import { useHaptics } from '@/hooks/useHaptics';
+import { useTranslation } from '@/lib/i18n';
 import { router } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
+  FlatList,
   StyleSheet,
   TouchableOpacity,
   View,
 } from 'react-native';
+import type { ViewToken } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ArrowRight, Headphones, Heart, Music } from 'lucide-react-native';
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 const ONBOARDING_STEPS = [
   {
@@ -20,36 +25,45 @@ const ONBOARDING_STEPS = [
     title: 'Welcome to',
     highlight: 'Jambhakti',
     description: 'Your gateway to divine Jain devotional music',
-    icon: 'musical-notes' as const,
+    icon: Music,
   },
   {
     id: '2',
     title: 'Listen to the best',
     highlight: 'bhajans',
     description: 'Every day with Jambhakti now!',
-    icon: 'headset' as const,
+    icon: Headphones,
   },
   {
     id: '3',
     title: 'Create your',
     highlight: 'playlists',
     description: 'Save favorites and share with family',
-    icon: 'heart' as const,
+    icon: Heart,
   },
 ];
+
+type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+const VIEWABILITY_CONFIG = { viewAreaCoveragePercentThreshold: 50 };
 
 export default function OnboardingScreen() {
   const { completeOnboarding } = useOnboarding();
   const [currentStep, setCurrentStep] = useState(0);
-  const scrollX = useRef(new Animated.Value(0)).current;
-  const flatListRef = useRef<any>(null);
+  const [scrollX] = useState(() => new Animated.Value(0));
+  const flatListRef = useRef<FlatList<OnboardingStep>>(null);
+  const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
+  const feedback = useHaptics();
 
   const backgroundColor = useColor('background');
   const foregroundColor = useColor('foreground');
   const primaryColor = useColor('primary');
+  const primaryForeground = useColor('primaryForeground');
   const mutedColor = useColor('mutedForeground');
 
   const handleNext = () => {
+    feedback('tick');
     if (currentStep < ONBOARDING_STEPS.length - 1) {
       flatListRef.current?.scrollToIndex({ index: currentStep + 1 });
       setCurrentStep(currentStep + 1);
@@ -64,23 +78,30 @@ export default function OnboardingScreen() {
   };
 
   const handleSkip = async () => {
+    feedback('selection');
     await completeOnboarding();
     router.replace('/auth');
   };
 
-  const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
-    if (viewableItems.length > 0) {
-      setCurrentStep(viewableItems[0].index);
-    }
-  }).current;
-
-  const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 50 }).current;
+  const onViewableItemsChanged = useCallback(
+    ({ viewableItems }: { viewableItems: ViewToken<OnboardingStep>[] }) => {
+      if (viewableItems.length > 0 && viewableItems[0].index != null) {
+        setCurrentStep(viewableItems[0].index);
+      }
+    },
+    []
+  );
 
   return (
     <View style={[styles.container, { backgroundColor }]}>
       {/* Skip Button */}
-      <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
-        <Text style={[styles.skipText, { color: mutedColor }]}>Skip</Text>
+      <TouchableOpacity
+        style={[styles.skipButton, { top: insets.top + 12 }]}
+        onPress={handleSkip}
+        accessibilityRole="button"
+        accessibilityLabel={t('onboarding.skip')}
+      >
+        <Text style={[styles.skipText, { color: mutedColor }]}>{t('onboarding.skip')}</Text>
       </TouchableOpacity>
 
       {/* Onboarding Content */}
@@ -95,14 +116,14 @@ export default function OnboardingScreen() {
           { useNativeDriver: false }
         )}
         onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={viewabilityConfig}
+        viewabilityConfig={VIEWABILITY_CONFIG}
         keyExtractor={(item) => item.id}
         renderItem={({ item, index }) => (
           <View style={[styles.stepContainer, { width }]}>
             {/* Circular Background with Icon */}
             <View style={[styles.iconContainer, { backgroundColor: primaryColor + '20' }]}>
               <View style={[styles.iconCircle, { backgroundColor: primaryColor, shadowColor: primaryColor }]}>
-                <Ionicons name={item.icon} size={60} color="#FFFFFF" />
+                <item.icon size={60} color={primaryForeground} />
               </View>
             </View>
 
@@ -160,11 +181,19 @@ export default function OnboardingScreen() {
         style={[styles.nextButton, { backgroundColor: primaryColor }]}
         onPress={handleNext}
         activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={
+          currentStep === ONBOARDING_STEPS.length - 1
+            ? t('onboarding.getStarted')
+            : t('onboarding.next')
+        }
       >
-        <Text style={styles.nextButtonText}>
-          {currentStep === ONBOARDING_STEPS.length - 1 ? 'Get Started' : 'Next'}
+        <Text style={[styles.nextButtonText, { color: primaryForeground }]}>
+          {currentStep === ONBOARDING_STEPS.length - 1
+            ? t('onboarding.getStarted')
+            : t('onboarding.next')}
         </Text>
-        <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+        <ArrowRight size={20} color={primaryForeground} />
       </TouchableOpacity>
     </View>
   );
@@ -176,7 +205,6 @@ const styles = StyleSheet.create({
   },
   skipButton: {
     position: 'absolute',
-    top: 60,
     right: 20,
     zIndex: 10,
     paddingVertical: 8,
@@ -248,7 +276,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   nextButtonText: {
-    color: '#FFFFFF',
     fontSize: 18,
     fontWeight: '600',
   },

@@ -75,6 +75,31 @@ mobile/
 
 ---
 
+## Skills
+
+Skills live in `.agents/skills/`. **Project AGENTS.md locks always override any skill.**
+
+### Precedence (highest first)
+1. This AGENTS.md (BNA UI + StyleSheet, Expo Router, npm, no NativeWind, no offline downloads, 500-line components)
+2. `bna-ui` — project-native design system, tokens, music patterns, RN a11y
+3. `app-ui-design` — hard rules: contrast, touch targets, tokens, platform guidelines
+4. `mobile-app-ui-design` — product/emotional patterns, thumb zone, peak-end, anti-patterns
+5. `vercel-react-native-skills` — RN engineering (lists, animation, images)
+6. `expo-ui` — only for native controls BNA lacks (picker, Switch, List); BNA is default
+7. `frontend-design` — taste overlay (restraint, anti-slop copy/aesthetics)
+
+### Do not load for mobile screens
+- `design-taste-frontend` — web landing pages only
+- `high-end-visual-design` — web/HTML/Tailwind only
+- `stitch` — only when converting Stitch HTML designs
+
+### Golden rules
+- Design skills never emit Tailwind/HTML/CSS for this repo — always StyleSheet + BNA UI.
+- Icons: lucide-react-native only (do not introduce Ionicons in new code).
+- Prefer `components/ui/*` (BNA) over hand-rolled modals/tabs/inputs.
+
+---
+
 ## API Integration
 
 ### Base Config

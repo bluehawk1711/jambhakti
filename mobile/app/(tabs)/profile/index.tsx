@@ -1,154 +1,215 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { useFavorites } from '@/lib/api/queries';
-import { Ionicons } from '@expo/vector-icons';
+import { getAllPlaylists } from '@/lib/db/database';
+import { useTranslation } from '@/lib/i18n';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useColor } from '@/hooks/useColor';
-import { ProfileEditModal } from '@/components/ProfileEditModal';
+import { triggerHaptic } from '@/hooks/useHaptics';
 import { MenuItem } from '@/components/MenuItem';
-import { api } from '@/lib/api/apiMethods';
-
-const AVATAR_COLORS_LIGHT = ['#FF6B00', '#FF8C33', '#FFB366'] as const;
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { Text } from '@/components/ui/text';
+import { AlertDialog, useAlertDialog } from '@/components/ui/alert-dialog';
+import { GRADIENTS } from '@/theme/globals';
+import {
+  Clock,
+  Disc,
+  Heart,
+  ListMusic,
+  LogOut,
+  Mic,
+  Pencil,
+  Settings,
+} from 'lucide-react-native';
 
 export default function ProfileScreen() {
-  const insets = useSafeAreaInsets();
   const { user, logout } = useAuthStore();
   const favorites = useFavorites(user?.id).data ?? [];
+  const { t } = useTranslation();
+  const logoutDialog = useAlertDialog();
+
+  // Real, user-owned counts only. The old "Songs" stat showed the backend's
+  // whole catalogue size — meaningless on a personal profile — and playlists
+  // was a hardcoded ∞.
+  const [playlistCount, setPlaylistCount] = useState(0);
+  useEffect(() => {
+    getAllPlaylists()
+      .then((rows) => setPlaylistCount(rows.length))
+      .catch(() => {});
+  }, []);
 
   const background = useColor('background');
-  const foreground = useColor('foreground');
   const card = useColor('card');
-  const muted = useColor('mutedForeground');
   const primary = useColor('primary');
+  const primaryFg = useColor('primaryForeground');
   const border = useColor('border');
   const destructive = useColor('destructive');
   const green = useColor('green');
   const blue = useColor('blue');
+  const purple = useColor('purple');
 
-  const [editVisible, setEditVisible] = useState(false);
-  const [stats] = useState({ songs: 0, minutes: 0 });
-
-  const userId = user?.id;
+  const nav = (path: Parameters<typeof router.push>[0]) => {
+    triggerHaptic('impact-light');
+    router.push(path);
+  };
 
   const handleLogout = useCallback(() => {
-    Alert.alert('Log out', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log out',
-        style: 'destructive',
-        onPress: () => {
-          logout();
-          router.replace('/auth');
-        },
-      },
-    ]);
+    triggerHaptic('impact-light');
+    logoutDialog.open();
+  }, [logoutDialog]);
+
+  const confirmLogout = useCallback(() => {
+    triggerHaptic('impact-light');
+    logout();
+    router.replace('/auth');
   }, [logout]);
 
   const initial = (user?.name || 'U').trim().charAt(0).toUpperCase();
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: background }]}>
+    <View style={[styles.container, { backgroundColor: background }]}>
+      <ScreenHeader
+        title={t('profile.title')}
+        subtitle={t('settings.account')}
+        showSearch
+      />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Hero card */}
-        <Animated.View entering={FadeInUp.duration(500)}>
-          <LinearGradient
-            colors={[`${primary}26`, `${background}00`]}
-            style={styles.heroGradient}
-          >
+        <Animated.View entering={FadeInUp.duration(500)} style={styles.hero}>
             <View style={styles.avatarWrap}>
               <LinearGradient
-                colors={[...AVATAR_COLORS_LIGHT]}
+                colors={GRADIENTS.brand}
                 style={[styles.avatar, { borderColor: `${primary}60`, shadowColor: primary }]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
               >
-                <Text style={styles.avatarText}>{initial}</Text>
+                <Text variant="body" style={[styles.avatarText, { color: primaryFg }]}>
+                  {initial}
+                </Text>
               </LinearGradient>
-              <View style={[styles.onlineDot, { borderColor: background }]} />
+              <View style={[styles.onlineDot, { borderColor: background, backgroundColor: green }]} />
             </View>
 
-            <Text style={[styles.userName, { color: foreground }]}>{user?.name || 'Guest'}</Text>
-            <Text style={[styles.userEmail, { color: muted }]}>{user?.email || 'Not signed in'}</Text>
+            <Text variant="title" style={styles.userName}>
+              {user?.name || t('common.guest')}
+            </Text>
+            <Text variant="caption" style={styles.userEmail}>
+              {user?.email || t('common.notSignedIn')}
+            </Text>
 
             <Animated.View entering={FadeInDown.delay(150).duration(400)} style={styles.actionsRow}>
               <TouchableOpacity
                 style={[styles.editButton, { backgroundColor: primary, shadowColor: primary }]}
-                onPress={() => setEditVisible(true)}
+                onPress={() => nav('/(tabs)/profile/edit')}
+                accessibilityRole="button"
+                accessibilityLabel={t('profile.edit')}
               >
-                <Ionicons name="create-outline" size={16} color="#FFFFFF" />
-                <Text style={styles.editText}>Edit Profile</Text>
+                <Pencil size={16} color={primaryFg} />
+                <Text variant="body" style={[styles.editText, { color: primaryFg }]}>
+                  {t('profile.edit')}
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.logoutButton, { backgroundColor: card, borderColor: `${destructive}40` }]}
                 onPress={handleLogout}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.logout')}
               >
-                <Ionicons name="log-out-outline" size={16} color={destructive} />
-                <Text style={[styles.logoutText, { color: destructive }]}>Log out</Text>
+                <LogOut size={16} color={destructive} />
+                <Text variant="body" style={[styles.logoutText, { color: destructive }]}>
+                  {t('common.logout')}
+                </Text>
               </TouchableOpacity>
             </Animated.View>
-          </LinearGradient>
         </Animated.View>
 
-        {/* Stats */}
         <Animated.View
           entering={FadeInDown.delay(200).duration(400)}
           style={[styles.statsCard, { backgroundColor: card, borderColor: border }]}
         >
           <View style={styles.statItem}>
-            <Ionicons name="heart" size={20} color={primary} />
-            <Text style={[styles.statValue, { color: foreground }]}>{favorites.length}</Text>
-            <Text style={[styles.statLabel, { color: muted }]}>Favorites</Text>
+            <Heart size={20} color={primary} />
+            <Text variant="body" style={styles.statValue}>
+              {favorites.length}
+            </Text>
+            <Text variant="caption" style={styles.statLabel}>
+              {t('profile.statFavorites')}
+            </Text>
           </View>
           <View style={[styles.statDivider, { backgroundColor: border }]} />
           <View style={styles.statItem}>
-            <Ionicons name="musical-notes" size={20} color={green} />
-            <Text style={[styles.statValue, { color: foreground }]}>{stats.songs}</Text>
-            <Text style={[styles.statLabel, { color: muted }]}>Songs</Text>
-          </View>
-          <View style={[styles.statDivider, { backgroundColor: border }]} />
-          <View style={styles.statItem}>
-            <Ionicons name="time-outline" size={20} color={blue} />
-            <Text style={[styles.statValue, { color: foreground }]}>{stats.minutes}</Text>
-            <Text style={[styles.statLabel, { color: muted }]}>Minutes</Text>
+            <ListMusic size={20} color={purple} />
+            <Text variant="body" style={styles.statValue}>
+              {playlistCount}
+            </Text>
+            <Text variant="caption" style={styles.statLabel}>
+              {t('profile.playlists')}
+            </Text>
           </View>
         </Animated.View>
 
-        {/* Menu */}
+        <Text variant="caption" style={styles.sectionLabel}>
+          {t('profile.myMusic')}
+        </Text>
         <Animated.View
-          entering={FadeInDown.delay(280).duration(400)}
+          entering={FadeInDown.delay(260).duration(400)}
           style={[styles.menuCard, { backgroundColor: card, borderColor: border }]}
         >
           <MenuItem
-            icon="heart-outline"
+            icon={Heart}
             color={primary}
-            label="My Favorites"
-            subtext={`${favorites.length} liked songs`}
-            onPress={() => router.push('/(tabs)/favorites')}
+            label={t('profile.favorites')}
+            subtext={`${favorites.length} ${t('profile.favoritesSub')}`}
+            onPress={() => nav('/(tabs)/favorites')}
           />
           <MenuItem
-            icon="disc-outline"
-            color={green}
-            label="Albums"
-            subtext="Browse devotional albums"
-            onPress={() => router.push('/(tabs)/albums')}
+            icon={ListMusic}
+            color={purple}
+            label={t('profile.myPlaylists', 'My Playlists')}
+            subtext={t('profile.myPlaylistsSub', 'Your created playlists')}
+            onPress={() => nav('/(tabs)/(home)/playlists')}
           />
           <MenuItem
-            icon="settings-outline"
+            icon={Clock}
             color={blue}
-            label="Settings"
-            subtext="Theme, notifications, about"
-            onPress={() => router.push('/(tabs)/settings')}
+            label={t('profile.recent')}
+            subtext={t('profile.recentSub')}
+            onPress={() => nav('/(tabs)/(home)/recent')}
           />
           <MenuItem
-            icon="log-out-outline"
-            color={destructive}
-            label="Log out"
-            subtext="Sign out of this device"
-            onPress={handleLogout}
+            icon={Disc}
+            color={green}
+            label={t('profile.albums')}
+            subtext={t('profile.albumsSub')}
+            onPress={() => nav('/(tabs)/albums')}
+          />
+          <MenuItem
+            icon={Mic}
+            color={primary}
+            label={t('profile.artists')}
+            subtext={t('profile.artistsSub')}
+            onPress={() => nav('/(tabs)/(home)/artists')}
+            last
+          />
+        </Animated.View>
+
+        <Text variant="caption" style={styles.sectionLabel}>
+          {t('settings.app')}
+        </Text>
+        <Animated.View
+          entering={FadeInDown.delay(320).duration(400)}
+          style={[styles.menuCard, { backgroundColor: card, borderColor: border }]}
+        >
+          {/* Terms & Privacy live in Settings — repeating them here just
+              cluttered the profile. */}
+          <MenuItem
+            icon={Settings}
+            color={blue}
+            label={t('profile.settings')}
+            subtext={t('profile.settingsSub')}
+            onPress={() => nav('/settings')}
             last
           />
         </Animated.View>
@@ -156,7 +217,19 @@ export default function ProfileScreen() {
         <View style={{ height: 120 }} />
       </ScrollView>
 
-      <ProfileEditModal visible={editVisible} onClose={() => setEditVisible(false)} />
+      <AlertDialog
+        isVisible={logoutDialog.isVisible}
+        onClose={logoutDialog.close}
+        title={t('common.logoutTitle')}
+        description={t('common.logoutMsg')}
+        confirmText={t('common.logout')}
+        cancelText={t('common.cancel')}
+        onConfirm={() => {
+          logoutDialog.close();
+          confirmLogout();
+        }}
+        onCancel={logoutDialog.close}
+      />
     </View>
   );
 }
@@ -164,9 +237,9 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { paddingBottom: 40 },
-  heroGradient: {
+  hero: {
     alignItems: 'center',
-    paddingTop: 32,
+    paddingTop: 24,
     paddingBottom: 24,
     paddingHorizontal: 20,
   },
@@ -183,7 +256,7 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 12,
   },
-  avatarText: { fontSize: 42, fontWeight: 'bold', color: '#FFFFFF' },
+  avatarText: { fontSize: 42, fontWeight: 'bold' },
   onlineDot: {
     position: 'absolute',
     bottom: 4,
@@ -191,7 +264,6 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#30D158',
     borderWidth: 3,
   },
   userName: { fontSize: 24, fontWeight: 'bold' },
@@ -209,7 +281,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-  editText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+  editText: { fontSize: 14, fontWeight: '600' },
   logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -234,9 +306,17 @@ const styles = StyleSheet.create({
   statValue: { fontSize: 20, fontWeight: 'bold' },
   statLabel: { fontSize: 12 },
   statDivider: { width: 1, height: '80%', alignSelf: 'center' },
+  sectionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    marginTop: 24,
+    marginBottom: 10,
+    marginHorizontal: 24,
+  },
   menuCard: {
     marginHorizontal: 20,
-    marginTop: 16,
     borderRadius: 20,
     borderWidth: 1,
     paddingHorizontal: 16,

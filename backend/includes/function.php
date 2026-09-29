@@ -130,27 +130,44 @@ function getBaseUrl($array = false)
     $port = "";
     $dir = "";
 
-    if (array_key_exists("HTTPS", $_SERVER) && $_SERVER["HTTPS"] != "") {
+    // Reverse proxies (ngrok) terminate TLS — trust X-Forwarded-Proto first.
+    if (array_key_exists("HTTP_X_FORWARDED_PROTO", $_SERVER) && $_SERVER["HTTP_X_FORWARDED_PROTO"] != "") {
+        $parts = explode(",", $_SERVER["HTTP_X_FORWARDED_PROTO"]);
+        $protocol = strtolower(trim($parts[0]));
+    } elseif (array_key_exists("HTTPS", $_SERVER) && $_SERVER["HTTPS"] != "") {
         $protocol = ($_SERVER["HTTPS"] == "on") ? "https" : "http";
     } elseif (array_key_exists("REQUEST_SCHEME", $_SERVER) && $_SERVER["REQUEST_SCHEME"] != "") {
         $protocol = $_SERVER["REQUEST_SCHEME"];
     }
 
     if (array_key_exists("HTTP_X_FORWARDED_HOST", $_SERVER) && $_SERVER["HTTP_X_FORWARDED_HOST"] != "") {
-        $host = trim(end(explode(',', $_SERVER["HTTP_X_FORWARDED_HOST"])));
-    } elseif (array_key_exists("SERVER_NAME", $_SERVER) && $_SERVER["SERVER_NAME"] != "") {
-        $host = $_SERVER["SERVER_NAME"];
+        $parts = explode(',', $_SERVER["HTTP_X_FORWARDED_HOST"]);
+        $host = trim(end($parts));
     } elseif (array_key_exists("HTTP_HOST", $_SERVER) && $_SERVER["HTTP_HOST"] != "") {
         $host = $_SERVER["HTTP_HOST"];
+    } elseif (array_key_exists("SERVER_NAME", $_SERVER) && $_SERVER["SERVER_NAME"] != "") {
+        $host = $_SERVER["SERVER_NAME"];
     } elseif (array_key_exists("SERVER_ADDR", $_SERVER) && $_SERVER["SERVER_ADDR"] != "") {
         $host = $_SERVER["SERVER_ADDR"];
     }
 
-    if (array_key_exists("SERVER_PORT", $_SERVER) && $_SERVER["SERVER_PORT"] != "") {
+    // Prefer port already present in Host / X-Forwarded-Host (public :443/:80).
+    // Only fall back to SERVER_PORT (local listen port) when Host has no port —
+    // otherwise behind ngrok we'd emit https://domain:8000/ incorrectly.
+    if (strpos($host, "]") !== false) {
+        // IPv6 literal — leave as-is
+        $host_has_port = (bool) preg_match('/\]:\d+$/', $host);
+    } else {
+        $host_has_port = (bool) preg_match('/:\d+$/', $host);
+    }
+
+    if (!$host_has_port && array_key_exists("SERVER_PORT", $_SERVER) && $_SERVER["SERVER_PORT"] != "") {
         $port = $_SERVER["SERVER_PORT"];
     }
 
-    $host = preg_replace("/:\d+$/", "", $host);
+    if (!$host_has_port) {
+        $host = preg_replace("/:\d+$/", "", $host);
+    }
 
     if (array_key_exists("SCRIPT_NAME", $_SERVER) && $_SERVER["SCRIPT_NAME"] != "") {
         $dir = $_SERVER["SCRIPT_NAME"];
@@ -167,6 +184,8 @@ function getBaseUrl($array = false)
     if (!$array) {
         if ($port == "80" || $port == "443" || $port == "") $port = "";
         else $port = ":" . $port;
+        // Behind HTTPS proxy, never append the local HTTP listen port.
+        if ($protocol === "https") $port = "";
         return htmlspecialchars($protocol . "://" . $host . $port . $dir, ENT_QUOTES);
     } else {
         return ["protocol" => $protocol, "host" => $host, "port" => $port, "dir" => $dir];

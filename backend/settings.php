@@ -54,13 +54,14 @@
           'app_developed_by'  =>  cleanInput($_POST['app_developed_by'])
 
         );
+        }
       }
       } else {
 
         $data = array(
           'email_from'  =>  '-',
           'app_name'  =>  cleanInput($_POST['app_name']),
-          'app_description'  => addslashes($_POST['app_description']),
+          'app_description' => addslashes($_POST['app_description']),
           'app_version'  =>  cleanInput($_POST['app_version']),
           'app_author'  =>  cleanInput($_POST['app_author']),
           'app_contact'  =>  cleanInput($_POST['app_contact']),

@@ -16,6 +16,21 @@ export const queryKeys = {
 
   favorites: (userId: string) => ['favorites', userId] as const,
 
+  // Infinite variants keep the same first element as their array counterparts,
+  // so existing mutation filters (key[0] === 'favorites', 'albums', ...) still
+  // find them.
+  favoritesInfinite: (userId: string) =>
+    ['favorites', 'infinite', userId] as const,
+  albumsInfinite: () => ['albums', 'infinite'] as const,
+  artistsInfinite: () => ['artists', 'infinite'] as const,
+  categorySongsInfinite: (catId: number, userId?: string) =>
+    ['categorySongs', 'infinite', catId, userId ?? 'guest'] as const,
+  searchInfinite: (
+    type: 'songs' | 'artists' | 'albums',
+    query: string,
+    userId?: string
+  ) => ['search', type, query, userId ?? 'guest', 'infinite'] as const,
+
   playlists: () => ['playlists'] as const,
 
   playlistSongs: (playlistId: number, page: number, userId?: string) =>

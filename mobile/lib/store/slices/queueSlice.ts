@@ -12,6 +12,8 @@ export interface QueueItem {
   category?: string;
   categoryName?: string;
   isFavorite?: boolean;
+  /** Plain-text lyrics for the player's preview/sheet. */
+  lyrics?: string;
 }
 
 export interface QueueSlice {
@@ -22,6 +24,15 @@ export interface QueueSlice {
   setQueue: (tracks: QueueItem[], startIndex?: number) => void;
   addToQueue: (tracks: QueueItem[]) => void;
   removeFromQueue: (index: number) => void;
+  /** Reorder: move the track at `from` so it sits at `to`. */
+  moveTrack: (from: number, to: number) => void;
+  /**
+   * Rebuild the queue from a drag result: `order[newPosition] = oldIndex`.
+   * Keeps the same *track* current (its old index → its new position).
+   */
+  reorderQueue: (order: number[]) => void;
+  /** Move the track at `index` so it plays immediately after the current one. */
+  playNextInQueue: (index: number) => void;
   clearQueue: () => void;
   skipToNext: () => void;
   skipToPrevious: () => void;
@@ -30,6 +41,19 @@ export interface QueueSlice {
   hasNext: () => boolean;
   hasPrevious: () => boolean;
 }
+
+/**
+ * Indices visited while shuffling, most-recent last. Kept out of the store
+ * (module closure) on purpose: it is a navigation affordance, not persisted
+ * state, so it never needs a persist migration.
+ */
+let shuffleHistory: number[] = [];
+export const resetShuffleHistory = (): void => {
+  shuffleHistory = [];
+};
+
+/** Seconds into a track after which "previous" restarts it instead of skipping. */
+export const PREVIOUS_RESTART_THRESHOLD = 3;
 
 export const createQueueSlice: StateCreator<
   RootStore,
@@ -42,18 +66,22 @@ export const createQueueSlice: StateCreator<
     currentIndex: 0,
   },
 
-  setQueue: (tracks, startIndex = 0) =>
+  setQueue: (tracks, startIndex = 0) => {
+    resetShuffleHistory();
     set((draft) => {
       draft.queue.tracks = tracks;
       draft.queue.currentIndex = startIndex;
-    }),
+    });
+  },
 
   addToQueue: (tracks) =>
     set((draft) => {
       draft.queue.tracks.push(...tracks);
     }),
 
-  removeFromQueue: (index) =>
+  removeFromQueue: (index) => {
+    // Track positions shift, so any recorded shuffle path is no longer valid.
+    resetShuffleHistory();
     set((draft) => {
       draft.queue.tracks.splice(index, 1);
       if (draft.queue.currentIndex >= index && draft.queue.currentIndex > 0) {
@@ -62,13 +90,74 @@ export const createQueueSlice: StateCreator<
       if (draft.queue.currentIndex >= draft.queue.tracks.length) {
         draft.queue.currentIndex = Math.max(0, draft.queue.tracks.length - 1);
       }
-    }),
+    });
+  },
 
-  clearQueue: () =>
+  moveTrack: (from, to) => {
+    const length = get().queue.tracks.length;
+    if (from === to || from < 0 || to < 0 || from >= length || to >= length) return;
+
+    resetShuffleHistory();
+    set((draft) => {
+      const { tracks } = draft.queue;
+      const current = draft.queue.currentIndex;
+      const [moved] = tracks.splice(from, 1);
+      tracks.splice(to, 0, moved);
+      // Keep the same *track* current while its position shifted.
+      if (from === current) {
+        draft.queue.currentIndex = to;
+      } else if (from < current && to >= current) {
+        draft.queue.currentIndex = current - 1;
+      } else if (from > current && to <= current) {
+        draft.queue.currentIndex = current + 1;
+      }
+    });
+  },
+
+  reorderQueue: (order) => {
+    const { tracks, currentIndex } = get().queue;
+    if (!Array.isArray(order) || order.length !== tracks.length) return;
+
+    // Validate the permutation before touching state — a partial order would
+    // drop or duplicate tracks.
+    const seen = new Set<number>();
+    for (const oldIndex of order) {
+      if (oldIndex < 0 || oldIndex >= tracks.length || seen.has(oldIndex)) return;
+      seen.add(oldIndex);
+    }
+
+    // Where the current track ends up in the new order.
+    const newCurrentIndex = order.indexOf(currentIndex);
+    if (newCurrentIndex < 0) return;
+
+    resetShuffleHistory();
+    set((draft) => {
+      draft.queue.tracks = order.map((oldIndex) => tracks[oldIndex]);
+      draft.queue.currentIndex = newCurrentIndex;
+    });
+  },
+
+  playNextInQueue: (index) => {
+    const { tracks, currentIndex } = get().queue;
+    if (index <= currentIndex || index >= tracks.length) return;
+    // Already queued right after the current track — nothing to do.
+    if (index === currentIndex + 1) return;
+
+    resetShuffleHistory();
+    set((draft) => {
+      const [moved] = draft.queue.tracks.splice(index, 1);
+      // `index` is always after the current track, so currentIndex is unaffected.
+      draft.queue.tracks.splice(currentIndex + 1, 0, moved);
+    });
+  },
+
+  clearQueue: () => {
+    resetShuffleHistory();
     set((draft) => {
       draft.queue.tracks = [];
       draft.queue.currentIndex = 0;
-    }),
+    });
+  },
 
   skipToNext: () => {
     const { queue, settings } = get();
@@ -86,17 +175,20 @@ export const createQueueSlice: StateCreator<
           nextIndex = Math.floor(Math.random() * queue.tracks.length);
         } while (nextIndex === queue.currentIndex);
       }
+      // Remember where we came from so "previous" can walk the shuffle path back.
+      shuffleHistory.push(queue.currentIndex);
     } else {
       nextIndex = queue.currentIndex + 1;
       if (nextIndex >= queue.tracks.length) {
-        if (repeatMode === 'all') {
-          nextIndex = 0;
-        } else {
+        if (repeatMode === 'off') {
+          // Queue finished — signal a terminal state instead of wrapping.
           set((draft) => {
             draft.playback.state = 'ended';
           });
           return;
         }
+        // repeat 'all' and explicit skips under 'one' wrap to the start.
+        nextIndex = 0;
       }
     }
 
@@ -106,15 +198,27 @@ export const createQueueSlice: StateCreator<
   },
 
   skipToPrevious: () => {
-    const { queue, playback } = get();
+    const { queue, playback, settings } = get();
 
     if (queue.tracks.length === 0) return;
 
-    if (playback.position > 3) {
+    // Standard player behavior: deep into a track, "previous" restarts it.
+    if (playback.position > PREVIOUS_RESTART_THRESHOLD) {
       set((draft) => {
         draft.playback.position = 0;
       });
       return;
+    }
+
+    // In shuffle mode, walk back the actually-played path, not the list order.
+    if (settings.shuffle && shuffleHistory.length > 0) {
+      const prevIndex = shuffleHistory.pop() as number;
+      if (prevIndex >= 0 && prevIndex < queue.tracks.length) {
+        set((draft) => {
+          draft.queue.currentIndex = prevIndex;
+        });
+        return;
+      }
     }
 
     const prevIndex = Math.max(0, queue.currentIndex - 1);

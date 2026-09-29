@@ -1,7 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useColorScheme as useRNColorScheme } from 'react-native';
 
 import { useModeContext } from '@/providers/mode-provider';
+
+/** Nothing ever notifies: the hydration flag only flips once, on mount. */
+const subscribe = () => () => {};
+
+/**
+ * `false` while static rendering, `true` on the client.
+ *
+ * `useSyncExternalStore` gives the same two-pass hydration behaviour as the
+ * previous `useState` + `useEffect` flag, but without a synchronous setState in
+ * an effect (which triggers a cascading re-render, and is flagged by the
+ * `react-hooks` lint rule).
+ */
+function useHasHydrated(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  );
+}
 
 /**
  * To support static rendering, this value needs to be re-calculated on the client side for web.
@@ -16,11 +35,7 @@ import { useModeContext } from '@/providers/mode-provider';
  * binary theme has no slot for, so it collapses here.
  */
 export function useColorScheme(): 'light' | 'dark' {
-  const [hasHydrated, setHasHydrated] = useState(false);
-
-  useEffect(() => {
-    setHasHydrated(true);
-  }, []);
+  const hasHydrated = useHasHydrated();
 
   const system = useRNColorScheme() === 'dark' ? 'dark' : 'light';
   const scheme = useModeContext()?.scheme ?? system;

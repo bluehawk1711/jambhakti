@@ -1,0 +1,240 @@
+/** Shared types for the admin REST API (backend/admin_api.php). */
+
+export interface Admin {
+  id: number;
+  username: string;
+  email: string;
+  image: string;
+  token_expires_at?: number;
+}
+
+export interface LoginResponse {
+  token: string;
+  expires_at: number;
+  admin: Admin;
+}
+
+export interface Paged<T> {
+  rows: T[];
+  total: number;
+  page: number;
+  per_page: number;
+  total_pages: number;
+}
+
+export interface Song {
+  id: number;
+  cat_id: number;
+  album_id: number;
+  category_name: string;
+  mp3_type: string;
+  mp3_title: string;
+  mp3_url: string;
+  stream_url: string;
+  mp3_thumbnail: string;
+  thumbnail: string;
+  thumbnail_thumb: string;
+  mp3_duration: string;
+  mp3_artist: string;
+  mp3_description: string;
+  status: number;
+  total_views: number;
+  total_download: number;
+  rate_avg: number;
+}
+
+export interface Category {
+  id: number;
+  category_name: string;
+  category_image: string;
+  image: string;
+  status: number;
+  song_count: number;
+}
+
+export interface Artist {
+  id: number;
+  artist_name: string;
+  artist_image: string;
+  image: string;
+}
+
+export interface Album {
+  id: number;
+  album_name: string;
+  album_image: string;
+  image: string;
+  artist_ids: string;
+  status: number;
+}
+
+export interface Playlist {
+  id: number;
+  playlist_name: string;
+  playlist_image: string;
+  image: string;
+  playlist_songs: string;
+  song_count: number;
+  status: number;
+}
+
+export interface Banner {
+  id: number;
+  banner_title: string;
+  banner_sort_info: string;
+  banner_image: string;
+  image: string;
+  banner_songs: string;
+  status: number;
+}
+
+export interface UserRow {
+  id: number;
+  user_type: string;
+  name: string;
+  email: string;
+  phone: string;
+  registered_on: number;
+  status: number;
+}
+
+export interface ReportRow {
+  id: number;
+  song_id: number;
+  user_id: number;
+  report: string;
+  mp3_title: string | null;
+  user_name: string | null;
+}
+
+export interface SuggestionRow {
+  id: number;
+  user_id: number;
+  song_title: string;
+  song_image: string | null;
+  message: string | null;
+  user_name: string | null;
+  user_email: string | null;
+  image: string;
+}
+
+export interface FormOption {
+  id: number;
+  name: string;
+}
+
+export interface FormOptions {
+  categories: FormOption[];
+  albums: FormOption[];
+  artists: FormOption[];
+}
+
+export interface RegistrationPoint {
+  month: string;
+  count: number;
+}
+
+export interface TopSong {
+  id: number;
+  title: string;
+  thumbnail: string;
+  views: number;
+  downloads: number;
+  rating: number;
+}
+
+export interface DashboardData {
+  counts: Record<string, number>;
+  registrations: RegistrationPoint[];
+  top_songs: TopSong[];
+  recent_users: {
+    id: number;
+    name: string;
+    email: string;
+    registered_on: number;
+    status: number;
+  }[];
+  moderation: { reports: number; suggestions: number };
+  active_users: number;
+  system: {
+    database: string;
+    php_version: string;
+    smtp_configured: boolean;
+    app_name: string;
+    app_version: string;
+    package_name: string;
+  };
+}
+
+export interface PushSettings {
+  onesignal_app_id: string;
+  rest_key_set: boolean;
+  rest_key_preview: string;
+  configured: boolean;
+}
+
+export interface PushHistoryRow {
+  id: number;
+  title: string;
+  message: string;
+  image: string;
+  target_type: "all" | "category" | "artist" | "album" | "song" | "link";
+  target_id: number;
+  target_label: string;
+  external_link: string;
+  recipients: number;
+  status: "sent" | "failed";
+  error: string;
+  sent_at: number;
+}
+
+export interface PushSendResult {
+  log_id: number;
+  recipients: number;
+  onesignal_id: string;
+  target: { type: string; label: string };
+}
+
+export interface PushDryRunResult {
+  dry_run: true;
+  payload: Record<string, unknown>;
+  target: { type: string; label: string };
+}
+
+export interface SettingsSection {
+  [key: string]: string;
+}
+
+export interface SettingsPayload {
+  app: SettingsSection & { app_logo_url?: string };
+  download: SettingsSection;
+  admob: SettingsSection;
+  api: SettingsSection;
+  privacy: SettingsSection;
+  update: SettingsSection;
+  meta: { package_name: string; privacy_url: string };
+  smtp: SmtpSettings;
+}
+
+export interface SmtpSettings {
+  smtp_type: "server" | "gmail";
+  smtp_host: string;
+  smtp_email: string;
+  smtp_password_set: boolean;
+  smtp_password_preview: string;
+  smtp_secure: string;
+  port_no: string;
+  smtp_ghost: string;
+  smtp_gemail: string;
+  smtp_gpassword_set: boolean;
+  smtp_gpassword_preview: string;
+  smtp_gsecure: string;
+  gport_no: string;
+  configured: boolean;
+}
+
+export interface GlobalSearchResult {
+  songs: { id: number; title: string; thumbnail: string }[];
+  users: { id: number; name: string; email: string }[];
+  categories: { id: number; name: string }[];
+}

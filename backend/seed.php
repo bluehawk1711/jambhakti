@@ -18,6 +18,15 @@ $user = 'root';
 $pass = '';
 $dbname = 'online_mp3_app_buyer';
 
+// Snapshot the credentials. `$user` is clobbered further down by the seeding
+// loops (`foreach ($users as $user)`), and `$pass` is easy to shadow too, so the
+// verification step at the bottom needs its own untouched copy to open a second
+// connection.
+$seedDbHost = $host;
+$seedDbUser = $user;
+$seedDbPass = $pass;
+$seedDbName = $dbname;
+
 echo "=== Jambhakti Database Seed Script ===\n\n";
 
 // Connect to MySQL (without database)
@@ -50,6 +59,16 @@ if (file_exists($schema_file)) {
     die("[ERROR] Schema file not found: $schema_file\n");
 }
 
+// install/database.sql opens with `SET AUTOCOMMIT = 0;` (it is a phpMyAdmin
+// dump) and we execute it verbatim, so the connection is left with autocommit
+// OFF. Without re-enabling it, every INSERT below sits in an implicit
+// transaction that MariaDB rolls back the moment this script exits — the seed
+// printed success while writing nothing at all.
+$mysqli->query("COMMIT") or die("[ERROR] COMMIT failed: " . $mysqli->error . "\n");
+if (!$mysqli->query("SET AUTOCOMMIT = 1")) {
+    die("[ERROR] Could not re-enable autocommit: " . $mysqli->error . "\n");
+}
+
 // Clear existing data
 $tables = ['tbl_active_log', 'tbl_favourite', 'tbl_mp3_views', 'tbl_rating', 'tbl_reports', 
            'tbl_song_suggest', 'tbl_mp3', 'tbl_playlist', 'tbl_album', 'tbl_artist', 
@@ -66,168 +85,203 @@ echo "[OK] Cleared existing data\n";
 
 echo "\nSeeding data...\n";
 
-// --- Categories ---
+// --- Categories (real files from backend/images) ---
 $categories = [
-    ['Bollywood Music', 'category_bollywood.jpg'],
-    ['DJ Remix', 'category_dj.jpg'],
-    ['Punjabi Music', 'category_punjabi.jpg'],
-    ['Indipop', 'category_indipop.jpg'],
-    ['Instrumental', 'category_instrumental.jpg'],
-    ['Hollywood', 'category_hollywood.jpg'],
-    ['Devotional', 'category_devotional.jpg'],
-    ['Classical', 'category_classical.jpg'],
-    ['Ghazals', 'category_ghazals.jpg'],
-    ['Sufi', 'category_sufi.jpg'],
+    ['Bollywood Music', '30910_category.png'],
+    ['DJ Remix', '35444_category.png'],
+    ['Punjabi Music', '43276_category.png'],
+    ['Indipop', '45323_category.png'],
+    ['Instrumental', '51680_category.png'],
+    ['Hollywood', '54099_category.png'],
+    ['Devotional', '55558_category.png'],
+    ['Classical', '57575_category.png'],
+    ['Ghazals', '66180_category.png'],
+    ['Sufi', '68581_category.png'],
 ];
 foreach ($categories as $cat) {
     $mysqli->query("INSERT INTO tbl_category (category_name, category_image, status) VALUES ('{$cat[0]}', '{$cat[1]}', 1)");
 }
 echo "[OK] Seeded 10 categories\n";
 
-// --- Artists ---
-$artists = [
-    ['Arijit Singh', 'artist_arijit.jpg'],
-    ['Pritam', 'artist_pritam.jpg'],
-    ['Lata Mangeshkar', 'artist_lata.jpg'],
-    ['Kishore Kumar', 'artist_kishore.jpg'],
-    ['A. R. Rahman', 'artist_rahman.jpg'],
-    ['Shreya Ghoshal', 'artist_shreya.jpg'],
-    ['Badshah', 'artist_badshah.jpg'],
-    ['Sonu Nigam', 'artist_sonu.jpg'],
-    ['Alka Yagnik', 'artist_alka.jpg'],
-    ['Rahat Fateh Ali Khan', 'artist_rahat.jpg'],
-    ['Atif Aslam', 'artist_atif.jpg'],
-    ['Mohit Chauhan', 'artist_mohit.jpg'],
-    ['Udit Narayan', 'artist_udit.jpg'],
-    ['Kumar Sanu', 'artist_kumar.jpg'],
-    ['Sunidhi Chauhan', 'artist_sunidhi.jpg'],
-    ['Asha Bhosle', 'artist_asha.jpg'],
-    ['Mukesh', 'artist_mukesh.jpg'],
-    ['Jagjit Singh', 'artist_jagjit.jpg'],
-    ['Rahul Dravid', 'artist_rahul.jpg'],
-    ['Vishal-Shekhar', 'artist_vishal.jpg'],
+// --- Artists (cycle real artist images; logo as fallback) ---
+$artistImages = [
+    '11955_artist.jpg', '12383_artist.jpg', '28145_artist.jpg', '28256_artist.jpg',
+    '28695_artist.jpg', '33941_artist.jpg', '47162_artist.jpg', '47316_artist.jpg',
+    '59366_artist.jpg', '64183_artist.jpg', '65228_artist.jpg', '79718_artist.jpg',
+    '83138_artist.jpg', '96509_artist.jpg', '98963_artist.jpg',
+    '500X500-removebg-preview.png', 'profile.png',
+    '500X500-removebg-preview.png', 'profile.png', '500X500-removebg-preview.png',
 ];
-foreach ($artists as $artist) {
-    $mysqli->query("INSERT INTO tbl_artist (artist_name, artist_image) VALUES ('{$artist[0]}', '{$artist[1]}')");
+$artistNames = [
+    'Arijit Singh', 'Pritam', 'Lata Mangeshkar', 'Kishore Kumar', 'A. R. Rahman',
+    'Shreya Ghoshal', 'Badshah', 'Sonu Nigam', 'Alka Yagnik', 'Rahat Fateh Ali Khan',
+    'Atif Aslam', 'Mohit Chauhan', 'Udit Narayan', 'Kumar Sanu', 'Sunidhi Chauhan',
+    'Asha Bhosle', 'Mukesh', 'Jagjit Singh', 'Rahul Dravid', 'Vishal-Shekhar',
+];
+for ($i = 0; $i < count($artistNames); $i++) {
+    $mysqli->query("INSERT INTO tbl_artist (artist_name, artist_image) VALUES ('{$artistNames[$i]}', '{$artistImages[$i]}')");
 }
 echo "[OK] Seeded 20 artists\n";
 
-// --- Albums ---
-$albums = [
-    ['1,6,10', 'Soul of a Woman', 'album_soul.jpg'],
-    ['2,6', 'Turn Out the Lights', 'album_lights.jpg'],
-    ['3,6,8,12', 'Baadsahho', 'album_baadsahho.jpg'],
-    ['1,7', 'Best of Arijit Singh', 'album_arijit.jpg'],
-    ['5,4', 'Classical Hits', 'album_classical.jpg'],
-    ['9,10', 'Romantic Melodies', 'album_romantic.jpg'],
-    ['11,8', 'Party Anthems', 'album_party.jpg'],
-    ['2,13', '90s Nostalgia', 'album_90s.jpg'],
-    ['14,15', 'Ghazal Collection', 'album_ghazal.jpg'],
-    ['16,17', 'Evergreen Classics', 'album_evergreen.jpg'],
-    ['1,5', 'Workout Mix', 'album_workout.jpg'],
-    ['3,7', 'Wedding Songs', 'album_wedding.jpg'],
-    ['8,11', 'DJ Mix Vol 1', 'album_dj1.jpg'],
-    ['12,2', 'Acoustic Sessions', 'album_acoustic.jpg'],
-    ['6,9', 'Female Vocal Hits', 'album_female.jpg'],
+// --- Albums (cycle real album images) ---
+$albumImages = [
+    '14136_album.png', '37171_album.png', '55043_album.png', '63214_album.png',
+    '75063_album.png', '78284_album.png', '8631_album.png', '92946_album.png',
+    '500X500-removebg-preview.png', 'profile.png', '14136_album.png', '37171_album.png',
+    '55043_album.png', '63214_album.png', '75063_album.png',
 ];
-foreach ($albums as $album) {
-    $mysqli->query("INSERT INTO tbl_album (artist_ids, album_name, album_image, status) VALUES ('{$album[0]}', '{$album[1]}', '{$album[2]}', 1)");
+$albumRows = [
+    ['1,6,10', 'Soul of a Woman'],
+    ['2,6', 'Turn Out the Lights'],
+    ['3,6,8,12', 'Baadsahho'],
+    ['1,7', 'Best of Arijit Singh'],
+    ['5,4', 'Classical Hits'],
+    ['9,10', 'Romantic Melodies'],
+    ['11,8', 'Party Anthems'],
+    ['2,13', '90s Nostalgia'],
+    ['14,15', 'Ghazal Collection'],
+    ['16,17', 'Evergreen Classics'],
+    ['1,5', 'Workout Mix'],
+    ['3,7', 'Wedding Songs'],
+    ['8,11', 'DJ Mix Vol 1'],
+    ['12,2', 'Acoustic Sessions'],
+    ['6,9', 'Female Vocal Hits'],
+];
+for ($i = 0; $i < count($albumRows); $i++) {
+    $mysqli->query("INSERT INTO tbl_album (artist_ids, album_name, album_image, status) VALUES ('{$albumRows[$i][0]}', '{$albumRows[$i][1]}', '{$albumImages[$i]}', 1)");
 }
 echo "[OK] Seeded 15 albums\n";
 
-// --- Songs (50 songs with local URLs) ---
-$songs = [
-    // [cat_id, album_id, type, title, url, thumb, duration, artist, description, views, downloads]
-    [1, 1, 'local', 'Tum Hi Ho - Aashiqui 2', 'tum_hi_ho.mp3', 'thumb_tum_hi_ho.jpg', '4:23', 'Arijit Singh', '<p>From Aashiqui 2</p>', 1250, 89],
-    [1, 4, 'local', 'Channa Mereya - Ae Dil Hai Mushkil', 'channa_mereya.mp3', 'thumb_channa.jpg', '5:32', 'Arijit Singh', '<p>From ADHM</p>', 980, 67],
-    [2, 7, 'local', 'London Thumakda - Queen', 'london_thumakda.mp3', 'thumb_london.jpg', '4:45', 'Labh Janjua', '<p>From Queen</p>', 756, 45],
-    [3, 12, 'local', 'London Mundeya - Bachna Ae Haseeno', 'london_mundeya.mp3', 'thumb_london_m.jpg', '3:58', 'Sunidhi Chauhan', '<p>Party song</p>', 432, 23],
-    [4, 8, 'local', 'Kal Ho Naa Ho - Title Track', 'kal_ho_naa_ho.mp3', 'thumb_kal.jpg', '5:15', 'Sonu Nigam', '<p>Evergreen hit</p>', 1560, 112],
-    [5, 5, 'local', 'Tujhe Dekha To - DDLJ', 'tujhe_dekha.mp3', 'thumb_tujhe.jpg', '6:02', 'Kumar Sanu', '<p>Classic romance</p>', 2100, 156],
-    [1, 1, 'local', 'Gerua - Dilwale', 'gerua.mp3', 'thumb_gerua.jpg', '5:48', 'Arijit Singh', '<p>Romantic track</p>', 890, 56],
-    [2, 13, 'local', 'Kar Gayi Chull - Kapoor & Sons', 'kar_gayi_chull.mp3', 'thumb_chull.jpg', '3:34', 'Badshah', '<p>Party number</p>', 1100, 78],
-    [3, 12, 'local', 'Nashe Si Chadh Gayi - Befikre', 'nashe_si.mp3', 'thumb_nashe.jpg', '3:28', 'Arijit Singh', '<p>Dance track</p>', 670, 34],
-    [6, 10, 'local', 'Shape of You - Ed Sheeran', 'shape_of_you.mp3', 'thumb_shape.jpg', '3:53', 'Ed Sheeran', '<p>Global hit</p>', 3200, 245],
-    [1, 4, 'local', 'Tera Yaar Hoon Main - Sonu Ke Titu Ki Sweety', 'tera_yaar.mp3', 'thumb_yaar.jpg', '4:12', 'Arijit Singh', '<p>Friendship song</p>', 540, 28],
-    [7, 1, 'local', 'Om Jai Jagdish - Aarti', 'om_jai.mp3', 'thumb_om.jpg', '7:23', 'Various', '<p>Devotional</p>', 450, 67],
-    [8, 5, 'local', 'Raag Yaman - Flute', 'raag_yaman.mp3', 'thumb_raag.jpg', '8:45', 'Pandit Hariprasad', '<p>Classical instrumental</p>', 320, 45],
-    [9, 9, 'local', 'Hoshwalon Ko Khabar - Jagjit Singh', 'hoshwalon.mp3', 'thumb_hosh.jpg', '5:34', 'Jagjit Singh', '<p>Ghazal</p>', 280, 19],
-    [10, 6, 'local', 'Kun Faya Kun - Rockstar', 'kun_faya.mp3', 'thumb_kun.jpg', '5:56', 'A. R. Rahman', '<p>Sufi rock</p>', 890, 56],
-    [1, 11, 'local', 'Burning Train - Jab Tak Hai Jaan', 'burning_train.mp3', 'thumb_burning.jpg', '3:45', 'Vishal-Shekhar', '<p>Workout song</p>', 340, 23],
-    [2, 7, 'local', 'Abhi Toh Party Shuru Hui Hai - Khoobsurat', 'abhi_party.mp3', 'thumb_abhi.jpg', '3:22', 'Badshah', '<p>Party anthem</p>', 1200, 89],
-    [3, 12, 'local', 'Proper Patola - Badlapur', 'proper_patola.mp3', 'thumb_patola.jpg', '3:15', 'Diljit Dosanjh', '<p>Punjabi hit</p>', 560, 34],
-    [4, 8, 'local', 'Papa Kehte Hain - Qayamat Se Qayamat Tak', 'papa_kehte.mp3', 'thumb_papa.jpg', '5:12', 'Udit Narayan', '<p>90s classic</p>', 980, 67],
-    [5, 5, 'local', 'Mere Khwabon Mein - DDLJ', 'mere_khwabon.mp3', 'thumb_khwabon.jpg', '4:56', 'Lata Mangeshkar', '<p>Female classic</p>', 1100, 78],
-    [1, 4, 'local', 'Ae Dil Hai Mushkil - Title Track', 'ae_dil.mp3', 'thumb_ae_dil.jpg', '5:34', 'Arijit Singh', '<p>Title track</p>', 1450, 98],
-    [2, 13, 'local', 'Saturday Saturday - Humpty Sharma', 'saturday.mp3', 'thumb_saturday.jpg', '3:45', 'Badshah', '<p>Weekend anthem</p>', 890, 56],
-    [6, 10, 'local', 'Perfect - Ed Sheeran', 'perfect.mp3', 'thumb_perfect.jpg', '4:23', 'Ed Sheeran', '<p>Romantic ballad</p>', 2800, 198],
-    [7, 1, 'local', 'Shiv Tandav Stotram', 'shiv_tandav.mp3', 'thumb_shiv.jpg', '12:34', 'Various', '<p>Powerful prayer</p>', 670, 89],
-    [8, 5, 'local', 'Raga Bhairavi - Sitar', 'raga_bhairavi.mp3', 'thumb_bhairavi.jpg', '9:12', 'Ravi Shankar', '<p>Classical raga</p>', 210, 34],
-    [9, 9, 'local', 'Koi Fariyaad - Tum Bin', 'koi_fariyaad.mp3', 'thumb_fariyaad.jpg', '6:23', 'Jagjit Singh', '<p>Soulful ghazal</p>', 340, 23],
-    [10, 6, 'local', 'Maula Mere Maula - Roja', 'maula_mere.mp3', 'thumb_maula.jpg', '5:45', 'A. R. Rahman', '<p>Sufi gem</p>', 560, 34],
-    [1, 11, 'local', 'Malhari - Bajirao Mastani', 'malhari.mp3', 'thumb_malhari.jpg', '4:12', 'Vishal Dadlani', '<p>Power song</p>', 780, 45],
-    [2, 7, 'local', 'Kala Chashma - Baar Baar Dekho', 'kala_chashma.mp3', 'thumb_kala.jpg', '3:56', 'Badshah', '<p>Dance number</p>', 1300, 98],
-    [3, 12, 'local', 'Laembadgini - Singh Is Kinng', 'laembadgini.mp3', 'thumb_laem.jpg', '3:34', 'Diljit Dosanjh', '<p>Punjabi party</p>', 450, 23],
-    [4, 8, 'local', 'Ek Ladki Ko Dekha - 1942 Love Story', 'ek_ladki.mp3', 'thumb_ek_ladki.jpg', '5:23', 'Kumar Sanu', '<p>90s romance</p>', 870, 56],
-    [5, 5, 'local', 'Lag Jaa Gale - Woh Kaun Thi', 'lag_jaa.mp3', 'thumb_lag.jpg', '4:56', 'Lata Mangeshkar', '<p>Timeless classic</p>', 1900, 145],
-    [1, 1, 'local', 'Kabira - Yeh Jawaani Hai Deewani', 'kabira.mp3', 'thumb_kabira.jpg', '4:34', 'Arijit Singh', '<p>Travel song</p>', 920, 67],
-    [2, 7, 'local', 'The Humma Song - Ok Jaanu', 'humma.mp3', 'thumb_humma.jpg', '4:12', 'Arijit Singh', '<p>Remake hit</p>', 670, 45],
-    [6, 10, 'local', 'Thinking Out Loud - Ed Sheeran', 'thinking.mp3', 'thumb_thinking.jpg', '4:41', 'Ed Sheeran', '<p>Wedding song</p>', 2500, 178],
-    [7, 1, 'local', 'Gayatri Mantra', 'gayatri.mp3', 'thumb_gayatri.jpg', '11:23', 'Various', '<p>Sacred mantra</p>', 890, 112],
-    [8, 5, 'local', 'Bhupali - Harmonium', 'bhupali.mp3', 'thumb_bhupali.jpg', '7:45', 'Various', '<p>Morning raga</p>', 180, 23],
-    [9, 9, 'local', 'Dil-e-Nadaan - Jagjit Singh', 'dil_nadaan.mp3', 'thumb_nadaan.jpg', '5:12', 'Jagjit Singh', '<p>Heartfelt ghazal</p>', 290, 18],
-    [10, 6, 'local', 'Arziyan - Delhi 6', 'arziyan.mp3', 'thumb_arziyan.jpg', '5:34', 'A. R. Rahman', '<p>Prayer song</p>', 780, 56],
-    [1, 11, 'local', 'Dangal - Title Track', 'dangal.mp3', 'thumb_dangal.jpg', '3:45', 'Daler Mehndi', '<p>Sports anthem</p>', 1100, 78],
-    [2, 7, 'local', 'Bom Diggy Diggy - Sonu Ke Titu Ki Sweety', 'bom_diggy.mp3', 'thumb_bom.jpg', '3:23', 'Zack Knight', '<p>Dance hit</p>', 980, 67],
-    [3, 12, 'local', 'Do You Know - Diljit Dosanjh', 'do_you_know.mp3', 'thumb_do_you.jpg', '3:45', 'Diljit Dosanjh', '<p>Romantic Punjabi</p>', 560, 34],
-    [4, 8, 'local', 'Mere Sapnon Ki Rani - Aradhana', 'mere_sapnon.mp3', 'thumb_sapnon.jpg', '5:34', 'Kishore Kumar', '<p>Classic duet</p>', 1200, 89],
-    [5, 5, 'local', 'Pyar Hua Ikrar Hua - Shree 420', 'pyar_hua.mp3', 'thumb_pyar.jpg', '4:56', 'Lata-Kishore', '<p>Vintage classic</p>', 1500, 112],
-    [1, 1, 'local', 'Chef Sindhi Song - Kapoor & Sons', 'chef_sindhi.mp3', 'thumb_chef.jpg', '3:23', 'Badshah', '<p>Fun song</p>', 450, 23],
-    [2, 7, 'local', 'Nachde Ne Saare - Baar Baar Dekho', 'nachde.mp3', 'thumb_nachde.jpg', '4:12', 'Jonita Gandhi', '<p>Dance number</p>', 670, 45],
-    [6, 10, 'local', 'Photograph - Ed Sheeran', 'photograph.mp3', 'thumb_photograph.jpg', '4:19', 'Ed Sheeran', '<p>Romantic pop</p>', 2100, 156],
-    [7, 1, 'local', 'Vishnu Sahasranamam', 'vishnu.mp3', 'thumb_vishnu.jpg', '15:23', 'Various', '<p>1000 names of Vishnu</p>', 560, 78],
+// --- Songs (scan backend/uploads for real local audio files) ---
+$uploadsDir = __DIR__ . '/uploads';
+$songThumbs = [
+    '10136_mp3_thumb.jpg', '10239_mp3_thumb.jpg', '12324_mp3_thumb.jpg', '12350_mp3_thumb.jpg',
+    '12859_mp3_thumb.jpg', '13082_mp3_thumb.jpg', '13740_95525_mp3_thumb-min.jpg', '14208_mp3_thumb.jpg',
+    '14835_mp3_thumb.jpg', '15480_mp3_thumb.jpg', '15721_mp3_thumb.jpg', '16465_mp3_thumb.jpg',
+    '18606_mp3_thumb.jpg', '18931_mp3_thumb.jpg', '18957_mp3_thumb.jpg', '1956_mp3_thumb.jpg',
+    '19621_mp3_thumb.jpg', '19805_mp3_thumb.jpg', '20143_mp3_thumb.jpg', '20209_mp3_thumb.jpg',
+    '20500_mp3_thumb.jpg', '20535_mp3_thumb.jpg', '20900_mp3_thumb.jpg', '21150_mp3_thumb.jpg',
+    '21335_mp3_thumb.jpg', '21844_mp3_thumb.jpg', '21938_mp3_thumb.jpg', '22011_mp3_thumb.jpg',
+    '22197_mp3_thumb.jpg', '22606_mp3_thumb.jpg', '22818_mp3_thumb.jpg', '22955_mp3_thumb.jpg',
+    '23019_mp3_thumb.jpg', '23552_mp3_thumb.jpg', '23554_mp3_thumb.jpg', '23646_mp3_thumb.jpg',
+    '24390_mp3_thumb.jpg', '24692_mp3_thumb.jpg', '24848_mp3_thumb.jpg', '25240_mp3_thumb.jpg',
+    '25388_mp3_thumb.jpg', '25459_mp3_thumb.jpg', '26472_mp3_thumb.jpg', '27063_mp3_thumb.jpg',
+    '27522_mp3_thumb.jpg', '27603_mp3_thumb.jpg', '29313_mp3_thumb.jpg', '2932_mp3_thumb.jpg',
+    '30677_99930_mp3_thumb.jpg', '30805_mp3_thumb.jpg',
+];
+
+$audioExt = ['mp3', 'm4a', 'aac', 'ogg', 'wav'];
+$localFiles = [];
+if (is_dir($uploadsDir)) {
+    $entries = scandir($uploadsDir);
+    foreach ($entries as $entry) {
+        if ($entry === '.' || $entry === '..') continue;
+        $full = $uploadsDir . DIRECTORY_SEPARATOR . $entry;
+        if (!is_file($full)) continue;
+        $size = filesize($full);
+        if ($size < 50000) continue; // skip tiny/placeholder files
+        $ext = strtolower(pathinfo($entry, PATHINFO_EXTENSION));
+        $isKnownAudio = in_array($ext, $audioExt, true);
+        // yt-dlp often writes extension-less media; treat large files as audio
+        $looksLikeMedia = ($ext === '' || $ext === 'bin' || $ext === 'webm');
+        if ($isKnownAudio || $looksLikeMedia) {
+            $localFiles[] = $entry;
+        }
+    }
+    // Stable sort so IDs are reproducible
+    sort($localFiles, SORT_STRING);
+}
+if (count($localFiles) === 0) {
+    die("[ERROR] No audio files found in backend/uploads/\n");
+}
+
+function titleFromFilename($filename) {
+    $base = pathinfo($filename, PATHINFO_FILENAME);
+    $base = preg_replace('/^\d+_/', '', $base);
+    $base = preg_replace('/\((\d+)k\)$/', '', $base);
+    $base = str_replace(['_', '-'], ' ', $base);
+    $base = preg_replace('/\s+/', ' ', trim($base));
+    $base = urldecode($base);
+    if ($base === '') $base = $filename;
+    // Title-case words while keeping short ALLCAPS tokens readable
+    $base = mb_convert_case($base, MB_CASE_TITLE, 'UTF-8');
+    return mb_substr($base, 0, 180, 'UTF-8');
+}
+
+$artists = [
+    'Various', 'Sant Rajuram Ji', 'Raju Maharaj', 'Bishnoi Bhajan', 'Jain Bhajan Group',
+    'Traditional', 'Sachidanand Ji', 'Bharmal Godara', 'Sundar Bishnoi', 'Ashoka Bishnoi',
 ];
 
 $stmt = $mysqli->prepare("INSERT INTO tbl_mp3 (cat_id, album_id, mp3_type, mp3_title, mp3_url, mp3_thumbnail, mp3_duration, mp3_artist, mp3_description, total_rate, rate_avg, total_views, total_download, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 1)");
 
-foreach ($songs as $song) {
-    $stmt->bind_param('iisssssssii', $song[0], $song[1], $song[2], $song[3], $song[4], $song[5], $song[6], $song[7], $song[8], $song[9], $song[10]);
-    $stmt->execute();
+$songCount = count($localFiles);
+for ($i = 0; $i < $songCount; $i++) {
+    $file = $localFiles[$i];
+    $title = titleFromFilename($file);
+    $type = 'local';
+    $url = $file; // bare basename; stream.php resolves uploads/{basename}
+    $thumb = $songThumbs[$i % count($songThumbs)];
+    $duration = sprintf('%d:%02d', 3 + ($i % 4), ($i * 17) % 60);
+    $artist = $artists[$i % count($artists)];
+    $catId = ($i % 10) + 1;
+    $albumId = ($i % 15) + 1;
+    $views = 50 + (($i * 37) % 950);
+    $downloads = 5 + (($i * 13) % 80);
+    $desc = '<p>Jambhakti devotional track</p>';
+    $stmt->bind_param('iisssssssii', $catId, $albumId, $type, $title, $url, $thumb, $duration, $artist, $desc, $views, $downloads);
+    if (!$stmt->execute()) {
+        echo "[WARN] Failed to insert song #$i ($file): " . $stmt->error . "\n";
+    }
 }
 $stmt->close();
-echo "[OK] Seeded 50 songs\n";
+echo "[OK] Seeded $songCount local songs from uploads/\n";
 
-// --- Banners ---
-$banners = [
-    ['Party Hits', 'Top party songs of 2024', 'banner_party.jpg', '1,2,3,8,17', 1],
-    ['Romantic Collection', 'Best romantic melodies', 'banner_romantic.jpg', '4,6,11,21,33', 1],
-    ['Bollywood Top 50', 'Latest Bollywood chartbusters', 'banner_bollywood.jpg', '5,7,12,22,31', 1],
-    ['DJ Remixes', 'Non-stop DJ mixes', 'banner_dj.jpg', '3,8,18,29,37', 1],
-    ['Classical Gems', 'Timeless classical pieces', 'banner_classical.jpg', '14,26,28,35,42', 1],
-    ['Devotional', 'Spiritual and devotional', 'banner_devotional.jpg', '12,24,36,44,49', 1],
-    ['Indie Pop', 'Independent artists', 'banner_indie.jpg', '4,11,21,31,41', 1],
-    ['Workout Mix', 'High energy workout songs', 'banner_workout.jpg', '1,16,29,38,47', 1],
+// --- Banners (real thumbnail-style images) ---
+$bannerImages = [
+    '1396_maxresdefault.jpg', '2013_maxresdefault.jpg', '24158_maxresdefault.jpg',
+    '25532_sddefault.jpg', '26306_hqdefault.jpg', '57530_maxresdefault.jpg',
+    '5832_sddefault.jpg', '62417_mqdefault.jpg',
 ];
-foreach ($banners as $banner) {
-    $mysqli->query("INSERT INTO tbl_banner (banner_title, banner_sort_info, banner_image, banner_songs, status) VALUES ('{$banner[0]}', '{$banner[1]}', '{$banner[2]}', '{$banner[3]}', {$banner[4]})");
+$banners = [
+    ['Party Hits', 'Top party songs of 2024', '1,2,3,8,17', 1],
+    ['Romantic Collection', 'Best romantic melodies', '4,6,11,21,33', 1],
+    ['Bollywood Top 50', 'Latest Bollywood chartbusters', '5,7,12,22,31', 1],
+    ['DJ Remixes', 'Non-stop DJ mixes', '3,8,18,29,37', 1],
+    ['Classical Gems', 'Timeless classical pieces', '14,26,28,35,42', 1],
+    ['Devotional', 'Spiritual and devotional', '12,24,36,44,49', 1],
+    ['Indie Pop', 'Independent artists', '4,11,21,31,41', 1],
+    ['Workout Mix', 'High energy workout songs', '1,16,29,38,47', 1],
+];
+for ($i = 0; $i < count($banners); $i++) {
+    $b = $banners[$i];
+    $img = $bannerImages[$i % count($bannerImages)];
+    $mysqli->query("INSERT INTO tbl_banner (banner_title, banner_sort_info, banner_image, banner_songs, status) VALUES ('{$b[0]}', '{$b[1]}', '{$img}', '{$b[2]}', {$b[3]})");
 }
 echo "[OK] Seeded 8 banners\n";
 
-// --- Playlists ---
-$playlists = [
-    ['Bollywood Party Mix', 'playlist_party.jpg', '1,2,3,8,17,22,29,37,45'],
-    ['Romantic Evening', 'playlist_romantic.jpg', '4,6,11,21,26,33,39,48'],
-    ['Morning Raga', 'playlist_morning.jpg', '14,25,28,35,42,50'],
-    ['Workout Power', 'playlist_workout.jpg', '1,16,29,38,47,17'],
-    ['Best of Arijit', 'playlist_arijit.jpg', '1,2,7,11,21,31,41'],
-    ['Ed Sheeran Collection', 'playlist_ed.jpg', '10,23,33,43'],
-    ['90s Nostalgia', 'playlist_90s.jpg', '4,5,14,19,24,34,39,44'],
-    ['Devotional Morning', 'playlist_devotional.jpg', '12,24,36,44,49'],
-    ['Punjabi Hits', 'playlist_punjabi.jpg', '3,18,29,37,45'],
-    ['Classical Collection', 'playlist_classical.jpg', '14,25,28,35,42,50'],
+// --- Playlists (reuse real album/song thumbs) ---
+$playlistImages = [
+    '14136_album.png', '37171_album.png', '55043_album.png', '63214_album.png',
+    '75063_album.png', '78284_album.png', '8631_album.png', '92946_album.png',
+    '500X500-removebg-preview.png', 'profile.png',
 ];
-foreach ($playlists as $playlist) {
-    $mysqli->query("INSERT INTO tbl_playlist (playlist_name, playlist_image, playlist_songs, status) VALUES ('{$playlist[0]}', '{$playlist[1]}', '{$playlist[2]}', 1)");
+$playlists = [
+    ['Bollywood Party Mix', '1,2,3,8,17,22,29,37,45'],
+    ['Romantic Evening', '4,6,11,21,26,33,39,48'],
+    ['Morning Raga', '14,25,28,35,42,50'],
+    ['Workout Power', '1,16,29,38,47,17'],
+    ['Best of Arijit', '1,2,7,11,21,31,41'],
+    ['Ed Sheeran Collection', '10,23,33,43'],
+    ['90s Nostalgia', '4,5,14,19,24,34,39,44'],
+    ['Devotional Morning', '12,24,36,44,49'],
+    ['Punjabi Hits', '3,18,29,37,45'],
+    ['Classical Collection', '14,25,28,35,42,50'],
+];
+for ($i = 0; $i < count($playlists); $i++) {
+    $p = $playlists[$i];
+    $img = $playlistImages[$i % count($playlistImages)];
+    $mysqli->query("INSERT INTO tbl_playlist (playlist_name, playlist_image, playlist_songs, status) VALUES ('{$p[0]}', '{$img}', '{$p[1]}', 1)");
 }
 echo "[OK] Seeded 10 playlists\n";
 
@@ -265,7 +319,7 @@ echo "[OK] Seeded 10 favourites for user 1\n";
 // --- MP3 Views (realistic view counts) ---
 $view_stmt = $mysqli->prepare("INSERT INTO tbl_mp3_views (mp3_id, views, date) VALUES (?, ?, ?)");
 $dates = ['2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06', '2026-09-07', '2026-09-08', '2026-09-09', '2026-09-10'];
-for ($song_id = 1; $song_id <= 50; $song_id++) {
+for ($song_id = 1; $song_id <= min(50, $songCount); $song_id++) {
     $views = rand(10, 500);
     $date = $dates[array_rand($dates)];
     $view_stmt->bind_param('iis', $song_id, $views, $date);
@@ -288,9 +342,9 @@ echo "[OK] Seeded ratings\n";
 
 // --- Song Suggestions ---
 $suggestions = [
-    [1, 'New Bollywood Hit', 'Please add this new song', 'suggestion_1.jpg'],
-    [2, 'Classic Remix', 'Remix of old classic', 'suggestion_2.jpg'],
-    [3, 'Indie Track', 'Independent artist song', 'suggestion_3.jpg'],
+    [1, 'New Bollywood Hit', 'Please add this new song', '500X500-removebg-preview.png'],
+    [2, 'Classic Remix', 'Remix of old classic', 'profile.png'],
+    [3, 'Indie Track', 'Independent artist song', '500X500-removebg-preview.png'],
 ];
 foreach ($suggestions as $suggest) {
     $mysqli->query("INSERT INTO tbl_song_suggest (user_id, song_title, message, song_image) VALUES ({$suggest[0]}, '{$suggest[1]}', '{$suggest[2]}', '{$suggest[3]}')");
@@ -298,12 +352,21 @@ foreach ($suggestions as $suggest) {
 echo "[OK] Seeded 3 song suggestions\n";
 
 // --- Push Tokens (test) ---
+// Columns must match the live table (created by migrations/add_indexes.sql) and
+// what api.php's save_push_token writes: user_id, player_id, platform enum,
+// created_at, updated_at. This used to insert a `push_token` column that does
+// not exist AND omit the two NOT NULL timestamps, so it failed on every run.
 $push_tokens = [
-    [1, 'test_player_id_001', 'ExponentPushToken[xxx]'],
-    [2, 'test_player_id_002', 'ExponentPushToken[yyy]'],
+    [1, 'test_player_id_001', 'android'],
+    [2, 'test_player_id_002', 'ios'],
 ];
 foreach ($push_tokens as $token) {
-    $mysqli->query("INSERT INTO tbl_push_tokens (user_id, player_id, push_token) VALUES ({$token[0]}, '{$token[1]}', '{$token[2]}')");
+    $now = strtotime(date('d-m-Y h:i:s A'));
+    $sql = "INSERT INTO tbl_push_tokens (user_id, player_id, platform, created_at, updated_at)
+            VALUES ({$token[0]}, '{$token[1]}', '{$token[2]}', '{$now}', '{$now}')";
+    if (!$mysqli->query($sql)) {
+        die("[ERROR] push token seed failed: " . $mysqli->error . "\n");
+    }
 }
 echo "[OK] Seeded 2 push tokens\n";
 
@@ -311,6 +374,7 @@ echo "[OK] Seeded 2 push tokens\n";
 $mysqli->query("UPDATE tbl_settings SET 
     package_name = 'com.Jambh.bhakti',
     app_name = 'Jambhakti',
+    app_logo = '500X500-removebg-preview.png',
     app_email = 'info@jambhbhakti.com',
     app_version = '1.0.0',
     app_author = 'Jambhakti Team',
@@ -318,7 +382,7 @@ $mysqli->query("UPDATE tbl_settings SET
     api_cat_order_by = 'category_name',
     api_cat_post_order_by = 'DESC'
 WHERE id = 1");
-echo "[OK] Updated settings for Jambhakti\n";
+echo "[OK] Updated settings for Jambhakti (logo: 500X500-removebg-preview.png)\n";
 
 // ===========================================
 // SUMMARY
@@ -327,14 +391,14 @@ echo "[OK] Updated settings for Jambhakti\n";
 echo "\n=== Seed Complete ===\n";
 echo "Database: $dbname\n";
 echo "Host: $host\n";
-echo "User: $user\n";
-echo "Password: $pass\n\n";
+echo "User: root\n";
+echo "Password: (empty)\n\n";
 
 echo "Seeded data:\n";
 echo "- 10 categories\n";
 echo "- 20 artists\n";
 echo "- 15 albums\n";
-echo "- 50 songs (local mp3 files)\n";
+echo "- " . ($songCount ?? 50) . " songs (local mp3 files from uploads/)\n";
 echo "- 8 banners\n";
 echo "- 10 playlists\n";
 echo "- 5 test users (password: 'password')\n";
@@ -351,6 +415,78 @@ echo "- jane@example.com / password\n\n";
 
 echo "Local file URLs pattern:\n";
 echo "http://localhost:8000/uploads/{filename}\n\n";
+
+// ===========================================
+// VERIFY — the seed must actually be in the database
+// ===========================================
+// Every write above used to be silently rolled back (autocommit was off), and
+// nothing here noticed. Confirm the rows are readable on this connection before
+// declaring success, so a future regression fails loudly instead of quietly.
+echo "Verifying...\n";
+
+$expected_minimum = [
+    'tbl_category'    => 10,
+    'tbl_artist'      => 20,
+    'tbl_album'       => 15,
+    'tbl_mp3'         => 1,
+    'tbl_banner'      => 8,
+    'tbl_playlist'    => 10,
+    'tbl_users'       => 5,
+    'tbl_favourite'   => 10,
+    'tbl_mp3_views'   => 1,
+    'tbl_rating'      => 20,
+    'tbl_song_suggest'=> 3,
+    'tbl_push_tokens' => 2,
+];
+
+$unverified = [];
+foreach ($expected_minimum as $table => $minimum) {
+    $res = $mysqli->query("SELECT COUNT(*) AS c FROM `$table`");
+    if (!$res) {
+        $unverified[] = "$table (query failed: {$mysqli->error})";
+        continue;
+    }
+    $count = (int) mysqli_fetch_assoc($res)['c'];
+    printf("  %-18s %4d rows (expected >= %d) %s\n",
+        $table, $count, $minimum, $count >= $minimum ? 'OK' : 'FAIL');
+    if ($count < $minimum) $unverified[] = "$table has $count rows, expected >= $minimum";
+}
+
+// The API requires an ACTIVE user id 1 (checkSignSalt: status = '1').
+$active = $mysqli->query("SELECT id FROM tbl_users WHERE id = 1 AND status = '1' LIMIT 1");
+if (!$active || mysqli_num_rows($active) === 0) {
+    $unverified[] = "no ACTIVE user with id=1 — every user-scoped API call will be rejected";
+}
+
+if ($unverified) {
+    echo "\n[FAILED] Seed did not persist:\n";
+    foreach ($unverified as $problem) {
+        echo "  - $problem\n";
+    }
+    $mysqli->close();
+    exit(1);
+}
+
+// A second connection must also see the rows — proves the data is committed,
+// not just visible on this connection's uncommitted transaction.
+$verifyConn = new mysqli($seedDbHost, $seedDbUser, $seedDbPass, $seedDbName);
+$freshCount = 0;
+if ($verifyConn->connect_errno) {
+    echo "\n[FAILED] Could not open a second connection to verify the commit: {$verifyConn->connect_error}\n";
+    $mysqli->close();
+    exit(1);
+}
+$freshResult = $verifyConn->query("SELECT COUNT(*) AS c FROM tbl_mp3");
+if ($freshResult) $freshCount = (int) mysqli_fetch_assoc($freshResult)['c'];
+$verifyConn->close();
+echo "  independent connection sees $freshCount songs -> " . ($freshCount > 0 ? "COMMITTED" : "NOT COMMITTED") . "\n";
+if ($freshCount === 0) {
+    echo "\n[FAILED] Rows are not committed.\n";
+    $mysqli->close();
+    exit(1);
+}
+
+echo "\n[OK] Seed persisted and verified\n\n";
 
 echo "To start the server:\n";
 echo "cd " . dirname(__DIR__) . "\n";

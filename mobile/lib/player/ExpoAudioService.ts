@@ -29,6 +29,16 @@ class ExpoAudioService {
   private isBuffering = false;
   private lastError: string | null = null;
   private listeners: ((status: PlaybackStatus) => void)[] = [];
+  /**
+   * Lock-screen metadata waiting for a *loaded* player. Activating the media
+   * session on a freshly created (not yet loaded) player silently no-ops on
+   * some platforms, which left the notification showing the previous track —
+   * so activation is deferred until the first loaded status arrives.
+   */
+  private lockScreenMeta: LockScreenMetadata | null = null;
+  private lockScreenPending = false;
+  /** True once the media session is active on the persistent player. */
+  private lockScreenActive = false;
 
   async init(): Promise<void> {
     if (this.initialized) return;
@@ -47,8 +57,23 @@ class ExpoAudioService {
 
   load(uri: string): void {
     this.didJustFinish = false;
+    this.lastError = null;
+    // Reuse the single session player instead of remove()+create() on every
+    // track. Android releases removed players asynchronously, so rapid
+    // prev/next taps used to stack several ExoPlayers and playback-service
+    // bindings at once ("multiple audio systems"). replace() swaps the source
+    // on the one live player; the listener below is attached only on creation
+    // and stays valid across swaps.
     if (this.player) {
-      this.player.remove();
+      // A rejected source swap (dead network mid-play) would surface as an
+      // unhandled rejection otherwise — publish it through the status listener
+      // so AudioProvider routes it into its normal error/recovery flow.
+      void Promise.resolve(this.player.replace({ uri })).catch((error) => {
+        this.lastError =
+          error instanceof Error ? error.message : String(error ?? 'Source swap failed');
+        this.notifyListeners();
+      });
+      return;
     }
     this.player = createAudioPlayer({ uri });
 
@@ -56,6 +81,10 @@ class ExpoAudioService {
       this.didJustFinish = status.didJustFinish;
       this.isBuffering = status.isBuffering;
       this.lastError = status.error ?? null;
+      // Retry the deferred lock-screen activation now that the player is loaded.
+      if (this.lockScreenPending && status.isLoaded) {
+        this.activateLockScreen();
+      }
       this.notifyListeners();
     });
   }
@@ -123,20 +152,74 @@ class ExpoAudioService {
   }
 
   async setActiveForLockScreen(metadata: LockScreenMetadata): Promise<void> {
-    if (!this.player) return;
+    // Remember the target and activate as soon as the player reports loaded.
+    this.lockScreenMeta = metadata;
+    // Session already live on the persistent player: refresh the text only.
+    // Full re-activation on every track change can flash the notification.
+    if (this.lockScreenActive && this.player) {
+      try {
+        this.player.updateLockScreenMetadata({
+          title: metadata.title,
+          artist: metadata.artist,
+          artworkUrl: metadata.artworkUrl,
+        });
+        return;
+      } catch {
+        // Session was torn down underneath us — fall through and re-activate.
+        this.lockScreenActive = false;
+      }
+    }
+    this.lockScreenPending = true;
+    if (this.player?.isLoaded) {
+      this.activateLockScreen();
+    }
+  }
+
+  private activateLockScreen(): void {
+    const meta = this.lockScreenMeta;
+    if (!this.player || !meta) return;
 
     try {
-      this.player.setActiveForLockScreen(true, {
+      this.player.setActiveForLockScreen(
+        true,
+        {
+          title: meta.title,
+          artist: meta.artist,
+          artworkUrl: meta.artworkUrl,
+        },
+        // ±10s seek on the lock screen / notification, matching in-app controls.
+        { showSeekForward: true, showSeekBackward: true }
+      );
+      this.lockScreenPending = false;
+      this.lockScreenActive = true;
+    } catch {
+      // Lock screen controls not supported on this device — stop retrying.
+      this.lockScreenPending = false;
+    }
+  }
+
+  /**
+   * Metadata-only refresh for the active lock-screen session. Cheaper and
+   * safer than re-activating: re-activation on every track change can flash
+   * the notification and re-request media session focus.
+   */
+  updateLockScreenMetadata(metadata: LockScreenMetadata): void {
+    if (!this.player) return;
+    try {
+      this.player.updateLockScreenMetadata({
         title: metadata.title,
         artist: metadata.artist,
         artworkUrl: metadata.artworkUrl,
       });
     } catch {
-      // Lock screen controls not supported on this device
+      // Not supported / not active
     }
   }
 
   clearLockScreenControls(): void {
+    this.lockScreenMeta = null;
+    this.lockScreenPending = false;
+    this.lockScreenActive = false;
     if (!this.player) return;
 
     try {
@@ -144,6 +227,11 @@ class ExpoAudioService {
     } catch {
       // Ignore
     }
+  }
+
+  /** True while a live AudioPlayer instance exists this session. */
+  hasPlayer(): boolean {
+    return this.player !== null;
   }
 
   remove(): void {
@@ -154,6 +242,7 @@ class ExpoAudioService {
     this.didJustFinish = false;
     this.isBuffering = false;
     this.lastError = null;
+    this.lockScreenActive = false;
     this.listeners = [];
   }
 

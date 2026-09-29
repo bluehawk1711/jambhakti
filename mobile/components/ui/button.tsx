@@ -17,7 +17,7 @@ import {
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 
 export type ButtonVariant =
@@ -214,37 +214,22 @@ export const Button = forwardRef<View, ButtonProps>(
       // Trigger haptic feedback
       triggerHapticFeedback();
 
-      // Scale up with bouncy spring animation
-      scale.value = withSpring(1.05, {
-        damping: 15,
-        stiffness: 400,
-        mass: 0.5,
-      });
+      // Scale up with a quick, straight press-in animation
+      scale.value = withTiming(1.05, { duration: 120 });
 
       // Slight brightness increase for glass effect
-      brightness.value = withSpring(1.1, {
-        damping: 20,
-        stiffness: 300,
-      });
+      brightness.value = withTiming(1.1, { duration: 120 });
 
       // Call original onPressIn if provided
       props.onPressIn?.(ev);
     };
 
     const handlePressOut = (ev?: any) => {
-      // Return to original size with smooth spring
-      scale.value = withSpring(1, {
-        damping: 20,
-        stiffness: 400,
-        mass: 0.8,
-        overshootClamping: false,
-      });
+      // Return to original size smoothly
+      scale.value = withTiming(1, { duration: 150 });
 
       // Return brightness to normal
-      brightness.value = withSpring(1, {
-        damping: 20,
-        stiffness: 300,
-      });
+      brightness.value = withTiming(1, { duration: 150 });
 
       // Call original onPressOut if provided
       props.onPressOut?.(ev);

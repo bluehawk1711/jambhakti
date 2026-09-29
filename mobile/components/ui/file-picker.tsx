@@ -84,17 +84,6 @@ export const FilePicker = forwardRef<FilePickerMethods, FilePickerProps>(
     const mutedTextColor = useColor('textMuted');
     const primaryColor = useColor('primary');
 
-    // Expose methods via ref
-    React.useImperativeHandle(ref, () => ({
-      clearFiles: () => {
-        setSelectedFiles([]);
-        onFilesSelected([]);
-      },
-      openPicker: () => {
-        handleDocumentPick();
-      },
-    }));
-
     const validateFile = useCallback(
       (file: SelectedFile): string | null => {
         // Size validation
@@ -195,7 +184,19 @@ export const FilePicker = forwardRef<FilePickerMethods, FilePickerProps>(
       if (disabled) return;
 
       handleDocumentPick();
-    }, [disabled, fileType, handleDocumentPick]);
+    }, [disabled, handleDocumentPick]);
+
+    // Expose methods via ref (declared after handleDocumentPick so the
+    // imperative handle closes over an already-declared binding).
+    React.useImperativeHandle(ref, () => ({
+      clearFiles: () => {
+        setSelectedFiles([]);
+        onFilesSelected([]);
+      },
+      openPicker: () => {
+        handleDocumentPick();
+      },
+    }));
 
     const formatFileSize = (bytes: number): string => {
       if (bytes < 1024) return `${bytes} B`;

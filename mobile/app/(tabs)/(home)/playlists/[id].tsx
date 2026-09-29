@@ -1,23 +1,43 @@
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { Song } from '@/types/song';
-import { Ionicons } from '@expo/vector-icons';
+import {
+  ArrowUpDown,
+  ChevronDown,
+  ChevronUp,
+  Music,
+  Pencil,
+  Play,
+  Shuffle,
+  Trash,
+} from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
+import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColor } from '@/hooks/useColor';
+import { useHaptics } from '@/hooks/useHaptics';
+import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
 import { MusicList } from '@/components/MusicList';
+import { Text } from '@/components/ui/text';
+import { BackButton } from '@/components/ui/back-button';
+import { AlertDialog, useAlertDialog } from '@/components/ui/alert-dialog';
+import { PromptDialog } from '@/components/ui/prompt-dialog';
+import { useToast } from '@/components/ui/toast';
+import { useTranslation } from '@/lib/i18n';
+import { RADIUS, SPACING, TOUCH_TARGET } from '@/theme/globals';
 import {
   getPlaylistSongs,
   deletePlaylist,
+  renamePlaylist,
   removeSongFromPlaylist,
+  moveSongInPlaylist,
 } from '@/lib/db/database';
 
 export default function PlaylistDetailScreen() {
@@ -25,20 +45,42 @@ export default function PlaylistDetailScreen() {
   const insets = useSafeAreaInsets();
   const background = useColor('background');
   const foreground = useColor('foreground');
-  const card = useColor('card');
   const muted = useColor('mutedForeground');
   const primary = useColor('primary');
+  const primaryForeground = useColor('primaryForeground');
+  const card = useColor('card');
   const border = useColor('border');
   const destructive = useColor('destructive');
+  const { t } = useTranslation();
+  const toast = useToast();
+  const feedback = useHaptics();
+  const deleteDialog = useAlertDialog();
+  const { onScrollWorklet } = useTabBarScrollSync();
+  const reorderScrollHandler = useAnimatedScrollHandler((event) => {
+    onScrollWorklet(event);
+  });
 
   const [songs, setSongs] = useState<Song[]>([]);
   const [loading, setLoading] = useState(true);
-  const { playSong } = usePlayerStore();
+  const [title, setTitle] = useState(name ?? '');
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [isReordering, setIsReordering] = useState(false);
+
+  const playSong = usePlayerStore((s) => s.playSong);
+  const setShuffle = usePlayerStore((s) => s.setShuffle);
+
+  // Re-sync from the route param without an effect (React's documented
+  // "adjust state when a prop changes" pattern).
+  const [prevName, setPrevName] = useState(name);
+  if (name !== prevName) {
+    setPrevName(name);
+    setTitle(name ?? '');
+  }
 
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    (async () => {
+    void (async () => {
       try {
         const data = await getPlaylistSongs(id);
         if (!cancelled) setSongs(data);
@@ -48,63 +90,275 @@ export default function PlaylistDetailScreen() {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
-  const handlePlayAll = () => {
-    if (songs.length > 0) {
-      playSong(songs[0], songs);
-    }
+  const handlePlayAll = useCallback(() => {
+    if (songs.length === 0) return;
+    feedback('impact-light');
+    setShuffle(false);
+    playSong(songs[0], songs);
+  }, [songs, playSong, setShuffle, feedback]);
+
+  const handleShufflePlay = useCallback(() => {
+    if (songs.length === 0) return;
+    feedback('impact-light');
+    setShuffle(true);
+    const start = Math.floor(Math.random() * songs.length);
+    playSong(songs[start], songs);
+  }, [songs, playSong, setShuffle, feedback]);
+
+  const handleRemoveSong = useCallback(
+    async (song: Song) => {
+      if (!id || !song.id) return;
+      feedback('tick');
+      await removeSongFromPlaylist(id, song.id);
+      setSongs((prev) => prev.filter((s) => s.id !== song.id));
+      toast.success(t('playlists.songRemoved', 'Removed from playlist'), song.title);
+    },
+    [id, feedback, toast, t]
+  );
+
+  const handleMove = useCallback(
+    async (from: number, to: number) => {
+      if (!id) return;
+      if (to < 0 || to >= songs.length) return;
+      feedback('tick');
+      // Optimistic: reorder locally, then persist the new order.
+      setSongs((prev) => {
+        const next = [...prev];
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        return next;
+      });
+      try {
+        await moveSongInPlaylist(id, from, to);
+      } catch {
+        toast.error(t('common.error'), t('playlists.reorderError', "Couldn't save the new order"));
+      }
+    },
+    [id, songs.length, feedback, toast, t]
+  );
+
+  /** Dialog callback: persist the new name and update the header. */
+  const handleRename = (value: string) => {
+    if (!id || value === title) return;
+    renamePlaylist(id, value)
+      .then(() => {
+        setTitle(value);
+        toast.success(t('playlists.renamed', 'Playlist renamed'), value);
+      })
+      .catch(() => {
+        toast.error(t('common.error'), t('playlists.renameError', "Couldn't rename the playlist"));
+      });
   };
 
-  const handleDelete = async () => {
+  const confirmDelete = useCallback(async () => {
     if (!id) return;
+    feedback('success');
     await deletePlaylist(id);
     router.back();
-  };
+  }, [id, feedback]);
+
+  const renderReorderRow = ({ item, index }: { item: Song; index: number }) => (
+    <View style={[styles.reorderRow, { borderColor: border }]}>
+      {item.coverArt ? (
+        <Image
+          source={{ uri: item.coverArt }}
+          style={styles.reorderCover}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+        />
+      ) : (
+        <View
+          style={[
+            styles.reorderCover,
+            styles.reorderCoverPlaceholder,
+            { backgroundColor: `${primary}1A` },
+          ]}
+        >
+          <Music size={16} color={primary} />
+        </View>
+      )}
+      <View style={styles.reorderInfo}>
+        <Text variant="caption" numberOfLines={1} style={{ color: foreground, fontWeight: '600' }}>
+          {item.title}
+        </Text>
+        <Text variant="caption" numberOfLines={1} style={{ color: muted }}>
+          {item.artist}
+        </Text>
+      </View>
+      <TouchableOpacity
+        onPress={() => void handleMove(index, index - 1)}
+        disabled={index === 0}
+        style={[styles.reorderBtn, index === 0 && styles.reorderBtnDisabled]}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={t('queue.moveUp', 'Move up')}
+        accessibilityState={{ disabled: index === 0 }}
+      >
+        <ChevronUp size={18} color={index === 0 ? border : foreground} />
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={() => void handleMove(index, index + 1)}
+        disabled={index === songs.length - 1}
+        style={[styles.reorderBtn, index === songs.length - 1 && styles.reorderBtnDisabled]}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={t('queue.moveDown', 'Move down')}
+        accessibilityState={{ disabled: index === songs.length - 1 }}
+      >
+        <ChevronDown
+          size={18}
+          color={index === songs.length - 1 ? border : foreground}
+        />
+      </TouchableOpacity>
+    </View>
+  );
 
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
-      {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={26} color={foreground} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: foreground }]} numberOfLines={1}>
-          {name || 'Playlist'}
+        <BackButton
+          onPress={() => router.back()}
+          accessibilityLabel={t('common.back')}
+        />
+
+        <Text
+          variant="subtitle"
+          style={[styles.headerTitle, { color: foreground }]}
+          numberOfLines={1}
+        >
+          {title || t('playlists.title')}
         </Text>
-        <TouchableOpacity onPress={handleDelete} style={styles.deleteButton}>
-          <Ionicons name="trash-outline" size={20} color={destructive} />
+
+        <TouchableOpacity
+          onPress={() => setRenameOpen(true)}
+          style={styles.headerButton}
+          accessibilityRole="button"
+          accessibilityLabel={t('playlists.rename', 'Rename playlist')}
+        >
+          <Pencil size={20} color={muted} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => {
+            feedback('warning');
+            deleteDialog.open();
+          }}
+          style={styles.headerButton}
+          accessibilityRole="button"
+          accessibilityLabel={t('queue.deleteTitle')}
+        >
+          <Trash size={20} color={destructive} />
         </TouchableOpacity>
       </View>
 
-      {/* Stats */}
       <View style={styles.stats}>
-        <Text style={[styles.statsText, { color: muted }]}>{songs.length} songs</Text>
+        <Text variant="caption" style={{ color: muted }}>
+          {`${songs.length} ${t('common.songs')}`}
+        </Text>
+        {songs.length > 1 && (
+          <TouchableOpacity
+            onPress={() => {
+              feedback('selection');
+              setIsReordering((v) => !v);
+            }}
+            style={[
+              styles.reorderToggle,
+              { borderColor: isReordering ? primary : border },
+              isReordering && { backgroundColor: `${primary}1A` },
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isReordering }}
+            accessibilityLabel={t('queue.reorder', 'Reorder queue')}
+          >
+            <ArrowUpDown size={16} color={isReordering ? primary : muted} />
+          </TouchableOpacity>
+        )}
       </View>
 
-      {/* Play All */}
       {songs.length > 0 && (
-        <TouchableOpacity style={[styles.playAllButton, { backgroundColor: primary }]} onPress={handlePlayAll}>
-          <Ionicons name="play" size={18} color="#FFFFFF" />
-          <Text style={styles.playAllText}>Play All</Text>
-        </TouchableOpacity>
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={[styles.actionButton, { backgroundColor: primary }]}
+            onPress={handlePlayAll}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.playAll')}
+          >
+            <Play size={18} color={primaryForeground} fill={primaryForeground} />
+            <Text style={[styles.actionText, { color: primaryForeground }]}>
+              {t('common.playAll')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.actionButton, { backgroundColor: card, borderColor: border, borderWidth: 1 }]}
+            onPress={handleShufflePlay}
+            accessibilityRole="button"
+            accessibilityLabel={t('playlists.shufflePlay', 'Shuffle play')}
+          >
+            <Shuffle size={18} color={primary} />
+            <Text style={[styles.actionText, { color: foreground }]}>
+              {t('playlists.shufflePlay', 'Shuffle')}
+            </Text>
+          </TouchableOpacity>
+        </View>
       )}
 
-      {/* Songs */}
       {loading ? (
         <View style={styles.loading}>
           <ActivityIndicator size="large" color={primary} />
         </View>
+      ) : isReordering ? (
+        <Animated.FlatList
+          data={songs}
+          keyExtractor={(item) => item.id ?? item.uri}
+          renderItem={renderReorderRow}
+          contentContainerStyle={styles.reorderList}
+          showsVerticalScrollIndicator={false}
+          onScroll={reorderScrollHandler}
+          scrollEventThrottle={16}
+        />
       ) : (
         <MusicList
           songs={songs}
           showIndex
           showDuration={false}
           showArtist
+          onScroll={onScrollWorklet}
+          onRemoveSong={(song) => void handleRemoveSong(song)}
+          removeSongLabel={t('playlists.removeSong', 'Remove from playlist')}
           contentContainerStyle={{ paddingBottom: 120 }}
         />
       )}
+
+      <PromptDialog
+        isVisible={renameOpen}
+        onClose={() => setRenameOpen(false)}
+        title={t('playlists.rename', 'Rename playlist')}
+        description={title}
+        placeholder={t('playlists.newName', 'Playlist name')}
+        initialValue={title}
+        confirmText={t('common.save', 'Save')}
+        cancelText={t('common.cancel')}
+        requiredError={t('playlists.nameRequired', 'Playlist name is required')}
+        onSubmit={handleRename}
+      />
+
+      <AlertDialog
+        isVisible={deleteDialog.isVisible}
+        onClose={deleteDialog.close}
+        title={t('queue.deleteTitle')}
+        description={
+          title ? `${t('queue.deleteMsg')} ("${title}")` : t('queue.deleteMsg')
+        }
+        confirmText={t('queue.deleteConfirm')}
+        cancelText={t('common.cancel')}
+        onConfirm={() => void confirmDelete()}
+        onCancel={deleteDialog.close}
+      />
     </View>
   );
 }
@@ -114,25 +368,71 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-    gap: 8,
+    paddingHorizontal: SPACING.md,
+    paddingBottom: SPACING.sm,
+    gap: SPACING.xs,
   },
-  backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  headerButton: {
+    width: TOUCH_TARGET - 4,
+    height: TOUCH_TARGET - 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   headerTitle: { flex: 1, fontSize: 20, fontWeight: 'bold' },
-  deleteButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  stats: { paddingHorizontal: 20, paddingBottom: 12 },
-  statsText: { fontSize: 13, fontWeight: '500' },
-  playAllButton: {
+  stats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.md + SPACING.xs,
+    paddingBottom: SPACING.sm,
+  },
+  reorderToggle: {
+    width: 36,
+    height: 36,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.md + SPACING.xs,
+    paddingBottom: SPACING.md,
+  },
+  actionButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginHorizontal: 20,
-    marginBottom: 16,
+    gap: SPACING.sm,
     height: 48,
-    borderRadius: 24,
+    borderRadius: RADIUS.xxl,
   },
-  playAllText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  actionText: { fontSize: 15, fontWeight: '700' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  reorderList: {
+    paddingHorizontal: SPACING.md + SPACING.xs,
+    paddingBottom: 120,
+    gap: SPACING.sm,
+  },
+  reorderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm + SPACING.xs,
+    paddingVertical: SPACING.sm + SPACING.xs,
+    paddingHorizontal: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  reorderCover: { width: 44, height: 44, borderRadius: RADIUS.sm },
+  reorderCoverPlaceholder: { alignItems: 'center', justifyContent: 'center' },
+  reorderInfo: { flex: 1, gap: 2 },
+  reorderBtn: {
+    width: 32,
+    height: TOUCH_TARGET - 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reorderBtnDisabled: { opacity: 0.4 },
 });

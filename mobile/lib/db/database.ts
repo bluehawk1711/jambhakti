@@ -1,14 +1,22 @@
 import * as SQLite from "expo-sqlite";
 import { Song } from "@/types/song";
 
-let db: SQLite.SQLiteDatabase | null = null;
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
-  if (!db) {
-    db = await SQLite.openDatabaseAsync("jambhakti.db");
-    await initDatabase(db);
+export function getDatabase(): Promise<SQLite.SQLiteDatabase> {
+  // Memoize the open+init promise so concurrent callers share one connection.
+  // A bare `if (!db)` raced and produced `prepareAsync` NPEs on a half-open DB.
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const database = await SQLite.openDatabaseAsync("jambhakti.db");
+      await initDatabase(database);
+      return database;
+    })().catch((err) => {
+      dbPromise = null; // allow retry on next call
+      throw err;
+    });
   }
-  return db;
+  return dbPromise;
 }
 
 async function initDatabase(database: SQLite.SQLiteDatabase) {
@@ -76,7 +84,46 @@ async function initDatabase(database: SQLite.SQLiteDatabase) {
       data TEXT NOT NULL,
       expiresAt INTEGER NOT NULL
     );
+
+    -- Hot-path indexes. Without these every recent-play prune and playlist
+    -- lookup was a full table scan.
+    -- NOTE: idx_playlist_songs_position is created in migratePlaylistPositions
+    -- instead -- indexing "position" before that migration adds the column
+    -- threw on fresh installs and took the whole DB down with it (playlists
+    -- couldn't be created, Recent Plays errored).
+    CREATE INDEX IF NOT EXISTS idx_recent_plays_playedAt ON recent_plays(playedAt DESC);
+    CREATE INDEX IF NOT EXISTS idx_recent_plays_songId ON recent_plays(songId);
+    CREATE INDEX IF NOT EXISTS idx_playlist_songs_playlistId ON playlist_songs(playlistId);
+    CREATE INDEX IF NOT EXISTS idx_favorites_addedAt ON favorites(addedAt DESC);
+    CREATE INDEX IF NOT EXISTS idx_songs_apiId ON songs(apiId);
+    CREATE INDEX IF NOT EXISTS idx_songs_category ON songs(category);
   `);
+
+  await migratePlaylistPositions(database);
+}
+
+/**
+ * `playlist_songs` originally had no order column, so playlist reordering was
+ * impossible. Add one and backfill from `addedAt` (additive, idempotent).
+ */
+async function migratePlaylistPositions(
+  database: SQLite.SQLiteDatabase
+): Promise<void> {
+  try {
+    await database.execAsync(
+      "ALTER TABLE playlist_songs ADD COLUMN position INTEGER NOT NULL DEFAULT 0"
+    );
+  } catch {
+    // Column already exists — expected on every launch after the first.
+  }
+  // position = 0 marks rows that predate the column; seed them from addedAt.
+  await database.runAsync(
+    "UPDATE playlist_songs SET position = addedAt WHERE position = 0"
+  );
+  // Only safe AFTER the column exists — see the note in initDatabase.
+  await database.execAsync(
+    "CREATE INDEX IF NOT EXISTS idx_playlist_songs_position ON playlist_songs(playlistId, position)"
+  );
 }
 
 export async function addSong(song: Song): Promise<void> {
@@ -172,6 +219,15 @@ export async function removeFavorite(songId: string): Promise<void> {
   ]);
 }
 
+/** Songs saved on the device (downloads tab). */
+export async function getDownloadedSongs(): Promise<Song[]> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<Record<string, unknown>>(
+    "SELECT * FROM songs WHERE isDownloaded = 1 AND localUri != '' ORDER BY lastPlayedAt DESC"
+  );
+  return rows.map(rowToSong);
+}
+
 export async function getFavoriteSongs(): Promise<Song[]> {
   const database = await getDatabase();
   const rows = await database.getAllAsync<any>(
@@ -212,15 +268,31 @@ export async function deletePlaylist(id: string): Promise<void> {
   ]);
 }
 
-export async function addSongToPlaylist(
+/**
+ * Add songs to a playlist (appended at the end).
+ *
+ * Persists each song row first: `getPlaylistSongs` INNER JOINs `songs`, so a
+ * link row whose song was never written would be invisible forever — the same
+ * bug that kept Recent Plays empty.
+ */
+export async function addSongsToPlaylist(
   playlistId: string,
-  songId: string
-): Promise<void> {
+  songs: Song[]
+): Promise<number> {
   const database = await getDatabase();
-  await database.runAsync(
-    "INSERT OR REPLACE INTO playlist_songs (playlistId, songId, addedAt) VALUES (?, ?, ?)",
-    [playlistId, songId, Date.now()]
-  );
+  const base = Date.now();
+  let position = base;
+
+  for (const song of songs) {
+    if (!song.id) continue;
+    await addSong(song);
+    await database.runAsync(
+      "INSERT OR REPLACE INTO playlist_songs (playlistId, songId, addedAt, position) VALUES (?, ?, ?, ?)",
+      [playlistId, song.id, base, position++]
+    );
+  }
+
+  return position - base;
 }
 
 export async function removeSongFromPlaylist(
@@ -234,24 +306,125 @@ export async function removeSongFromPlaylist(
   );
 }
 
-export async function getAllPlaylists(): Promise<any[]> {
+export interface PlaylistRow {
+  id: string;
+  name: string;
+  description: string;
+  type: string;
+  createdAt: number;
+  songCount: number;
+}
+
+export async function renamePlaylist(
+  id: string,
+  name: string
+): Promise<void> {
   const database = await getDatabase();
-  return database.getAllAsync("SELECT * FROM playlists ORDER BY createdAt DESC");
+  await database.runAsync("UPDATE playlists SET name = ? WHERE id = ?", [
+    name,
+    id,
+  ]);
+}
+
+export async function getAllPlaylists(): Promise<PlaylistRow[]> {
+  const database = await getDatabase();
+  // songCount comes from the join — the UI used to read a `songIds` column that
+  // never existed, so every playlist reported 0 songs.
+  return database.getAllAsync<PlaylistRow>(
+    `SELECT p.id, p.name, p.description, p.type, p.createdAt,
+            COUNT(ps.songId) AS songCount
+     FROM playlists p
+     LEFT JOIN playlist_songs ps ON p.id = ps.playlistId
+     GROUP BY p.id
+     ORDER BY p.createdAt DESC`
+  );
 }
 
 export async function getPlaylistSongs(playlistId: string): Promise<Song[]> {
   const database = await getDatabase();
-  const rows = await database.getAllAsync<any>(
+  const rows = await database.getAllAsync<Record<string, unknown>>(
     `SELECT s.* FROM songs s
      INNER JOIN playlist_songs ps ON s.id = ps.songId
      WHERE ps.playlistId = ?
-     ORDER BY ps.addedAt DESC`,
+     ORDER BY ps.position ASC`,
     [playlistId]
   );
   return rows.map(rowToSong);
 }
 
+/**
+ * Reorder a song inside a playlist. Positions are rewritten sequentially so the
+ * order stays dense and stable even after repeated drags.
+ */
+export async function moveSongInPlaylist(
+  playlistId: string,
+  from: number,
+  to: number
+): Promise<void> {
+  const database = await getDatabase();
+  const rows = await database.getAllAsync<{ songId: string }>(
+    "SELECT songId FROM playlist_songs WHERE playlistId = ? ORDER BY position ASC",
+    [playlistId]
+  );
+  if (from === to || from < 0 || to < 0 || from >= rows.length || to >= rows.length) {
+    return;
+  }
+
+  const order = rows.map((r) => r.songId);
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved);
+
+  await database.withTransactionAsync(async () => {
+    for (let i = 0; i < order.length; i++) {
+      await database.runAsync(
+        "UPDATE playlist_songs SET position = ? WHERE playlistId = ? AND songId = ?",
+        [i + 1, playlistId, order[i]]
+      );
+    }
+  });
+}
+
 // ---------- Recent Plays ----------
+
+/** Minimal shape the player queue can hand over without importing store types. */
+export interface RecentPlayTrack {
+  id?: string;
+  apiId?: number;
+  title: string;
+  artist: string;
+  uri: string;
+  coverArt?: string;
+  duration?: number;
+  category?: string;
+  categoryName?: string;
+  isFavorite?: boolean;
+}
+
+/**
+ * Record a play for the "Recent" screen.
+ *
+ * `recent_plays` INNER JOINs `songs`, and nothing ever wrote to `songs` for
+ * streamed tracks — so the join always came back empty and Recent was
+ * permanently blank. Persist the song row first, then log the play.
+ */
+export async function recordRecentPlay(track: RecentPlayTrack): Promise<void> {
+  const songId = track.id;
+  if (!songId) return;
+
+  await addSong({
+    id: songId,
+    apiId: track.apiId,
+    title: track.title,
+    artist: track.artist,
+    uri: track.uri,
+    coverArt: track.coverArt,
+    duration: track.duration,
+    category: track.category,
+    categoryName: track.categoryName,
+    isFavorite: track.isFavorite,
+  });
+  await logRecentPlay(songId);
+}
 
 export async function logRecentPlay(songId: string): Promise<void> {
   const database = await getDatabase();
@@ -267,10 +440,14 @@ export async function logRecentPlay(songId: string): Promise<void> {
 
 export async function getRecentPlays(limit = 50): Promise<Song[]> {
   const database = await getDatabase();
-  const rows = await database.getAllAsync<any>(
-    `SELECT DISTINCT s.*, rp.playedAt FROM songs s
+  // GROUP BY, not DISTINCT: every play inserts a new row, so DISTINCT (which
+  // includes playedAt) returned the same song several times in a row.
+  const rows = await database.getAllAsync<Record<string, unknown>>(
+    `SELECT s.*, MAX(rp.playedAt) AS playedAt
+     FROM songs s
      INNER JOIN recent_plays rp ON s.id = rp.songId
-     ORDER BY rp.playedAt DESC
+     GROUP BY s.id
+     ORDER BY playedAt DESC
      LIMIT ?`,
     [limit]
   );

@@ -1,11 +1,12 @@
-import { Ionicons } from '@expo/vector-icons';
+import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useColor } from '@/hooks/useColor';
+import { Text } from '@/components/ui/text';
 
 interface MenuItemProps {
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: LucideIcon;
   color: string;
   label: string;
   subtext: string;
@@ -13,7 +14,7 @@ interface MenuItemProps {
   last?: boolean;
 }
 
-export function MenuItem({ icon, color, label, subtext, onPress, last }: MenuItemProps) {
+export function MenuItem({ icon: Icon, color, label, subtext, onPress, last }: MenuItemProps) {
   const border = useColor('border');
   const foreground = useColor('foreground');
   const muted = useColor('mutedForeground');
@@ -21,7 +22,7 @@ export function MenuItem({ icon, color, label, subtext, onPress, last }: MenuIte
   const [pressed, setPressed] = useState(false);
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
-      { scale: withSpring(pressed ? 0.98 : 1, { damping: 15, stiffness: 400 }) },
+      { scale: withTiming(pressed ? 0.98 : 1, { duration: 130 }) },
     ],
   }));
 
@@ -33,15 +34,21 @@ export function MenuItem({ icon, color, label, subtext, onPress, last }: MenuIte
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel={label}
       >
         <View style={[styles.menuIcon, { backgroundColor: `${color}20` }]}>
-          <Ionicons name={icon} size={20} color={color} />
+          <Icon size={20} color={color} />
         </View>
         <View style={styles.menuTextWrap}>
-          <Text style={[styles.menuLabel, { color: foreground }]}>{label}</Text>
-          <Text style={[styles.menuSubtext, { color: muted }]}>{subtext}</Text>
+          <Text variant="body" style={[styles.menuLabel, { color: foreground }]}>
+            {label}
+          </Text>
+          <Text variant="caption" style={[styles.menuSubtext, { color: muted }]}>
+            {subtext}
+          </Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={muted} />
+        <ChevronRight size={18} color={muted} />
       </TouchableOpacity>
     </Animated.View>
   );

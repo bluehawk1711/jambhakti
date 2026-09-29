@@ -1,4 +1,5 @@
 import { addUserInteractionListener } from 'expo-widgets';
+import { router } from 'expo-router';
 import { usePlayerStore, type RootStore } from './store/usePlayerStore';
 import { playbackController } from './player/playbackController';
 
@@ -8,7 +9,11 @@ let unsubscribe: (() => void) | null = null;
 
 export function initWidgets() {
   try {
+    // Lazy on purpose: the widget modules only resolve on platforms/builds that
+    // support them, and the whole block is already guarded by try/catch.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NowPlayingWidgetModule = require('@/widgets/NowPlayingWidget').default;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const QuickPlayWidgetModule = require('@/widgets/QuickPlayWidget').default;
     nowPlayingWidget = NowPlayingWidgetModule;
     quickPlayWidget = QuickPlayWidgetModule;
@@ -22,14 +27,23 @@ export function initWidgets() {
         playbackController.playNextTrack();
       } else if (target === 'prev') {
         playbackController.playPreviousTrack();
+      } else if (target === 'openFavorites') {
+        // QuickPlay's "Play Favorites" — land the user on the favorites list
+        // (building a favorites queue needs the fetched list, so the screen
+        // does the picking; widgets can't fetch).
+        try {
+          router.push('/favorites');
+        } catch {
+          // Navigation not mounted yet (cold start race) — drop the tap.
+        }
       }
     });
 
-    // Subscribe to player state changes and push to widgets
+    // Push the CURRENT state immediately: without this, widgets keep the last
+    // snapshot (possibly from a previous session) until playback first changes.
+    pushCurrentState();
     unsubscribe = usePlayerStore.subscribe((state: RootStore) => {
-      const track = state.getCurrentTrack();
-      const isPlaying = state.playback.state === 'playing';
-      pushToWidgets(track, isPlaying);
+      pushToWidgets(state.getCurrentTrack(), state.playback.state === 'playing');
     });
   } catch {
     // Widgets not available (Android or web)
@@ -41,6 +55,11 @@ export function destroyWidgets() {
   unsubscribe = null;
   nowPlayingWidget = null;
   quickPlayWidget = null;
+}
+
+function pushCurrentState() {
+  const state = usePlayerStore.getState();
+  pushToWidgets(state.getCurrentTrack(), state.playback.state === 'playing');
 }
 
 function pushToWidgets(

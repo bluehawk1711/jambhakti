@@ -7,30 +7,53 @@ import { Text } from "@/components/ui/text";
 import { View } from "@/components/ui/view";
 import { Button } from "@/components/ui/button";
 import { useColor } from "@/hooks/useColor";
+import { triggerHaptic } from "@/hooks/useHaptics";
 import { router } from "expo-router";
 import {
-  useSearchSongs,
-  useSearchArtists,
-  useSearchAlbums,
+  useSearchSongsInfinite,
+  useSearchArtistsInfinite,
+  useSearchAlbumsInfinite,
 } from "@/lib/api/queries";
-import React, { useEffect, useState, useRef } from "react";
+import { flattenPages } from "@/lib/api/pagination";
+import React, { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   ActivityIndicator,
-  FlatList,
+  ListRenderItemInfo,
   Pressable,
   StyleSheet,
   TouchableOpacity,
 } from "react-native";
+import Animated, { useAnimatedScrollHandler } from "react-native-reanimated";
 import { Image } from "expo-image";
-import { Ionicons } from "@expo/vector-icons";
-import { Search, Music, Play, Mic, Disc } from "lucide-react-native";
+import { Search, Music, Play, Mic, Disc, ChevronRight } from "lucide-react-native";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { useTranslation } from "@/lib/i18n";
+import { useTabBarScrollSync } from "@/hooks/useTabBarScrollSync";
 
 const SEARCH_TABS = ["Songs", "Artists", "Albums"] as const;
 type SearchTab = (typeof SEARCH_TABS)[number];
+type SearchResult = Song | ApiArtist | ApiAlbum;
+
+const TAB_LABEL_KEYS: Record<SearchTab, string> = {
+  Songs: "search.songs",
+  Artists: "search.artists",
+  Albums: "search.albums",
+};
+
+const resultKey = (item: SearchResult): string => {
+  if ("artist_name" in item) return `artist_${item.id}`;
+  if ("album_name" in item) return `album_${item.aid}`;
+  return String(item.id ?? item.uri);
+};
 
 export default function SearchScreen() {
-  const { playSong } = usePlayerStore();
+  const playSong = usePlayerStore((s) => s.playSong);
   const { searchText, setSearchText } = useSearch();
+  const { t } = useTranslation();
+  const { onScrollWorklet } = useTabBarScrollSync();
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    onScrollWorklet(event);
+  });
 
   const [selectedTab, setSelectedTab] = useState<SearchTab>("Songs");
 
@@ -49,23 +72,48 @@ export default function SearchScreen() {
     };
   }, [searchText]);
 
-  const songsQuery = useSearchSongs(debouncedQuery);
-  const artistsQuery = useSearchArtists(debouncedQuery);
-  const albumsQuery = useSearchAlbums(debouncedQuery);
+  // Derived, not stored: dropping below 2 characters invalidates the committed
+  // query immediately, so stale results can never linger behind a cleared input.
+  const committedQuery = searchText.trim().length >= 2 ? debouncedQuery : '';
+
+  // Only the visible tab fetches — previously all three fired per query.
+  const songsQuery = useSearchSongsInfinite(committedQuery, selectedTab === 'Songs');
+  const artistsQuery = useSearchArtistsInfinite(committedQuery, selectedTab === 'Artists');
+  const albumsQuery = useSearchAlbumsInfinite(committedQuery, selectedTab === 'Albums');
+
+  const songResults = useMemo(() => flattenPages(songsQuery.data), [songsQuery.data]);
+  const artistResults = useMemo(() => flattenPages(artistsQuery.data), [artistsQuery.data]);
+  const albumResults = useMemo(() => flattenPages(albumsQuery.data), [albumsQuery.data]);
+
+  const activeQuery =
+    selectedTab === 'Songs'
+      ? songsQuery
+      : selectedTab === 'Artists'
+        ? artistsQuery
+        : albumsQuery;
+
+  const loadMore = useCallback(() => {
+    if (activeQuery.hasNextPage && !activeQuery.isFetchingNextPage) {
+      void activeQuery.fetchNextPage();
+    }
+  }, [activeQuery]);
 
   const background = useColor("background");
   const card = useColor("card");
   const foreground = useColor("foreground");
-  const muted = useColor("muted");
+  // See PlayerBar: `muted` is a surface tint, not a text color.
+  const muted = useColor("mutedForeground");
   const primary = useColor("primary");
   const border = useColor("border");
 
   const handlePlaySong = (song: Song) => {
-    const results = songsQuery.data ?? [];
-    playSong(song, results.length > 0 ? results : [song]);
+    triggerHaptic("impact-light");
+    // Queue the whole first page so "next" keeps working from search results.
+    playSong(song, songResults.length > 0 ? songResults : [song]);
   };
 
   const openArtist = (artist: ApiArtist) => {
+    triggerHaptic("impact-light");
     router.push({
       pathname: "/artist/[name]",
       params: { name: artist.artist_name },
@@ -73,19 +121,22 @@ export default function SearchScreen() {
   };
 
   const openAlbum = (album: ApiAlbum) => {
+    triggerHaptic("impact-light");
     router.push({
       pathname: "/album/[id]",
       params: { id: String(album.aid), name: album.album_name, image: album.album_image },
     });
   };
 
-  const renderSong = ({ item }: { item: Song }) => (
+  const renderSong = (item: Song) => (
     <Pressable
       style={({ pressed }) => [
         styles.songCard,
         { backgroundColor: card, opacity: pressed ? 0.8 : 1 },
       ]}
       onPress={() => handlePlaySong(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.title} — ${item.artist}`}
     >
       {item.coverArt ? (
         <Image source={{ uri: item.coverArt }} style={styles.songImage} />
@@ -117,7 +168,7 @@ export default function SearchScreen() {
     </Pressable>
   );
 
-  const renderArtist = ({ item }: { item: ApiArtist }) => (
+  const renderArtist = (item: ApiArtist) => (
     <Pressable
       style={({ pressed }) => [
         styles.songCard,
@@ -146,11 +197,11 @@ export default function SearchScreen() {
           Artist
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={muted} />
+      <ChevronRight size={18} color={muted} />
     </Pressable>
   );
 
-  const renderAlbum = ({ item }: { item: ApiAlbum }) => (
+  const renderAlbum = (item: ApiAlbum) => (
     <Pressable
       style={({ pressed }) => [
         styles.songCard,
@@ -179,45 +230,46 @@ export default function SearchScreen() {
           Album
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={muted} />
+      <ChevronRight size={18} color={muted} />
     </Pressable>
   );
 
-  const isSearching =
-    selectedTab === "Songs"
-      ? songsQuery.isFetching && debouncedQuery.length >= 2
-      : selectedTab === "Artists"
-        ? artistsQuery.isFetching && debouncedQuery.length >= 2
-        : albumsQuery.isFetching && debouncedQuery.length >= 2;
+  // Full-screen spinner only while the active tab has nothing to show yet.
+  const isSearching = committedQuery.length >= 2 && activeQuery.isLoading;
 
-  const results: readonly unknown[] =
+  const results: SearchResult[] =
     selectedTab === "Songs"
-      ? songsQuery.data ?? []
+      ? songResults
       : selectedTab === "Artists"
-        ? artistsQuery.data ?? []
-        : albumsQuery.data ?? [];
+        ? artistResults
+        : albumResults;
+
+  const renderItem = ({ item }: ListRenderItemInfo<SearchResult>) => {
+    if ("artist_name" in item) return renderArtist(item);
+    if ("album_name" in item) return renderAlbum(item);
+    return renderSong(item);
+  };
 
   const hasQuery = searchText.trim().length >= 2;
 
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
-      <View style={styles.header}>
-        <Text variant="heading" style={{ color: foreground }}>
-          Search
-        </Text>
-      </View>
+      <ScreenHeader title={t("search.title")} showBack />
 
+      {/* In-page search input (native header search bar was removed with the double-header fix). */}
       <View style={styles.searchContainer}>
         <Input
-          placeholder="Search songs, artists..."
+          placeholder={t("search.placeholder")}
           value={searchText}
           onChangeText={setSearchText}
           returnKeyType="search"
-          inputStyle={styles.searchInput}
+          containerStyle={styles.searchInput}
         />
         <Button
           onPress={() => setDebouncedQuery(searchText.trim())}
+          size="icon"
           style={styles.searchButton}
+          label={t("common.search")}
         >
           <Search size={20} color="white" />
         </Button>
@@ -229,7 +281,12 @@ export default function SearchScreen() {
           <TouchableOpacity
             key={tab}
             style={[styles.tab, selectedTab === tab && { borderBottomColor: primary }]}
-            onPress={() => setSelectedTab(tab)}
+            onPress={() => {
+              triggerHaptic("selection");
+              setSelectedTab(tab);
+            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: selectedTab === tab }}
           >
             <Text
               style={[
@@ -238,7 +295,7 @@ export default function SearchScreen() {
                 selectedTab === tab && { color: primary, fontWeight: '600' },
               ]}
             >
-              {tab}
+              {t(TAB_LABEL_KEYS[tab])}
             </Text>
           </TouchableOpacity>
         ))}
@@ -251,30 +308,32 @@ export default function SearchScreen() {
       ) : !hasQuery ? (
         <View style={styles.emptyContainer}>
           <Text variant="body" style={{ color: muted, textAlign: "center" }}>
-            Search for {selectedTab.toLowerCase()}
+            {t("search.minChars")}
           </Text>
         </View>
       ) : results.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text variant="body" style={{ color: muted, textAlign: "center" }}>
-            No {selectedTab.toLowerCase()} found for “{debouncedQuery}”
+            {t("search.noResultsSub")}
           </Text>
         </View>
       ) : (
-        <FlatList
-          data={results as unknown as Song[]}
-          renderItem={
-            selectedTab === "Songs"
-              ? renderSong
-              : selectedTab === "Artists"
-                ? (renderArtist as unknown as (info: { item: Song }) => React.ReactElement)
-                : (renderAlbum as unknown as (info: { item: Song }) => React.ReactElement)
-          }
-          keyExtractor={(item: any) =>
-            String(item.id || item.uri || item.artist_name || item.album_name)
-          }
+        <Animated.FlatList
+          data={results}
+          renderItem={renderItem}
+          keyExtractor={resultKey}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
+          keyboardShouldPersistTaps="handled"
+          ListFooterComponent={
+            activeQuery.isFetchingNextPage ? (
+              <ActivityIndicator style={styles.footer} color={primary} />
+            ) : null
+          }
         />
       )}
     </View>
@@ -285,11 +344,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 60,
-    paddingBottom: 16,
-  },
   searchContainer: {
     flexDirection: "row",
     paddingHorizontal: 16,
@@ -297,11 +351,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   searchInput: {
+    // Flex on the Input's own style (wrapper), not the inner text field —
+    // inputStyle left the wrapper at intrinsic width and pushed the button
+    // off-screen.
     flex: 1,
   },
   searchButton: {
     width: 48,
     height: 48,
+    paddingHorizontal: 0,
   },
   tabsContainer: {
     flexDirection: 'row',
@@ -332,6 +390,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 100,
   },
+  footer: { paddingVertical: 20 },
   songCard: {
     flexDirection: "row",
     alignItems: "center",

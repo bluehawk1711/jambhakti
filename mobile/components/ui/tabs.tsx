@@ -8,7 +8,6 @@ import React, {
   useCallback,
   useContext,
   useEffect,
-  useRef,
   useState,
 } from 'react';
 import {
@@ -38,7 +37,8 @@ interface TabsContextType {
   unregisterTab: (value: string) => void;
   enableSwipe?: boolean;
   navigateToAdjacentTab?: (direction: 'next' | 'prev') => void;
-  contentMap: React.MutableRefObject<Record<string, React.ReactNode>>;
+  contentMap: Record<string, React.ReactNode>;
+  registerContent: (value: string, node: React.ReactNode) => void;
   haptic?: boolean;
 }
 
@@ -96,32 +96,49 @@ export function Tabs({
   const feedback = useHaptics(haptic);
   const [internalActiveTab, setInternalActiveTab] = useState(defaultValue);
   const [tabValues, setTabValues] = useState<string[]>([]);
-  // Per-instance carousel content cache — must live here (not module scope)
-  // so two mounted Tabs never share/corrupt each other's content.
-  const contentMap = useRef<Record<string, React.ReactNode>>({});
+  // Per-instance carousel content cache — state (not a cross-component ref
+  // mutation) so React allows it and neighbour pages refresh after register.
+  const [contentMap, setContentMap] = useState<Record<string, React.ReactNode>>(
+    {}
+  );
+  const registerContent = useCallback(
+    (tabValue: string, node: React.ReactNode) => {
+      setContentMap((prev) => {
+        if (prev[tabValue] === node) return prev;
+        return { ...prev, [tabValue]: node };
+      });
+    },
+    []
+  );
 
   // Determine if we're in controlled or uncontrolled mode
   const isControlled = value !== undefined;
   const activeTab = isControlled ? value : internalActiveTab;
 
-  // Update internal state when value prop changes (controlled mode)
-  useEffect(() => {
-    if (isControlled && value !== internalActiveTab) {
+  // Sync internal state when the controlled value prop changes (render-time
+  // adjustment per React docs, instead of a setState-in-effect sync).
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    if (isControlled && value !== undefined) {
       setInternalActiveTab(value);
     }
-  }, [value, isControlled, internalActiveTab]);
+  }
 
-  const setActiveTab = (newValue: string) => {
-    if (!isControlled) {
-      // Uncontrolled mode: update internal state
-      setInternalActiveTab(newValue);
-    }
+  const setActiveTab = useCallback(
+    (newValue: string) => {
+      if (!isControlled) {
+        // Uncontrolled mode: update internal state
+        setInternalActiveTab(newValue);
+      }
 
-    // Call onValueChange callback if provided (works in both controlled and uncontrolled modes)
-    if (onValueChange) {
-      onValueChange(newValue);
-    }
-  };
+      // Call onValueChange callback if provided (works in both controlled and uncontrolled modes)
+      if (onValueChange) {
+        onValueChange(newValue);
+      }
+    },
+    [isControlled, onValueChange]
+  );
 
   const registerTab = useCallback((tabValue: string) => {
     setTabValues((prev) => {
@@ -175,6 +192,7 @@ export function Tabs({
         enableSwipe,
         navigateToAdjacentTab,
         contentMap,
+        registerContent,
         haptic,
       }}
     >
@@ -204,13 +222,20 @@ function CarouselTabContent({
   value,
   style,
 }: CarouselTabContentProps) {
-  const { activeTab, navigateToAdjacentTab, tabValues, contentMap } =
-    useTabsContext();
+  const {
+    activeTab,
+    navigateToAdjacentTab,
+    tabValues,
+    contentMap,
+    registerContent,
+  } = useTabsContext();
 
-  // Store this content in the per-instance map (mutation during render,
-  // matching the ref's intended "always current on next read" semantics —
-  // must not trigger a re-render on write).
-  contentMap.current[value] = children;
+  // Mirror this content into the per-instance map for neighbour pages. The
+  // active page always reads its children directly below, so the current tab
+  // can never show a stale entry even before this effect runs.
+  useEffect(() => {
+    registerContent(value, children);
+  }, [registerContent, value, children]);
 
   // Only render the carousel container for the active tab
   if (activeTab !== value) {
@@ -220,6 +245,7 @@ function CarouselTabContent({
   return (
     <CarouselContainer
       activeTab={activeTab}
+      activeContent={children}
       tabValues={tabValues}
       onSwipe={navigateToAdjacentTab!}
       contentMap={contentMap}
@@ -230,28 +256,23 @@ function CarouselTabContent({
 
 function CarouselContainer({
   activeTab,
+  activeContent,
   tabValues,
   onSwipe,
   contentMap,
   style,
 }: {
   activeTab: string;
+  activeContent: React.ReactNode;
   tabValues: string[];
   onSwipe: (direction: 'next' | 'prev') => void;
-  contentMap: React.MutableRefObject<Record<string, React.ReactNode>>;
+  contentMap: Record<string, React.ReactNode>;
   style?: ViewStyle;
 }) {
   const { width: screenWidth } = useWindowDimensions();
   const translateX = useSharedValue(0);
   const isGestureActive = useSharedValue(false);
   const currentIndex = tabValues.indexOf(activeTab);
-
-  // Reset translation when active tab changes (only if not during gesture)
-  useEffect(() => {
-    if (!isGestureActive.value) {
-      translateX.value = withTiming(0, { duration: 300 });
-    }
-  }, [activeTab]);
 
   const panGesture = Gesture.Pan()
     .onBegin(() => {
@@ -283,6 +304,15 @@ function CarouselContainer({
 
       // No snapping back - let the tab change handle the reset
     });
+
+  // Reset translation when active tab changes (only if not during gesture).
+  // Declared after the gesture writes and before useAnimatedStyle, which
+  // satisfies react-hooks/immutability ordering.
+  useEffect(() => {
+    if (!isGestureActive.value) {
+      translateX.value = withTiming(0, { duration: 300 });
+    }
+  }, [activeTab, translateX, isGestureActive]);
 
   const getPreviousTab = () => {
     const prevIndex = currentIndex - 1;
@@ -346,7 +376,7 @@ function CarouselContainer({
             ]}
             pointerEvents='none'
           >
-            {contentMap.current[previousTab]}
+            {contentMap[previousTab]}
           </Animated.View>
         )}
 
@@ -360,7 +390,7 @@ function CarouselContainer({
             containerStyle,
           ]}
         >
-          {contentMap.current[activeTab]}
+          {activeContent}
         </Animated.View>
 
         {/* Next content */}
@@ -377,7 +407,7 @@ function CarouselContainer({
             ]}
             pointerEvents='none'
           >
-            {contentMap.current[nextTab]}
+            {contentMap[nextTab]}
           </Animated.View>
         )}
       </View>
@@ -492,13 +522,8 @@ export function TabsTrigger({
 }
 
 export function TabsContent({ children, value, style }: TabsContentProps) {
-  const {
-    activeTab,
-    enableSwipe,
-    orientation,
-    navigateToAdjacentTab,
-    tabValues,
-  } = useTabsContext();
+  const { activeTab, enableSwipe, orientation, navigateToAdjacentTab } =
+    useTabsContext();
   const isActive = activeTab === value;
 
   // For carousel mode, we need to render all content but only show active one

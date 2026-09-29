@@ -1,0 +1,845 @@
+<?php
+/**
+ * Admin API — content endpoints (Phase D foundation, see admin-plan.md).
+ *
+ * Included by admin_api.php AFTER auth has been established.
+ * `admin_api_content_action()` returns false for unknown actions so the
+ * router can fall through to its 404 handler; handled actions echo + exit.
+ *
+ * Envelope: {"success":1,"data":{...}} / {"success":0,"msg":"..."} (admin_api.php).
+ *
+ * Lists:      GET  ?action=list_songs|list_categories|list_artists|list_albums|
+ *                    list_playlists|list_banners|list_users|list_reports|
+ *                    list_suggestions|form_options|search_global
+ * Writes:     POST ?action=row_save|row_delete|row_status|song_save|song_delete|
+ *                    user_status|moderation_delete
+ */
+
+/** Whitelisted row tables for generic row_save / row_delete / row_status. */
+function admin_row_tables(): array
+{
+    return [
+        'categories' => [
+            'table' => 'tbl_category', 'pk' => 'cid',
+            'cols' => ['category_name', 'status'], 'image_col' => 'category_image',
+            'required' => 'category_name',
+        ],
+        'artists' => [
+            'table' => 'tbl_artist', 'pk' => 'id',
+            'cols' => ['artist_name'], 'image_col' => 'artist_image',
+            'required' => 'artist_name',
+        ],
+        'albums' => [
+            'table' => 'tbl_album', 'pk' => 'aid',
+            'cols' => ['album_name', 'status', 'artist_ids'], 'image_col' => 'album_image',
+            'required' => 'album_name',
+        ],
+        'playlists' => [
+            'table' => 'tbl_playlist', 'pk' => 'pid',
+            'cols' => ['playlist_name', 'status', 'playlist_songs'], 'image_col' => 'playlist_image',
+            'required' => 'playlist_name',
+        ],
+        'banners' => [
+            'table' => 'tbl_banner', 'pk' => 'bid',
+            'cols' => ['banner_title', 'banner_sort_info', 'status', 'banner_songs'],
+            'image_col' => 'banner_image', 'required' => 'banner_title',
+        ],
+    ];
+}
+
+/** Clamp page params from the query string. */
+function admin_page_params(): array
+{
+    $page = max(1, intval($_GET['page'] ?? 1));
+    $perPage = intval($_GET['per_page'] ?? 20);
+    if ($perPage < 1 || $perPage > 100) $perPage = 20;
+    return [$page, $perPage];
+}
+
+/**
+ * Parse the `ids=1,2,3` filter into unique positive ints (safe to inline).
+ * Returns [] when the param is absent/empty, null when present but unusable
+ * (caller turns that into an always-false WHERE).
+ */
+function admin_id_list(string $raw): ?array
+{
+    if (trim($raw) === '') return [];
+    $ids = [];
+    foreach (explode(',', $raw) as $part) {
+        $n = intval(trim($part));
+        if ($n > 0) $ids[] = $n;
+    }
+    $ids = array_slice(array_unique($ids), 0, 200);
+    return $ids ? $ids : null;
+}
+
+/**
+ * Append a `search` LIKE + `ids` IN filter to a WHERE builder.
+ * $col must be a bare, non-user column name (e.g. 'c.cid'); ids are ints.
+ */
+function admin_list_filters(array &$where, string &$types, array &$vals, string $searchCol, string $idCol): void
+{
+    $search = trim((string)($_GET['search'] ?? ''));
+    if ($search !== '' && $searchCol !== '') {
+        $where[] = "$searchCol LIKE ?";
+        $types .= 's';
+        $vals[] = '%' . $search . '%';
+    }
+    if (array_key_exists('ids', $_GET)) {
+        $ids = admin_id_list((string)$_GET['ids']);
+        if ($ids === null) {
+            $where[] = '1 = 0';
+        } elseif ($ids) {
+            $where[] = $idCol . ' IN (' . implode(',', $ids) . ')';
+        }
+    }
+}
+
+/**
+ * Paginated query. $types/$vals bind to BOTH count and rows statements
+ * (empty $types = plain queries). Returns the standard paging envelope.
+ */
+function admin_paged($mysqli, string $countSql, string $rowsSql, string $types, array $vals, int $page, int $perPage): array
+{
+    $total = 0;
+    if ($types === '') {
+        if ($res = mysqli_query($mysqli, $countSql)) {
+            $row = mysqli_fetch_assoc($res);
+            $total = intval($row['c'] ?? 0);
+        }
+    } else {
+        if ($stmt = $mysqli->prepare($countSql)) {
+            $stmt->bind_param($types, ...$vals);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $total = intval($row['c'] ?? 0);
+            $stmt->close();
+        }
+    }
+
+    $rows = [];
+    $rowsSql .= ' LIMIT ' . intval($perPage) . ' OFFSET ' . intval(($page - 1) * $perPage);
+    if ($types === '') {
+        if ($res = mysqli_query($mysqli, $rowsSql)) {
+            while ($r = mysqli_fetch_assoc($res)) $rows[] = $r;
+        }
+    } else {
+        if ($stmt = $mysqli->prepare($rowsSql)) {
+            $stmt->bind_param($types, ...$vals);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            while ($r = $res->fetch_assoc()) $rows[] = $r;
+            $stmt->close();
+        }
+    }
+
+    return [
+        'rows' => $rows,
+        'total' => $total,
+        'page' => $page,
+        'per_page' => $perPage,
+        'total_pages' => max(1, (int)ceil($total / $perPage)),
+    ];
+}
+
+/** Absolute URL for a backend-relative path (images/, uploads/). */
+function admin_abs_url(string $rel): string
+{
+    if ($rel === '' || preg_match('#^https?://#i', $rel)) return $rel;
+    return getBaseUrl() . $rel;
+}
+
+/** Absolute thumbnail/full image URL from a bare stored filename. */
+function admin_image_url(?string $file, bool $thumb = false): string
+{
+    if (!$file) return '';
+    return admin_abs_url(($thumb ? 'images/thumbs/' : 'images/') . $file);
+}
+
+/**
+ * Store an uploaded image in images/ (+ 200x200 thumb), mirroring add_mp3.php:
+ * png/jpg/jpeg only, finfo MIME check, compress non-png.
+ * Returns the stored filename, or null when $file carries no new upload.
+ * Failures abort with admin_api_err().
+ */
+function admin_store_image(array $file, string $prefix = 'img'): ?string
+{
+    if (!isset($file['name']) || $file['name'] === '' || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+    $allowed_ext = ['png', 'jpg', 'jpeg'];
+    $allowed_mime = ['image/png', 'image/jpeg'];
+    $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, $allowed_ext, true)) {
+        admin_api_err('Invalid image type. Allowed: png, jpg, jpeg', 422);
+    }
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $realMime = $finfo->file($file['tmp_name']);
+    if (!in_array($realMime, $allowed_mime, true)) {
+        admin_api_err('Invalid image content.', 422);
+    }
+    if (($file['size'] ?? 0) <= 0) {
+        admin_api_err('Empty image upload.', 422);
+    }
+
+    $name = rand(0, 99999) . '_' . $prefix . '_img.' . $ext;
+    $dest = 'images/' . $name;
+    if ($ext === 'png') {
+        if (!move_uploaded_file($file['tmp_name'], $dest)) admin_api_err('Image upload failed.', 500);
+    } elseif (function_exists('imagecreatetruecolor')) {
+        if (!compress_image($file['tmp_name'], $dest, 80)) admin_api_err('Image processing failed.', 500);
+    } else {
+        // GD unavailable — store the original rather than fataling.
+        if (!move_uploaded_file($file['tmp_name'], $dest)) admin_api_err('Image upload failed.', 500);
+    }
+    if (function_exists('imagecreatetruecolor')) {
+        @create_thumb_image($dest, 'images/thumbs/' . $name, 200, 200);
+    }
+    return $name;
+}
+
+/** Absolute file URL for a song row (local vs remote). */
+function admin_song_file_url(array $row): string
+{
+    if (($row['mp3_type'] ?? '') === 'server_url') {
+        return $row['mp3_url'] ?? '';
+    }
+    $file = basename((string)($row['mp3_url'] ?? ''));
+    return $file === '' ? '' : admin_abs_url('uploads/' . $file);
+}
+
+/** Shape a tbl_mp3 row for the UI. */
+function admin_map_song(array $r): array
+{
+    return [
+        'id' => intval($r['id']),
+        'cat_id' => intval($r['cat_id'] ?? 0),
+        'album_id' => intval($r['album_id'] ?? 0),
+        'category_name' => $r['category_name'] ?? '',
+        'mp3_type' => $r['mp3_type'] ?? '',
+        'mp3_title' => $r['mp3_title'] ?? '',
+        'mp3_url' => $r['mp3_url'] ?? '',
+        'stream_url' => admin_song_file_url($r),
+        'mp3_thumbnail' => $r['mp3_thumbnail'] ?? '',
+        'thumbnail' => admin_image_url($r['mp3_thumbnail'] ?? ''),
+        'thumbnail_thumb' => admin_image_url($r['mp3_thumbnail'] ?? '', true),
+        'mp3_duration' => $r['mp3_duration'] ?? '',
+        'mp3_artist' => $r['mp3_artist'] ?? '',
+        'mp3_description' => $r['mp3_description'] ?? '',
+        'status' => intval($r['status'] ?? 1),
+        'total_views' => intval($r['total_views'] ?? 0),
+        'total_download' => intval($r['total_download'] ?? 0),
+        'rate_avg' => intval($r['rate_avg'] ?? 0),
+    ];
+}
+
+/**
+ * Content action router. Returns false when the action is not a content
+ * action (caller falls through to 404); handles + exits otherwise.
+ */
+function admin_api_content_action($mysqli, string $action, string $method): bool
+{
+    $handled = [
+        'list_songs', 'list_categories', 'list_artists', 'list_albums',
+        'list_playlists', 'list_banners', 'list_users', 'list_reports',
+        'list_suggestions', 'form_options', 'search_global',
+        'row_save', 'row_delete', 'row_status', 'song_save', 'song_delete',
+        'user_status', 'moderation_delete',
+    ];
+    if (!in_array($action, $handled, true)) return false;
+
+    $isGet = $method === 'GET';
+    $isPost = $method === 'POST';
+    if ((in_array($action, ['row_save', 'row_delete', 'row_status', 'song_save', 'song_delete', 'user_status', 'moderation_delete'], true) && !$isPost) ||
+        (strpos($action, 'list_') === 0 && !$isGet) ||
+        (($action === 'form_options' || $action === 'search_global') && !$isGet)) {
+        admin_api_err('Method not allowed', 405);
+    }
+
+    // ------------------------------------------------------------------
+    // LIST: songs (paginated, searchable, filterable)
+    // ------------------------------------------------------------------
+    if ($action === 'list_songs') {
+        [$page, $perPage] = admin_page_params();
+        $search = trim((string)($_GET['search'] ?? ''));
+        $catId = intval($_GET['cat_id'] ?? 0);
+        $status = (isset($_GET['status']) && $_GET['status'] !== '') ? intval($_GET['status']) : -1;
+
+        $where = [];
+        $types = '';
+        $vals = [];
+        if ($search !== '') {
+            $where[] = '(m.mp3_title LIKE ? OR m.mp3_artist LIKE ? OR c.category_name LIKE ?)';
+            $like = '%' . $search . '%';
+            $types .= 'sss';
+            $vals[] = $like;
+            $vals[] = $like;
+            $vals[] = $like;
+        }
+        if ($catId > 0) {
+            $where[] = 'm.cat_id = ?';
+            $types .= 'i';
+            $vals[] = $catId;
+        }
+        if ($status >= 0) {
+            $where[] = 'm.status = ?';
+            $types .= 'i';
+            $vals[] = $status;
+        }
+        if (array_key_exists('ids', $_GET)) {
+            $ids = admin_id_list((string)$_GET['ids']);
+            if ($ids === null) {
+                $where[] = '1 = 0';
+            } elseif ($ids) {
+                $where[] = 'm.id IN (' . implode(',', $ids) . ')';
+            }
+        }
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+
+        $from = 'tbl_mp3 m LEFT JOIN tbl_category c ON c.cid = m.cat_id';
+        $pageData = admin_paged(
+            $mysqli,
+            "SELECT COUNT(*) AS c FROM $from$whereSql",
+            "SELECT m.*, c.category_name FROM $from$whereSql ORDER BY m.id DESC",
+            $types, $vals, $page, $perPage
+        );
+        $pageData['rows'] = array_map('admin_map_song', $pageData['rows']);
+        admin_api_ok($pageData);
+    }
+
+    // ------------------------------------------------------------------
+    // LIST: small tables (paged + searchable + ?ids= lookup)
+    // ------------------------------------------------------------------
+    if ($action === 'list_categories') {
+        [$page, $perPage] = admin_page_params();
+        $where = [];
+        $types = '';
+        $vals = [];
+        admin_list_filters($where, $types, $vals, 'c.category_name', 'c.cid');
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        $pageData = admin_paged(
+            $mysqli,
+            "SELECT COUNT(*) AS c FROM tbl_category c$whereSql",
+            "SELECT c.cid AS id, c.category_name, c.category_image, c.status,
+                    COUNT(m.id) AS song_count
+             FROM tbl_category c
+             LEFT JOIN tbl_mp3 m ON m.cat_id = c.cid
+             $whereSql
+             GROUP BY c.cid, c.category_name, c.category_image, c.status
+             ORDER BY c.category_name",
+            $types, $vals, $page, $perPage
+        );
+        foreach ($pageData['rows'] as &$r) {
+            $r['id'] = intval($r['id']);
+            $r['image'] = admin_image_url($r['category_image']);
+            $r['status'] = intval($r['status']);
+            $r['song_count'] = intval($r['song_count']);
+        }
+        unset($r);
+        admin_api_ok($pageData);
+    }
+
+    if ($action === 'list_artists') {
+        [$page, $perPage] = admin_page_params();
+        $where = [];
+        $types = '';
+        $vals = [];
+        admin_list_filters($where, $types, $vals, 'artist_name', 'id');
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        $pageData = admin_paged(
+            $mysqli,
+            "SELECT COUNT(*) AS c FROM tbl_artist$whereSql",
+            "SELECT id, artist_name, artist_image FROM tbl_artist$whereSql ORDER BY artist_name",
+            $types, $vals, $page, $perPage
+        );
+        foreach ($pageData['rows'] as &$r) {
+            $r['id'] = intval($r['id']);
+            $r['image'] = admin_image_url($r['artist_image']);
+        }
+        unset($r);
+        admin_api_ok($pageData);
+    }
+
+    if ($action === 'list_albums') {
+        [$page, $perPage] = admin_page_params();
+        $where = [];
+        $types = '';
+        $vals = [];
+        admin_list_filters($where, $types, $vals, 'album_name', 'aid');
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        $pageData = admin_paged(
+            $mysqli,
+            "SELECT COUNT(*) AS c FROM tbl_album$whereSql",
+            "SELECT aid AS id, album_name, album_image, artist_ids, status FROM tbl_album$whereSql ORDER BY album_name",
+            $types, $vals, $page, $perPage
+        );
+        foreach ($pageData['rows'] as &$r) {
+            $r['id'] = intval($r['id']);
+            $r['image'] = admin_image_url($r['album_image']);
+            $r['status'] = intval($r['status']);
+        }
+        unset($r);
+        admin_api_ok($pageData);
+    }
+
+    if ($action === 'list_playlists') {
+        [$page, $perPage] = admin_page_params();
+        $where = [];
+        $types = '';
+        $vals = [];
+        admin_list_filters($where, $types, $vals, 'playlist_name', 'pid');
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        $pageData = admin_paged(
+            $mysqli,
+            "SELECT COUNT(*) AS c FROM tbl_playlist$whereSql",
+            "SELECT pid AS id, playlist_name, playlist_image, playlist_songs, status FROM tbl_playlist$whereSql ORDER BY playlist_name",
+            $types, $vals, $page, $perPage
+        );
+        foreach ($pageData['rows'] as &$r) {
+            $r['id'] = intval($r['id']);
+            $r['image'] = admin_image_url($r['playlist_image']);
+            $r['song_count'] = count(array_filter(array_map('intval', explode(',', (string)$r['playlist_songs']))));
+            $r['status'] = intval($r['status']);
+        }
+        unset($r);
+        admin_api_ok($pageData);
+    }
+
+    if ($action === 'list_banners') {
+        [$page, $perPage] = admin_page_params();
+        $where = [];
+        $types = '';
+        $vals = [];
+        admin_list_filters($where, $types, $vals, 'banner_title', 'bid');
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        $pageData = admin_paged(
+            $mysqli,
+            "SELECT COUNT(*) AS c FROM tbl_banner$whereSql",
+            "SELECT bid AS id, banner_title, banner_sort_info, banner_image, banner_songs, status FROM tbl_banner$whereSql ORDER BY bid DESC",
+            $types, $vals, $page, $perPage
+        );
+        foreach ($pageData['rows'] as &$r) {
+            $r['id'] = intval($r['id']);
+            $r['image'] = admin_image_url($r['banner_image']);
+            $r['status'] = intval($r['status']);
+        }
+        unset($r);
+        admin_api_ok($pageData);
+    }
+
+    // ------------------------------------------------------------------
+    // LIST: users / reports / suggestions (paginated)
+    // ------------------------------------------------------------------
+    if ($action === 'list_users') {
+        [$page, $perPage] = admin_page_params();
+        $search = trim((string)($_GET['search'] ?? ''));
+        $status = (isset($_GET['status']) && $_GET['status'] !== '') ? intval($_GET['status']) : -1;
+        $where = ' WHERE id <> 0';
+        $types = '';
+        $vals = [];
+        if ($search !== '') {
+            $where .= ' AND (name LIKE ? OR email LIKE ?)';
+            $types .= 'ss';
+            $like = '%' . $search . '%';
+            $vals[] = $like;
+            $vals[] = $like;
+        }
+        if ($status >= 0) {
+            $where .= ' AND status = ?';
+            $types .= 'i';
+            $vals[] = $status;
+        }
+        $pageData = admin_paged(
+            $mysqli,
+            "SELECT COUNT(*) AS c FROM tbl_users$where",
+            "SELECT id, user_type, name, email, phone, registered_on, status FROM tbl_users$where ORDER BY id DESC",
+            $types, $vals, $page, $perPage
+        );
+        foreach ($pageData['rows'] as &$r) {
+            $r['id'] = intval($r['id']);
+            $r['registered_on'] = intval($r['registered_on']);
+            $r['status'] = intval($r['status']);
+        }
+        unset($r);
+        admin_api_ok($pageData);
+    }
+
+    if ($action === 'list_reports') {
+        [$page, $perPage] = admin_page_params();
+        $pageData = admin_paged(
+            $mysqli,
+            'SELECT COUNT(*) AS c FROM tbl_reports',
+            "SELECT r.id, r.song_id, r.user_id, r.report, m.mp3_title, u.name AS user_name
+             FROM tbl_reports r
+             LEFT JOIN tbl_mp3 m ON m.id = r.song_id
+             LEFT JOIN tbl_users u ON u.id = r.user_id
+             ORDER BY r.id DESC",
+            '', [], $page, $perPage
+        );
+        foreach ($pageData['rows'] as &$r) {
+            $r['id'] = intval($r['id']);
+            $r['song_id'] = intval($r['song_id']);
+            $r['user_id'] = intval($r['user_id']);
+        }
+        unset($r);
+        admin_api_ok($pageData);
+    }
+
+    if ($action === 'list_suggestions') {
+        [$page, $perPage] = admin_page_params();
+        $pageData = admin_paged(
+            $mysqli,
+            'SELECT COUNT(*) AS c FROM tbl_song_suggest',
+            "SELECT s.id, s.user_id, s.song_title, s.song_image, s.message, u.name AS user_name, u.email AS user_email
+             FROM tbl_song_suggest s
+             LEFT JOIN tbl_users u ON u.id = s.user_id
+             ORDER BY s.id DESC",
+            '', [], $page, $perPage
+        );
+        foreach ($pageData['rows'] as &$r) {
+            $r['id'] = intval($r['id']);
+            $r['user_id'] = intval($r['user_id']);
+            $r['image'] = $r['song_image'] ? admin_image_url($r['song_image']) : '';
+        }
+        unset($r);
+        admin_api_ok($pageData);
+    }
+
+    // ------------------------------------------------------------------
+    // form_options — categories + albums + artists for forms/sheets in one call
+    // ------------------------------------------------------------------
+    if ($action === 'form_options') {
+        $categories = $albums = $artists = [];
+        if ($res = mysqli_query($mysqli, 'SELECT cid AS id, category_name FROM tbl_category WHERE status = 1 ORDER BY category_name')) {
+            while ($r = mysqli_fetch_assoc($res)) $categories[] = ['id' => intval($r['id']), 'name' => $r['category_name']];
+        }
+        if ($res = mysqli_query($mysqli, 'SELECT aid AS id, album_name FROM tbl_album WHERE status = 1 ORDER BY album_name')) {
+            while ($r = mysqli_fetch_assoc($res)) $albums[] = ['id' => intval($r['id']), 'name' => $r['album_name']];
+        }
+        if ($res = mysqli_query($mysqli, 'SELECT id, artist_name FROM tbl_artist ORDER BY artist_name')) {
+            while ($r = mysqli_fetch_assoc($res)) $artists[] = ['id' => intval($r['id']), 'name' => $r['artist_name']];
+        }
+        admin_api_ok(['categories' => $categories, 'albums' => $albums, 'artists' => $artists]);
+    }
+
+    // ------------------------------------------------------------------
+    // search_global — feeds gooey-search / search-modal / command palette
+    // ------------------------------------------------------------------
+    if ($action === 'search_global') {
+        $q = trim((string)($_GET['q'] ?? ''));
+        if ($q === '') admin_api_ok(['songs' => [], 'users' => [], 'categories' => []]);
+
+        $like = '%' . $q . '%';
+        $songs = [];
+        $users = [];
+        $cats = [];
+
+        $stmt = $mysqli->prepare('SELECT id, mp3_title, mp3_thumbnail FROM tbl_mp3 WHERE mp3_title LIKE ? ORDER BY id DESC LIMIT 8');
+        if ($stmt) {
+            $stmt->bind_param('s', $like);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            while ($r = $res->fetch_assoc()) {
+                $songs[] = [
+                    'id' => intval($r['id']),
+                    'title' => $r['mp3_title'],
+                    'thumbnail' => admin_image_url($r['mp3_thumbnail'], true),
+                ];
+            }
+            $stmt->close();
+        }
+
+        $stmt = $mysqli->prepare("SELECT id, name, email FROM tbl_users WHERE id <> 0 AND (name LIKE ? OR email LIKE ?) ORDER BY id DESC LIMIT 5");
+        if ($stmt) {
+            $stmt->bind_param('ss', $like, $like);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            while ($r = $res->fetch_assoc()) {
+                $users[] = ['id' => intval($r['id']), 'name' => $r['name'], 'email' => $r['email']];
+            }
+            $stmt->close();
+        }
+
+        $stmt = $mysqli->prepare('SELECT cid AS id, category_name FROM tbl_category WHERE category_name LIKE ? LIMIT 5');
+        if ($stmt) {
+            $stmt->bind_param('s', $like);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            while ($r = $res->fetch_assoc()) {
+                $cats[] = ['id' => intval($r['id']), 'name' => $r['category_name']];
+            }
+            $stmt->close();
+        }
+
+        admin_api_ok(['songs' => $songs, 'users' => $users, 'categories' => $cats]);
+    }
+
+    // ------------------------------------------------------------------
+    // row_save — generic create/update for whitelisted tables (Sheet forms)
+    // ------------------------------------------------------------------
+    if ($action === 'row_save') {
+        $body = admin_api_body();
+        $key = (string)($body['table'] ?? '');
+        $map = admin_row_tables();
+        if (!isset($map[$key])) admin_api_err('Unknown table', 400);
+        $cfg = $map[$key];
+        $id = intval($body['id'] ?? 0);
+
+        $fields = [];
+        foreach ($cfg['cols'] as $col) {
+            if (array_key_exists($col, $body)) {
+                $fields[$col] = is_numeric($body[$col]) && in_array($col, ['status'], true)
+                    ? intval($body[$col])
+                    : trim((string)$body[$col]);
+            }
+        }
+        if (!isset($fields[$cfg['required']]) || $fields[$cfg['required']] === '') {
+            admin_api_err('Missing required field: ' . $cfg['required'], 422);
+        }
+
+        // Optional image upload (multipart only).
+        if (!empty($_FILES['image'])) {
+            $stored = admin_store_image($_FILES['image'], $key);
+            if ($stored !== null) $fields[$cfg['image_col']] = $stored;
+        }
+
+        if ($id > 0) {
+            if (!$fields) admin_api_err('Nothing to update', 422);
+            $set = implode(', ', array_map(fn($c) => "`$c` = ?", array_keys($fields)));
+            $sql = "UPDATE `{$cfg['table']}` SET $set WHERE `{$cfg['pk']}` = ?";
+            if (!$stmt = $mysqli->prepare($sql)) admin_api_err('Update failed', 500);
+            $types = '';
+            $vals = [];
+            foreach ($fields as $v) {
+                $types .= is_int($v) ? 'i' : 's';
+                $vals[] = $v;
+            }
+            $types .= 'i';
+            $vals[] = $id;
+            $stmt->bind_param($types, ...$vals);
+            $ok = $stmt->execute();
+            $stmt->close();
+            if (!$ok) admin_api_err('Update failed', 500);
+            admin_api_ok(['id' => $id, 'updated' => true]);
+        }
+
+        // Insert
+        $cols = array_keys($fields);
+        $sql = "INSERT INTO `{$cfg['table']}` (`" . implode('`,`', $cols) . '`) VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')';
+        if (!$stmt = $mysqli->prepare($sql)) admin_api_err('Insert failed', 500);
+        $types = '';
+        $vals = [];
+        foreach ($fields as $v) {
+            $types .= is_int($v) ? 'i' : 's';
+            $vals[] = $v;
+        }
+        $stmt->bind_param($types, ...$vals);
+        $ok = $stmt->execute();
+        $newId = intval($stmt->insert_id);
+        $stmt->close();
+        if (!$ok) admin_api_err('Insert failed', 500);
+        admin_api_ok(['id' => $newId, 'created' => true], 201);
+    }
+
+    // ------------------------------------------------------------------
+    // row_delete / row_status
+    // ------------------------------------------------------------------
+    if ($action === 'row_delete') {
+        $body = admin_api_body();
+        $key = (string)($body['table'] ?? '');
+        $map = admin_row_tables();
+        if (!isset($map[$key])) admin_api_err('Unknown table', 400);
+        $cfg = $map[$key];
+        $id = intval($body['id'] ?? 0);
+        if ($id <= 0) admin_api_err('Missing id', 422);
+
+        $stmt = $mysqli->prepare("DELETE FROM `{$cfg['table']}` WHERE `{$cfg['pk']}` = ?");
+        if (!$stmt) admin_api_err('Delete failed', 500);
+        $stmt->bind_param('i', $id);
+        $ok = $stmt->execute();
+        $affected = $stmt->affected_rows;
+        $stmt->close();
+        if (!$ok) admin_api_err('Delete failed', 500);
+        admin_api_ok(['id' => $id, 'deleted' => $affected > 0]);
+    }
+
+    if ($action === 'row_status') {
+        $body = admin_api_body();
+        $key = (string)($body['table'] ?? '');
+        $map = admin_row_tables();
+        if (!isset($map[$key])) admin_api_err('Unknown table', 400);
+        $cfg = $map[$key];
+        if (!in_array('status', $cfg['cols'], true)) admin_api_err('Table has no status column', 400);
+        $id = intval($body['id'] ?? 0);
+        $status = intval($body['status'] ?? 0);
+        if ($id <= 0) admin_api_err('Missing id', 422);
+
+        $stmt = $mysqli->prepare("UPDATE `{$cfg['table']}` SET status = ? WHERE `{$cfg['pk']}` = ?");
+        if (!$stmt) admin_api_err('Update failed', 500);
+        $stmt->bind_param('ii', $status, $id);
+        $ok = $stmt->execute();
+        $stmt->close();
+        if (!$ok) admin_api_err('Update failed', 500);
+        admin_api_ok(['id' => $id, 'status' => $status]);
+    }
+
+    // ------------------------------------------------------------------
+    // song_save — multipart create/update mirroring add_mp3.php
+    // ------------------------------------------------------------------
+    if ($action === 'song_save') {
+        $body = admin_api_body();
+        $id = intval($body['id'] ?? 0);
+        $title = trim((string)($body['mp3_title'] ?? ''));
+        $catId = intval($body['cat_id'] ?? 0);
+        $albumId = intval($body['album_id'] ?? 0);
+        $mp3Type = (string)($body['mp3_type'] ?? 'server_url');
+        if (!in_array($mp3Type, ['server_url', 'local'], true)) $mp3Type = 'server_url';
+        $status = intval($body['status'] ?? 1);
+        $duration = trim((string)($body['mp3_duration'] ?? '')) ?: '-';
+        $artist = is_array($body['mp3_artist'] ?? null) ? implode(',', $body['mp3_artist']) : trim((string)($body['mp3_artist'] ?? ''));
+        $description = trim((string)($body['mp3_description'] ?? ''));
+        $url = trim((string)($body['mp3_url'] ?? ''));
+
+        if ($title === '') admin_api_err('Title is required', 422);
+        if ($catId <= 0) admin_api_err('Category is required', 422);
+
+        // Fetch existing row on update (keeps file fields when no new upload).
+        $existing = null;
+        if ($id > 0) {
+            $stmt = $mysqli->prepare('SELECT id, mp3_url, mp3_thumbnail FROM tbl_mp3 WHERE id = ? LIMIT 1');
+            if ($stmt) {
+                $stmt->bind_param('i', $id);
+                $stmt->execute();
+                $existing = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+            }
+            if (!$existing) admin_api_err('Song not found', 404);
+        }
+
+        // --- Audio source ---
+        if ($mp3Type === 'local') {
+            $hasFile = isset($_FILES['mp3_local']) && ($_FILES['mp3_local']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+            if ($hasFile) {
+                $allowedExt = ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'];
+                $allowedMime = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/flac'];
+                $ext = strtolower(pathinfo((string)$_FILES['mp3_local']['name'], PATHINFO_EXTENSION));
+                if (!in_array($ext, $allowedExt, true)) admin_api_err('Invalid audio type. Allowed: mp3, wav, ogg, m4a, aac, flac', 422);
+                $finfo = new finfo(FILEINFO_MIME_TYPE);
+                $realMime = $finfo->file($_FILES['mp3_local']['tmp_name']);
+                if (!in_array($realMime, $allowedMime, true)) admin_api_err('Invalid audio content.', 422);
+                if ($_FILES['mp3_local']['size'] <= 0) admin_api_err('Empty audio upload.', 422);
+
+                $storedName = rand(0, 99999) . '_' . sanitize_filename((string)$_FILES['mp3_local']['name']);
+                if (!move_uploaded_file($_FILES['mp3_local']['tmp_name'], 'uploads/' . $storedName)) {
+                    admin_api_err('Audio upload failed.', 500);
+                }
+                $url = $storedName;
+            } elseif ($id > 0 && $existing) {
+                $url = (string)$existing['mp3_url']; // keep stored file
+            } else {
+                admin_api_err('Audio file is required for server-stored songs', 422);
+            }
+        } else {
+            $mp3Type = 'server_url';
+            if ($url === '' && $id > 0 && $existing) $url = (string)$existing['mp3_url'];
+            if ($url === '') admin_api_err('Audio URL is required', 422);
+        }
+
+        // --- Thumbnail (optional) ---
+        $thumbnail = $id > 0 && $existing ? (string)$existing['mp3_thumbnail'] : '';
+        $newThumb = admin_store_image($_FILES['mp3_thumbnail'] ?? [], 'song');
+        if ($newThumb !== null) $thumbnail = $newThumb;
+
+        $fields = [
+            'cat_id' => $catId,
+            'album_id' => $albumId,
+            'mp3_type' => $mp3Type,
+            'mp3_title' => $title,
+            'mp3_url' => $url,
+            'mp3_thumbnail' => $thumbnail,
+            'mp3_duration' => $duration,
+            'mp3_artist' => $artist,
+            'mp3_description' => $description,
+            'status' => $status,
+        ];
+
+        $types = '';
+        foreach ($fields as $v) {
+            $types .= is_int($v) ? 'i' : 's';
+        }
+
+        if ($id > 0) {
+            $set = implode(', ', array_map(fn($c) => "`$c` = ?", array_keys($fields)));
+            if (!$stmt = $mysqli->prepare("UPDATE tbl_mp3 SET $set WHERE id = ?")) admin_api_err('Update failed', 500);
+            $updateTypes = $types . 'i';
+            $vals = array_values($fields);
+            $vals[] = $id;
+            $stmt->bind_param($updateTypes, ...$vals);
+            $ok = $stmt->execute();
+            $stmt->close();
+            if (!$ok) admin_api_err('Update failed', 500);
+            admin_api_ok(['id' => $id, 'updated' => true]);
+        }
+
+        $cols = array_keys($fields);
+        $sql = 'INSERT INTO tbl_mp3 (`' . implode('`,`', $cols) . '`) VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')';
+        if (!$stmt = $mysqli->prepare($sql)) admin_api_err('Insert failed', 500);
+        $vals = array_values($fields);
+        $stmt->bind_param($types, ...$vals);
+        $ok = $stmt->execute();
+        $newId = intval($stmt->insert_id);
+        $stmt->close();
+        if (!$ok) admin_api_err('Insert failed', 500);
+        admin_api_ok(['id' => $newId, 'created' => true], 201);
+    }
+
+    if ($action === 'song_delete') {
+        $body = admin_api_body();
+        $id = intval($body['id'] ?? 0);
+        if ($id <= 0) admin_api_err('Missing id', 422);
+        $stmt = $mysqli->prepare('DELETE FROM tbl_mp3 WHERE id = ?');
+        if (!$stmt) admin_api_err('Delete failed', 500);
+        $stmt->bind_param('i', $id);
+        $ok = $stmt->execute();
+        $affected = $stmt->affected_rows;
+        $stmt->close();
+        if (!$ok) admin_api_err('Delete failed', 500);
+        admin_api_ok(['id' => $id, 'deleted' => $affected > 0]);
+    }
+
+    // ------------------------------------------------------------------
+    // user_status / moderation_delete
+    // ------------------------------------------------------------------
+    if ($action === 'user_status') {
+        $body = admin_api_body();
+        $id = intval($body['id'] ?? 0);
+        $status = intval($body['status'] ?? 0);
+        if ($id <= 0) admin_api_err('Missing id', 422);
+        $stmt = $mysqli->prepare('UPDATE tbl_users SET status = ? WHERE id = ? AND id <> 0');
+        if (!$stmt) admin_api_err('Update failed', 500);
+        $stmt->bind_param('ii', $status, $id);
+        $ok = $stmt->execute();
+        $stmt->close();
+        if (!$ok) admin_api_err('Update failed', 500);
+        admin_api_ok(['id' => $id, 'status' => $status]);
+    }
+
+    if ($action === 'moderation_delete') {
+        $body = admin_api_body();
+        $type = (string)($body['type'] ?? '');
+        $id = intval($body['id'] ?? 0);
+        if ($id <= 0) admin_api_err('Missing id', 422);
+        $table = $type === 'report' ? 'tbl_reports' : ($type === 'suggestion' ? 'tbl_song_suggest' : null);
+        if ($table === null) admin_api_err('Unknown moderation type', 400);
+        $stmt = $mysqli->prepare("DELETE FROM `$table` WHERE id = ?");
+        if (!$stmt) admin_api_err('Delete failed', 500);
+        $stmt->bind_param('i', $id);
+        $ok = $stmt->execute();
+        $affected = $stmt->affected_rows;
+        $stmt->close();
+        if (!$ok) admin_api_err('Delete failed', 500);
+        admin_api_ok(['id' => $id, 'deleted' => $affected > 0]);
+    }
+
+    return true;
+}

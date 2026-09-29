@@ -7,15 +7,7 @@ import { createPlaybackSlice, type PlaybackSlice } from './slices/playbackSlice'
 import { createQueueSlice, type QueueSlice, type QueueItem } from './slices/queueSlice';
 import { createSettingsSlice, type SettingsSlice } from './slices/settingsSlice';
 
-export interface CompatSlice {
-  playSong: (song: Song, queue?: Song[]) => void;
-  togglePlayPause: () => void;
-  seekTo: (position: number) => void;
-  next: () => void;
-  previous: () => void;
-}
-
-export type RootStore = PlaybackSlice & QueueSlice & SettingsSlice & CompatSlice;
+export type RootStore = PlaybackSlice & QueueSlice & SettingsSlice;
 
 function songToQueueItem(song: Song, index?: number): QueueItem {
   return {
@@ -40,13 +32,26 @@ type PersistedPlayerPartial = {
   queue: RootStore['queue'];
   settings: RootStore['settings'];
   playback: {
-    state: 'idle';
+    /**
+     * Restored as 'paused' (never 'playing'): the audio engine is not
+     * rehydrated, so the UI must show a resumable track — not 'stopped' —
+     * and togglePlay() re-loads it from disk.
+     */
+    state: 'paused';
     position: number;
     duration: number;
     rate: number;
     volume: number;
+    error: null;
   };
 };
+
+/**
+ * Position is rounded down to this many seconds before persisting: the store
+ * ticks position ~4x/sec while playing, and writing the whole queue JSON at
+ * that rate would hammer AsyncStorage. Resume accuracy stays within a beat.
+ */
+const POSITION_PERSIST_GRANULARITY = 5;
 
 /**
  * PersistStorage that JSON-serializes once and skips writes whose serialized
@@ -70,39 +75,6 @@ const playerPersistStorage: PersistStorage<PersistedPlayerPartial> = (() => {
   };
 })();
 
-const createCompatSlice: (
-  ...args: Parameters<typeof createPlaybackSlice>
-) => CompatSlice = (set, get) => ({
-  playSong: (song: Song, queue?: Song[]) => {
-    const items = queue ? songsToQueueItems(queue) : [songToQueueItem(song)];
-    const targetIndex = items.findIndex((t) => t.id === (song.id || items[0]?.id));
-
-    get().setQueue(items, targetIndex >= 0 ? targetIndex : 0);
-    get().setPlaybackState('loading');
-  },
-
-  togglePlayPause: () => {
-    const { state } = get().playback;
-    if (state === 'playing') {
-      get().setPlaybackState('paused');
-    } else if (state === 'paused' || state === 'ended') {
-      get().setPlaybackState('playing');
-    }
-  },
-
-  seekTo: (position: number) => {
-    get().setPosition(position);
-  },
-
-  next: () => {
-    get().skipToNext();
-  },
-
-  previous: () => {
-    get().skipToPrevious();
-  },
-});
-
 export const usePlayerStore = create<RootStore>()(
   persist(
     devtools(
@@ -110,7 +82,6 @@ export const usePlayerStore = create<RootStore>()(
         ...createPlaybackSlice(...args),
         ...createQueueSlice(...args),
         ...createSettingsSlice(...args),
-        ...createCompatSlice(...args),
       })),
       { name: 'PlayerStore', enabled: __DEV__ }
     ),
@@ -124,14 +95,18 @@ export const usePlayerStore = create<RootStore>()(
         queue: state.queue,
         settings: state.settings,
         playback: {
-          state: 'idle' as const,
-          position: 0,
-          duration: 0,
-          rate: 1,
+          // Never persist 'playing' — nothing is playing after a relaunch.
+          state: 'paused' as const,
+          position:
+            Math.floor(state.playback.position / POSITION_PERSIST_GRANULARITY) *
+            POSITION_PERSIST_GRANULARITY,
+          duration: state.playback.duration,
+          rate: state.playback.rate,
           volume: state.playback.volume,
+          error: null,
         },
       }),
-      version: 2,
+      version: 3,
       migrate: (persisted: unknown, version: number) => {
         const state = persisted as Record<string, unknown>;
 
@@ -162,11 +137,31 @@ export const usePlayerStore = create<RootStore>()(
               sleepTimer: null,
             },
             playback: {
-              state: 'idle',
+              state: 'paused' as const,
+              position: 0,
+              // Seed the duration from the restored track so the scrubber
+              // doesn't show -0:00 before the first status update.
+              duration: tracks[currentIndex >= 0 ? currentIndex : 0]?.duration ?? 0,
+              rate: 1,
+              volume: legacy.volume ?? 1,
+              error: null,
+            },
+          } as unknown as PersistedPlayerPartial;
+        }
+
+        if (version < 3) {
+          // v2 persisted playback as state 'idle' with duration/position 0 —
+          // the source of the "-0:00 / stopped" display after relaunch.
+          // Nothing recoverable there beyond the queue, so mark it paused.
+          return {
+            ...state,
+            playback: {
+              state: 'paused',
               position: 0,
               duration: 0,
               rate: 1,
-              volume: legacy.volume ?? 1,
+              volume: (state.playback as PersistedPlayerPartial['playback'] | undefined)?.volume ?? 1,
+              error: null,
             },
           } as unknown as PersistedPlayerPartial;
         }
