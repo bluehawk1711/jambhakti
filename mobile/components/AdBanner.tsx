@@ -17,27 +17,29 @@ interface AdBannerProps {
  * 1. `adsReady` holds the first paint until the UMP consent flow settles (it
  *    fails open, so the wait is only the consent round-trip) — ad requests must
  *    not fire before consent is resolved.
- * 2. Until the banner reports a real size (only happens when an ad was
- *    actually obtained — a no-fill or rejected unit id never fires it) the
- *    wrapper collapses to zero height and drops the caller's margins, so a
- *    failed request can't leave an empty gap where the ad would have been.
+ * 2. The wrapper only takes up space (its own padding + the caller's margins)
+ *    after the native `onAdLoaded` event — i.e. when a creative actually
+ *    arrived. `onSizeChange` is NOT a load signal: it fires at mount with the
+ *    *requested* size, which used to leave a banner-sized empty rectangle
+ *    whenever the request failed or returned no fill.
  */
 export function AdBanner({ style }: AdBannerProps) {
   const { bannerEnabled, bannerAdUnitId, adsReady } = useAdMob();
-  const [sized, setSized] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   if (!adsSdk || !adsReady || !bannerEnabled || !bannerAdUnitId) return null;
 
   return (
-    <View style={[styles.container, sized ? style : styles.hidden]}>
+    <View style={[styles.container, loaded ? style : styles.hidden]}>
       <BannerAdView
         sdk={adsSdk}
         unitId={bannerAdUnitId}
-        onSizeChange={(size) => {
-          const width = Number(size.width);
-          const height = Number(size.height);
-          if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
-            setSized(true);
+        onAdLoaded={() => setLoaded(true)}
+        onAdFailedToLoad={(error) => {
+          // Error codes: 0 internal, 1 invalid request, 2 network, 3 no fill.
+          // Surfaces *why* a slot stays hidden instead of leaving a dead gap.
+          if (__DEV__) {
+            console.log('[ads] banner failed to load:', error?.message ?? error);
           }
         }}
       />
@@ -52,7 +54,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   // Collapsed pre-load state: no height, no padding, and (critically) the
-  // caller's margin styles are withheld until `sized`, so nothing shows.
+  // caller's margin styles are withheld until the ad has loaded, so a failed
+  // or unfilled request shows nothing at all.
   hidden: {
     height: 0,
     paddingVertical: 0,

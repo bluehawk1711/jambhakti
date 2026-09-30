@@ -115,22 +115,25 @@ export interface ApiAppDetails {
   app_privacy_policy: string;
   package_name: string;
   publisher_id: string;
-  interstital_ad: number;
+  // Boolean-ish columns are varchars in tbl_settings ('true'/'false') but
+  // also arrive as 1/'1'/0/'0' depending on the writer — parse with
+  // isEnabledFlag() rather than comparing against 'true'/'false'.
+  interstital_ad: string | number;
   interstital_ad_type: string;
   interstital_ad_id: string;
-  interstital_ad_click: number;
-  banner_ad: number;
+  interstital_ad_click: string | number;
+  banner_ad: string | number;
   banner_ad_type: string;
   banner_ad_id: string;
-  native_ad: number;
+  native_ad: string | number;
   native_ad_type: string;
   native_ad_id: string;
-  native_position: number;
-  song_download: number;
-  app_update_status: number;
+  native_position: string | number;
+  song_download: string | number;
+  app_update_status: string | number;
   app_new_version: string;
   app_update_desc: string;
   app_redirect_url: string;
-  cancel_update_status: number;
+  cancel_update_status: string | number;
   onesignal_app_id?: string;
 }

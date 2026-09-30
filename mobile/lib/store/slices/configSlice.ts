@@ -1,5 +1,6 @@
 import { api } from "@/lib/api/apiMethods";
 import type { ApiAppDetails } from "@/types/api";
+import { isEnabledFlag } from "@/lib/flags";
 import { create } from "zustand";
 
 interface AppConfigState {
@@ -59,20 +60,23 @@ export const useConfigStore = create<AppConfigState>((set, get) => ({
       set({
         appDetails: details,
         interstitialAdId: details.interstital_ad_id || "",
-        interstitialAdEnabled: String(details.interstital_ad) === "1" || String(details.interstital_ad) === "true",
+        // Flags arrive as 'true'/'false', 1/'1', 0/'0', true/false… depending
+        // on how the settings row was written — parse them instead of
+        // string-comparing against 'true'/'false'.
+        interstitialAdEnabled: isEnabledFlag(details.interstital_ad),
         interstitialAdClick: Number(details.interstital_ad_click) || 5,
         bannerAdId: details.banner_ad_id || "",
-        bannerAdEnabled: String(details.banner_ad) === "1" || String(details.banner_ad) === "true",
+        bannerAdEnabled: isEnabledFlag(details.banner_ad),
         nativeAdId: details.native_ad_id || "",
-        nativeAdEnabled: String(details.native_ad) === "1" || String(details.native_ad) === "true",
+        nativeAdEnabled: isEnabledFlag(details.native_ad),
         nativeAdPosition: Number(details.native_position) || 5,
         oneSignalAppId: details.onesignal_app_id || "",
-        songDownloadEnabled: String(details.song_download) !== "false",
-        forceUpdateEnabled: String(details.app_update_status) === "1",
+        songDownloadEnabled: isEnabledFlag(details.song_download, true),
+        forceUpdateEnabled: isEnabledFlag(details.app_update_status),
         forceUpdateVersion: String(details.app_new_version || ""),
         forceUpdateDesc: details.app_update_desc || "",
         forceUpdateUrl: details.app_redirect_url || "",
-        cancelUpdateAllowed: String(details.cancel_update_status) !== "false",
+        cancelUpdateAllowed: isEnabledFlag(details.cancel_update_status, true),
         isLoaded: true,
         isLoading: false,
       });

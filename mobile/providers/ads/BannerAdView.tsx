@@ -4,18 +4,23 @@ interface BannerAdViewProps {
   sdk: AdsSdk;
   unitId: string;
   /**
-   * Fires once the banner reports a real size — the signal that an ad was
-   * actually obtained (no fill ⇒ no callback). AdBanner uses it to decide when
-   * the placement may take up space.
+   * Fired only when an ad actually finished loading (native `onAdLoaded`).
+   *
+   * NOT `onSizeChange`: on Android that event fires as soon as the size prop
+   * is applied (i.e. at mount, with the *requested* size) and on iOS when
+   * `load` is called — before any ad exists. Gating on it showed an empty
+   * banner-sized rectangle whenever the request failed or returned no fill.
    */
-  onSizeChange?: (size: { width: number | string; height: number | string }) => void;
+  onAdLoaded?: (size: { width: number; height: number }) => void;
+  /** Failed request (error code: 0 internal, 1 invalid, 2 network, 3 no fill). */
+  onAdFailedToLoad?: (error: Error) => void;
 }
 
 // Anchored adaptive banners size themselves to the device width, which is the
 // right default for a fixed slot at the bottom of a screen.
 const BANNER_SIZE = 'LARGE_ANCHORED_ADAPTIVE_BANNER';
 
-export function BannerAdView({ sdk, unitId, onSizeChange }: BannerAdViewProps) {
+export function BannerAdView({ sdk, unitId, onAdLoaded, onAdFailedToLoad }: BannerAdViewProps) {
   const BannerAd = sdk.BannerAd;
   const size = sdk.BannerAdSize[BANNER_SIZE];
 
@@ -24,7 +29,8 @@ export function BannerAdView({ sdk, unitId, onSizeChange }: BannerAdViewProps) {
       unitId={unitId}
       size={size}
       requestOptions={{ requestNonPersonalizedAdsOnly: false }}
-      onSizeChange={onSizeChange}
+      onAdLoaded={onAdLoaded}
+      onAdFailedToLoad={onAdFailedToLoad}
     />
   );
 }

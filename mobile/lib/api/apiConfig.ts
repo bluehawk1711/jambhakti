@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
+import { isEnabledFlag } from "@/lib/flags";
 
 const API_URL_STORAGE_KEY = "@jambhakti_api_url";
 
@@ -66,16 +67,13 @@ export const ONESIGNAL_CONFIG = {
  *   mobile/.env (or extra.ngrokSkipBrowserWarning in app.json).
  * Docs: https://ngrok.com/docs/pricing-limits/free-plan-limits
  */
-const ngrokSkipFlag = (
+const ngrokSkipFlag =
   env.EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING ??
   (extra as { ngrokSkipBrowserWarning?: string }).ngrokSkipBrowserWarning ??
-  "true"
-)
-  .toLowerCase()
-  .trim();
+  "true";
 
 export function shouldSendNgrokSkipHeader(): boolean {
-  if (ngrokSkipFlag !== "true" && ngrokSkipFlag !== "1") return false;
+  if (!isEnabledFlag(ngrokSkipFlag)) return false;
   try {
     return new URL(getApiUrl()).hostname.includes("ngrok");
   } catch {

@@ -119,14 +119,17 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
   // Current route — interstitials are never shown over the full player.
   const pathname = usePathname();
 
-  // Initialise the SDK + gather UMP consent exactly once.
+  // Gather UMP consent first, then initialise the SDK — exactly once.
   //
-  // The old flow called `showForm()` without checking `isConsentFormAvailable`
-  // (it rejects whenever no form exists, e.g. outside the EEA) and let ad
-  // requests fire before consent resolved — the two ways UMP broke ads here.
-  // Now: request info → show the form only when one is available → settle.
+  // Docs order matters: consent/request-configuration before
+  // `mobileAds().initialize()`, and ad requests only after `canRequestAds`
+  // flips true (initialising first is a documented way to end up requesting
+  // — and being silently blocked — before eligibility).
+  // The old flow also called `showForm()` without checking
+  // `isConsentFormAvailable`, which rejects whenever no form exists (typical
+  // outside the EEA).
   // Every failure path (missing form, UMP error, hang) fails OPEN after the
-  // watchdog, so ads always end up loading.
+  // watchdog, so consent can never leave the app permanently without ads.
   useEffect(() => {
     const sdk = adsSdk;
     if (!sdk) return;
@@ -135,21 +138,27 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
       android: ADMOB_CONFIG.androidAppId,
       ios: ADMOB_CONFIG.iosAppId,
     });
-    if (appId) {
+    let initialized = false;
+    const initSdk = () => {
+      if (initialized || !appId) return;
+      initialized = true;
       sdk.default()
         .initialize()
         .catch(() => {});
-    }
+    };
 
     let settled = false;
     let watchdog: ReturnType<typeof setTimeout> | undefined;
-    const settle = () => {
+    const settle = (allowRequests = true) => {
       if (settled) return;
       settled = true;
       if (watchdog !== undefined) clearTimeout(watchdog);
+      // Skipped when UMP reports `canRequestAds === false` for this session:
+      // the SDK would reject every request anyway.
+      if (allowRequests) initSdk();
       setAdsReady(true);
     };
-    watchdog = setTimeout(settle, CONSENT_TIMEOUT_MS);
+    watchdog = setTimeout(() => settle(), CONSENT_TIMEOUT_MS);
 
     void (async () => {
       try {
@@ -161,13 +170,24 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
             info.status === sdk.AdsConsentStatus.UNKNOWN);
         if (needsForm) {
           await sdk.AdsConsent.showForm();
+          // The form resolves asynchronously — re-read so `canRequestAds`
+          // reflects the user's answer.
+          const after = await sdk.AdsConsent.requestInfoUpdate().catch(() => info);
+          if (__DEV__) {
+            console.log('[ads] consent after form:', after.status, 'canRequestAds=', after.canRequestAds);
+          }
+          settle(after.canRequestAds !== false);
+          return;
         }
         // Status NOT_REQUIRED / OBTAINED (or no form to show): consent is
-        // already resolved — `settle()` below lets ads through.
+        // already resolved.
+        if (__DEV__) {
+          console.log('[ads] consent:', info.status, 'canRequestAds=', info.canRequestAds);
+        }
+        settle(info.canRequestAds !== false);
       } catch {
         // Consent unavailable (typical outside the EEA), form failed to load,
-        // or UMP not present — carry on so ads still fill.
-      } finally {
+        // or UMP not present — fail OPEN so ads still fill.
         settle();
       }
     })();
