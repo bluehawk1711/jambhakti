@@ -114,14 +114,15 @@ export function NotchNavbar({
                  )}
                </div>
 
-               {/* Logo (Center) */}
-               <div className="flex justify-center shrink-0 mx-2 md:mx-4 mt-1">
-                 {logo || (
-                   <Link href="/dashboard" className="flex items-center justify-center relative group">
-                     <LogoIcon className="w-7 h-7 text-primary rotate-180 hover:scale-105 transition-transform relative z-10" />
-                   </Link>
-                 )}
-               </div>
+              {/* Logo (Center) — `logo={null}` opts out entirely (admin keeps
+                  its brand in the sidebar only). */}
+              <div className="flex justify-center shrink-0 mx-2 md:mx-4 mt-1">
+                {logo === null ? null : (logo ?? (
+                  <Link href="/dashboard" className="flex items-center justify-center relative group">
+                    <LogoIcon className="w-7 h-7 text-primary rotate-180 hover:scale-105 transition-transform relative z-10" />
+                  </Link>
+                ))}
+              </div>
 
                {/* Right: desktop links + actions (visible at every size) */}
                <div className="mb-1 flex min-w-0 flex-1 basis-0 items-center justify-end gap-6">

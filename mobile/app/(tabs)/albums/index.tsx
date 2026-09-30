@@ -127,11 +127,9 @@ export default function AlbumsScreen() {
   const renderGridItem = useCallback(
     ({ item }: { item: (typeof gridRows)[number] }) => {
       if (item.kind === 'ad') {
-        return (
-          <View style={[styles.column, styles.adRow]}>
-            <AdBanner />
-          </View>
-        );
+        // AdBanner returns null (and collapses to nothing) when the ad can't
+        // fill, so it owns the spacing — no wrapper row left behind as a gap.
+        return <AdBanner style={styles.adRow} />;
       }
       return (
         <View style={styles.column}>
@@ -316,9 +314,7 @@ const styles = StyleSheet.create({
   },
   adRow: {
     width: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 4,
+    marginVertical: 4,
   },
   cell: {
     flex: 1,

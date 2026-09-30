@@ -11,7 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInUp, useAnimatedScrollHandler } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { Image as ExpoImage } from 'expo-image';
 import { Heart, Music, Play, Shuffle } from 'lucide-react-native';
 import { useToast } from '@/components/ui/toast';
@@ -19,10 +19,14 @@ import { useOffline } from '@/hooks/useOffline';
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
-import { ScreenHeader } from '@/components/ScreenHeader';
+import { router } from 'expo-router';
+import { FavoritesHeader } from '@/components/FavoritesHeader';
+import { ParallaxScrollView } from '@/components/ui/parallax-scrollview';
 import { Text } from '@/components/ui/text';
 import { EmptyState, ErrorState } from '@/components/ui/skeleton';
 import { useTranslation } from '@/lib/i18n';
+
+const HEADER_HEIGHT = 240;
 
 export default function FavoritesScreen() {
   const toast = useToast();
@@ -36,13 +40,9 @@ export default function FavoritesScreen() {
   const muted = useColor('mutedForeground');
   const primary = useColor('primary');
   const primaryForeground = useColor('primaryForeground');
-  const border = useColor('border');
 
   const [refreshing, setRefreshing] = useState(false);
   const { onScrollWorklet } = useTabBarScrollSync();
-  const scrollHandler = useAnimatedScrollHandler((event) => {
-    onScrollWorklet(event);
-  });
 
   const userId = user?.id;
 
@@ -115,18 +115,6 @@ export default function FavoritesScreen() {
     [userId, toggleFavoriteMutation, toast]
   );
 
-  const renderItem = useCallback(
-    ({ item, index }: { item: Song; index: number }) => (
-      <FavoriteItem
-        song={item}
-        index={index}
-        onPress={handlePlaySong}
-        onToggleFavorite={handleToggleFavorite}
-      />
-    ),
-    [handlePlaySong, handleToggleFavorite]
-  );
-
   const handlePlayAll = useCallback(() => {
     if (favorites.length > 0) {
       playSong(favorites[0], favorites);
@@ -146,120 +134,119 @@ export default function FavoritesScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
-      <ScreenHeader
-        title={t('favorites.title')}
-        subtitle={t('favorites.subtitle')}
-        showBack
-        showSearch
-      />
-      {/* Hero — count + actions only. The old stats row (name/"Curator")
-          repeated the header and cluttered the screen. */}
-      <Animated.View entering={FadeInUp.duration(500)} style={styles.hero}>
-          <View style={styles.header}>
-            <View>
-              <Text variant="body" style={[styles.headerTitle, { color: primary }]}>
-                {totalSongs}
-              </Text>
-              <Text variant="caption" style={[styles.headerLabel, { color: muted }]}>
-                {t('favorites.subtitle')}
-              </Text>
-            </View>
-            <View style={[styles.headerIcon, { backgroundColor: card, borderColor: border }]}>
-              <Heart size={24} color={primary} fill={primary} />
-            </View>
-          </View>
-
-          {/* Actions */}
-          {favorites.length > 0 && (
-            <Animated.View
-              entering={FadeInDown.delay(200).duration(400)}
-              style={styles.actionsRow}
+      <ParallaxScrollView
+        headerHeight={HEADER_HEIGHT}
+        contentStyle={{ padding: 0, gap: 0 }}
+        contentContainerStyle={{ paddingBottom: 20 }}
+        onScrollHandler={onScrollWorklet}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={primary}
+            colors={[primary]}
+            progressBackgroundColor={card}
+          />
+        }
+        headerImage={
+          <FavoritesHeader
+            count={totalSongs}
+            showBack
+            onBack={() => router.back()}
+          />
+        }
+      >
+        {/* Actions — sit right under the parallax hero */}
+        {favorites.length > 0 && (
+          <Animated.View
+            entering={FadeInDown.duration(400)}
+            style={styles.actionsRow}
+          >
+            <TouchableOpacity
+              style={[styles.playAllButton, { backgroundColor: primary }]}
+              onPress={handlePlayAll}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.playAll')}
             >
-              <TouchableOpacity
-                style={[styles.playAllButton, { backgroundColor: primary }]}
-                onPress={handlePlayAll}
-                accessibilityRole="button"
-                accessibilityLabel={t('common.playAll')}
-              >
-                <Play size={18} color={primaryForeground} fill={primaryForeground} />
-                <Text variant="body" style={[styles.playAllText, { color: primaryForeground }]}>
-                  {t('common.playAll')}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.shuffleButton, { backgroundColor: card, borderColor: `${primary}40` }]}
-                onPress={handleShuffle}
-                accessibilityRole="button"
-                accessibilityLabel={t('common.shuffle')}
-              >
-                <Shuffle size={18} color={primary} />
-                <Text variant="body" style={[styles.shuffleText, { color: primary }]}>
-                  {t('common.shuffle')}
-                </Text>
-              </TouchableOpacity>
-            </Animated.View>
-          )}
-      </Animated.View>
+              <Play size={18} color={primaryForeground} fill={primaryForeground} />
+              <Text variant="body" style={[styles.playAllText, { color: primaryForeground }]}>
+                {t('common.playAll')}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.shuffleButton, { backgroundColor: card, borderColor: `${primary}40` }]}
+              onPress={handleShuffle}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.shuffle')}
+            >
+              <Shuffle size={18} color={primary} />
+              <Text variant="body" style={[styles.shuffleText, { color: primary }]}>
+                {t('common.shuffle')}
+              </Text>
+            </TouchableOpacity>
+          </Animated.View>
+        )}
 
-      {/* Content */}
-      {isLoading && favorites.length === 0 ? (
-        <View style={styles.loading}>
-          <ActivityIndicator size="large" color={primary} />
-          <Text variant="caption" style={{ color: muted }}>
-            {t('common.loading')}
-          </Text>
-        </View>
-      ) : error ? (
-        <ErrorState
-          title={isOffline ? t('favorites.offline') : t('common.error')}
-          message={isOffline ? t('favorites.offlineSub') : error}
-          onRetry={onRefresh}
-          retryLabel={t('common.retry')}
-          style={styles.stateFill}
-        />
-      ) : favorites.length === 0 ? (
-        <EmptyState
-          icon={<Heart size={32} color={primary} />}
-          title={isOffline ? t('favorites.offline') : t('favorites.empty')}
-          subtitle={isOffline ? t('favorites.offlineSub') : t('favorites.emptySub')}
-          style={styles.stateFill}
-        />
-      ) : (
-        <Animated.FlatList
-          entering={FadeIn.duration(400)}
-          data={favorites}
-          keyExtractor={(item, index) =>
-            item.apiId != null
-              ? `fav_${item.apiId}`
-              : item.id || item.uri || `fav_${index}`
-          }
-          renderItem={renderItem}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          onScroll={scrollHandler}
-          scrollEventThrottle={16}
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.5}
-          initialNumToRender={8}
-          maxToRenderPerBatch={10}
-          windowSize={7}
-          updateCellsBatchingPeriod={50}
-          ListFooterComponent={
-            favoritesQuery.isFetchingNextPage ? (
-              <ActivityIndicator style={styles.footer} color={primary} />
-            ) : null
-          }
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={primary}
-              colors={[primary]}
-              progressBackgroundColor={card}
-            />
-          }
-        />
-      )}
+        {/* Content */}
+        {isLoading && favorites.length === 0 ? (
+          <View style={styles.loading}>
+            <ActivityIndicator size="large" color={primary} />
+            <Text variant="caption" style={{ color: muted }}>
+              {t('common.loading')}
+            </Text>
+          </View>
+        ) : error ? (
+          <ErrorState
+            title={isOffline ? t('favorites.offline') : t('common.error')}
+            message={isOffline ? t('favorites.offlineSub') : error}
+            onRetry={onRefresh}
+            retryLabel={t('common.retry')}
+            style={styles.stateFill}
+          />
+        ) : favorites.length === 0 ? (
+          <EmptyState
+            icon={<Heart size={32} color={primary} />}
+            title={isOffline ? t('favorites.offline') : t('favorites.empty')}
+            subtitle={isOffline ? t('favorites.offlineSub') : t('favorites.emptySub')}
+            style={styles.stateFill}
+          />
+        ) : (
+          <Animated.View entering={FadeIn.duration(350)} style={styles.list}>
+            {favorites.map((song, index) => (
+              <FavoriteItem
+                key={
+                  song.apiId != null
+                    ? `fav_${song.apiId}`
+                    : song.id || song.uri || `fav_${index}`
+                }
+                song={song}
+                index={index}
+                onPress={handlePlaySong}
+                onToggleFavorite={handleToggleFavorite}
+              />
+            ))}
+          </Animated.View>
+        )}
+
+        {/* Explicit pager — inside a plain ScrollView a FlatList's onEndReached
+            would never fire (same pattern as the home screen). */}
+        {favoritesQuery.isFetchingNextPage ? (
+          <ActivityIndicator style={styles.footer} color={primary} />
+        ) : favoritesQuery.hasNextPage ? (
+          <TouchableOpacity
+            onPress={loadMore}
+            style={[styles.loadMore, { borderColor: `${primary}55` }]}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.loadMore', 'Load more')}
+          >
+            <Text variant="caption" style={{ color: primary, fontWeight: '600' }}>
+              {t('common.loadMore', 'Load more')}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
+
+        <View style={{ height: 80 }} />
+      </ParallaxScrollView>
     </View>
   );
 }
@@ -346,39 +333,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  hero: {
-    paddingBottom: 20,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-  },
-  headerLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  headerTitle: {
-    fontSize: 30,
-    fontWeight: 'bold',
-  },
-  headerIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 24,
-    paddingVertical: 8,
-  },
   actionsRow: {
     flexDirection: 'row',
     gap: 12,
@@ -417,20 +371,29 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   loading: {
-    flex: 1,
+    minHeight: 300,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
+    paddingTop: 40,
   },
   stateFill: {
-    flex: 1,
+    minHeight: 320,
     justifyContent: 'center',
-    paddingBottom: 80,
+    paddingBottom: 60,
   },
-  listContent: {
-    paddingBottom: 120,
+  list: {
+    paddingTop: 4,
   },
   footer: { paddingVertical: 20 },
+  loadMore: {
+    alignSelf: 'center',
+    marginTop: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 24,
+    borderWidth: 1,
+  },
   songItem: {
     flexDirection: 'row',
     alignItems: 'center',
