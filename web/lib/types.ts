@@ -57,6 +57,11 @@ export interface Artist {
   artist_name: string;
   artist_image: string;
   image: string;
+  /** Aggregated across the artist's albums (list_artists). */
+  song_count?: number;
+  play_count?: number;
+  album_names?: string;
+  latest_track?: string;
 }
 
 export interface Album {

@@ -49,11 +49,14 @@ export function SongsCatalogPage({
   const setSong = useAdminPlayer((s) => s.setSong)
   const playerSong = useAdminPlayer((s) => s.song)
 
-  // Deep links: /songs?search=… (from the global search modal)
+  // Deep links: /songs?search=… (from the global search modal) and
+  // /songs?cat=… (from the category cards' "Tracks" button).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const initial = params.get("search")
     if (initial) setSearch(initial)
+    const cat = params.get("cat")
+    if (cat) setCatId(cat)
   }, [])
 
   useResetPageOnFilterChange(setPage, [deferredSearch, catId, status])

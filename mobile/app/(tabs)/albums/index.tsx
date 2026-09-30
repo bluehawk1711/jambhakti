@@ -135,9 +135,13 @@ export default function AlbumsScreen() {
       }
       return (
         <View style={styles.column}>
-          {item.items.map((album) =>
-            renderAlbum({ item: album, index: 0 })
-          )}
+          {item.items.map((album) => (
+            // Keyed cell: manual rows don't get FlatList's keyExtractor, so
+            // each mapped card needs its own key.
+            <View key={`album_${album.aid}`} style={styles.cell}>
+              {renderAlbum({ item: album, index: 0 })}
+            </View>
+          ))}
         </View>
       );
     },
@@ -315,6 +319,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingVertical: 4,
+  },
+  cell: {
+    flex: 1,
   },
   cardWrapper: {
     flex: 1,

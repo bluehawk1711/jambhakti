@@ -316,6 +316,13 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
         $types = '';
         $vals = [];
         admin_list_filters($where, $types, $vals, 'c.category_name', 'c.cid');
+        // Optional status filter (feeds the Visible/Hidden chips in the admin UI).
+        $status = $_GET['status'] ?? '';
+        if ($status === '0' || $status === '1') {
+            $where[] = 'c.status = ?';
+            $types .= 'i';
+            $vals[] = intval($status);
+        }
         $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
         $pageData = admin_paged(
             $mysqli,
@@ -344,17 +351,34 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
         $where = [];
         $types = '';
         $vals = [];
-        admin_list_filters($where, $types, $vals, 'artist_name', 'id');
+        admin_list_filters($where, $types, $vals, 'a.artist_name', 'a.id');
         $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        // Artists link to songs through their albums (tbl_album.artist_ids is a
+        // CSV of artist ids), so track/play totals and the latest release are
+        // aggregated across the artist's albums.
         $pageData = admin_paged(
             $mysqli,
-            "SELECT COUNT(*) AS c FROM tbl_artist$whereSql",
-            "SELECT id, artist_name, artist_image FROM tbl_artist$whereSql ORDER BY artist_name",
+            "SELECT COUNT(*) AS c FROM tbl_artist a$whereSql",
+            "SELECT a.id, a.artist_name, a.artist_image,
+                    COUNT(DISTINCT m.id) AS song_count,
+                    COALESCE(SUM(m.total_views), 0) AS play_count,
+                    GROUP_CONCAT(DISTINCT al.album_name ORDER BY al.album_name SEPARATOR ' | ') AS album_names,
+                    SUBSTRING_INDEX(GROUP_CONCAT(m.mp3_title ORDER BY m.id DESC SEPARATOR ','), ',', 1) AS latest_track
+             FROM tbl_artist a
+             LEFT JOIN tbl_album al ON FIND_IN_SET(a.id, al.artist_ids) > 0
+             LEFT JOIN tbl_mp3 m ON m.album_id = al.aid
+             $whereSql
+             GROUP BY a.id, a.artist_name, a.artist_image
+             ORDER BY a.artist_name",
             $types, $vals, $page, $perPage
         );
         foreach ($pageData['rows'] as &$r) {
             $r['id'] = intval($r['id']);
             $r['image'] = admin_image_url($r['artist_image']);
+            $r['song_count'] = intval($r['song_count']);
+            $r['play_count'] = intval($r['play_count']);
+            $r['album_names'] = (string)($r['album_names'] ?? '');
+            $r['latest_track'] = (string)($r['latest_track'] ?? '');
         }
         unset($r);
         admin_api_ok($pageData);

@@ -92,16 +92,22 @@ export interface EntityListParams {
  * `table` keys the query cache (row-save invalidation matches `[table]`);
  * the API action is the corresponding `list_<table>` endpoint.
  */
-export function useEntityList<T>(table: string, perPage = 20) {
+export function useEntityList<T>(
+  table: string,
+  perPage = 20,
+  /** Extra server params (e.g. `{ status: 1 }` for the Visible/Hidden chips). */
+  extra?: Record<string, string | number>,
+) {
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [page, setPage] = useUrlPage();
   useResetPageOnFilterChange(setPage, [deferredSearch]);
 
   const term = deferredSearch.trim();
+  const params = { page, per_page: perPage, search: term, ...extra };
   const query = useQuery({
-    queryKey: [table, { page, per_page: perPage, search: term }],
-    queryFn: () => apiGet<Paged<T>>(`list_${table}`, { page, per_page: perPage, search: term }),
+    queryKey: [table, params],
+    queryFn: () => apiGet<Paged<T>>(`list_${table}`, params),
     staleTime: FRESH,
   });
 

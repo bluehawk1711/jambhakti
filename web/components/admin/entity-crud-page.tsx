@@ -4,24 +4,16 @@ import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { ConfirmDialog } from "@/components/admin/confirm-dialog";
+import {
+  EntityDeleteDialog,
+  EntityEditSheet,
+  type EntityFieldDef,
+  type EntityRowLike,
+} from "@/components/admin/entity-edit-sheet";
 import { PaginationBar } from "@/components/admin/pagination-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { ImageUpload } from "@/components/ui/image-upload";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { SearchSelect } from "@/components/ui/search-select";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
   TableBody,
@@ -31,40 +23,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ApiError } from "@/lib/api";
-import { useRowDelete, useRowSave, useRowStatus } from "@/lib/queries";
+import { useRowStatus } from "@/lib/queries";
 
-export interface EntityFieldDef {
-  name: string;
-  label: string;
-  /** `songs`/`artists` render a searchable id picker instead of a text input. */
-  type?: "text" | "textarea" | "songs" | "artists";
-  required?: boolean;
-  placeholder?: string;
-}
-
-export interface EntityRowLike {
-  id: number;
-  image?: string;
-  status?: number;
-}
-
-/** Server source per id-picker field type (?search= + ?ids= lookup). */
-const ID_FIELD_SOURCES = {
-  songs: {
-    action: "list_songs",
-    labelKey: "mp3_title",
-    placeholder: "Search songs by title…",
-    searchPlaceholder: "Type a song title…",
-    emptyText: "No songs found",
-  },
-  artists: {
-    action: "list_artists",
-    labelKey: "artist_name",
-    placeholder: "Search artists…",
-    searchPlaceholder: "Type an artist name…",
-    emptyText: "No artists found",
-  },
-} as const;
+// The field/row contracts moved next to the shared Sheet editor; re-exported
+// here so existing `@/components/admin/entity-crud-page` imports keep working.
+export type { EntityFieldDef, EntityRowLike } from "@/components/admin/entity-edit-sheet";
 
 interface EntityCrudPageProps<T extends EntityRowLike> {
   title: string;
@@ -122,12 +85,7 @@ export function EntityCrudPage<T extends EntityRowLike>({
   const [editing, setEditing] = useState<T | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [deleting, setDeleting] = useState<T | null>(null);
-  const [form, setForm] = useState<Record<string, string>>({});
-  const [enabled, setEnabled] = useState(true);
-  const [image, setImage] = useState<File | null>(null);
 
-  const save = useRowSave();
-  const remove = useRowDelete();
   const statusMutation = useRowStatus();
 
   const list = rows ?? [];
@@ -136,56 +94,18 @@ export function EntityCrudPage<T extends EntityRowLike>({
   useEffect(() => {
     if (autoOpenNew) {
       setEditing(null);
-      setForm(Object.fromEntries(fields.map((f) => [f.name, ""])));
-      setEnabled(true);
-      setImage(null);
       setSheetOpen(true);
     }
-    // fields is a stable literal per page
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpenNew]);
 
   const openCreate = () => {
     setEditing(null);
-    setForm(Object.fromEntries(fields.map((f) => [f.name, ""])));
-    setEnabled(true);
-    setImage(null);
     setSheetOpen(true);
   };
 
   const openEdit = (row: T) => {
     setEditing(row);
-    const source = row as unknown as Record<string, unknown>;
-    setForm(
-      Object.fromEntries(fields.map((f) => [f.name, String(source[f.name] ?? "")])),
-    );
-    setEnabled((row.status ?? 1) === 1);
-    setImage(null);
     setSheetOpen(true);
-  };
-
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    for (const field of fields) {
-      if (field.required && !form[field.name]?.trim()) {
-        toast.error(`${field.label} is required`);
-        return;
-      }
-    }
-    const payload: Record<string, string | number> = { ...form };
-    if (withStatus) payload.status = enabled ? 1 : 0;
-
-    save.mutate(
-      { table, id: editing?.id, fields: payload, image },
-      {
-        onSuccess: () => {
-          toast.success(editing ? `${title} updated` : `${title} created`);
-          setSheetOpen(false);
-        },
-        onError: (error) =>
-          toast.error(error instanceof ApiError ? error.message : "Save failed"),
-      },
-    );
   };
 
   const toggleStatus = (row: T) => {
@@ -196,66 +116,6 @@ export function EntityCrudPage<T extends EntityRowLike>({
         onError: (error) =>
           toast.error(error instanceof ApiError ? error.message : "Update failed"),
       },
-    );
-  };
-
-  const confirmDelete = () => {
-    if (!deleting) return;
-    remove.mutate(
-      { table, id: deleting.id },
-      {
-        onSuccess: () => {
-          toast.success("Deleted");
-          setDeleting(null);
-        },
-        onError: (error) =>
-          toast.error(error instanceof ApiError ? error.message : "Delete failed"),
-      },
-    );
-  };
-
-  const renderField = (field: EntityFieldDef) => {
-    if (field.type === "songs" || field.type === "artists") {
-      const source = ID_FIELD_SOURCES[field.type];
-      return (
-        <SearchSelect
-          action={source.action}
-          multiple
-          aria-label={field.label}
-          value={form[field.name] ?? ""}
-          onChange={(next) => setForm((prev) => ({ ...prev, [field.name]: next }))}
-          placeholder={field.placeholder ?? source.placeholder}
-          searchPlaceholder={source.searchPlaceholder}
-          emptyText={source.emptyText}
-          rowToOption={(row) => ({
-            id: Number(row.id),
-            label: String(row[source.labelKey] ?? row.id),
-          })}
-        />
-      );
-    }
-    if (field.type === "textarea") {
-      return (
-        <Textarea
-          id={`entity-${field.name}`}
-          rows={3}
-          value={form[field.name] ?? ""}
-          placeholder={field.placeholder}
-          onChange={(e) =>
-            setForm((prev) => ({ ...prev, [field.name]: e.target.value }))
-          }
-        />
-      );
-    }
-    return (
-      <Input
-        id={`entity-${field.name}`}
-        value={form[field.name] ?? ""}
-        placeholder={field.placeholder}
-        onChange={(e) =>
-          setForm((prev) => ({ ...prev, [field.name]: e.target.value }))
-        }
-      />
     );
   };
 
@@ -384,69 +244,22 @@ export function EntityCrudPage<T extends EntityRowLike>({
         disabled={isLoading || isError}
       />
 
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>{editing ? `Edit ${title}` : `Add ${title}`}</SheetTitle>
-            <SheetDescription>
-              {editing ? "Update the details below." : "Create a new entry."}
-            </SheetDescription>
-          </SheetHeader>
-          <form onSubmit={submit} className="flex flex-1 flex-col gap-4 p-4">
-            {fields.map((field) => {
-              const isIdPicker = field.type === "songs" || field.type === "artists";
-              return (
-                <div key={field.name} className="space-y-2">
-                  <Label htmlFor={isIdPicker ? undefined : `entity-${field.name}`}>
-                    {field.label}
-                    {field.required ? " *" : ""}
-                  </Label>
-                  {renderField(field)}
-                </div>
-              );
-            })}
+      <EntityEditSheet
+        title={title}
+        table={table}
+        fields={fields}
+        withImage={withImage}
+        withStatus={withStatus}
+        editing={editing}
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+      />
 
-            {withImage && (
-              <div className="space-y-2">
-                <Label>Image</Label>
-                <ImageUpload
-                  file={image}
-                  onChange={setImage}
-                  existingUrl={editing?.image || undefined}
-                  hint="PNG or JPG — square-ish works best"
-                />
-              </div>
-            )}
-
-            {withStatus && (
-              <label className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={enabled}
-                  onCheckedChange={(checked) => setEnabled(checked === true)}
-                />
-                Visible in the app
-              </label>
-            )}
-
-            <SheetFooter className="mt-auto gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={() => setSheetOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={save.isPending}>
-                {save.isPending ? "Saving…" : editing ? "Save changes" : "Create"}
-              </Button>
-            </SheetFooter>
-          </form>
-        </SheetContent>
-      </Sheet>
-
-      <ConfirmDialog
-        open={deleting !== null}
-        onOpenChange={(o) => !o && setDeleting(null)}
-        title="Delete entry?"
-        description={`“${deleting ? String(deleting[nameKey] ?? "") : ""}” will be removed permanently.`}
-        onConfirm={confirmDelete}
-        pending={remove.isPending}
+      <EntityDeleteDialog
+        row={deleting}
+        nameKey={nameKey}
+        table={table}
+        onDone={() => setDeleting(null)}
       />
     </div>
   );
