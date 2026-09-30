@@ -75,7 +75,9 @@ export default function CommunityPage() {
         <TabsContent value="reports">
           <Card>
             <CardContent>
-              {reports.isPending ? (
+              {reports.isError ? (
+                <ErrorState onRetry={() => void reports.refetch()} />
+              ) : reports.isPending ? (
                 <Skeleton className="h-40 w-full" />
               ) : reportRows.length === 0 ? (
                 <EmptyState message="No reports — the library is clean." />
@@ -103,7 +105,7 @@ export default function CommunityPage() {
                 page={reportPage}
                 totalPages={reports.data?.total_pages ?? 1}
                 onPageChange={setReportPage}
-                disabled={reports.isPending}
+                disabled={reports.isPending || reports.isError}
               />
             </CardContent>
           </Card>
@@ -112,7 +114,9 @@ export default function CommunityPage() {
         <TabsContent value="suggestions">
           <Card>
             <CardContent>
-              {suggestions.isPending ? (
+              {suggestions.isError ? (
+                <ErrorState onRetry={() => void suggestions.refetch()} />
+              ) : suggestions.isPending ? (
                 <Skeleton className="h-40 w-full" />
               ) : suggestionRows.length === 0 ? (
                 <EmptyState message="No suggestions right now." />
@@ -144,7 +148,7 @@ export default function CommunityPage() {
                 page={suggestionPage}
                 totalPages={suggestions.data?.total_pages ?? 1}
                 onPageChange={setSuggestionPage}
-                disabled={suggestions.isPending}
+                disabled={suggestions.isPending || suggestions.isError}
               />
             </CardContent>
           </Card>
@@ -171,6 +175,19 @@ function EmptyState({ message }: { message: string }) {
         <Check className="size-5" />
       </span>
       <p className="text-sm text-muted-foreground">{message}</p>
+    </div>
+  );
+}
+
+function ErrorState({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-3 py-12 text-center">
+      <p className="text-sm text-muted-foreground">
+        Could not load — is the backend running on :8000?
+      </p>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        Retry
+      </Button>
     </div>
   );
 }

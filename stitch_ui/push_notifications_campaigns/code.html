@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={"darkMode":"class","theme":{"extend":{"colors":{"surface-container-highest":"#d3e4fe","primary-container":"#cc4900","on-tertiary-fixed-variant":"#6e3900","surface":"#f8f9ff","on-secondary-fixed-variant":"#3f465c","surface-bright":"#f8f9ff","on-tertiary-container":"#fffbff","inverse-on-surface":"#eaf1ff","outline":"#8e7166","on-error":"#ffffff","secondary-fixed-dim":"#bec6e0","on-secondary-fixed":"#131b2e","on-tertiary":"#ffffff","tertiary-fixed-dim":"#ffb77d","on-tertiary-fixed":"#2f1500","on-background":"#0b1c30","surface-container-low":"#eff4ff","on-secondary":"#ffffff","secondary-container":"#dae2fd","on-secondary-container":"#5c647a","inverse-primary":"#ffb599","background":"#f8f9ff","primary-fixed":"#ffdbce","inverse-surface":"#213145","tertiary-container":"#b15f00","surface-dim":"#cbdbf5","primary-fixed-dim":"#ffb599","surface-tint":"#a73a00","on-surface":"#0b1c30","surface-variant":"#d3e4fe","on-primary-container":"#fffbff","on-primary-fixed-variant":"#7f2b00","surface-container-high":"#dce9ff","on-error-container":"#93000a","on-surface-variant":"#5a4138","surface-container":"#e5eeff","tertiary":"#8d4b00","error-container":"#ffdad6","primary":"#a33900","secondary":"#565e74","secondary-fixed":"#dae2fd","tertiary-fixed":"#ffdcc3","outline-variant":"#e2bfb2","error":"#ba1a1a","surface-container-lowest":"#ffffff","on-primary-fixed":"#370e00","on-primary":"#ffffff"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"space-xs":"0.25rem","margin-mobile":"1rem","margin":"2rem","gutter":"1.25rem","space-lg":"1.5rem","space-2xs":"0.125rem","gutter-mobile":"0.75rem","space-md":"1rem","space-sm":"0.5rem","space-2xl":"3rem","space-xl":"2rem"},"fontFamily":{"label-sm":["Inter"],"body-sm":["Inter"],"body-lg":["Inter"],"headline-lg":["Plus Jakarta Sans"],"headline-sm":["Plus Jakarta Sans"],"label-lg":["Inter"],"headline-xl":["Plus Jakarta Sans"],"mono-metric":["Inter"],"body-md":["Inter"],"headline-md":["Plus Jakarta Sans"],"headline-xl-mobile":["Plus Jakarta Sans"],"display-lg-mobile":["Plus Jakarta Sans"],"label-md":["Inter"],"display-lg":["Plus Jakarta Sans"]},"fontSize":{"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.05em","fontWeight":"600"}],"body-sm":["13px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"body-lg":["16px",{"lineHeight":"26px","letterSpacing":"0em","fontWeight":"400"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"headline-sm":["16px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"600"}],"label-lg":["14px",{"lineHeight":"20px","letterSpacing":"0.01em","fontWeight":"500"}],"headline-xl":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"600"}],"mono-metric":["28px",{"lineHeight":"34px","letterSpacing":"-0.02em","fontWeight":"600"}],"body-md":["14px",{"lineHeight":"22px","letterSpacing":"0em","fontWeight":"400"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-xl-mobile":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"display-lg-mobile":["30px",{"lineHeight":"38px","letterSpacing":"-0.02em","fontWeight":"700"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.01em","fontWeight":"500"}],"display-lg":["40px",{"lineHeight":"48px","letterSpacing":"-0.025em","fontWeight":"700"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-screen w-64 bg-surface-container-lowest border-r border-secondary-container z-50 flex flex-col justify-between select-none"><div class="flex flex-col h-full overflow-hidden"><div class="h-16 px-space-md border-b border-secondary-container flex items-center justify-between shrink-0"><div class="flex items-center gap-space-sm min-w-0"><img alt="Jambhakti Logo" class="h-8 w-auto object-contain shrink-0" src="https://lh3.googleusercontent.com/aida/AEtjO1XJp-4CIxb53A7d1nyPFcyiGI8ZTxDXBAVAdeuFNXOG2pwoNm6yskgdfaoW6RRI1NoWD6sfVlLCCNOvqErhfpjZZPP7jXGCFfvsVit38WrzAd_bO5qwRF0S7e4zqyCEaB9xg_0aceiI2ul0fkPO3J_5AmHfH2hCCUBa1ZFUlZYWUGgI61CUZUoKR3qQBLMy-IYnQpRtMEX41UmMI0mYc1waKg3sqVjGkZBNkFdBnVzai_4TLekNC6MsFYQ"/><div class="flex flex-col min-w-0 leading-none"><span class="font-headline-sm text-headline-sm text-on-surface truncate tracking-tight">Jambhakti</span><span class="font-label-sm text-[10px] uppercase tracking-wider text-primary font-semibold mt-space-2xs">Admin Console</span></div></div><span class="px-space-xs py-0.5 rounded-lg bg-surface-container-high text-on-secondary-container font-label-sm text-[10px]">v2.4</span></div><div class="p-space-md shrink-0"><button class="w-full h-10 bg-primary hover:bg-primary-container text-on-primary rounded-lg font-label-lg text-label-lg flex items-center justify-center gap-space-sm shadow-[0_1px_4px_rgba(163,57,0,0.25)] transition-all cursor-pointer" type="button"><span class="material-symbols-outlined text-[20px]">add</span><span>New Song</span></button></div><div class="flex-1 overflow-y-auto px-space-sm space-y-space-2xs"><nav class="space-y-space-2xs" data-active-classes="bg-surface-container text-primary font-semibold"><div class="px-space-sm pt-space-xs pb-space-2xs font-label-sm text-label-sm text-secondary uppercase tracking-wider">Catalog &amp; Ops</div><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="dashboard" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">dashboard</span><span class="font-label-lg text-label-lg">Dashboard</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="songs-audio" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">library_music</span><span class="font-label-lg text-label-lg">Songs &amp; Audio</span></div><span class="px-space-xs py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed font-label-sm text-label-sm">159</span></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="categories" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">category</span><span class="font-label-lg text-label-lg">Categories</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="artists-gurus" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">person_apron</span><span class="font-label-lg text-label-lg">Artists &amp; Gurus</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="albums-series" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">album</span><span class="font-label-lg text-label-lg">Albums &amp; Series</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="playlists" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">queue_music</span><span class="font-label-lg text-label-lg">Playlists</span></div></a><div class="pt-space-md px-space-sm pb-space-2xs font-label-sm text-label-sm text-secondary uppercase tracking-wider">Engagement</div><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="banners-hero-ads" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">ad</span><span class="font-label-lg text-label-lg">Banners &amp; Hero Ads</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="users-listeners" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">group</span><span class="font-label-lg text-label-lg">Users &amp; Listeners</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="community-moderation" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">forum</span><span class="font-label-lg text-label-lg">Community &amp; Moderation</span></div><span class="px-space-xs py-0.5 rounded-lg bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">3</span></a><a aria-current="page" class="flex items-center justify-between px-space-sm py-space-sm rounded-lg transition-colors bg-surface-container text-primary font-semibold" data-path="push-notifications" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">campaign</span><span class="font-label-lg text-label-lg">Push Notifications</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="settings" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">tune</span><span class="font-label-lg text-label-lg">Settings</span></div></a></nav></div></div><div class="p-space-md border-t border-secondary-container bg-surface-container-low shrink-0"><div class="flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm min-w-0"><div class="relative shrink-0"><div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container font-headline-sm flex items-center justify-center text-xs font-bold">JA</div><span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest"></span></div><div class="flex flex-col min-w-0"><div class="flex items-center gap-1"><span class="font-label-md text-label-md text-on-surface truncate font-semibold">admin</span><span class="px-1.5 py-0.2 rounded-lg bg-surface-container text-secondary font-label-sm text-[10px]">Super Admin</span></div><span class="font-body-sm text-[11px] text-secondary truncate">viaviwebtech@gmail.com</span></div></div><button class="text-secondary hover:text-on-surface p-1 rounded-lg hover:bg-surface-container transition-colors shrink-0" title="Quick Options" type="button"><span class="material-symbols-outlined text-[18px]">more_vert</span></button></div></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-md border-b border-secondary-container z-40 px-space-xl flex items-center justify-between"><div class="flex items-center gap-space-md w-full max-w-md"><div class="relative w-full"><span class="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-secondary text-[20px]">search</span><input class="w-full h-9 pl-9 pr-12 rounded-lg bg-surface-container-low border border-secondary-container text-on-surface placeholder:text-secondary font-body-sm text-body-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" placeholder="Global omni-search catalog, artists, audio files..." type="text"/><kbd class="absolute right-space-sm top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-lg border border-secondary-container bg-surface font-mono text-[10px] text-secondary">⌘K</kbd></div></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs px-space-sm py-1 rounded-lg bg-surface-container-low border border-secondary-container"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Live 99.98%</span></div><div class="relative"><button class="h-9 px-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container border border-secondary-container text-on-surface font-label-md text-label-md flex items-center gap-1 transition-colors" type="button"><span class="material-symbols-outlined text-[18px] text-primary">add</span><span>Create</span><span class="material-symbols-outlined text-[16px] text-secondary">arrow_drop_down</span></button></div><button class="relative p-space-xs text-secondary hover:text-on-surface rounded-lg hover:bg-surface-container-low transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-primary ring-2 ring-surface-container-lowest"></span></button><button class="p-space-xs text-secondary hover:text-on-surface rounded-lg hover:bg-surface-container-low transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">light_mode</span></button><div class="h-5 w-px bg-secondary-container"></div><div class="flex items-center gap-space-sm"><img alt="Profile" class="w-8 h-8 rounded-full object-cover shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB0IKnK2FDQjdcAj_31YTeJiwU8AhFr7zekUfwEESVGk-EezGhEwT2rr1aoFxAHEpB8v42hELGK-xDwUzUrLo_Nba4u7lRY3C1rQzSyw1rNzSJdgHjEHNuRBlXIkTZz50qAz74DIKCKi5kcUKMTKbNEVQm8wZTolXX4zQCTLESJC8Y-6Suhu4LoxPqDmSiUHX1QF92pgw_oSICDhYaYW328Vw4tynLrM8v6gu5msohFwSik0yODOrIH"/><div class="hidden xl:flex flex-col leading-tight"><span class="font-label-md text-label-md text-on-surface font-semibold">Viavi Admin</span><span class="font-label-sm text-[11px] text-secondary">Admin Session</span></div></div></div></header><main class="w-full pt-16 bg-surface min-h-screen px-space-xl py-space-lg"><div class="flex flex-col w-full space-y-space-xl">
+<!-- Top Hero Bar / Metadata Header -->
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md bg-surface-container-lowest p-space-lg rounded-xl shadow-sm">
+<div class="space-y-space-2xs">
+<div class="flex items-center gap-space-xs text-primary font-label-sm text-label-sm uppercase tracking-wider">
+<span class="material-symbols-outlined text-[16px]">campaign</span>
+<span>Audience Broadcast Engine</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Push Notifications &amp; Messaging</h1>
+<p class="font-body-md text-body-md text-secondary max-w-2xl">
+        Engage devotional listeners with targeted broadcasts, sacred morning chants, new release announcements, and festival alerts.
+      </p>
+</div>
+<!-- Top Action Badges & Integrations -->
+<div class="flex flex-wrap items-center gap-space-sm shrink-0">
+<div class="flex items-center gap-space-xs px-space-md py-1.5 rounded-lg bg-surface-container-low text-on-surface">
+<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+<span class="font-label-md text-label-md font-semibold">OneSignal Live</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Connected</span>
+</div>
+<button class="h-9 px-space-md rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md flex items-center gap-space-xs transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">devices</span>
+<span>Test Device Registry</span>
+<span class="font-mono-metric text-[11px] bg-surface-container-lowest px-1.5 py-0.2 rounded font-medium text-secondary">14</span>
+</button>
+<button class="h-9 px-space-md rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md flex items-center gap-space-xs transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">verified</span>
+<span>Campaign Guidelines</span>
+</button>
+</div>
+</div>
+<!-- Real-Time Metrics Strip -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md">
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Subscribed Listeners</span>
+<span class="material-symbols-outlined text-[20px] text-primary">cell_tower</span>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-sm">
+<span class="font-mono-metric text-mono-metric text-on-surface">48,219</span>
+<span class="font-label-sm text-label-sm text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-semibold">+6.4%</span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary mt-1">94.8% Opt-in rate across mobile</span>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Average CTR (30d)</span>
+<span class="material-symbols-outlined text-[20px] text-tertiary">touch_app</span>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-sm">
+<span class="font-mono-metric text-mono-metric text-on-surface">18.6%</span>
+<span class="font-label-sm text-label-sm text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-semibold">+2.1%</span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary mt-1">Peak opens during 05:00-07:00 AM</span>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Delivery SLA</span>
+<span class="material-symbols-outlined text-[20px] text-emerald-600">done_all</span>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-sm">
+<span class="font-mono-metric text-mono-metric text-on-surface">99.4%</span>
+<span class="font-label-sm text-label-sm text-secondary bg-surface-container px-1.5 py-0.5 rounded font-semibold">Tier-1</span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary mt-1">&lt; 1.2s dispatch latency via OneSignal</span>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Active Muhurat Scheduled</span>
+<span class="material-symbols-outlined text-[20px] text-primary">schedule</span>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-sm">
+<span class="font-mono-metric text-mono-metric text-on-surface">3</span>
+<span class="font-label-sm text-label-sm text-primary bg-primary-fixed px-1.5 py-0.5 rounded font-semibold">Morning Aarti</span>
+</div>
+<span class="font-body-sm text-body-sm text-secondary mt-1">Next: Tomorrow 05:00 AM IST</span>
+</div>
+</div>
+<!-- Main Dual-Column Operational Workspace -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+<!-- LEFT COLUMN: Compose, Targeting & Scheduling Engine -->
+<div class="xl:col-span-7 bg-surface-container-lowest p-space-lg rounded-xl shadow-sm space-y-space-lg">
+<!-- Section Tag -->
+<div class="flex items-center justify-between pb-space-xs border-b border-surface-container">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">edit_note</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">Compose Broadcast</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<button class="font-label-sm text-label-sm text-secondary hover:text-on-surface px-2 py-1 rounded hover:bg-surface-container transition-colors" id="btn-reset-draft" type="button">Clear Draft</button>
+<span class="h-3 w-px bg-surface-container"></span>
+<span class="font-label-sm text-label-sm text-primary font-medium bg-primary-fixed px-2 py-0.5 rounded">Auto-Saved</span>
+</div>
+</div>
+<!-- Campaign Meta & Title -->
+<div class="space-y-space-md">
+<div>
+<div class="flex justify-between items-center mb-1.5">
+<label class="font-label-md text-label-md font-semibold text-on-surface" for="campaign-name-input">Campaign Identifier</label>
+<span class="font-label-sm text-label-sm text-secondary">Internal tracking code</span>
+</div>
+<input class="w-full h-10 px-space-md rounded-lg bg-surface-container-low text-on-surface font-body-sm text-body-sm focus:outline-none focus:ring-2 focus:ring-primary transition-all" id="campaign-name-input" placeholder="e.g. CAMP-DIWALI-2025-CHANDI-PATH" type="text" value="CAMP-2025-05-SHUBH-PRABHAT"/>
+</div>
+<div>
+<div class="flex justify-between items-center mb-1.5">
+<label class="font-label-md text-label-md font-semibold text-on-surface" for="title-input">Notification Title</label>
+<span class="font-label-sm text-label-sm text-secondary"><span id="title-counter">42</span>/65 chars</span>
+</div>
+<div class="relative">
+<input class="w-full h-10 px-space-md pr-10 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md font-semibold focus:outline-none focus:ring-2 focus:ring-primary transition-all" id="title-input" maxlength="65" placeholder="e.g., 🌅 Shubh Prabhat: New Bhajan Added" type="text" value="🌅 Shubh Prabhat: Sacred Morning Aarti Added"/>
+<button class="absolute right-2 top-1/2 -translate-y-1/2 text-secondary hover:text-on-surface p-1" title="Insert Emoji" type="button">
+<span class="material-symbols-outlined text-[18px]">sentiment_satisfied</span>
+</button>
+</div>
+</div>
+<!-- Notification Message Body & Variables -->
+<div>
+<div class="flex justify-between items-center mb-1.5">
+<label class="font-label-md text-label-md font-semibold text-on-surface" for="message-input">Message Body</label>
+<span class="font-label-sm text-label-sm text-secondary"><span id="body-counter">132</span>/178 chars</span>
+</div>
+<div class="relative bg-surface-container-low rounded-lg p-space-xs focus-within:ring-2 focus-within:ring-primary transition-all">
+<textarea class="w-full bg-transparent p-space-sm text-on-surface font-body-md text-body-md focus:outline-none resize-none" id="message-input" maxlength="178" placeholder="Begin with devotional greetings and call-to-action..." rows="3">Start your peaceful morning with Swami Ramdas' newly archived 'Shri Hanuman Chalisa (Bhimpalasi Rag)'. Listen in lossless FLAC.</textarea>
+<div class="flex flex-wrap items-center justify-between gap-space-xs pt-space-xs px-space-xs bg-surface-container-low">
+<div class="flex items-center gap-1.5">
+<span class="font-label-sm text-[11px] text-secondary">Insert Tag:</span>
+<button class="tag-variable-btn px-2 py-0.5 rounded bg-surface-container text-on-secondary-container hover:bg-surface-container-high font-mono text-[11px] transition-colors" type="button">{user_name}</button>
+<button class="tag-variable-btn px-2 py-0.5 rounded bg-surface-container text-on-secondary-container hover:bg-surface-container-high font-mono text-[11px] transition-colors" type="button">{song_title}</button>
+<button class="tag-variable-btn px-2 py-0.5 rounded bg-surface-container text-on-secondary-container hover:bg-surface-container-high font-mono text-[11px] transition-colors" type="button">{artist_name}</button>
+</div>
+<button class="text-secondary hover:text-primary p-1 flex items-center gap-1 font-label-sm text-label-sm" type="button">
+<span class="material-symbols-outlined text-[16px]">add_reaction</span>
+<span>Devotional Emojis</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Segment Selector -->
+<div class="space-y-space-xs">
+<div class="flex justify-between items-center">
+<label class="font-label-md text-label-md font-semibold text-on-surface">Target Audience Segment</label>
+<span class="font-label-sm text-label-sm text-primary hover:underline cursor-pointer">Manage Audience Filter Logic</span>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-space-xs" id="audience-selector">
+<button class="audience-pill flex flex-col items-start p-space-sm rounded-lg bg-primary-fixed text-on-primary-fixed shadow-sm text-left transition-all" type="button">
+<span class="font-label-md text-label-md font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">all_inclusive</span> All Users
+            </span>
+<span class="font-label-sm text-[11px] opacity-80 mt-0.5">48.2k Active devices</span>
+</button>
+<button class="audience-pill flex flex-col items-start p-space-sm rounded-lg bg-surface-container-low text-on-surface hover:bg-surface-container text-left transition-all" type="button">
+<span class="font-label-md text-label-md font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">category</span> Category Follow
+            </span>
+<span class="font-label-sm text-[11px] text-secondary mt-0.5">Morning Aarti &amp; Dhun (19.4k)</span>
+</button>
+<button class="audience-pill flex flex-col items-start p-space-sm rounded-lg bg-surface-container-low text-on-surface hover:bg-surface-container text-left transition-all" type="button">
+<span class="font-label-md text-label-md font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">person_heart</span> Guru Devotees
+            </span>
+<span class="font-label-sm text-[11px] text-secondary mt-0.5">Swami Ramdas Circle (8.9k)</span>
+</button>
+<button class="audience-pill flex flex-col items-start p-space-sm rounded-lg bg-surface-container-low text-on-surface hover:bg-surface-container text-left transition-all" type="button">
+<span class="font-label-md text-label-md font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">history_toggle_off</span> Inactive 7+ Days
+            </span>
+<span class="font-label-sm text-[11px] text-secondary mt-0.5">Re-engagement cue (6.1k)</span>
+</button>
+<button class="audience-pill flex flex-col items-start p-space-sm rounded-lg bg-surface-container-low text-on-surface hover:bg-surface-container text-left transition-all" type="button">
+<span class="font-label-md text-label-md font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">link</span> Deep Link Target
+            </span>
+<span class="font-label-sm text-[11px] text-secondary mt-0.5">Custom cohort routing</span>
+</button>
+<button class="audience-pill flex flex-col items-start p-space-sm rounded-lg bg-surface-container-low text-on-surface hover:bg-surface-container text-left transition-all" type="button">
+<span class="font-label-md text-label-md font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">share_location</span> Regional (Gujarat)
+            </span>
+<span class="font-label-sm text-[11px] text-secondary mt-0.5">Geo-targeted listeners (14.2k)</span>
+</button>
+</div>
+</div>
+<!-- Deep Link Selector & Action Trigger -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+<div>
+<label class="font-label-md text-label-md font-semibold text-on-surface block mb-1.5" for="destination-type">Deep Link Routing</label>
+<div class="relative">
+<select class="w-full h-10 pl-space-md pr-8 rounded-lg bg-surface-container-low text-on-surface font-body-sm text-body-sm focus:outline-none focus:ring-2 focus:ring-primary appearance-none cursor-pointer" id="destination-type">
+<option selected="" value="track">Specific Track (ID: #4092 - Bhimpalasi)</option>
+<option value="album">Sacred Album / Stuti Series</option>
+<option value="livestream">Live Aarti Broadcast Feed</option>
+<option value="festival">Festival Campaign Landing Screen</option>
+<option value="custom_url">External Scripture Link</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-secondary pointer-events-none text-[18px]">expand_more</span>
+</div>
+</div>
+<div>
+<label class="font-label-md text-label-md font-semibold text-on-surface block mb-1.5" for="uri-input">In-App Route URI</label>
+<div class="relative">
+<input class="w-full h-10 px-space-md rounded-lg bg-surface-container-low text-on-surface font-mono text-[12px] focus:outline-none focus:ring-2 focus:ring-primary" id="uri-input" type="text" value="jambhakti://audio/tracks/4092?autoplay=true&amp;ref=push_morning"/>
+</div>
+</div>
+</div>
+<!-- Rich Media Attachment Uploader -->
+<div class="space-y-space-xs">
+<div class="flex justify-between items-center">
+<label class="font-label-md text-label-md font-semibold text-on-surface">Rich Push Media (16:9 Aspect Ratio)</label>
+<span class="font-label-sm text-label-sm text-secondary">Recommended: 1200 x 675 px (.jpg, .webp)</span>
+</div>
+<div class="flex flex-col sm:flex-row gap-space-md items-center p-space-md rounded-xl bg-surface-container-low">
+<div class="w-full sm:w-48 h-28 rounded-lg overflow-hidden shrink-0 relative bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Sun rising over tranquil Indian temple spire with morning golden mist and devotional oil lamps, high resolution sacred aura in warm amber and saffron tones" id="preview-media-thumb" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBUzC1VNTOtjbVllqs3XYG528IEIpno5dwXOcu3YYzr0gzeU1TXglUAsfr3wODPPL2suNCSDiUlVESB07ImB2dKkJYX1hxd0hOZ9saQTm5W-5ZX_Eyf6Xcwu9dxMU9xPGqnHYYNsyE9DAkKbBHTDQK3lkK7RccED_AsPcAuBXsnqQKNkKgkwdJR3CW1bheypUxxtml6heq5D1vVt7do2qawrVPhRvtmMK2zt0EZItN7Gjmwb22aT8kt"/>
+<div class="absolute bottom-1 right-1 bg-inverse-surface/80 text-inverse-on-surface px-1.5 py-0.5 rounded font-label-sm text-[10px]">16:9 Banner</div>
+</div>
+<div class="flex-1 flex flex-col justify-center text-center sm:text-left space-y-1">
+<div class="flex items-center gap-space-xs justify-center sm:justify-start">
+<span class="material-symbols-outlined text-primary text-[20px]">cloud_upload</span>
+<span class="font-label-md text-label-md font-semibold text-on-surface">sacred_dawn_banner_4092.webp</span>
+</div>
+<p class="font-body-sm text-body-sm text-secondary">High resolution expanded card media loaded (248 KB). Passes iOS &amp; Android rich payload requirements.</p>
+<div class="flex gap-space-sm pt-1 justify-center sm:justify-start">
+<button class="px-space-sm py-1 rounded bg-surface-container-highest hover:bg-surface-variant text-on-surface font-label-sm text-label-sm transition-colors" type="button">Replace Media</button>
+<button class="px-space-sm py-1 rounded text-error hover:bg-error-container font-label-sm text-label-sm transition-colors" type="button">Remove</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Delivery Strategy (Immediate vs Scheduled) -->
+<div class="space-y-space-xs">
+<label class="font-label-md text-label-md font-semibold text-on-surface">Delivery Window</label>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
+<label class="flex items-start gap-space-sm p-space-md rounded-lg bg-surface-container-low cursor-pointer hover:bg-surface-container transition-colors">
+<input class="mt-1 accent-primary" name="delivery_time" type="radio" value="immediate"/>
+<div>
+<span class="font-label-md text-label-md font-semibold text-on-surface block">Send Immediately</span>
+<span class="font-body-sm text-body-sm text-secondary">Dispatches instantly across all 48.2k registered listeners.</span>
+</div>
+</label>
+<label class="flex items-start gap-space-sm p-space-md rounded-lg bg-primary-fixed text-on-primary-fixed cursor-pointer transition-colors shadow-sm">
+<input checked="" class="mt-1 accent-primary" name="delivery_time" type="radio" value="scheduled"/>
+<div>
+<span class="font-label-md text-label-md font-semibold block flex items-center gap-1">
+<span>Festive Muhurat Scheduled</span>
+<span class="material-symbols-outlined text-[16px] text-primary">wb_twilight</span>
+</span>
+<span class="font-body-sm text-body-sm opacity-90">Tomorrow Morning Aarti (05:00 AM IST) in listener time zones.</span>
+</div>
+</label>
+</div>
+</div>
+<!-- Action Footer -->
+<div class="pt-space-md border-t border-surface-container flex flex-wrap items-center justify-between gap-space-md">
+<button class="h-10 px-space-lg rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-lg text-label-lg flex items-center gap-space-sm transition-colors" id="btn-test-push" type="button">
+<span class="material-symbols-outlined text-[18px]">send_to_mobile</span>
+<span>Send Test Push (Admin Device)</span>
+</button>
+<div class="flex items-center gap-space-sm">
+<button class="h-10 px-space-md rounded-lg text-secondary hover:text-on-surface font-label-md text-label-md" type="button">Save Template</button>
+<button class="h-10 px-space-xl rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center gap-space-sm shadow-md transition-all cursor-pointer" id="btn-broadcast-main" type="button">
+<span class="material-symbols-outlined text-[20px]">rocket_launch</span>
+<span>Broadcast Notification</span>
+</button>
+</div>
+</div>
+</div>
+<!-- RIGHT COLUMN: Interactive Smartphone Lockscreen Simulation & Service Integration -->
+<div class="xl:col-span-5 space-y-space-lg">
+<!-- Smartphone Hardware Frame Mockup -->
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">phone_iphone</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">Lockscreen Dynamic Preview</span>
+</div>
+<div class="flex items-center gap-1 bg-surface-container-low px-2 py-1 rounded text-[11px] font-label-sm text-secondary">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+<span>Real-time Rendering</span>
+</div>
+</div>
+<!-- Phone Shell Container -->
+<div class="relative mx-auto w-full max-w-[340px] rounded-[36px] bg-slate-950 p-3 shadow-2xl">
+<!-- Speaker Notch & Sensor -->
+<div class="absolute top-4 left-1/2 -translate-x-1/2 w-28 h-4 bg-slate-900 rounded-full flex items-center justify-center gap-2 z-30">
+<div class="w-2.5 h-2.5 rounded-full bg-slate-950"></div>
+<div class="w-2 h-2 rounded-full bg-blue-950/60"></div>
+</div>
+<!-- Phone Screen Canvas -->
+<div class="relative w-full h-[580px] rounded-[28px] overflow-hidden bg-cover bg-center flex flex-col justify-between p-4" data-alt="Dark spiritual wallpaper depicting calm temple silhouettes against dawn sky with subtle glowing orange embers and gentle starlight" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuD6b2MdKzxUvc_nGGDozXWE0sH9LOymJhrRkCqQmHrzEwpRGD7ttFOE7YUh6GRqbYhrmbpirDlkzIVDwljz6-3Xrfw1EDWjmug1OBLt3iUssDvurC-FgJ2DM8fKR4qeB4mbNksnKG7DPIzpegkIp78G4AVrt-3bDWgMnNBQLZ1xcxLg_cndh8DVuuobmJyjRCw1DDYKaxU9P81uOjnuQHSoGYhBSX_rAUEf-QjbXehzFEIOvolMdPrV')">
+<!-- Dark Ambience Scrim -->
+<div class="absolute inset-0 bg-gradient-to-b from-black/60 via-black/20 to-black/80 pointer-events-none"></div>
+<!-- Top Lockscreen Status & Time -->
+<div class="relative z-10 flex flex-col items-center pt-8 text-white">
+<div class="flex items-center gap-1 text-[11px] font-label-sm tracking-wider opacity-90">
+<span class="material-symbols-outlined text-[13px]">lock</span>
+<span>Jambhakti OS</span>
+</div>
+<div class="font-display-lg text-[48px] leading-tight font-extralight tracking-tight drop-shadow-md">05:01</div>
+<div class="font-label-md text-label-md opacity-90">Tuesday, October 24</div>
+</div>
+<!-- Notification Cards Stack -->
+<div class="relative z-10 my-auto w-full space-y-space-xs">
+<!-- Active Push Notification Card -->
+<div class="w-full bg-white/95 backdrop-blur-md rounded-2xl p-3 shadow-lg transition-all duration-300 hover:scale-[1.02]">
+<!-- Header Pill inside Notification -->
+<div class="flex items-center justify-between mb-1.5">
+<div class="flex items-center gap-1.5">
+<div class="w-5 h-5 rounded-md bg-primary-container text-on-primary-container flex items-center justify-center font-bold text-[10px]">
+                      JB
+                    </div>
+<span class="font-label-sm text-[12px] font-semibold text-slate-900 tracking-tight">JAMBHAKTI</span>
+<span class="w-1 h-1 rounded-full bg-slate-400"></span>
+<span class="font-label-sm text-[10px] text-slate-500">Just now</span>
+</div>
+<span class="material-symbols-outlined text-slate-400 text-[14px]">expand_more</span>
+</div>
+<!-- Live Title & Text -->
+<div class="text-left space-y-0.5">
+<div class="font-label-md text-[13px] font-bold text-slate-900 leading-snug" id="phone-preview-title">
+                    🌅 Shubh Prabhat: Sacred Morning Aarti Added
+                  </div>
+<p class="font-body-sm text-[11px] text-slate-700 leading-relaxed line-clamp-2" id="phone-preview-body">
+                    Start your peaceful morning with Swami Ramdas' newly archived 'Shri Hanuman Chalisa (Bhimpalasi Rag)'. Listen in lossless FLAC.
+                  </p>
+</div>
+<!-- Rich Image inside Push Card -->
+<div class="mt-2 w-full h-24 rounded-lg overflow-hidden bg-slate-200">
+<img class="w-full h-full object-cover" data-alt="Sun rising over tranquil Indian temple spire with morning golden mist and devotional oil lamps, high resolution sacred aura in warm amber and saffron tones" id="phone-preview-img" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCnHQKxQrhuqbwFuiqgGNKl4QQikEgnD2oy-K1OfY3_bmz_G9C45z5LwAKW62JX_EYMrYJ02OvmFmJBsIhwpHJngfwZZJpd3Je2we3nvw7ixlcp-Yf04Lh4n5Mz-jvcCIM90LIKwasFzbGzoogzX-GANn0wA4GA3wLBEGZedAS4SsZvvm5koQ_LnCUvgK2Y_HPF04ETWoNFiSaxuFaEMnuHdXitVNn9IHNDq-h16LXYcoW3ONcVQK77"/>
+</div>
+<!-- Action Button in Notification -->
+<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-label-sm">
+<span class="text-primary font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">play_circle</span> Listen Now
+                  </span>
+<span class="text-slate-400">Deep-link to Audio</span>
+</div>
+</div>
+<!-- Secondary Placeholder Notification beneath -->
+<div class="w-full bg-white/70 backdrop-blur-xs rounded-xl p-2.5 opacity-60 text-slate-800 text-[11px] flex items-center justify-between">
+<span class="truncate">Calendar: Ekadashi Fast tomorrow morning</span>
+<span class="text-[10px] text-slate-500">18m ago</span>
+</div>
+</div>
+<!-- Bottom Flashlight & Camera Icons -->
+<div class="relative z-10 flex justify-between items-center px-4 pb-2">
+<div class="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white">
+<span class="material-symbols-outlined text-[18px]">flashlight_on</span>
+</div>
+<div class="h-1 w-28 bg-white/60 rounded-full mx-auto self-end"></div>
+<div class="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white">
+<span class="material-symbols-outlined text-[18px]">photo_camera</span>
+</div>
+</div>
+</div>
+</div>
+<div class="text-center pt-space-xs">
+<p class="font-body-sm text-body-sm text-secondary">
+            Simulates dynamic iOS 18 / Android 15 expanded notification trays.
+          </p>
+</div>
+</div>
+<!-- Service Configuration Card (OneSignal / FCM / APNS Gateway) -->
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm space-y-space-md">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">hub</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">Provider Gateway</span>
+</div>
+<button class="font-label-sm text-label-sm text-primary hover:underline font-semibold" id="btn-edit-credentials" type="button">
+            Configure Credentials
+          </button>
+</div>
+<div class="space-y-space-sm bg-surface-container-low p-space-md rounded-xl">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">Primary Dispatcher</span>
+<span class="font-label-md text-label-md font-semibold text-on-surface flex items-center gap-1">
+<span>OneSignal Multi-Channel API</span>
+<span class="material-symbols-outlined text-emerald-600 text-[16px]">check_circle</span>
+</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">OneSignal App ID</span>
+<span class="font-mono text-body-sm text-on-surface bg-surface-container-high px-2 py-0.5 rounded">e4b78912-••••-••••-8a90</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">FCM Server Key</span>
+<span class="font-mono text-body-sm text-on-surface bg-surface-container-high px-2 py-0.5 rounded">AAAA9K8q2••:APA91bF••</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">APNs Certificate</span>
+<span class="font-label-sm text-label-sm text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded font-medium">Production p8 Valid (2026)</span>
+</div>
+</div>
+<!-- Latency / Throughput Quick Meter -->
+<div class="space-y-1">
+<div class="flex justify-between font-label-sm text-label-sm">
+<span class="text-secondary">Dispatch Throughput Capacity</span>
+<span class="text-on-surface font-semibold">12,500 pushes/sec</span>
+</div>
+<div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 78%"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- BOTTOM SECTION: Broadcast History & Performance Ledger -->
+<div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm space-y-space-md">
+<!-- Table Header Toolbar -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md pb-space-xs border-b border-surface-container">
+<div class="space-y-0.5">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-primary text-[20px]">history_edu</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Broadcast History &amp; Performance</h2>
+</div>
+<p class="font-body-sm text-body-sm text-secondary">Comprehensive logs of recent broadcasts, CTR metrics, and transmission status.</p>
+</div>
+<div class="flex items-center gap-space-xs">
+<div class="relative">
+<input class="h-9 pl-8 pr-3 rounded-lg bg-surface-container-low text-on-surface font-body-sm text-body-sm focus:outline-none focus:ring-1 focus:ring-primary w-48 sm:w-64" placeholder="Filter past campaigns..." type="text"/>
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-secondary text-[16px]">search</span>
+</div>
+<button class="h-9 px-space-md rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md flex items-center gap-1 transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">download</span>
+<span>Export CSV</span>
+</button>
+</div>
+</div>
+<!-- Data Table Hybrid -->
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-surface-container text-secondary font-label-sm text-label-sm uppercase tracking-wider">
+<th class="py-space-sm px-space-md font-semibold">Sent At / Schedule</th>
+<th class="py-space-sm px-space-md font-semibold">Campaign Title &amp; Target</th>
+<th class="py-space-sm px-space-md font-semibold">Audience</th>
+<th class="py-space-sm px-space-md font-semibold">Delivery Rate</th>
+<th class="py-space-sm px-space-md font-semibold">Open Rate / CTR</th>
+<th class="py-space-sm px-space-md font-semibold">Status</th>
+<th class="py-space-sm px-space-md font-semibold text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container font-body-sm text-body-sm text-on-surface">
+<!-- Row 1: Scheduled -->
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-space-md px-space-md">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-primary flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px]">alarm</span> Tomorrow 05:00 AM
+                </span>
+<span class="font-body-sm text-[11px] text-secondary">Aarti Muhurat Sync</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-on-surface">🌅 Shubh Prabhat: Sacred Morning Aarti Added</span>
+<span class="font-body-sm text-[11px] text-secondary">Deep Link: /audio/tracks/4092</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-secondary-container font-label-sm text-[11px]">All Users (48.2k)</span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="font-mono text-secondary">Pending Queue</span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="font-mono text-secondary">—</span>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-label-sm text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse"></span>
+<span>Scheduled</span>
+</span>
+</td>
+<td class="py-space-md px-space-md text-right">
+<div class="flex items-center justify-end gap-1">
+<button class="p-1 rounded text-secondary hover:text-on-surface hover:bg-surface-container" title="Edit Schedule" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="p-1 rounded text-error hover:bg-error-container" title="Cancel Broadcast" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 2: Delivered -->
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-space-md px-space-md">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-on-surface">May 14, 2025 • 06:15 PM</span>
+<span class="font-body-sm text-[11px] text-secondary">Dispatched in 3.4s</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-on-surface">🔱 Pradosh Vrat: Special Shiv Tandav Stotram (Lossless)</span>
+<span class="font-body-sm text-[11px] text-secondary">Deep Link: /audio/series/pradosh-2025</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-secondary-container font-label-sm text-[11px]">Category: Shiva Bhakti (21.8k)</span>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono font-semibold text-emerald-800">99.8%</span>
+<span class="font-label-sm text-[11px] text-secondary">(21,756/21,800)</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono font-bold text-primary">22.4%</span>
+<span class="font-label-sm text-[11px] text-secondary">(4,873 clicks)</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-label-sm text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+<span>Delivered</span>
+</span>
+</td>
+<td class="py-space-md px-space-md text-right">
+<a class="font-label-sm text-label-sm text-primary hover:underline font-semibold inline-flex items-center gap-0.5" href="#">
+<span>Analytics</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</a>
+</td>
+</tr>
+<!-- Row 3: Delivered -->
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-space-md px-space-md">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-on-surface">May 10, 2025 • 05:00 AM</span>
+<span class="font-body-sm text-[11px] text-secondary">Dispatched in 4.1s</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-on-surface">🌸 Divine Awakening: Gayatri Mantra 108 Times</span>
+<span class="font-body-sm text-[11px] text-secondary">Deep Link: /audio/tracks/3810</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-secondary-container font-label-sm text-[11px]">All Listeners (47.9k)</span>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono font-semibold text-emerald-800">99.2%</span>
+<span class="font-label-sm text-[11px] text-secondary">(47,516/47,900)</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono font-bold text-primary">19.1%</span>
+<span class="font-label-sm text-[11px] text-secondary">(9,075 clicks)</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-label-sm text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+<span>Delivered</span>
+</span>
+</td>
+<td class="py-space-md px-space-md text-right">
+<a class="font-label-sm text-label-sm text-primary hover:underline font-semibold inline-flex items-center gap-0.5" href="#">
+<span>Analytics</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</a>
+</td>
+</tr>
+<!-- Row 4: Processing / Completed Re-engagement -->
+<tr class="hover:bg-surface-container-low/60 transition-colors">
+<td class="py-space-md px-space-md">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-on-surface">May 03, 2025 • 07:00 PM</span>
+<span class="font-body-sm text-[11px] text-secondary">Targeted reactivation batch</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-on-surface">🪔 We miss your devotion: 5 new Ramcharitmanas verses</span>
+<span class="font-body-sm text-[11px] text-secondary">Deep Link: /audio/playlists/curated-peace</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-secondary-container font-label-sm text-[11px]">Inactive 7+ Days (5.8k)</span>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono font-semibold text-emerald-800">98.9%</span>
+<span class="font-label-sm text-[11px] text-secondary">(5,736/5,800)</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<div class="flex items-center gap-1.5">
+<span class="font-mono font-bold text-primary">14.2%</span>
+<span class="font-label-sm text-[11px] text-secondary">(814 clicks)</span>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-label-sm text-[11px] font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+<span>Delivered</span>
+</span>
+</td>
+<td class="py-space-md px-space-md text-right">
+<a class="font-label-sm text-label-sm text-primary hover:underline font-semibold inline-flex items-center gap-0.5" href="#">
+<span>Analytics</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Pagination & Count -->
+<div class="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-space-xs font-label-sm text-label-sm text-secondary">
+<div>Showing 1 to 4 of 68 total campaigns</div>
+<div class="flex items-center gap-1">
+<button class="px-2.5 py-1 rounded bg-surface-container hover:bg-surface-container-high transition-colors" disabled="" type="button">Previous</button>
+<span class="px-2.5 py-1 rounded bg-primary text-on-primary font-semibold">1</span>
+<button class="px-2.5 py-1 rounded hover:bg-surface-container transition-colors" type="button">2</button>
+<button class="px-2.5 py-1 rounded hover:bg-surface-container transition-colors" type="button">3</button>
+<span>...</span>
+<button class="px-2.5 py-1 rounded hover:bg-surface-container transition-colors" type="button">17</button>
+<button class="px-2.5 py-1 rounded bg-surface-container hover:bg-surface-container-high transition-colors" type="button">Next</button>
+</div>
+</div>
+</div>
+<!-- Quick Feedback Toast Alert (Hidden by default, triggered via script) -->
+<div class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-3 bg-inverse-surface text-inverse-on-surface px-4 py-3 rounded-lg shadow-2xl" id="toast-notification">
+<span class="material-symbols-outlined text-primary text-[22px]">check_circle</span>
+<div>
+<div class="font-label-md text-label-md font-semibold" id="toast-title">Broadcast Scheduled</div>
+<div class="font-body-sm text-[12px] opacity-80" id="toast-msg">Test push dispatched to 14 verified admin devices.</div>
+</div>
+</div>
+</div>
+<script>
+  (function initPushCampaignCenter() {
+    const titleInput = document.getElementById('title-input');
+    const messageInput = document.getElementById('message-input');
+    const titleCounter = document.getElementById('title-counter');
+    const bodyCounter = document.getElementById('body-counter');
+    const previewTitle = document.getElementById('phone-preview-title');
+    const previewBody = document.getElementById('phone-preview-body');
+    const btnTestPush = document.getElementById('btn-test-push');
+    const btnBroadcast = document.getElementById('btn-broadcast-main');
+    const btnReset = document.getElementById('btn-reset-draft');
+    const toast = document.getElementById('toast-notification');
+    const toastTitle = document.getElementById('toast-title');
+    const toastMsg = document.getElementById('toast-msg');
+
+    // Dynamic Title Sync
+    if (titleInput && previewTitle && titleCounter) {
+      titleInput.addEventListener('input', (e) => {
+        const val = e.target.value;
+        titleCounter.textContent = val.length;
+        previewTitle.textContent = val || 'Notification Title';
+      });
+    }
+
+    // Dynamic Message Body Sync
+    if (messageInput && previewBody && bodyCounter) {
+      messageInput.addEventListener('input', (e) => {
+        const val = e.target.value;
+        bodyCounter.textContent = val.length;
+        previewBody.textContent = val || 'Notification preview text will appear here as you compose.';
+      });
+    }
+
+    // Audience Segment Pill Toggle
+    const pills = document.querySelectorAll('.audience-pill');
+    pills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        pills.forEach(p => {
+          p.classList.remove('bg-primary-fixed', 'text-on-primary-fixed', 'shadow-sm');
+          p.classList.add('bg-surface-container-low', 'text-on-surface');
+        });
+        pill.classList.remove('bg-surface-container-low', 'text-on-surface');
+        pill.classList.add('bg-primary-fixed', 'text-on-primary-fixed', 'shadow-sm');
+      });
+    });
+
+    // Tag Variable Append
+    const tagBtns = document.querySelectorAll('.tag-variable-btn');
+    tagBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!messageInput) return;
+        const tag = btn.innerText;
+        messageInput.value = (messageInput.value + ' ' + tag).trim();
+        messageInput.dispatchEvent(new Event('input'));
+        messageInput.focus();
+      });
+    });
+
+    // Toast Notification Helper
+    function showToast(title, msg) {
+      if (!toast) return;
+      toastTitle.textContent = title;
+      toastMsg.textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+      }, 4000);
+    }
+
+    // Interactive Action Triggers
+    if (btnTestPush) {
+      btnTestPush.addEventListener('click', () => {
+        showToast('Test Notification Dispatched', 'Transmitted to 14 verified admin test devices via OneSignal.');
+      });
+    }
+
+    if (btnBroadcast) {
+      btnBroadcast.addEventListener('click', () => {
+        showToast('Campaign Queued', 'Shubh Prabhat campaign scheduled for morning Muhurat (05:00 AM).');
+      });
+    }
+
+    if (btnReset) {
+      btnReset.addEventListener('click', () => {
+        titleInput.value = '';
+        messageInput.value = '';
+        titleInput.dispatchEvent(new Event('input'));
+        messageInput.dispatchEvent(new Event('input'));
+        showToast('Draft Cleared', 'Compose canvas ready for new announcement content.');
+      });
+    }
+  })();
+</script></main></div></body></html>

@@ -16,6 +16,8 @@ export default function AlbumsPage() {
       table="albums"
       rows={list.query.data?.rows}
       isLoading={list.query.isPending}
+      isError={list.query.isError}
+      onRetry={() => void list.query.refetch()}
       nameKey="album_name"
       fields={[
         { name: "album_name", label: "Album name", required: true, placeholder: "Vol. 1" },

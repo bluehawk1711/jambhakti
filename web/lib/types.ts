@@ -143,8 +143,57 @@ export interface TopSong {
   rating: number;
 }
 
+export interface DashboardStats {
+  total_plays: number;
+  plays_today: number;
+  plays_30d: number;
+  plays_prev_30d: number;
+  listeners_today: number;
+  listeners_yesterday: number;
+  avg_track_seconds: number;
+  active_catalog_pct: number;
+}
+
+export interface TrendPoint {
+  date: string;
+  plays: number;
+  listeners: number;
+}
+
+export interface GenreSlice {
+  name: string;
+  songs: number;
+  plays: number;
+}
+
+export interface TopWeekSong {
+  id: number;
+  title: string;
+  thumbnail: string;
+  plays: number;
+  prev: number;
+}
+
+export type FeedItemType = "suggestion" | "report" | "push" | "user";
+
+export interface FeedItem {
+  key: string;
+  type: FeedItemType;
+  target_id: number;
+  title: string;
+  detail: string;
+  /** Unix seconds; 0 when the schema has no timestamp (reports/suggestions). */
+  time: number;
+  href: string;
+}
+
 export interface DashboardData {
   counts: Record<string, number>;
+  stats: DashboardStats;
+  trends: TrendPoint[];
+  genres: GenreSlice[];
+  top_week: TopWeekSong[];
+  feed: FeedItem[];
   registrations: RegistrationPoint[];
   top_songs: TopSong[];
   recent_users: {

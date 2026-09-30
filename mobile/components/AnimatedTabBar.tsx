@@ -4,7 +4,7 @@ import { useTranslation } from '@/lib/i18n';
 import { CollapsibleTabBarContainer, useTabBarVisibility } from '@/providers/tabbar-visibility';
 import { Disc, Home, Library, User, type LucideIcon } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -113,6 +113,7 @@ export function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
   const pillX = useSharedValue(0);
   const pillWidth = useSharedValue(0);
   const laidOutOnce = useRef(false);
+  const pillAsserted = useRef(false);
   // Switching tabs always restores the bar — a screen that hid it mid-scroll
   // must not leave the next screen without navigation. Keyed on the visible
   // focused route (not state.index): returning from a pushed detail screen
@@ -142,25 +143,51 @@ export function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
   useEffect(() => {
     show();
   }, [currentVisibleKey, show]);
-  const contentWidth = innerWidth > 0 ? innerWidth - INNER_PADDING * 2 : 0;
-  const slotWidth = visibleRoutes.length > 0 && contentWidth > 0 ? contentWidth / visibleRoutes.length : 0;
+  const contentWidth = innerWidth > 0 ? innerWidth - INNER_PADDING * 2 : 0
+  const slotWidth = visibleRoutes.length > 0 && contentWidth > 0 ? contentWidth / visibleRoutes.length : 0
+  const targetX =
+    slotWidth > 0
+      ? INNER_PADDING + (visibleIndex < 0 ? 0 : visibleIndex) * slotWidth + PILL_INSET
+      : 0
+  const targetWidth = slotWidth > 0 ? Math.max(slotWidth - PILL_INSET * 2, 0) : 0
+
+  // Place the pill the instant the bar reports its width — waiting for the
+  // state→effect round-trip left the pill at 0×0 on cold open (it only started
+  // moving after the first tab switch).
+  const handleBarLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width
+    if (w > 0) setInnerWidth(w)
+    const slots = visibleRoutes.length
+    if (w <= 0 || slots <= 0) return
+    const sw = (w - INNER_PADDING * 2) / slots
+    const idx = visibleIndex < 0 ? 0 : visibleIndex
+    pillX.value = INNER_PADDING + idx * sw + PILL_INSET
+    pillWidth.value = Math.max(sw - PILL_INSET * 2, 0)
+    laidOutOnce.current = true
+  }
 
   // Sliding background: move the pill to the focused slot. The first layout
   // jump is instant (no animation from a cold zero), later taps ease over.
   useEffect(() => {
-    if (slotWidth <= 0) return;
-    const targetX =
-      INNER_PADDING + (visibleIndex < 0 ? 0 : visibleIndex) * slotWidth + PILL_INSET;
-    const targetWidth = Math.max(slotWidth - PILL_INSET * 2, 0);
+    if (slotWidth <= 0) return
     if (!laidOutOnce.current) {
-      laidOutOnce.current = true;
-      pillX.value = targetX;
-      pillWidth.value = targetWidth;
-      return;
+      laidOutOnce.current = true
+      pillX.value = targetX
+      pillWidth.value = targetWidth
+      return
     }
-    pillX.value = withTiming(targetX, PILL_ANIMATION);
-    pillWidth.value = withTiming(targetWidth, PILL_ANIMATION);
-  }, [slotWidth, visibleIndex, pillX, pillWidth]);
+    if (!pillAsserted.current) {
+      // Re-assert once after the first layout render: a cold-start assignment
+      // can land before the UI view exists, which hid the pill until the next
+      // tab switch re-animated it.
+      pillAsserted.current = true
+      pillX.value = targetX
+      pillWidth.value = targetWidth
+      return
+    }
+    pillX.value = withTiming(targetX, PILL_ANIMATION)
+    pillWidth.value = withTiming(targetWidth, PILL_ANIMATION)
+  }, [slotWidth, visibleIndex, pillX, pillWidth, targetX, targetWidth])
 
   const pillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pillX.value }],
@@ -185,7 +212,7 @@ export function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
             styles.barInner,
             { backgroundColor: card },
           ]}
-          onLayout={(e) => setInnerWidth(e.nativeEvent.layout.width)}
+          onLayout={handleBarLayout}
         >
           {/* One background pill shared by all tabs — slides on switch.
               Hidden while a non-visible route is focused (favorites/search):

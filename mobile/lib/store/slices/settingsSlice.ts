@@ -9,6 +9,7 @@ export interface SettingsSlice {
     shuffle: boolean;
     sleepTimer: { enabled: boolean; endsAt: number } | null;
   };
+  /** Toggle between 'off' and 'one' (loop the current song). */
   toggleRepeat: () => void;
   toggleShuffle: () => void;
   /** Explicit setters — "shuffle play" needs to force a mode, not flip it. */
@@ -34,13 +35,14 @@ export const createSettingsSlice: StateCreator<
   // queue behavior ambiguous (random order AND wrapping look broken together),
   // so turning one on always turns the other off.
 
+  // The repeat BUTTON is a binary off ↔ one toggle (loop the current song).
+  // 'all' remains in the type for persisted legacy state and skip/hasNext
+  // logic, but it's unreachable from the UI: a stored 'all' maps to 'one' on
+  // the first tap instead of showing a mode the button no longer offers.
   toggleRepeat: () =>
     set((draft) => {
-      const modes: RepeatMode[] = ['off', 'all', 'one'];
-      const currentIndex = modes.indexOf(draft.settings.repeatMode);
-      const next = modes[(currentIndex + 1) % modes.length];
-      draft.settings.repeatMode = next;
-      if (next !== 'off') draft.settings.shuffle = false;
+      draft.settings.repeatMode = draft.settings.repeatMode === 'one' ? 'off' : 'one';
+      if (draft.settings.repeatMode !== 'off') draft.settings.shuffle = false;
     }),
 
   toggleShuffle: () =>

@@ -16,6 +16,8 @@ export default function ArtistsPage() {
       table="artists"
       rows={list.query.data?.rows}
       isLoading={list.query.isPending}
+      isError={list.query.isError}
+      onRetry={() => void list.query.refetch()}
       nameKey="artist_name"
       fields={[
         {

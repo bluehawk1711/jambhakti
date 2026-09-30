@@ -354,6 +354,266 @@ if ($action === 'dashboard') {
     // 7. System health
     $dbConnected = $mysqli->ping() ? 'connected' : 'disconnected';
 
+    // 8. Daily trends — plays per day (tbl_mp3_views) + distinct listeners per
+    //    day (tbl_active_log), one row per day for the last 365 days.
+    $playsByDay = [];
+    if ($res = mysqli_query(
+        $mysqli,
+        "SELECT `date`, COALESCE(SUM(CAST(views AS UNSIGNED)), 0) AS c
+         FROM tbl_mp3_views
+         WHERE `date` >= DATE_SUB(CURDATE(), INTERVAL 364 DAY)
+         GROUP BY `date`"
+    )) {
+        while ($r = mysqli_fetch_assoc($res)) {
+            $playsByDay[$r['date']] = intval($r['c']);
+        }
+    }
+
+    $listenersByDay = [];
+    $activeFrom = strtotime('-364 days');
+    if ($res = mysqli_query(
+        $mysqli,
+        "SELECT DATE(FROM_UNIXTIME(CAST(date_time AS UNSIGNED))) AS d,
+                COUNT(DISTINCT user_id) AS c
+         FROM tbl_active_log
+         WHERE date_time REGEXP '^[0-9]+$'
+           AND CAST(date_time AS UNSIGNED) >= " . intval($activeFrom) . "
+         GROUP BY d"
+    )) {
+        while ($r = mysqli_fetch_assoc($res)) {
+            $listenersByDay[$r['d']] = intval($r['c']);
+        }
+    }
+
+    $trends = [];
+    for ($i = 364; $i >= 0; $i--) {
+        $day = date('Y-m-d', strtotime("-$i days"));
+        $trends[] = [
+            'date' => $day,
+            'plays' => $playsByDay[$day] ?? 0,
+            'listeners' => $listenersByDay[$day] ?? 0,
+        ];
+    }
+
+    // 9. Headline stats — 30-day play window vs the previous 30 days, active
+    //    catalog share, avg track length, listeners today vs yesterday.
+    $plays30 = 0;
+    $playsPrev30 = 0;
+    $trendCount = count($trends);
+    foreach ($trends as $idx => $point) {
+        $offset = $trendCount - 1 - $idx; // 0 = today
+        if ($offset <= 29) {
+            $plays30 += $point['plays'];
+        } elseif ($offset <= 59) {
+            $playsPrev30 += $point['plays'];
+        }
+    }
+
+    $totalPlays = 0;
+    $playedSongs = 0;
+    if ($res = mysqli_query(
+        $mysqli,
+        "SELECT COALESCE(SUM(CAST(total_views AS UNSIGNED)), 0) AS plays,
+                COALESCE(SUM(CASE WHEN CAST(total_views AS UNSIGNED) > 0 THEN 1 ELSE 0 END), 0) AS played
+         FROM tbl_mp3"
+    )) {
+        $r = mysqli_fetch_assoc($res);
+        $totalPlays = intval($r['plays']);
+        $playedSongs = intval($r['played']);
+    }
+
+    $listenersToday = 0;
+    $listenersYesterday = 0;
+    if ($res = mysqli_query(
+        $mysqli,
+        "SELECT COUNT(DISTINCT CASE WHEN CAST(date_time AS UNSIGNED) >= " . (time() - 86400) . "
+                    THEN user_id END) AS today,
+                COUNT(DISTINCT CASE WHEN CAST(date_time AS UNSIGNED) >= " . (time() - 172800) . "
+                      AND CAST(date_time AS UNSIGNED) < " . (time() - 86400) . "
+                    THEN user_id END) AS yesterday
+         FROM tbl_active_log
+         WHERE date_time REGEXP '^[0-9]+$'"
+    )) {
+        $r = mysqli_fetch_assoc($res);
+        $listenersToday = intval($r['today']);
+        $listenersYesterday = intval($r['yesterday']);
+    }
+
+    // mp3_duration is 'm:ss' (or 'h:mm:ss') — average the parsed seconds.
+    $avgSeconds = 0;
+    if ($res = mysqli_query($mysqli, "SELECT mp3_duration FROM tbl_mp3")) {
+        $totalSec = 0;
+        $durCount = 0;
+        while ($r = mysqli_fetch_assoc($res)) {
+            $raw = trim($r['mp3_duration']);
+            if ($raw === '' || strpos($raw, ':') === false) continue;
+            $sec = 0;
+            foreach (explode(':', $raw) as $part) {
+                $sec = $sec * 60 + intval($part);
+            }
+            if ($sec > 0) {
+                $totalSec += $sec;
+                $durCount++;
+            }
+        }
+        if ($durCount > 0) {
+            $avgSeconds = (int) round($totalSec / $durCount);
+        }
+    }
+
+    $activeCatalogPct = $counts['songs'] > 0
+        ? (int) round($playedSongs * 100 / $counts['songs'])
+        : 0;
+
+    // 10. Genre taxonomy — plays + song share per category (donut).
+    $genres = [];
+    if ($res = mysqli_query(
+        $mysqli,
+        "SELECT COALESCE(NULLIF(TRIM(c.category_name), ''), 'Uncategorised') AS name,
+                COUNT(m.id) AS songs,
+                COALESCE(SUM(CAST(m.total_views AS UNSIGNED)), 0) AS plays
+         FROM tbl_mp3 m
+         LEFT JOIN tbl_category c ON c.cid = m.cat_id
+         GROUP BY name
+         ORDER BY plays DESC, songs DESC"
+    )) {
+        while ($r = mysqli_fetch_assoc($res)) {
+            $genres[] = [
+                'name' => $r['name'],
+                'songs' => intval($r['songs']),
+                'plays' => intval($r['plays']),
+            ];
+        }
+    }
+
+    // 11. Top performing tracks this week — plays in the last 7 days vs the
+    //     7 days before that (week-over-week delta is computed client-side).
+    $weekFrom = date('Y-m-d', strtotime('-6 days'));
+    $prevFrom = date('Y-m-d', strtotime('-13 days'));
+    $topWeek = [];
+    if ($res = mysqli_query(
+        $mysqli,
+        "SELECT m.id, m.mp3_title, m.mp3_thumbnail,
+                COALESCE(SUM(CASE WHEN v.`date` >= '" . $weekFrom . "'
+                            THEN CAST(v.views AS UNSIGNED) ELSE 0 END), 0) AS plays,
+                COALESCE(SUM(CASE WHEN v.`date` >= '" . $prevFrom . "' AND v.`date` < '" . $weekFrom . "'
+                            THEN CAST(v.views AS UNSIGNED) ELSE 0 END), 0) AS prev
+         FROM tbl_mp3 m
+         LEFT JOIN tbl_mp3_views v ON v.mp3_id = m.id
+         GROUP BY m.id, m.mp3_title, m.mp3_thumbnail
+         ORDER BY plays DESC, CAST(m.total_views AS UNSIGNED) DESC, m.id DESC
+         LIMIT 6"
+    )) {
+        while ($r = mysqli_fetch_assoc($res)) {
+            $topWeek[] = [
+                'id' => intval($r['id']),
+                'title' => $r['mp3_title'],
+                'thumbnail' => $r['mp3_thumbnail'],
+                'plays' => intval($r['plays']),
+                'prev' => intval($r['prev']),
+            ];
+        }
+    }
+
+    // 12. System & community feed — actionable moderation items first, then
+    //     push dispatches and new listener signups (reports/suggestions have
+    //     no timestamp in the schema, so they lead the list).
+    $trunc = function ($text, $len = 90) {
+        $clean = trim(preg_replace('/\s+/', ' ', strip_tags((string) $text)));
+        if ($clean === '') return '';
+        return mb_strlen($clean) > $len ? mb_substr($clean, 0, $len - 1) . '…' : $clean;
+    };
+
+    $feed = [];
+
+    if ($res = mysqli_query(
+        $mysqli,
+        "SELECT s.id, s.song_title, s.message, COALESCE(u.name, '') AS user_name
+         FROM tbl_song_suggest s
+         LEFT JOIN tbl_users u ON u.id = s.user_id
+         ORDER BY s.id DESC LIMIT 3"
+    )) {
+        while ($r = mysqli_fetch_assoc($res)) {
+            $who = $r['user_name'] !== '' ? $r['user_name'] : 'A listener';
+            $detail = $who;
+            $msg = $trunc($r['message'], 80);
+            if ($msg !== '') $detail .= ' — ' . $msg;
+            $feed[] = [
+                'key' => 's' . $r['id'],
+                'type' => 'suggestion',
+                'target_id' => intval($r['id']),
+                'title' => 'Song request: ' . $trunc($r['song_title'], 60),
+                'detail' => $detail,
+                'time' => 0,
+                'href' => '/community',
+            ];
+        }
+    }
+
+    if ($res = mysqli_query(
+        $mysqli,
+        "SELECT rp.id, rp.report, COALESCE(m.mp3_title, 'Unknown song') AS mp3_title,
+                COALESCE(u.name, '') AS user_name
+         FROM tbl_reports rp
+         LEFT JOIN tbl_mp3 m ON m.id = rp.song_id
+         LEFT JOIN tbl_users u ON u.id = rp.user_id
+         ORDER BY rp.id DESC LIMIT 3"
+    )) {
+        while ($r = mysqli_fetch_assoc($res)) {
+            $who = $r['user_name'] !== '' ? $r['user_name'] : 'A listener';
+            $detail = $who;
+            $reason = $trunc($r['report'], 80);
+            if ($reason !== '') $detail .= ' — ' . $reason;
+            $feed[] = [
+                'key' => 'r' . $r['id'],
+                'type' => 'report',
+                'target_id' => intval($r['id']),
+                'title' => 'Report on ' . $trunc($r['mp3_title'], 60),
+                'detail' => $detail,
+                'time' => 0,
+                'href' => '/community',
+            ];
+        }
+    }
+
+    if ($res = mysqli_query(
+        $mysqli,
+        "SELECT id, title, recipients, status, sent_at
+         FROM tbl_notifications_log
+         ORDER BY id DESC LIMIT 3"
+    )) {
+        while ($r = mysqli_fetch_assoc($res)) {
+            $feed[] = [
+                'key' => 'p' . $r['id'],
+                'type' => 'push',
+                'target_id' => 0,
+                'title' => 'Push dispatched: ' . $trunc($r['title'], 60),
+                'detail' => intval($r['recipients']) . ' recipients · ' . $r['status'],
+                'time' => intval($r['sent_at']),
+                'href' => '/push',
+            ];
+        }
+    }
+
+    if ($res = mysqli_query(
+        $mysqli,
+        "SELECT id, name, registered_on
+         FROM tbl_users WHERE id <> 0
+         ORDER BY id DESC LIMIT 2"
+    )) {
+        while ($r = mysqli_fetch_assoc($res)) {
+            $feed[] = [
+                'key' => 'u' . $r['id'],
+                'type' => 'user',
+                'target_id' => 0,
+                'title' => 'New listener: ' . $trunc($r['name'], 60),
+                'detail' => 'Registered account',
+                'time' => intval($r['registered_on']),
+                'href' => '/users',
+            ];
+        }
+    }
+
     admin_api_ok([
         'counts' => $counts,
         'registrations' => $series,
@@ -364,6 +624,20 @@ if ($action === 'dashboard') {
             'suggestions' => $counts['suggestions'],
         ],
         'active_users' => $activeUsers,
+        'stats' => [
+            'total_plays' => $totalPlays,
+            'plays_today' => $trendCount > 0 ? $trends[$trendCount - 1]['plays'] : 0,
+            'plays_30d' => $plays30,
+            'plays_prev_30d' => $playsPrev30,
+            'listeners_today' => $listenersToday,
+            'listeners_yesterday' => $listenersYesterday,
+            'avg_track_seconds' => $avgSeconds,
+            'active_catalog_pct' => $activeCatalogPct,
+        ],
+        'trends' => $trends,
+        'genres' => $genres,
+        'top_week' => $topWeek,
+        'feed' => $feed,
         'system' => [
             'database' => $dbConnected,
             'php_version' => phpversion(),

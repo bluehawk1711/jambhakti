@@ -21,6 +21,8 @@ $CORS_ALLOWED_ORIGINS = [
     'http://localhost:8081',          // Expo web dev server (Metro)
     'http://127.0.0.1:8081',
     'http://localhost:3000',          // Common React dev port
+    'http://127.0.0.1:3000',          // Same dev port reached via loopback IP
+    'https://localhost:3000',         // Loopback over https dev servers
     'https://admin.jambhakti.com',   // Production admin panel
     'https://countdown-rocket-hatred.ngrok-free.dev', // ngrok reserved domain
     // Private-LAN origins so Expo web on a phone/browser over WiFi works in dev.

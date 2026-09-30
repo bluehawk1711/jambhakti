@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Gauge, ListMusic, MicVocal, Moon } from 'lucide-react-native';
+import { Gauge, ListMusic, MicVocal } from 'lucide-react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShareButton } from '@/components/ui/share';
@@ -11,24 +11,20 @@ import { SPACING, TOUCH_TARGET } from '@/theme/globals';
 
 interface BottomActionsProps {
   rate: number;
-  sleepEnabled: boolean;
   hasLyrics: boolean;
   trackTitle: string;
   trackArtist: string;
   onSpeedPress: () => void;
-  onSleepPress: () => void;
   onLyricsPress: () => void;
 }
 
-/** Secondary utilities: speed · sleep · lyrics · queue · share. */
+/** Secondary utilities: speed · lyrics · queue · share. */
 export function BottomActions({
   rate,
-  sleepEnabled,
   hasLyrics,
   trackTitle,
   trackArtist,
   onSpeedPress,
-  onSleepPress,
   onLyricsPress,
 }: BottomActionsProps) {
   const insets = useSafeAreaInsets();
@@ -47,15 +43,6 @@ export function BottomActions({
       >
         <Gauge size={22} color={rate !== 1 ? primary : muted} />
         {rate !== 1 && <Text style={[styles.bottomBadge, { color: primary }]}>{rate}×</Text>}
-      </Pressable>
-      <Pressable
-        style={styles.bottomButton}
-        onPress={onSleepPress}
-        accessibilityRole="button"
-        accessibilityLabel={t('player.sleepTimer')}
-        accessibilityState={{ selected: sleepEnabled }}
-      >
-        <Moon size={22} color={sleepEnabled ? primary : muted} />
       </Pressable>
       <Pressable
         style={styles.bottomButton}

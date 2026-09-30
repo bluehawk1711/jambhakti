@@ -173,11 +173,14 @@
 						</a>
 					</li>
 
+					<?php /*
+					legacy page no longer needed will be deleted after verification
 					<li <?php if ($currentFile == "verification.php") { ?>class="active" <?php } ?>> <a href="verification.php">
 							<div class="icon"> <i class="fa fa-check-square-o" aria-hidden="true"></i> </div>
 							<div class="title">Verify Purchase</div>
 						</a>
 					</li>
+					*/ ?>
 
 					<?php if (file_exists('api.php')) { ?>
 						<li <?php if ($currentFile == "api_urls.php") { ?>class="active" <?php } ?>>

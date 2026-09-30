@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { PaginationBar } from "@/components/admin/pagination-bar";
 import AnimatedTags from "@/components/ui/smoothui/animated-tags";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -77,7 +78,11 @@ export default function UsersPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Listeners</h1>
           <p className="text-sm text-muted-foreground">
-            {users.data ? `${users.data.total.toLocaleString()} accounts` : "Loading…"}
+            {users.data
+              ? `${users.data.total.toLocaleString()} accounts`
+              : users.isError
+                ? "Could not load listeners"
+                : "Loading…"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -99,7 +104,16 @@ export default function UsersPage() {
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border">
-        {users.isPending ? (
+        {users.isError ? (
+          <div className="flex flex-col items-center gap-3 p-10 text-center">
+            <p className="text-sm text-muted-foreground">
+              Could not load listeners — is the backend running on :8000?
+            </p>
+            <Button variant="outline" size="sm" onClick={() => void users.refetch()}>
+              Retry
+            </Button>
+          </div>
+        ) : users.isPending ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="h-12 animate-pulse rounded-md bg-muted" />
@@ -154,7 +168,7 @@ export default function UsersPage() {
         page={page}
         totalPages={totalPages}
         onPageChange={setPage}
-        disabled={users.isPending}
+        disabled={users.isPending || users.isError}
       />
     </div>
   );

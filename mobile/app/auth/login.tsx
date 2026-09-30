@@ -7,12 +7,15 @@ import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Eye, EyeOff, Lock, Mail, Sparkles } from 'lucide-react-native';
 import { ApiUrlButton } from '@/components/ApiUrlButton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -22,9 +25,14 @@ import {
   validatePassword,
   translateError,
 } from '@/lib/validation';
-import { Mail, Lock, Eye, EyeOff, User } from 'lucide-react-native';
 import { BackButton } from '@/components/ui/back-button';
+import { ELEVATION, GRADIENTS, RADIUS, SPACING, TOUCH_TARGET } from '@/theme/globals';
 
+/**
+ * Sign in — bold saffron gradient hero over a floating card form.
+ * Inputs are icon-only (no label column): the placeholder + accessibilityLabel
+ * carry the meaning, so the field stays wide and quiet.
+ */
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,9 +46,9 @@ export default function LoginScreen() {
   const { login } = useAuthStore();
 
   const background = useColor('background');
-  const foreground = useColor('foreground');
+  const card = useColor('card');
+  const border = useColor('border');
   const primary = useColor('primary');
-  const primaryForeground = useColor('primaryForeground');
   const mutedForeground = useColor('mutedForeground');
 
   const handleLogin = async () => {
@@ -87,94 +95,123 @@ export default function LoginScreen() {
       style={[styles.container, { backgroundColor: background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <View style={[styles.topBar, { marginTop: insets.top + 16 }]}>
-        <BackButton onPress={() => router.back()} accessibilityLabel={t('common.back')} />
-        <ApiUrlButton />
-      </View>
-
-      <View style={styles.iconContainer}>
-        <View style={[styles.iconCircle, { backgroundColor: primary, shadowColor: primary }]}>
-          <User size={40} color={primaryForeground} />
-        </View>
-      </View>
-
-      <Text style={[styles.title, { color: foreground }]}>{t('auth.signIn')}</Text>
-
-      <View style={styles.form}>
-        <Input
-          label={t('auth.email')}
-          icon={Mail}
-          placeholder="you@example.com"
-          value={email}
-          onChangeText={(v) => {
-            setEmail(v);
-            if (errors.email) setErrors((e) => ({ ...e, email: undefined }));
-          }}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          error={errors.email}
-          returnKeyType="next"
-        />
-
-        <Input
-          label={t('auth.password')}
-          icon={Lock}
-          placeholder="••••••••"
-          value={password}
-          onChangeText={(v) => {
-            setPassword(v);
-            if (errors.password) setErrors((e) => ({ ...e, password: undefined }));
-          }}
-          secureTextEntry={!showPassword}
-          autoComplete="password"
-          error={errors.password}
-          rightComponent={
-            <TouchableOpacity
-              onPress={() => setShowPassword(!showPassword)}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={
-                showPassword ? t('auth.hidePassword') : t('auth.showPassword')
-              }
-            >
-              {showPassword ? <EyeOff size={18} color={mutedForeground} /> : <Eye size={18} color={mutedForeground} />}
-            </TouchableOpacity>
-          }
-          returnKeyType="done"
-          onSubmitEditing={handleLogin}
-        />
-
-        <TouchableOpacity
-          onPress={() => router.push('/auth/forgot-password')}
-          style={styles.forgotPassword}
-          accessibilityRole="button"
-          accessibilityLabel={t('auth.forgot')}
-        >
-          <Text style={[styles.forgotPasswordText, { color: primary }]}>{t('auth.forgot')}</Text>
-        </TouchableOpacity>
-      </View>
-
-      <Button
-        size="lg"
-        onPress={handleLogin}
-        disabled={isLoading}
-        loading={isLoading}
-        style={{ marginBottom: 24 }}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
       >
-        {t('auth.signIn')}
-      </Button>
-
-      <View style={styles.signUpContainer}>
-        <Text style={[styles.signUpText, { color: mutedForeground }]}>{t('auth.noAccount')} </Text>
-        <TouchableOpacity
-          onPress={() => router.push('/auth/register')}
-          accessibilityRole="button"
-          accessibilityLabel={t('auth.signUp')}
+        {/* Brand gradient hero */}
+        <LinearGradient
+          colors={GRADIENTS.hero}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.hero, { paddingTop: insets.top + SPACING.md }]}
         >
-          <Text style={[styles.signUpLink, { color: primary }]}>{t('auth.signUp')}</Text>
-        </TouchableOpacity>
-      </View>
+          <View style={styles.topBar}>
+            <BackButton
+              onPress={() => router.back()}
+              accessibilityLabel={t('common.back')}
+              color="#FFFFFF"
+            />
+            <ApiUrlButton />
+          </View>
+
+          <View style={styles.heroMark}>
+            <Sparkles size={34} color="#FFFFFF" />
+          </View>
+          <Text style={styles.heroTitle}>{t('auth.signIn')}</Text>
+          <Text style={styles.heroSub}>
+            {t('auth.welcomeBack', 'Welcome back — your bhajans missed you.')}
+          </Text>
+        </LinearGradient>
+
+        {/* Floating card form */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: card, borderColor: border },
+          ]}
+        >
+          <Input
+            icon={Mail}
+            placeholder={t('auth.email')}
+            accessibilityLabel={t('auth.email')}
+            value={email}
+            onChangeText={(v) => {
+              setEmail(v);
+              if (errors.email) setErrors((e) => ({ ...e, email: undefined }));
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            error={errors.email}
+            returnKeyType="next"
+          />
+
+          <Input
+            icon={Lock}
+            placeholder={t('auth.password')}
+            accessibilityLabel={t('auth.password')}
+            value={password}
+            onChangeText={(v) => {
+              setPassword(v);
+              if (errors.password) setErrors((e) => ({ ...e, password: undefined }));
+            }}
+            secureTextEntry={!showPassword}
+            autoComplete="password"
+            error={errors.password}
+            rightComponent={
+              <TouchableOpacity
+                onPress={() => setShowPassword(!showPassword)}
+                hitSlop={8}
+                style={styles.eyeButton}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  showPassword ? t('auth.hidePassword') : t('auth.showPassword')
+                }
+              >
+                {showPassword ? (
+                  <EyeOff size={18} color={mutedForeground} />
+                ) : (
+                  <Eye size={18} color={mutedForeground} />
+                )}
+              </TouchableOpacity>
+            }
+            returnKeyType="done"
+            onSubmitEditing={handleLogin}
+          />
+
+          <TouchableOpacity
+            onPress={() => router.push('/auth/forgot-password')}
+            style={styles.forgotPassword}
+            accessibilityRole="button"
+            accessibilityLabel={t('auth.forgot')}
+          >
+            <Text style={[styles.forgotPasswordText, { color: primary }]}>
+              {t('auth.forgot')}
+            </Text>
+          </TouchableOpacity>
+
+          <Button size="lg" onPress={handleLogin} disabled={isLoading} loading={isLoading}>
+            {t('auth.signIn')}
+          </Button>
+        </View>
+
+        <View style={styles.signUpContainer}>
+          <Text style={[styles.signUpText, { color: mutedForeground }]}>
+            {t('auth.noAccount')}{' '}
+          </Text>
+          <TouchableOpacity
+            onPress={() => router.push('/auth/register')}
+            accessibilityRole="button"
+            accessibilityLabel={t('auth.signUp')}
+          >
+            <Text style={[styles.signUpLink, { color: primary }]}>
+              {t('auth.signUp')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -182,57 +219,80 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 24,
+  },
+  scroll: {
+    flexGrow: 1,
+    paddingBottom: SPACING.xl,
+  },
+  hero: {
+    paddingHorizontal: SPACING.lg,
+    // Rounded bottom so the gradient reads as a hero, not a status-bar strip.
+    borderBottomLeftRadius: RADIUS.xxl,
+    borderBottomRightRadius: RADIUS.xxl,
+    paddingBottom: SPACING.xl + SPACING.md,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: SPACING.lg,
   },
-  iconContainer: {
-    alignItems: 'center',
-    marginTop: 40,
-    marginBottom: 32,
-  },
-  iconCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+  heroMark: {
+    width: 68,
+    height: 68,
+    borderRadius: RADIUS.xl,
+    backgroundColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 8,
+    marginBottom: SPACING.md,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 40,
+  heroTitle: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginBottom: SPACING.xs,
   },
-  form: {
-    gap: 16,
-    marginBottom: 16,
+  heroSub: {
+    fontSize: 15,
+    lineHeight: 21,
+    color: 'rgba(255,255,255,0.92)',
+  },
+  card: {
+    marginTop: -SPACING.lg,
+    marginHorizontal: SPACING.lg,
+    borderRadius: RADIUS.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+    ...ELEVATION.medium,
+  },
+  eyeButton: {
+    width: TOUCH_TARGET - 8,
+    height: TOUCH_TARGET - 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   forgotPassword: {
     alignSelf: 'flex-end',
-    marginBottom: 8,
+    minHeight: TOUCH_TARGET - 12,
+    justifyContent: 'center',
   },
   forgotPasswordText: {
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   signUpContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
+    marginTop: SPACING.lg,
+    flexWrap: 'wrap',
   },
   signUpText: {
     fontSize: 14,
   },
   signUpLink: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

@@ -1,5 +1,7 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { useTranslation, LANGUAGES, Language } from '@/lib/i18n';
+import { useQueryClient } from '@tanstack/react-query';
+import { playbackController } from '@/lib/player/playbackController';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -21,6 +23,7 @@ import { triggerHaptic } from '@/hooks/useHaptics';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
 import Constants from 'expo-constants';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { AlertDialog, useAlertDialog } from '@/components/ui/alert-dialog';
 import {
   ChevronRight,
   CircleCheck,
@@ -47,6 +50,8 @@ export default function SettingsScreen() {
   const appDetails = useConfigStore((s) => s.appDetails);
   const loading = !useConfigStore((s) => s.isLoaded);
   const [langOpen, setLangOpen] = useState(false);
+  const logoutDialog = useAlertDialog();
+  const queryClient = useQueryClient();
 
   const background = useColor('background');
   const foreground = useColor('foreground');
@@ -79,10 +84,24 @@ export default function SettingsScreen() {
     }
   };
 
+  // Never sign out on a stray tap — ask first (same dialog as Profile).
   const handleLogout = useCallback(() => {
+    triggerHaptic('impact-light');
+    logoutDialog.open();
+  }, [logoutDialog]);
+
+  const confirmLogout = useCallback(() => {
+    triggerHaptic('impact-light');
+    // Full teardown per AGENTS "Clear all data on logout".
+    try {
+      playbackController.stopAndClear();
+    } catch {
+      // Player may not be initialised — logout must not depend on it.
+    }
+    queryClient.clear();
     logout();
     router.replace('/auth');
-  }, [logout]);
+  }, [logout, queryClient]);
 
   const currentLangLabel =
     LANGUAGES.find((l) => l.code === language)?.nativeLabel ?? 'English';
@@ -303,6 +322,20 @@ export default function SettingsScreen() {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      <AlertDialog
+        isVisible={logoutDialog.isVisible}
+        onClose={logoutDialog.close}
+        title={t('common.logoutTitle')}
+        description={t('common.logoutMsg')}
+        confirmText={t('common.logout')}
+        cancelText={t('common.cancel')}
+        onConfirm={() => {
+          logoutDialog.close();
+          confirmLogout();
+        }}
+        onCancel={logoutDialog.close}
+      />
     </View>
   );
 }

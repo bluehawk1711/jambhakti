@@ -6,18 +6,25 @@ import React, { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Mail, MailOpen, KeyRound } from 'lucide-react-native';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/ui/back-button';
 import { useToast } from '@/components/ui/toast';
-import { Mail, MailOpen, KeyRound } from 'lucide-react-native';
+import { ELEVATION, GRADIENTS, RADIUS, SPACING } from '@/theme/globals';
 
+/**
+ * Forgot password — same visual language as login/register: saffron gradient
+ * hero + floating card form, icon-only email input.
+ */
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -28,11 +35,11 @@ export default function ForgotPasswordScreen() {
   const { t } = useTranslation();
 
   const background = useColor('background');
-  const foreground = useColor('foreground');
   const card = useColor('card');
+  const border = useColor('border');
+  const foreground = useColor('foreground');
   const mutedForeground = useColor('mutedForeground');
   const primary = useColor('primary');
-  const primaryForeground = useColor('primaryForeground');
 
   const handleResetPassword = async () => {
     if (!email) {
@@ -70,7 +77,7 @@ export default function ForgotPasswordScreen() {
     return (
       <View style={[styles.container, { backgroundColor: background }]}>
         <BackButton
-          style={{ marginTop: insets.top + 16 }}
+          style={{ marginTop: insets.top + 16, marginHorizontal: SPACING.lg }}
           onPress={() => router.back()}
           accessibilityLabel={t('common.back')}
         />
@@ -97,56 +104,73 @@ export default function ForgotPasswordScreen() {
       style={[styles.container, { backgroundColor: background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <BackButton
-        style={{ marginTop: insets.top + 16 }}
-        onPress={() => router.back()}
-        accessibilityLabel={t('common.back')}
-      />
-
-      <View style={styles.iconContainer}>
-        <View style={[styles.iconCircle, { backgroundColor: primary, shadowColor: primary }]}>
-          <KeyRound size={40} color={primaryForeground} />
-        </View>
-      </View>
-
-      <Text style={[styles.title, { color: foreground }]}>Forgot Password?</Text>
-      <Text style={[styles.subtitle, { color: mutedForeground }]}>
-        Enter your email address and we&apos;ll send you a link to reset your password.
-      </Text>
-
-      <View style={styles.form}>
-        <Input
-          label="Email"
-          icon={Mail}
-          placeholder="you@example.com"
-          value={email}
-          onChangeText={(v) => {
-            setEmail(v);
-            if (error) setError(undefined);
-          }}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoComplete="email"
-          autoFocus
-          error={error}
-          returnKeyType="send"
-        />
-      </View>
-
-      <Button size="lg" onPress={handleResetPassword} disabled={isLoading} loading={isLoading} style={{ marginBottom: 24 }}>
-        {isLoading ? 'Sending...' : 'Send Reset Link'}
-      </Button>
-
-      <View style={styles.signInContainer}>
-        <Text style={[styles.signInText, { color: mutedForeground }]}>{t('auth.haveAccount')} </Text>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel={t('auth.signIn')}
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scroll}
+      >
+        {/* Brand gradient hero */}
+        <LinearGradient
+          colors={GRADIENTS.hero}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.hero, { paddingTop: insets.top + SPACING.md }]}
         >
-          <Text style={[styles.signInLink, { color: primary }]}>{t('auth.signIn')}</Text>
-        </TouchableOpacity>
-      </View>
+          <BackButton
+            onPress={() => router.back()}
+            accessibilityLabel={t('common.back')}
+            color="#FFFFFF"
+          />
+
+          <View style={styles.heroMark}>
+            <KeyRound size={34} color="#FFFFFF" />
+          </View>
+          <Text style={styles.heroTitle}>Forgot password?</Text>
+          <Text style={styles.heroSub}>
+            Enter your email and we&apos;ll send you a reset link.
+          </Text>
+        </LinearGradient>
+
+        {/* Floating card form */}
+        <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
+          <Input
+            icon={Mail}
+            placeholder={t('auth.email')}
+            accessibilityLabel={t('auth.email')}
+            value={email}
+            onChangeText={(v) => {
+              setEmail(v);
+              if (error) setError(undefined);
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            autoFocus
+            error={error}
+            returnKeyType="send"
+            onSubmitEditing={handleResetPassword}
+          />
+
+          <Button size="lg" onPress={handleResetPassword} disabled={isLoading} loading={isLoading}>
+            {isLoading ? 'Sending...' : 'Send Reset Link'}
+          </Button>
+        </View>
+
+        <View style={styles.signInContainer}>
+          <Text style={[styles.signInText, { color: mutedForeground }]}>
+            {t('auth.haveAccount')}{' '}
+          </Text>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel={t('auth.signIn')}
+          >
+            <Text style={[styles.signInLink, { color: primary }]}>
+              {t('auth.signIn')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -154,51 +178,46 @@ export default function ForgotPasswordScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: 24,
   },
-  iconContainer: {
-    alignItems: 'center',
-    marginTop: 40,
-    marginBottom: 32,
+  scroll: {
+    flexGrow: 1,
+    paddingBottom: SPACING.xl,
   },
-  iconCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+  hero: {
+    paddingHorizontal: SPACING.lg,
+    borderBottomLeftRadius: RADIUS.xxl,
+    borderBottomRightRadius: RADIUS.xxl,
+    paddingBottom: SPACING.xl + SPACING.md,
+  },
+  heroMark: {
+    width: 68,
+    height: 68,
+    borderRadius: RADIUS.xl,
+    backgroundColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    elevation: 8,
+    marginTop: SPACING.lg,
+    marginBottom: SPACING.md,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 12,
+  heroTitle: {
+    fontSize: 30,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginBottom: SPACING.xs,
   },
-  subtitle: {
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 40,
-    paddingHorizontal: 16,
+  heroSub: {
+    fontSize: 15,
+    lineHeight: 21,
+    color: 'rgba(255,255,255,0.92)',
   },
-  form: {
-    marginBottom: 24,
-  },
-  signInContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  signInText: {
-    fontSize: 14,
-  },
-  signInLink: {
-    fontSize: 14,
-    fontWeight: '600',
+  card: {
+    marginTop: -SPACING.lg,
+    marginHorizontal: SPACING.lg,
+    borderRadius: RADIUS.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: SPACING.lg,
+    gap: SPACING.md,
+    ...ELEVATION.medium,
   },
   successContainer: {
     flex: 1,
@@ -206,6 +225,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 16,
     paddingBottom: 80,
+    paddingHorizontal: SPACING.lg,
   },
   successIcon: {
     width: 96,
@@ -223,5 +243,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
+  },
+  signInContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: SPACING.lg,
+    flexWrap: 'wrap',
+  },
+  signInText: {
+    fontSize: 14,
+  },
+  signInLink: {
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

@@ -70,12 +70,7 @@ export function ControlRow({
     toggleRepeat();
     const mode = usePlayerStore.getState().settings.repeatMode;
     toast.toast({
-      title:
-        mode === 'one'
-          ? t('player.repeatOne', 'Repeat one')
-          : mode === 'all'
-            ? t('player.repeatAll', 'Repeat all')
-            : t('player.repeatOff', 'Repeat off'),
+      title: mode === 'one' ? t('player.repeatOne') : t('player.repeatOff'),
       position: 'bottom',
       duration: 1500,
     });

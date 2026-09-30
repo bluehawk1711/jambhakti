@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { Platform } from 'react-native';
+import { usePathname } from 'expo-router';
 import { ADMOB_CONFIG } from '@/lib/api/apiConfig';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
@@ -26,6 +27,12 @@ interface AdMobContextType {
   bannerEnabled: boolean;
   /** Show an interstitial every N track changes. */
   interstitialClickInterval: number;
+  /**
+   * True once the UMP consent flow has settled (or failed open). Ad requests
+   * must not fire before this — but it always becomes true, so consent can
+   * never leave the app permanently without ads.
+   */
+  adsReady: boolean;
 }
 
 const AdMobContext = createContext<AdMobContextType>({
@@ -36,11 +43,25 @@ const AdMobContext = createContext<AdMobContextType>({
   interstitialEnabled: false,
   bannerEnabled: false,
   interstitialClickInterval: 5,
+  adsReady: false,
 });
 
 export function useAdMob() {
   return useContext(AdMobContext);
 }
+
+/** Google's public test-app prefix — unit ids under it serve sample ads. */
+const TEST_AD_APP_ID_PREFIX = 'ca-app-pub-3940256099942544';
+
+function isTestAdUnitId(id: string): boolean {
+  return id.startsWith(TEST_AD_APP_ID_PREFIX);
+}
+
+/**
+ * UMP must never be the reason ads never load: if the consent flow stalls,
+ * start requesting ads anyway after this grace period.
+ */
+const CONSENT_TIMEOUT_MS = 8000;
 
 function getBuildTimeInterstitialId(): string {
   const testIds = adsSdk?.TestIds;
@@ -67,19 +88,45 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
   const remoteInterstitialId = useConfigStore((s) => s.interstitialAdId);
   const remoteBannerId = useConfigStore((s) => s.bannerAdId);
   const interstitialEnabled = useConfigStore((s) => s.interstitialAdEnabled);
-  const bannerEnabled = useConfigStore((s) => s.bannerAdEnabled);
+  const remoteBannerEnabled = useConfigStore((s) => s.bannerAdEnabled);
   const interstitialClickInterval = useConfigStore((s) => s.interstitialAdClick);
 
   const [isLoaded, setIsLoaded] = useState(false);
+  const [adsReady, setAdsReady] = useState(false);
   const controllerRef = useRef<InterstitialAdController | null>(null);
 
   // Remote config wins when the backend supplies it; test IDs are the fallback.
   const interstitialAdUnitId =
     configLoaded && remoteInterstitialId ? remoteInterstitialId : getBuildTimeInterstitialId();
-  const bannerAdUnitId =
-    configLoaded && remoteBannerId ? remoteBannerId : getBuildTimeBannerId();
 
-  // Initialise the SDK + gather UMP consent once, and only when it resolved.
+  // Banner unit id: remote when configured, build-time (test) ids otherwise.
+  const usingRemoteBannerId = configLoaded && remoteBannerId.length > 0;
+  // Dev builds always request Google's public test banner — a configured real
+  // unit id often returns no fill during development, which rendered the
+  // placement as an empty gap. Production keeps the configured id.
+  const devTestBannerId = __DEV__ && adsSdk?.TestIds?.BANNER ? adsSdk.TestIds.BANNER : '';
+  const bannerAdUnitId =
+    devTestBannerId ||
+    (usingRemoteBannerId ? remoteBannerId : getBuildTimeBannerId());
+  // The backend currently ships `banner_ad=false` alongside a *test* unit id —
+  // render that test banner anyway so the placement stays visible ("test ids in
+  // the fallback"). A real (non-test) remote id still honours the remote switch,
+  // so production can still turn banners off.
+  const bannerEnabled =
+    bannerAdUnitId.length > 0 &&
+    (!usingRemoteBannerId || remoteBannerEnabled || isTestAdUnitId(bannerAdUnitId));
+
+  // Current route — interstitials are never shown over the full player.
+  const pathname = usePathname();
+
+  // Initialise the SDK + gather UMP consent exactly once.
+  //
+  // The old flow called `showForm()` without checking `isConsentFormAvailable`
+  // (it rejects whenever no form exists, e.g. outside the EEA) and let ad
+  // requests fire before consent resolved — the two ways UMP broke ads here.
+  // Now: request info → show the form only when one is available → settle.
+  // Every failure path (missing form, UMP error, hang) fails OPEN after the
+  // watchdog, so ads always end up loading.
   useEffect(() => {
     const sdk = adsSdk;
     if (!sdk) return;
@@ -94,21 +141,40 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
         .catch(() => {});
     }
 
+    let settled = false;
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      if (watchdog !== undefined) clearTimeout(watchdog);
+      setAdsReady(true);
+    };
+    watchdog = setTimeout(settle, CONSENT_TIMEOUT_MS);
+
     void (async () => {
       try {
         const info = await sdk.AdsConsent.requestInfoUpdate();
-        // `status` is an enum of strings ('UNKNOWN' | 'REQUIRED' | ...) — the
-        // old code compared it to numbers 0/1, so the form never appeared.
-        if (
-          info.status === sdk.AdsConsentStatus.REQUIRED ||
-          info.status === sdk.AdsConsentStatus.UNKNOWN
-        ) {
+        // `status` is an enum of strings ('UNKNOWN' | 'REQUIRED' | ...).
+        const needsForm =
+          info.isConsentFormAvailable &&
+          (info.status === sdk.AdsConsentStatus.REQUIRED ||
+            info.status === sdk.AdsConsentStatus.UNKNOWN);
+        if (needsForm) {
           await sdk.AdsConsent.showForm();
         }
+        // Status NOT_REQUIRED / OBTAINED (or no form to show): consent is
+        // already resolved — `settle()` below lets ads through.
       } catch {
-        // Consent SDK unavailable (e.g. non-EEA device) — carry on.
+        // Consent unavailable (typical outside the EEA), form failed to load,
+        // or UMP not present — carry on so ads still fill.
+      } finally {
+        settle();
       }
     })();
+
+    return () => {
+      if (watchdog !== undefined) clearTimeout(watchdog);
+    };
   }, []);
 
   const handleControllerReady = useCallback((controller: InterstitialAdController) => {
@@ -125,8 +191,19 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
   const currentTrackId = usePlayerStore(
     (s) => s.queue.tracks[s.queue.currentIndex]?.id ?? null
   );
+  const playbackState = usePlayerStore((s) => s.playback.state);
   const lastTrackRef = useRef<string | null>(null);
   const trackCountRef = useRef(0);
+  // An ad that became due while music was playing waits for the next pause.
+  const pendingRef = useRef(false);
+
+  // No ad may interrupt a song: only when playback is paused/stopped and not
+  // over the full-player screen.
+  const canShowNow =
+    pathname !== '/player' &&
+    (playbackState === 'paused' ||
+      playbackState === 'idle' ||
+      playbackState === 'ended');
 
   useEffect(() => {
     if (!currentTrackId) return;
@@ -136,11 +213,36 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
 
     if (!interstitialEnabled) return;
     const interval = Math.max(2, interstitialClickInterval);
-    if (trackCountRef.current % interval === 0) showInterstitial();
-  }, [currentTrackId, interstitialEnabled, interstitialClickInterval, showInterstitial]);
+    if (trackCountRef.current % interval !== 0) return;
+    if (pendingRef.current) return;
 
+    if (canShowNow && isLoaded) showInterstitial();
+    else pendingRef.current = true;
+  }, [
+    currentTrackId,
+    interstitialEnabled,
+    interstitialClickInterval,
+    showInterstitial,
+    canShowNow,
+    isLoaded,
+  ]);
+
+  // Flush a deferred interstitial as soon as it is safe to show it.
+  useEffect(() => {
+    if (!pendingRef.current) return;
+    if (!interstitialEnabled) {
+      pendingRef.current = false;
+      return;
+    }
+    if (!canShowNow || !isLoaded) return;
+    pendingRef.current = false;
+    showInterstitial();
+  }, [canShowNow, isLoaded, interstitialEnabled, showInterstitial]);
+
+  // Held back until UMP consent settles (fails open, so this is at most the
+  // consent round-trip — never permanent).
   const shouldMountInterstitial =
-    adsSdk !== null && interstitialEnabled && interstitialAdUnitId.length > 0;
+    adsSdk !== null && adsReady && interstitialEnabled && interstitialAdUnitId.length > 0;
 
   return (
     <AdMobContext.Provider
@@ -152,6 +254,7 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
         interstitialEnabled,
         bannerEnabled,
         interstitialClickInterval,
+        adsReady,
       }}
     >
       {shouldMountInterstitial && adsSdk ? (

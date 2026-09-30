@@ -116,6 +116,7 @@ export const CardSkeleton = memo(function CardSkeleton({
   style,
   variant = 'tall',
 }: CardSkeletonProps) {
+  const itemWidth: `${number}%` = `${Math.floor((100 - (columns - 1) * 5) / columns)}%`;
   return (
     <View
       accessibilityElementsHidden
@@ -133,8 +134,8 @@ export const CardSkeleton = memo(function CardSkeleton({
         <View
           key={i}
           style={{
-            width: `${100 / columns}%`,
-            maxWidth: `${100 / columns}%`,
+            width: itemWidth,
+            maxWidth: itemWidth,
             flexGrow: 1,
             gap: SPACING.sm,
           }}

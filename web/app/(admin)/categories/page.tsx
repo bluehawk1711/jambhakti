@@ -16,6 +16,8 @@ export default function CategoriesPage() {
       table="categories"
       rows={list.query.data?.rows}
       isLoading={list.query.isPending}
+      isError={list.query.isError}
+      onRetry={() => void list.query.refetch()}
       nameKey="category_name"
       fields={[
         {

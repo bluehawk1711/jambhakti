@@ -1,12 +1,15 @@
 "use client";
 
 import { useDeferredValue, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SearchIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { AppSidebar } from "@/components/app-sidebar";
 import { AuthGuard } from "@/components/auth-guard";
+import { BottomPlayer } from "@/components/admin/bottom-player";
+import { BrandLogo } from "@/components/admin/brand-logo";
 import { CommandPalette, type CommandItem } from "@/components/motion/command-palette";
 import { BloomMenu } from "@/components/motion/bloom-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -137,11 +140,23 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             className="left-0 right-0 md:left-(--sidebar-width) md:group-has-data-[collapsible=icon]/sidebar-wrapper:left-(--sidebar-width-icon)!"
             mobileItems={NAV_ITEMS.map((i) => ({ label: i.label, href: i.href, icon: i.icon }))}
             actions={navActions}
+            logo={
+              <Link
+                href="/dashboard"
+                className="flex items-center justify-center relative group"
+              >
+                <BrandLogo
+                  imgClassName="w-7 h-7 object-contain"
+                  fallbackClassName="w-7 h-7 text-primary rotate-180 hover:scale-105 transition-transform relative z-10"
+                />
+              </Link>
+            }
           />
-          <main className="flex flex-1 flex-col px-4 pb-16 pt-20 lg:px-6">{children}</main>
-          <footer className="px-4 pb-6 text-center text-xs text-muted-foreground lg:px-6">
+          <main className="flex flex-1 flex-col px-4 pb-20 pt-20 lg:px-6">{children}</main>
+          <footer className="px-4 pb-28 text-center text-xs text-muted-foreground lg:px-6">
             Jambhakti Admin · {CREATE_TRIGGER.label} anything from the navbar
           </footer>
+          <BottomPlayer />
         </SidebarInset>
 
         <CommandPalette

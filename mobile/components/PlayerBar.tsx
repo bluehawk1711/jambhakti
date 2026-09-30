@@ -30,9 +30,16 @@ const TAB_BAR_OFFSET = 78;
 /** Restrained ease-out — springs on this bar read as bouncy/cheap. */
 const EXPAND_EASE = { duration: 260, easing: Easing.out(Easing.cubic) };
 
-/** Root routes where a floating mini player would be noise or overlap. */
-function shouldHideOnPath(pathname: string): boolean {
-  if (pathname === '/') return true;
+/**
+ * Routes where a floating mini player would be noise or overlap.
+ *
+ * `pathname === '/'` alone can't mean "splash": the Home tab also resolves to
+ * `/` (the `(tabs)/(home)` groups add no path segments), which hid the mini
+ * player on Home until you navigated elsewhere. Splash is distinguished by
+ * its segments — Home always reports `(tabs)` first.
+ */
+function shouldHideOnPath(pathname: string, segments: string[]): boolean {
+  if (pathname === '/' && segments[0] !== '(tabs)') return true;
   if (pathname.startsWith('/auth')) return true;
   return (
     pathname === '/onboarding' ||
@@ -94,7 +101,8 @@ export function PlayerBar() {
   const isPlaying = playback.state === 'playing';
   const isBuffering =
     playback.state === 'buffering' || playback.state === 'loading';
-  const onTabs = segments[0] === '(tabs)' && !shouldHideOnPath(pathname);
+  const hiddenByRoute = shouldHideOnPath(pathname, segments);
+  const onTabs = segments[0] === '(tabs)' && !hiddenByRoute;
   const bottom = Math.max(insets.bottom, 8) + (onTabs ? TAB_BAR_OFFSET : 8);
 
   useEffect(() => {
@@ -139,7 +147,7 @@ export function PlayerBar() {
   // 'loading' effect above resets the dismissal on the next playSong().
   const dismissed = track != null && dismissedForSession;
 
-  if (!track || dismissed || shouldHideOnPath(pathname)) return null;
+  if (!track || dismissed || hiddenByRoute) return null;
 
   const progress = playback.duration > 0 ? playback.position / playback.duration : 0;
 

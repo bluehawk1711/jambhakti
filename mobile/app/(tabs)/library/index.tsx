@@ -1,45 +1,37 @@
 import { MusicList } from '@/components/MusicList';
 import { PlaylistRow } from '@/components/PlaylistRow';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { Button } from '@/components/ui/button';
+import { EmptyState, ErrorState, SongSkeleton } from '@/components/ui/skeleton';
+import { Text } from '@/components/ui/text';
+import { useColor } from '@/hooks/useColor';
+import { triggerHaptic } from '@/hooks/useHaptics';
+import { useOffline } from '@/hooks/useOffline';
+import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
+import { useFavorites, usePlaylists } from '@/lib/api/queries';
+import { getDownloadedSongs, getRecentPlays } from '@/lib/db/database';
+import { useTranslation } from '@/lib/i18n';
+import { useAuthStore } from '@/lib/store/useAuthStore';
 import { Song } from '@/types/song';
+import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
-import { useFavorites, usePlaylists } from '@/lib/api/queries';
-import { useAuthStore } from '@/lib/store/useAuthStore';
-import { router } from 'expo-router';
-import { useColor } from '@/hooks/useColor';
-import { triggerHaptic } from '@/hooks/useHaptics';
-import {
-  getDownloadedSongs,
-  getRecentPlays,
-} from '@/lib/db/database';
-import { Text } from '@/components/ui/text';
-import { ErrorState, SongSkeleton } from '@/components/ui/skeleton';
-import { useTranslation } from '@/lib/i18n';
-import {
-  ChevronLeft,
-  Download,
-  Heart,
-  ListMusic,
-  MoreHorizontal,
-} from 'lucide-react-native';
+import { Download, Heart, ListMusic, MoreHorizontal, Music } from 'lucide-react-native';
 
 const LIBRARY_TABS = ['All', 'Playlists', 'Liked Songs', 'Downloads'] as const;
 
 type LibraryTab = (typeof LIBRARY_TABS)[number];
 
 /**
- * Mockup-style "My Music": circular back + ⋯ header buttons around a centered
- * title, one row of filter pills, then collection rows — artwork, title,
- * "By Artist • N Songs", circular saffron play button. Song tabs (Liked /
- * Downloads / All's fallback list) reuse the standard song list.
+ * My Music: large title + live counts subtitle, one fixed row of section
+ * pills, then the section content. Every state (loading / empty / error)
+ * fills the content area so the pill row never absorbs free space.
  */
 export default function LibraryScreen() {
   const [selectedTab, setSelectedTab] = useState<LibraryTab>('All');
-  const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  const isOffline = useOffline();
   const { onScrollWorklet } = useTabBarScrollSync();
   const listScrollHandler = useAnimatedScrollHandler((event) => {
     onScrollWorklet(event);
@@ -56,11 +48,9 @@ export default function LibraryScreen() {
   const background = useColor('background');
   const foreground = useColor('foreground');
   const card = useColor('card');
-  const muted = useColor('mutedForeground');
+  const border = useColor('border');
   const primary = useColor('primary');
-
-  const error =
-    favoritesQuery.error?.message ?? playlistsQuery.error?.message ?? null;
+  const primaryForeground = useColor('primaryForeground');
 
   useEffect(() => {
     getDownloadedSongs().then(setDownloaded).catch(() => {});
@@ -71,15 +61,40 @@ export default function LibraryScreen() {
     favoritesQuery.refetch();
     playlistsQuery.refetch();
     getDownloadedSongs().then(setDownloaded).catch(() => {});
+    getRecentPlays(20).then(setRecentSongs).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [favoritesQuery.refetch, playlistsQuery.refetch]);
 
-  const isLoading =
-    (selectedTab === 'Liked Songs' && favoritesQuery.isLoading) ||
-    (selectedTab === 'Playlists' && playlistsQuery.isLoading);
-
   // "All" shows the user's own listening: liked first, then recent plays.
   const allSongs: Song[] = favorites.length > 0 ? favorites : recentSongs;
+
+  const isLoading =
+    selectedTab === 'Playlists'
+      ? playlistsQuery.isLoading
+      : selectedTab === 'Liked Songs'
+        ? favoritesQuery.isLoading
+        : selectedTab === 'All'
+          ? favoritesQuery.isLoading && allSongs.length === 0
+          : false;
+
+  const favError = favoritesQuery.error?.message ?? null;
+  const plError = playlistsQuery.error?.message ?? null;
+  const queryError =
+    selectedTab === 'Downloads'
+      ? null
+      : selectedTab === 'Playlists'
+        ? plError
+        : favError;
+
+  const subtitle = isLoading
+    ? undefined
+    : selectedTab === 'Playlists'
+      ? `${playlists.length} ${t('library.playlists')}`
+      : selectedTab === 'Liked Songs'
+        ? `${favorites.length} ${t('library.songs')}`
+        : selectedTab === 'Downloads'
+          ? `${downloaded.length} ${t('library.songs')}`
+          : `${favorites.length} ${t('library.likedStat')} · ${recentSongs.length} ${t('library.recentStat')}`;
 
   const tabLabel = (tab: LibraryTab): string => {
     switch (tab) {
@@ -103,148 +118,196 @@ export default function LibraryScreen() {
     });
   };
 
+  const browseCta = (
+    <Button size="sm" onPress={() => router.push('/(tabs)/search')}>
+      {t('library.browseSongs', 'Browse songs')}
+    </Button>
+  );
+
+  const skeleton = <SongSkeleton count={6} style={styles.skeletonFill} />;
+
+  const renderList = (songs: Song[], showIndex = false) => (
+    <MusicList
+      songs={songs}
+      showIndex={showIndex}
+      showDuration
+      showArtist
+      onScroll={onScrollWorklet}
+      contentContainerStyle={styles.listFill}
+    />
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
-      {/* Mockup header: circular back + ⋯ around a centered title */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity
-          style={[styles.headerButton, { backgroundColor: card }]}
-          onPress={() => router.push('/(tabs)/profile')}
-          accessibilityRole="button"
-          accessibilityLabel={t('a11y.back', 'Go back')}
-        >
-          <ChevronLeft size={22} color={foreground} />
-        </TouchableOpacity>
-        <Text variant="subtitle" style={[styles.headerTitle, { color: foreground }]}>
-          {t('library.title')}
-        </Text>
-        <TouchableOpacity
-          style={[styles.headerButton, { backgroundColor: card }]}
-          onPress={() => router.push('/(tabs)/(home)/playlists')}
-          accessibilityRole="button"
-          accessibilityLabel={t('library.managePlaylists', 'Manage playlists')}
-        >
-          <MoreHorizontal size={22} color={foreground} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title={t('library.title')}
+        subtitle={subtitle}
+        showSearch
+        right={
+          <TouchableOpacity
+            style={[styles.headerBtn, { backgroundColor: card, borderColor: border }]}
+            onPress={() => {
+              triggerHaptic('impact-light');
+              router.push('/(tabs)/(home)/playlists');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t('library.managePlaylists', 'Manage playlists')}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <MoreHorizontal size={20} color={primary} />
+          </TouchableOpacity>
+        }
+      />
 
-      {/* One row of filter pills — fixed height so the horizontal ScrollView
-          cannot stretch them on the cross axis (the giant-pill bug) */}
+      {/* Section pills — flexGrow/flexShrink pinned to 0 so the horizontal
+          ScrollView never competes with content for vertical free space. */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        style={styles.tabsRow}
         contentContainerStyle={styles.tabsContainer}
       >
-        {LIBRARY_TABS.map((tab) => (
-          <TouchableOpacity
-            key={tab}
-            style={[styles.tab, selectedTab === tab && { backgroundColor: primary }]}
-            onPress={() => {
-              triggerHaptic('selection');
-              setSelectedTab(tab);
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: selectedTab === tab }}
-            accessibilityLabel={tabLabel(tab)}
-          >
-            <Text
-              variant="body"
+        {LIBRARY_TABS.map((tab) => {
+          const isSelected = selectedTab === tab;
+          return (
+            <TouchableOpacity
+              key={tab}
               style={[
-                styles.tabText,
-                { color: muted },
-                selectedTab === tab && { color: '#FFFFFF', fontWeight: '700' },
+                styles.tab,
+                { backgroundColor: card, borderColor: border },
+                isSelected && { backgroundColor: primary, borderColor: primary },
               ]}
+              activeOpacity={0.8}
+              onPress={() => {
+                triggerHaptic('selection');
+                setSelectedTab(tab);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={tabLabel(tab)}
             >
-              {tabLabel(tab)}
-            </Text>
-          </TouchableOpacity>
-        ))}
+              <Text
+                variant="body"
+                style={[
+                  styles.tabText,
+                  { color: foreground },
+                  isSelected && { color: primaryForeground, fontWeight: '700' },
+                ]}
+              >
+                {tabLabel(tab)}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </ScrollView>
 
-      {error && selectedTab !== 'Downloads' ? (
-        <ErrorState
-          title={t('common.error')}
-          message={error}
-          retryLabel={t('common.retry')}
-          onRetry={retry}
-          style={styles.errorState}
-        />
-      ) : selectedTab === 'Playlists' ? (
-        playlistsQuery.isLoading ? (
-          <SongSkeleton count={6} style={styles.listContent} />
-        ) : playlists.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <ListMusic size={48} color={muted} />
-            <Text variant="subtitle" style={styles.emptyTitle}>
-              {t('library.emptyPlaylists', 'No playlists yet')}
-            </Text>
-            <Text variant="caption" style={styles.emptyText}>
-              {t('library.emptyPlaylistsSub', 'Create one from the Playlists screen.')}
-            </Text>
-          </View>
+      <View style={styles.contentArea}>
+        {queryError ? (
+          <ErrorState
+            title={isOffline ? t('common.offline') : t('common.error')}
+            message={isOffline ? t('common.offlineSub') : queryError}
+            onRetry={retry}
+            retryLabel={t('common.retry')}
+            style={styles.stateFill}
+          />
+        ) : selectedTab === 'Playlists' ? (
+          isLoading ? (
+            skeleton
+          ) : playlists.length === 0 ? (
+            <EmptyState
+              icon={<ListMusic size={32} color={primary} />}
+              title={t('library.emptyPlaylists')}
+              subtitle={t('library.emptyPlaylistsSub')}
+              action={
+                <Button
+                  size="sm"
+                  onPress={() => router.push('/(tabs)/(home)/playlists')}
+                >
+                  {t('library.createPlaylist', 'Create playlist')}
+                </Button>
+              }
+              style={styles.stateFill}
+            />
+          ) : (
+            <Animated.ScrollView
+              showsVerticalScrollIndicator={false}
+              onScroll={listScrollHandler}
+              scrollEventThrottle={16}
+            >
+              {playlists.map((playlist, index) => (
+                <PlaylistRow
+                  key={playlist.pid}
+                  index={index}
+                  title={playlist.playlist_name}
+                  subtitle={
+                    playlist.total_records
+                      ? t('library.playlistsCount', '{count} songs', {
+                          count: Number(playlist.total_records),
+                        })
+                      : t('library.playlistLabel', 'Playlist')
+                  }
+                  imageUrl={playlist.playlist_image}
+                  onPress={() =>
+                    openPlaylistDetail(playlist.pid, playlist.playlist_name)
+                  }
+                  onPlayPress={() =>
+                    openPlaylistDetail(playlist.pid, playlist.playlist_name)
+                  }
+                />
+              ))}
+              <View style={styles.bottomSpacer} />
+            </Animated.ScrollView>
+          )
+        ) : selectedTab === 'Liked Songs' ? (
+          isLoading ? (
+            skeleton
+          ) : favorites.length === 0 ? (
+            <EmptyState
+              icon={<Heart size={32} color={primary} />}
+              title={t('library.emptyLiked')}
+              subtitle={t('library.emptyLikedSub')}
+              action={browseCta}
+              style={styles.stateFill}
+            />
+          ) : (
+            renderList(favorites)
+          )
+        ) : selectedTab === 'Downloads' ? (
+          downloaded.length === 0 ? (
+            <EmptyState
+              icon={<Download size={32} color={primary} />}
+              title={t('library.emptyDownloads')}
+              subtitle={t('library.emptyDownloadsSub')}
+              action={browseCta}
+              style={styles.stateFill}
+            />
+          ) : (
+            renderList(downloaded)
+          )
+        ) : isLoading ? (
+          skeleton
+        ) : allSongs.length === 0 ? (
+          <EmptyState
+            icon={<Music size={32} color={primary} />}
+            title={t('library.emptyAllTitle', 'Start your library')}
+            subtitle={t('library.emptyAllNewSub')}
+            action={browseCta}
+            style={styles.stateFill}
+          />
         ) : (
-          <Animated.ScrollView
-            showsVerticalScrollIndicator={false}
-            onScroll={listScrollHandler}
-            scrollEventThrottle={16}
-          >
-            {playlists.map((playlist, index) => (
-              <PlaylistRow
-                key={playlist.pid}
-                index={index}
-                title={playlist.playlist_name}
-                subtitle={
-                  playlist.total_records
-                    ? t('library.playlistsCount', '{count} songs', {
-                        count: Number(playlist.total_records),
-                      })
-                    : t('library.playlistLabel', 'Playlist')
-                }
-                imageUrl={playlist.playlist_image}
-                onPress={() => openPlaylistDetail(playlist.pid, playlist.playlist_name)}
-                onPlayPress={() => openPlaylistDetail(playlist.pid, playlist.playlist_name)}
-              />
-            ))}
-            <View style={styles.bottomSpacer} />
-          </Animated.ScrollView>
-        )
-      ) : isLoading && (selectedTab === 'Liked Songs' ? favorites : downloaded).length === 0 ? (
-        <SongSkeleton count={6} style={styles.listContent} />
-      ) : selectedTab === 'Liked Songs' && favorites.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Heart size={48} color={muted} />
-          <Text variant="subtitle" style={styles.emptyTitle}>
-            {t('library.emptyLiked')}
-          </Text>
-          <Text variant="caption" style={styles.emptyText}>
-            {t('library.emptyLikedSub')}
-          </Text>
-        </View>
-      ) : selectedTab === 'Downloads' && downloaded.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Download size={48} color={muted} />
-          <Text variant="subtitle" style={styles.emptyTitle}>
-            {t('library.emptyDownloads', 'Nothing downloaded yet')}
-          </Text>
-          <Text variant="caption" style={styles.emptyText}>
-            {t('library.emptyDownloadsSub', 'Songs you save will appear here.')}
-          </Text>
-        </View>
-      ) : (
-        <MusicList
-          songs={
-            selectedTab === 'Liked Songs'
-              ? favorites
-              : selectedTab === 'Downloads'
-                ? downloaded
-                : allSongs
-          }
-          showIndex={selectedTab === 'All'}
-          showDuration
-          showArtist
-          onScroll={onScrollWorklet}
-          contentContainerStyle={[styles.listContent, styles.listFill]}
-        />
+          renderList(allSongs, true)
+        )}
+      </View>
+
+      {/* Keeps screen readers on live content while skeletons are hidden. */}
+      {isLoading && (
+        <Text
+          variant="caption"
+          style={styles.srLoading}
+          accessibilityLiveRegion="polite"
+        >
+          {t('library.loading')}
+        </Text>
       )}
     </View>
   );
@@ -254,34 +317,28 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  headerButton: {
+  headerBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+  tabsRow: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   tabsContainer: {
     paddingHorizontal: 20,
     gap: 10,
     paddingVertical: 8,
-    alignItems: 'flex-start',
   },
   tab: {
     height: 40,
     paddingHorizontal: 18,
     borderRadius: 20,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -289,39 +346,31 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
   },
-  listContent: {
+  contentArea: {
+    flex: 1,
+  },
+  skeletonFill: {
+    flexGrow: 1,
     paddingHorizontal: 16,
-    paddingBottom: 8,
   },
   listFill: {
-    // Short lists (few liked/downloaded songs) center in the screen instead
-    // of leaving the bottom half blank. Content taller than the viewport
-    // grows the container first, so nothing is clipped.
+    paddingHorizontal: 16,
     flexGrow: 1,
+    justifyContent: 'flex-start',
+    paddingBottom: 120,
+  },
+  stateFill: {
+    flex: 1,
     justifyContent: 'center',
+    paddingBottom: 80,
   },
   bottomSpacer: {
     height: 120,
   },
-  errorState: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    paddingHorizontal: 40,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: 8,
-  },
-  emptyText: {
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
+  srLoading: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    opacity: 0,
   },
 });

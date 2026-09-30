@@ -20,6 +20,7 @@ import { ToastProvider } from '@/components/ui/toast';
 import { ForceUpdateModal } from '@/components/ForceUpdateModal';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PlayerBar } from '@/components/PlayerBar';
+import { PlaybackErrorDialog } from '@/components/PlaybackErrorDialog';
 import { TabBarVisibilityProvider } from '@/providers/tabbar-visibility';
 import { initWidgets, destroyWidgets } from '@/lib/widgetBridge';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
@@ -155,6 +156,9 @@ function RootNavigator() {
       {/* Global mini player — floats above every screen except the full
           player, auth, onboarding and other noise-prone routes. */}
       <PlayerBar />
+
+      {/* Global playback error alert — Close (stop+clear) / Retry on any screen. */}
+      <PlaybackErrorDialog />
     </>
   );
 }

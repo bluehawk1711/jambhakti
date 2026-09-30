@@ -16,6 +16,8 @@ export default function BannersPage() {
       table="banners"
       rows={list.query.data?.rows}
       isLoading={list.query.isPending}
+      isError={list.query.isError}
+      onRetry={() => void list.query.refetch()}
       nameKey="banner_title"
       fields={[
         {

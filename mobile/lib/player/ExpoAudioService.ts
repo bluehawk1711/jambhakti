@@ -109,7 +109,10 @@ class ExpoAudioService {
 
   setRate(rate: number): void {
     if (this.player) {
-      this.player.playbackRate = rate;
+      // `playbackRate` is a getter-only property on the native player — direct
+      // assignment throws "Cannot assign to property 'playbackRate' which has
+      // only a getter". The method is the supported setter (keeps pitch).
+      this.player.setPlaybackRate(rate, 'high');
     }
   }
 

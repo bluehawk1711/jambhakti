@@ -26,6 +26,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { AdBanner } from '@/components/AdBanner';
 import { Text } from '@/components/ui/text';
 import { CardSkeleton, ErrorState } from '@/components/ui/skeleton';
 import { useTranslation } from '@/lib/i18n';
@@ -76,22 +77,72 @@ export default function AlbumsScreen() {
     setRefreshing(false);
   }, [load]);
 
-  const renderAlbum = ({ item }: { item: ApiAlbum; index: number }) => (
-    <AlbumCard
-      album={item}
-      card={card}
-      foreground={foreground}
-      muted={muted}
-      border={border}
-      primary={primary}
-      primaryFg={primaryFg}
-      onPress={() =>
-        router.push({
-          pathname: '/album/[id]',
-          params: { id: String(item.aid), name: item.album_name, image: item.album_image },
-        })
+  const renderAlbum = useCallback(
+    ({ item }: { item: ApiAlbum; index: number }) => (
+      <AlbumCard
+        album={item}
+        card={card}
+        foreground={foreground}
+        muted={muted}
+        border={border}
+        primary={primary}
+        primaryFg={primaryFg}
+        onPress={() =>
+          router.push({
+            pathname: '/album/[id]',
+            params: { id: String(item.aid), name: item.album_name, image: item.album_image },
+          })
+        }
+      />
+    ),
+    [card, foreground, muted, border, primary, primaryFg]
+  );
+
+  // Grid rows (pairs of albums) with a full-width banner slot between every
+  // three rows — FlatList's numColumns can't span a cell across a row, so the
+  // 2-column layout is grouped manually here.
+  const gridRows = useMemo(() => {
+    type Row =
+      | { kind: 'albums'; key: string; items: ApiAlbum[] }
+      | { kind: 'ad'; key: string };
+    const rows: Row[] = [];
+    let bucket: ApiAlbum[] = [];
+    albums.forEach((album, i) => {
+      bucket.push(album);
+      if (bucket.length === 2) {
+        rows.push({ kind: 'albums', key: `row_${i}_${album.aid}`, items: bucket });
+        bucket = [];
+        // Banner only when more cards follow (no dangling ad after the last row).
+        if ((i + 1) % 6 === 0 && i + 1 < albums.length) {
+          rows.push({ kind: 'ad', key: `ad_${i + 1}` });
+        }
       }
-    />
+    });
+    if (bucket.length > 0) {
+      rows.push({ kind: 'albums', key: `row_last_${bucket[0].aid}`, items: bucket });
+    }
+    return rows;
+  }, [albums]);
+
+  const renderGridItem = useCallback(
+    ({ item }: { item: (typeof gridRows)[number] }) => {
+      if (item.kind === 'ad') {
+        return (
+          <View style={[styles.column, styles.adRow]}>
+            <AdBanner />
+          </View>
+        );
+      }
+      return (
+        <View style={styles.column}>
+          {item.items.map((album) =>
+            renderAlbum({ item: album, index: 0 })
+          )}
+        </View>
+      );
+    },
+    // renderAlbum closes over the current theme colors.
+    [renderAlbum]
   );
 
   return (
@@ -117,11 +168,9 @@ export default function AlbumsScreen() {
       ) : (
         <Animated.FlatList
           entering={FadeIn.duration(400)}
-          data={albums}
-          keyExtractor={(item) => `album_${item.aid}`}
-          renderItem={renderAlbum}
-          numColumns={2}
-          columnWrapperStyle={styles.column}
+          data={gridRows}
+          keyExtractor={(item) => item.key}
+          renderItem={renderGridItem}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           onScroll={scrollHandler}
@@ -255,8 +304,17 @@ const styles = StyleSheet.create({
   },
   footer: { paddingVertical: 20 },
   column: {
+    // FlatList's numColumns wrapper used to inject this; manual rows must set
+    // it themselves or cards stack vertically and collapse.
+    flexDirection: 'row',
     gap: CARD_GAP,
     marginBottom: CARD_GAP,
+  },
+  adRow: {
+    width: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 4,
   },
   cardWrapper: {
     flex: 1,

@@ -3,7 +3,7 @@ import { useFavoritesInfinite, useToggleFavorite } from '@/lib/api/queries';
 import { flattenPages } from '@/lib/api/pagination';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { Song } from '@/types/song';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -47,11 +47,21 @@ export default function FavoritesScreen() {
   const userId = user?.id;
 
   // Cached + staleTime-managed by React Query; paginated 10 at a time.
+  // Deduped defensively: a song listed on two cached pages (or an
+  // optimistic add racing a refetch) must not produce duplicate FlatList keys.
   const favoritesQuery = useFavoritesInfinite(userId);
-  const favorites = useMemo(
-    () => flattenPages(favoritesQuery.data),
-    [favoritesQuery.data]
-  );
+  const favorites = useMemo(() => {
+    const rows = flattenPages(favoritesQuery.data);
+    const seen = new Set<string>();
+    return rows.filter((song) => {
+      const key = song.apiId ?? song.id ?? song.uri;
+      if (key == null || key === '') return true;
+      const k = String(key);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [favoritesQuery.data]);
   const isLoading = favoritesQuery.isLoading;
   const error = favoritesQuery.error?.message ?? null;
   const toggleFavoriteMutation = useToggleFavorite();
@@ -70,23 +80,52 @@ export default function FavoritesScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [favoritesQuery.refetch, userId]);
 
+  // Latest data for the stable play callback — keeps row identities stable so
+  // memoized rows don't all re-render when the list changes.
+  const favoritesRef = useRef(favorites);
+  useEffect(() => {
+    favoritesRef.current = favorites;
+  }, [favorites]);
+
+  const handlePlaySong = useCallback(
+    (song: Song) => {
+      playSong(song, favoritesRef.current);
+    },
+    [playSong]
+  );
+
   // Optimistic: cache flips instantly, rolls back on failure.
-  const handleToggleFavorite = async (song: Song) => {
-    if (!userId || !song.apiId) return;
-    const wasFavorite = song.isFavorite;
-    triggerHaptic(wasFavorite ? 'toggle-off' : 'toggle-on');
-    try {
-      await toggleFavoriteMutation.mutateAsync(song);
-      toast.info(
-        wasFavorite ? 'Removed' : 'Added',
-        wasFavorite
-          ? `"${song.title}" removed from favorites`
-          : `"${song.title}" added to favorites`
-      );
-    } catch {
-      toast.error('Error', 'Could not update favorite. Try again.');
-    }
-  };
+  const handleToggleFavorite = useCallback(
+    async (song: Song) => {
+      if (!userId || !song.apiId) return;
+      const wasFavorite = song.isFavorite;
+      triggerHaptic(wasFavorite ? 'toggle-off' : 'toggle-on');
+      try {
+        await toggleFavoriteMutation.mutateAsync(song);
+        toast.info(
+          wasFavorite ? 'Removed' : 'Added',
+          wasFavorite
+            ? `"${song.title}" removed from favorites`
+            : `"${song.title}" added to favorites`
+        );
+      } catch {
+        toast.error('Error', 'Could not update favorite. Try again.');
+      }
+    },
+    [userId, toggleFavoriteMutation, toast]
+  );
+
+  const renderItem = useCallback(
+    ({ item, index }: { item: Song; index: number }) => (
+      <FavoriteItem
+        song={item}
+        index={index}
+        onPress={handlePlaySong}
+        onToggleFavorite={handleToggleFavorite}
+      />
+    ),
+    [handlePlaySong, handleToggleFavorite]
+  );
 
   const handlePlayAll = useCallback(() => {
     if (favorites.length > 0) {
@@ -189,21 +228,22 @@ export default function FavoritesScreen() {
         <Animated.FlatList
           entering={FadeIn.duration(400)}
           data={favorites}
-          keyExtractor={(item) => item.id || item.uri}
-          renderItem={({ item, index }) => (
-            <FavoriteItem
-              song={item}
-              index={index}
-              onPress={() => playSong(item, favorites)}
-              onToggleFavorite={() => handleToggleFavorite(item)}
-            />
-          )}
+          keyExtractor={(item, index) =>
+            item.apiId != null
+              ? `fav_${item.apiId}`
+              : item.id || item.uri || `fav_${index}`
+          }
+          renderItem={renderItem}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
+          initialNumToRender={8}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          updateCellsBatchingPeriod={50}
           ListFooterComponent={
             favoritesQuery.isFetchingNextPage ? (
               <ActivityIndicator style={styles.footer} color={primary} />
@@ -224,7 +264,9 @@ export default function FavoritesScreen() {
   );
 }
 
-function FavoriteItem({
+// Memoized so a like-tap only re-renders the row whose song changed instead
+// of the whole (multi-thousand-pixel) list.
+const FavoriteItem = React.memo(function FavoriteItem({
   song,
   index,
   onPress,
@@ -232,8 +274,8 @@ function FavoriteItem({
 }: {
   song: Song;
   index: number;
-  onPress: () => void;
-  onToggleFavorite: () => void;
+  onPress: (song: Song) => void;
+  onToggleFavorite: (song: Song) => void;
 }) {
   const foreground = useColor('foreground');
   const muted = useColor('mutedForeground');
@@ -246,7 +288,7 @@ function FavoriteItem({
     >
       <TouchableOpacity
         style={styles.songItem}
-        onPress={onPress}
+        onPress={() => onPress(song)}
         activeOpacity={0.85}
         accessibilityRole="button"
       >
@@ -277,7 +319,7 @@ function FavoriteItem({
         {/* Heart toggle */}
         <TouchableOpacity
           onPress={() => {
-            onToggleFavorite();
+            onToggleFavorite(song);
           }}
           style={styles.heartButton}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
@@ -298,7 +340,7 @@ function FavoriteItem({
       </TouchableOpacity>
     </Animated.View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

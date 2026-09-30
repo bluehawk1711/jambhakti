@@ -329,6 +329,26 @@ export const playbackController = {
     loadCurrentTrack(track);
   },
 
+  /**
+   * Fully close the current playback session — the error dialog's Close
+   * action. Cancels any in-flight load (watchdog), stops the engine, clears
+   * lock-screen controls, empties the queue and resets state to 'idle' so
+   * the mini player, widgets and lock screen all drop the song.
+   */
+  stopAndClear(): void {
+    cancelLoadWatchdog();
+    lastTrackId = null;
+    expoAudioService.pause();
+    expoAudioService.clearLockScreenControls();
+    const store = usePlayerStore.getState();
+    // clearQueue empties the tracks; setPlaybackState('idle') also wipes the
+    // stale error message so the next play starts clean.
+    store.clearQueue();
+    store.setPlaybackState('idle');
+    store.setPosition(0);
+    store.setDuration(0);
+  },
+
   /** Skip back; restarts the current track if >3s in (standard behavior). */
   playPreviousTrack(): void {
     const store = usePlayerStore.getState();

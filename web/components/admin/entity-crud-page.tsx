@@ -73,6 +73,8 @@ interface EntityCrudPageProps<T extends EntityRowLike> {
   table: string;
   rows: T[] | undefined;
   isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
   /** Field holding the entity's display name (also searched). */
   nameKey: keyof T & string;
   fields: EntityFieldDef[];
@@ -102,6 +104,8 @@ export function EntityCrudPage<T extends EntityRowLike>({
   table,
   rows,
   isLoading,
+  isError = false,
+  onRetry,
   nameKey,
   fields,
   withStatus = false,
@@ -280,7 +284,18 @@ export function EntityCrudPage<T extends EntityRowLike>({
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border">
-        {isLoading ? (
+        {isError ? (
+          <div className="flex flex-col items-center gap-3 p-10 text-center">
+            <p className="text-sm text-muted-foreground">
+              Could not load {title.toLowerCase()} — is the backend running on :8000?
+            </p>
+            {onRetry && (
+              <Button variant="outline" size="sm" onClick={onRetry}>
+                Retry
+              </Button>
+            )}
+          </div>
+        ) : isLoading ? (
           <div className="space-y-2 p-4">
             {Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="h-12 animate-pulse rounded-md bg-muted" />
@@ -366,7 +381,7 @@ export function EntityCrudPage<T extends EntityRowLike>({
         page={page}
         totalPages={totalPages}
         onPageChange={onPageChange}
-        disabled={isLoading}
+        disabled={isLoading || isError}
       />
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

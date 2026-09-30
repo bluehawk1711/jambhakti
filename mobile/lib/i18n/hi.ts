@@ -101,6 +101,10 @@ export const hi = {
   'library.emptyDownloads': 'अभी कुछ डाउनलोड नहीं हुआ',
   'library.emptyDownloadsSub': 'सेव किए गए गाने यहां दिखेंगे।',
   'library.managePlaylists': 'प्लेलिस्ट प्रबंधित करें',
+  'library.emptyAllTitle': 'अपनी लाइब्रेरी शुरू करें',
+  'library.emptyAllNewSub': 'जो गाने आप पसंद करते या सुनते हैं वे यहाँ दिखेंगे।',
+  'library.browseSongs': 'गाने खोजें',
+  'library.createPlaylist': 'प्लेलिस्ट बनाएं',
 
   // Profile
   'profile.title': 'प्रोफ़ाइल',
@@ -270,6 +274,8 @@ export const hi = {
   'musicList.deselectAll': 'चयन हटाएँ',
   'musicList.clearSelection': 'चयन हटाएँ',
   'musicList.play': 'चलाएँ',
+  'musicList.queue': 'कतार',
+  'musicList.playlist': 'प्लेलिस्ट',
   'musicList.more': 'और कार्रवाइयाँ',
   'musicList.noSongs': 'कोई गाना नहीं मिला',
 

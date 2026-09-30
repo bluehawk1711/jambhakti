@@ -23,15 +23,14 @@ import { ArtworkDisc } from '@/components/player/ArtworkDisc';
 import { ControlRow } from '@/components/player/ControlRow';
 import { BottomActions } from '@/components/player/BottomActions';
 import { PlaybackSheets } from '@/components/player/PlaybackSheets';
-import { PlaybackErrorCard } from '@/components/player/PlaybackErrorCard';
 
 /**
  * Mockup-style full player: circular artwork floating over a blurred,
  * dimmed square of itself, inline lyrics preview (only when lyrics exist),
  * animated waveform seek bar, and the mockup's 5-button row — shuffle ·
- * prev · PLAY · next · repeat. Lyrics, speed, sleep timer, queue and share
- * stay reachable below. Shuffle/repeat are mutually exclusive (enforced by
- * the store) and confirm with a bottom-positioned toast.
+ * prev · PLAY · next · repeat. Lyrics, speed, queue and share stay reachable
+ * below. Shuffle/repeat are mutually exclusive (enforced by the store) and
+ * confirm with a bottom-positioned toast.
  *
  * Sections live in `components/player/*` (header, halo, disc, controls,
  * bottom actions, option sheets, error card) — this file is the shell.
@@ -45,13 +44,11 @@ export default function PlayerScreen() {
 
   const track = usePlayerStore((s) => s.queue.tracks[s.queue.currentIndex] || null);
   const playback = usePlayerStore((s) => s.playback);
-  const sleepEnabled = usePlayerStore((s) => !!s.settings.sleepTimer?.enabled);
   const toggleFavorite = useToggleFavorite();
   const userId = useAuthStore((s) => s.userId);
 
   const [showLyrics, setShowLyrics] = useState(false);
   const [speedSheetVisible, setSpeedSheetVisible] = useState(false);
-  const [sleepSheetVisible, setSleepSheetVisible] = useState(false);
 
   const hasLyrics = !!(track?.lyrics && track.lyrics.trim().length > 0);
 
@@ -68,11 +65,6 @@ export default function PlayerScreen() {
   const handlePrevious = () => {
     triggerHaptic('impact-light');
     playbackController.playPreviousTrack();
-  };
-
-  const handleRetry = () => {
-    triggerHaptic('impact-light');
-    playbackController.retry();
   };
 
   const handleToggleFavorite = () => {
@@ -105,7 +97,6 @@ export default function PlayerScreen() {
 
   const isPlaying = playback.state === 'playing';
   const isBuffering = playback.state === 'buffering' || playback.state === 'loading';
-  const isErrored = playback.state === 'error';
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: background }]}>
@@ -130,14 +121,26 @@ export default function PlayerScreen() {
           <Text
             variant="title"
             numberOfLines={1}
-            style={{ color: foreground, fontWeight: '800', textAlign: 'center' }}
+            style={{
+              color: foreground,
+              fontWeight: '800',
+              textAlign: 'center',
+              letterSpacing: -0.4,
+            }}
           >
             {track.title}
           </Text>
           <Text
             variant="caption"
             numberOfLines={1}
-            style={{ color: muted, textAlign: 'center', marginTop: SPACING.xs }}
+            style={{
+              color: muted,
+              textAlign: 'center',
+              marginTop: SPACING.sm,
+              fontSize: 15,
+              fontWeight: '500',
+              letterSpacing: 0.2,
+            }}
           >
             {track.artist}
           </Text>
@@ -156,20 +159,16 @@ export default function PlayerScreen() {
             isPlaying={isPlaying}
           />
           <View style={styles.timeContainer}>
-            <Text variant="caption" style={{ color: muted }}>
+            <Text variant="caption" style={[styles.timeText, { color: muted }]}>
               {formatTime(playback.position)}
             </Text>
-            <Text variant="caption" style={{ color: muted }}>
+            <Text variant="caption" style={[styles.timeText, { color: muted }]}>
               {playback.duration > 0
                 ? `-${formatTime(Math.max(0, playback.duration - playback.position))}`
                 : ''}
             </Text>
           </View>
         </View>
-
-        {isErrored && (
-          <PlaybackErrorCard error={playback.error} onRetry={handleRetry} />
-        )}
 
         <ControlRow
           isPlaying={isPlaying}
@@ -181,12 +180,10 @@ export default function PlayerScreen() {
 
         <BottomActions
           rate={playback.rate}
-          sleepEnabled={sleepEnabled}
           hasLyrics={hasLyrics}
           trackTitle={track.title}
           trackArtist={track.artist}
           onSpeedPress={() => setSpeedSheetVisible(true)}
-          onSleepPress={() => setSleepSheetVisible(true)}
           onLyricsPress={() => setShowLyrics(true)}
         />
       </ScrollView>
@@ -199,9 +196,7 @@ export default function PlayerScreen() {
 
       <PlaybackSheets
         speedVisible={speedSheetVisible}
-        sleepVisible={sleepSheetVisible}
         onCloseSpeed={() => setSpeedSheetVisible(false)}
-        onCloseSleep={() => setSleepSheetVisible(false)}
       />
     </View>
   );
@@ -238,7 +233,13 @@ const styles = StyleSheet.create({
   timeContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: SPACING.xs,
+    marginTop: SPACING.sm,
     paddingHorizontal: 4,
+  },
+  timeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+    fontVariant: ['tabular-nums'],
   },
 });

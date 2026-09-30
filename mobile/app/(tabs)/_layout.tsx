@@ -1,5 +1,6 @@
 import { AnimatedTabBar } from '@/components/AnimatedTabBar';
-import { Tabs } from 'expo-router';
+import { useAuthStore } from '@/lib/store/useAuthStore';
+import { Redirect, Tabs } from 'expo-router';
 
 /**
  * 4-tab bar (Home / Albums / Library / Profile).
@@ -9,6 +10,14 @@ import { Tabs } from 'expo-router';
  * pushed screens (album, artist, settings, …).
  */
 export default function TabsLayout() {
+  // Signed out → the tab shell must not stay reachable (back gesture / task
+  // restore used to reopen it after logout, which looked like "logout does
+  // nothing"). Redirects to auth the moment the store clears.
+  const userId = useAuthStore((s) => s.userId);
+  if (!userId) {
+    return <Redirect href="/auth" />;
+  }
+
   return (
     <Tabs
       tabBar={(props) => <AnimatedTabBar {...props} />}

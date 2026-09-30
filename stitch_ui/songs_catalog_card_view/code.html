@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={"darkMode":"class","theme":{"extend":{"colors":{"surface-container-highest":"#d3e4fe","primary-container":"#cc4900","on-tertiary-fixed-variant":"#6e3900","surface":"#f8f9ff","on-secondary-fixed-variant":"#3f465c","surface-bright":"#f8f9ff","on-tertiary-container":"#fffbff","inverse-on-surface":"#eaf1ff","outline":"#8e7166","on-error":"#ffffff","secondary-fixed-dim":"#bec6e0","on-secondary-fixed":"#131b2e","on-tertiary":"#ffffff","tertiary-fixed-dim":"#ffb77d","on-tertiary-fixed":"#2f1500","on-background":"#0b1c30","surface-container-low":"#eff4ff","on-secondary":"#ffffff","secondary-container":"#dae2fd","on-secondary-container":"#5c647a","inverse-primary":"#ffb599","background":"#f8f9ff","primary-fixed":"#ffdbce","inverse-surface":"#213145","tertiary-container":"#b15f00","surface-dim":"#cbdbf5","primary-fixed-dim":"#ffb599","surface-tint":"#a73a00","on-surface":"#0b1c30","surface-variant":"#d3e4fe","on-primary-container":"#fffbff","on-primary-fixed-variant":"#7f2b00","surface-container-high":"#dce9ff","on-error-container":"#93000a","on-surface-variant":"#5a4138","surface-container":"#e5eeff","tertiary":"#8d4b00","error-container":"#ffdad6","primary":"#a33900","secondary":"#565e74","secondary-fixed":"#dae2fd","tertiary-fixed":"#ffdcc3","outline-variant":"#e2bfb2","error":"#ba1a1a","surface-container-lowest":"#ffffff","on-primary-fixed":"#370e00","on-primary":"#ffffff"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"space-xs":"0.25rem","margin-mobile":"1rem","margin":"2rem","gutter":"1.25rem","space-lg":"1.5rem","space-2xs":"0.125rem","gutter-mobile":"0.75rem","space-md":"1rem","space-sm":"0.5rem","space-2xl":"3rem","space-xl":"2rem"},"fontFamily":{"label-sm":["Inter"],"body-sm":["Inter"],"body-lg":["Inter"],"headline-lg":["Plus Jakarta Sans"],"headline-sm":["Plus Jakarta Sans"],"label-lg":["Inter"],"headline-xl":["Plus Jakarta Sans"],"mono-metric":["Inter"],"body-md":["Inter"],"headline-md":["Plus Jakarta Sans"],"headline-xl-mobile":["Plus Jakarta Sans"],"display-lg-mobile":["Plus Jakarta Sans"],"label-md":["Inter"],"display-lg":["Plus Jakarta Sans"]},"fontSize":{"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.05em","fontWeight":"600"}],"body-sm":["13px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"body-lg":["16px",{"lineHeight":"26px","letterSpacing":"0em","fontWeight":"400"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"headline-sm":["16px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"600"}],"label-lg":["14px",{"lineHeight":"20px","letterSpacing":"0.01em","fontWeight":"500"}],"headline-xl":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"600"}],"mono-metric":["28px",{"lineHeight":"34px","letterSpacing":"-0.02em","fontWeight":"600"}],"body-md":["14px",{"lineHeight":"22px","letterSpacing":"0em","fontWeight":"400"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-xl-mobile":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"display-lg-mobile":["30px",{"lineHeight":"38px","letterSpacing":"-0.02em","fontWeight":"700"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.01em","fontWeight":"500"}],"display-lg":["40px",{"lineHeight":"48px","letterSpacing":"-0.025em","fontWeight":"700"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-screen w-64 bg-surface-container-lowest border-r border-secondary-container z-50 flex flex-col justify-between select-none"><div class="flex flex-col h-full overflow-hidden"><div class="h-16 px-space-md border-b border-secondary-container flex items-center justify-between shrink-0"><div class="flex items-center gap-space-sm min-w-0"><img alt="Jambhakti Logo" class="h-8 w-auto object-contain shrink-0" src="https://lh3.googleusercontent.com/aida/AEtjO1XJp-4CIxb53A7d1nyPFcyiGI8ZTxDXBAVAdeuFNXOG2pwoNm6yskgdfaoW6RRI1NoWD6sfVlLCCNOvqErhfpjZZPP7jXGCFfvsVit38WrzAd_bO5qwRF0S7e4zqyCEaB9xg_0aceiI2ul0fkPO3J_5AmHfH2hCCUBa1ZFUlZYWUGgI61CUZUoKR3qQBLMy-IYnQpRtMEX41UmMI0mYc1waKg3sqVjGkZBNkFdBnVzai_4TLekNC6MsFYQ"/><div class="flex flex-col min-w-0 leading-none"><span class="font-headline-sm text-headline-sm text-on-surface truncate tracking-tight">Jambhakti</span><span class="font-label-sm text-[10px] uppercase tracking-wider text-primary font-semibold mt-space-2xs">Admin Console</span></div></div><span class="px-space-xs py-0.5 rounded-lg bg-surface-container-high text-on-secondary-container font-label-sm text-[10px]">v2.4</span></div><div class="p-space-md shrink-0"><button class="w-full h-10 bg-primary hover:bg-primary-container text-on-primary rounded-lg font-label-lg text-label-lg flex items-center justify-center gap-space-sm shadow-[0_1px_4px_rgba(163,57,0,0.25)] transition-all cursor-pointer" type="button"><span class="material-symbols-outlined text-[20px]">add</span><span>New Song</span></button></div><div class="flex-1 overflow-y-auto px-space-sm space-y-space-2xs"><nav class="space-y-space-2xs" data-active-classes="bg-surface-container text-primary font-semibold"><div class="px-space-sm pt-space-xs pb-space-2xs font-label-sm text-label-sm text-secondary uppercase tracking-wider">Catalog &amp; Ops</div><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="dashboard" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">dashboard</span><span class="font-label-lg text-label-lg">Dashboard</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="songs-audio" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">library_music</span><span class="font-label-lg text-label-lg">Songs &amp; Audio</span></div><span class="px-space-xs py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed font-label-sm text-label-sm">159</span></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="categories" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">category</span><span class="font-label-lg text-label-lg">Categories</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="artists-gurus" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">person_apron</span><span class="font-label-lg text-label-lg">Artists &amp; Gurus</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="albums-series" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">album</span><span class="font-label-lg text-label-lg">Albums &amp; Series</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="playlists" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">queue_music</span><span class="font-label-lg text-label-lg">Playlists</span></div></a><div class="pt-space-md px-space-sm pb-space-2xs font-label-sm text-label-sm text-secondary uppercase tracking-wider">Engagement</div><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="banners-hero-ads" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">ad</span><span class="font-label-lg text-label-lg">Banners &amp; Hero Ads</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="users-listeners" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">group</span><span class="font-label-lg text-label-lg">Users &amp; Listeners</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="community-moderation" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">forum</span><span class="font-label-lg text-label-lg">Community &amp; Moderation</span></div><span class="px-space-xs py-0.5 rounded-lg bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">3</span></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="push-notifications" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">campaign</span><span class="font-label-lg text-label-lg">Push Notifications</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="settings" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">tune</span><span class="font-label-lg text-label-lg">Settings</span></div></a></nav></div></div><div class="p-space-md border-t border-secondary-container bg-surface-container-low shrink-0"><div class="flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm min-w-0"><div class="relative shrink-0"><div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container font-headline-sm flex items-center justify-center text-xs font-bold">JA</div><span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest"></span></div><div class="flex flex-col min-w-0"><div class="flex items-center gap-1"><span class="font-label-md text-label-md text-on-surface truncate font-semibold">admin</span><span class="px-1.5 py-0.2 rounded-lg bg-surface-container text-secondary font-label-sm text-[10px]">Super Admin</span></div><span class="font-body-sm text-[11px] text-secondary truncate">viaviwebtech@gmail.com</span></div></div><button class="text-secondary hover:text-on-surface p-1 rounded-lg hover:bg-surface-container transition-colors shrink-0" title="Quick Options" type="button"><span class="material-symbols-outlined text-[18px]">more_vert</span></button></div></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-md border-b border-secondary-container z-40 px-space-xl flex items-center justify-between"><div class="flex items-center gap-space-md w-full max-w-md"><div class="relative w-full"><span class="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-secondary text-[20px]">search</span><input class="w-full h-9 pl-9 pr-12 rounded-lg bg-surface-container-low border border-secondary-container text-on-surface placeholder:text-secondary font-body-sm text-body-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" placeholder="Global omni-search catalog, artists, audio files..." type="text"/><kbd class="absolute right-space-sm top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-lg border border-secondary-container bg-surface font-mono text-[10px] text-secondary">⌘K</kbd></div></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs px-space-sm py-1 rounded-lg bg-surface-container-low border border-secondary-container"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Live 99.98%</span></div><div class="relative"><button class="h-9 px-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container border border-secondary-container text-on-surface font-label-md text-label-md flex items-center gap-1 transition-colors" type="button"><span class="material-symbols-outlined text-[18px] text-primary">add</span><span>Create</span><span class="material-symbols-outlined text-[16px] text-secondary">arrow_drop_down</span></button></div><button class="relative p-space-xs text-secondary hover:text-on-surface rounded-lg hover:bg-surface-container-low transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-primary ring-2 ring-surface-container-lowest"></span></button><button class="p-space-xs text-secondary hover:text-on-surface rounded-lg hover:bg-surface-container-low transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">light_mode</span></button><div class="h-5 w-px bg-secondary-container"></div><div class="flex items-center gap-space-sm"><img alt="Profile" class="w-8 h-8 rounded-full object-cover shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB0IKnK2FDQjdcAj_31YTeJiwU8AhFr7zekUfwEESVGk-EezGhEwT2rr1aoFxAHEpB8v42hELGK-xDwUzUrLo_Nba4u7lRY3C1rQzSyw1rNzSJdgHjEHNuRBlXIkTZz50qAz74DIKCKi5kcUKMTKbNEVQm8wZTolXX4zQCTLESJC8Y-6Suhu4LoxPqDmSiUHX1QF92pgw_oSICDhYaYW328Vw4tynLrM8v6gu5msohFwSik0yODOrIH"/><div class="hidden xl:flex flex-col leading-tight"><span class="font-label-md text-label-md text-on-surface font-semibold">Viavi Admin</span><span class="font-label-sm text-[11px] text-secondary">Admin Session</span></div></div></div></header><main class="w-full pt-16 bg-surface min-h-screen px-space-xl py-space-lg"><div class="flex flex-col w-full">
+<!-- Top Stats & Action Overview Strip -->
+<div class="flex flex-col lg:flex-row lg:items-end justify-between gap-space-lg mb-space-xl">
+<div class="space-y-space-2xs">
+<div class="flex items-center gap-space-xs text-primary font-label-sm uppercase tracking-wider">
+<span class="w-2 h-2 rounded-full bg-primary animate-ping"></span>
+        Catalog Repository · Archival Master
+      </div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Songs &amp; Audio Catalog</h1>
+<p class="font-body-md text-body-md text-secondary">Manage 159 tracks, liturgical metadata, audio master assets, and multi-region visibility.</p>
+</div>
+<!-- Primary Quick Actions -->
+<div class="flex flex-wrap items-center gap-space-sm">
+<button class="h-10 px-space-md bg-surface-container hover:bg-surface-container-high text-on-surface rounded-lg font-label-lg text-label-lg flex items-center gap-space-xs transition-colors shadow-sm cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[18px] text-secondary">upload_file</span>
+<span>Import Metadata</span>
+</button>
+<div class="relative group">
+<button class="h-10 px-space-md bg-surface-container hover:bg-surface-container-high text-on-surface rounded-lg font-label-lg text-label-lg flex items-center gap-space-xs transition-colors shadow-sm cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[18px] text-secondary">checklist</span>
+<span>Batch Actions</span>
+<span class="material-symbols-outlined text-[16px] text-secondary">expand_more</span>
+</button>
+</div>
+<button class="h-10 px-space-lg bg-primary hover:bg-primary-container text-on-primary rounded-lg font-label-lg text-label-lg flex items-center gap-space-xs shadow-md shadow-primary/20 transition-all cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[20px]">add</span>
+<span>New Song</span>
+</button>
+</div>
+</div>
+<!-- Metric Quick Tiles (Architectural Monospace Strip) -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-space-md mb-space-xl">
+<div class="bg-surface-container-lowest p-space-md rounded-lg shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-secondary">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Total Audio Masters</span>
+<span class="material-symbols-outlined text-[18px]">graphic_eq</span>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-xs">
+<span class="font-mono-metric text-mono-metric text-on-surface">159</span>
+<span class="font-label-sm text-label-sm text-primary font-medium">FLAC / MP3</span>
+</div>
+<div class="mt-space-xs w-full bg-surface-container h-1 rounded-full overflow-hidden">
+<div class="bg-primary h-full w-[88%]"></div>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-lg shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-secondary">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Active Broadcasts</span>
+<span class="material-symbols-outlined text-[18px]">podcasts</span>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-xs">
+<span class="font-mono-metric text-mono-metric text-on-surface">148</span>
+<span class="font-label-sm text-label-sm text-secondary">Public View</span>
+</div>
+<div class="mt-space-xs w-full bg-surface-container h-1 rounded-full overflow-hidden">
+<div class="bg-secondary h-full w-[93%]"></div>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-lg shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-secondary">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Archival Under Review</span>
+<span class="material-symbols-outlined text-[18px]">verified</span>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-xs">
+<span class="font-mono-metric text-mono-metric text-primary">3</span>
+<span class="font-label-sm text-label-sm text-secondary">Staging queue</span>
+</div>
+<div class="mt-space-xs w-full bg-surface-container h-1 rounded-full overflow-hidden">
+<div class="bg-primary-container h-full w-[12%]"></div>
+</div>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-lg shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between text-secondary">
+<span class="font-label-sm text-label-sm uppercase tracking-wider">Cumulative Devotional Streams</span>
+<span class="material-symbols-outlined text-[18px]">hearing</span>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-xs">
+<span class="font-mono-metric text-mono-metric text-on-surface">1.48M</span>
+<span class="font-label-sm text-label-sm text-primary font-medium">+18.4%</span>
+</div>
+<div class="mt-space-xs w-full bg-surface-container h-1 rounded-full overflow-hidden">
+<div class="bg-primary h-full w-[65%]"></div>
+</div>
+</div>
+</div>
+<!-- Operational Filter Toolbar -->
+<div class="bg-surface-container-lowest rounded-lg p-space-md shadow-sm mb-space-lg flex flex-col gap-space-md">
+<!-- Row 1: Omni-search, Quick Selectors & View Switchers -->
+<div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-space-md">
+<!-- Search Input with Icon -->
+<div class="relative flex-1">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-secondary text-[20px]">search</span>
+<input class="w-full h-10 pl-10 pr-space-md bg-surface-container-low text-on-surface placeholder:text-secondary rounded-lg font-body-md text-body-md focus:outline-none focus:ring-1 focus:ring-primary shadow-inner" placeholder="Search devotional hymns, artists, reciters, or asset ID (e.g. JB-104)..." type="text"/>
+</div>
+<!-- Filters Group -->
+<div class="flex flex-wrap items-center gap-space-sm">
+<!-- Devotional Category Selector -->
+<div class="relative min-w-[150px]">
+<select class="appearance-none w-full h-10 pl-space-md pr-8 bg-surface-container-low text-on-surface font-label-md text-label-md rounded-lg focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer">
+<option>All Categories</option>
+<option>Bhajan</option>
+<option>Ghazals</option>
+<option>Classical Devotional</option>
+<option>Aartiya &amp; Stuti</option>
+<option>Shlokas &amp; Mantras</option>
+</select>
+<span class="material-symbols-outlined pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-secondary text-[18px]">unfold_more</span>
+</div>
+<!-- Language Selector -->
+<div class="relative min-w-[130px]">
+<select class="appearance-none w-full h-10 pl-space-md pr-8 bg-surface-container-low text-on-surface font-label-md text-label-md rounded-lg focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer">
+<option>All Languages</option>
+<option>Hindi</option>
+<option>Marwari</option>
+<option>Sanskrit</option>
+<option>Rajasthani</option>
+<option>Gujarati</option>
+</select>
+<span class="material-symbols-outlined pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-secondary text-[18px]">language</span>
+</div>
+<!-- Sort Option -->
+<div class="relative min-w-[150px]">
+<select class="appearance-none w-full h-10 pl-space-md pr-8 bg-surface-container-low text-on-surface font-label-md text-label-md rounded-lg focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer">
+<option>Sort: Most Played</option>
+<option>Sort: Recently Added</option>
+<option>Sort: Title (A-Z)</option>
+<option>Sort: Longest Duration</option>
+</select>
+<span class="material-symbols-outlined pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-secondary text-[18px]">sort</span>
+</div>
+<!-- View Segmented Switcher -->
+<div class="flex items-center p-0.5 bg-surface-container rounded-lg">
+<button class="h-9 px-space-sm bg-surface-container-lowest text-primary rounded-lg shadow-sm font-label-sm text-label-sm flex items-center gap-1 cursor-pointer" title="Grid View (Active)" type="button">
+<span class="material-symbols-outlined text-[18px]">grid_view</span>
+<span class="hidden sm:inline">Grid</span>
+</button>
+<button class="h-9 px-space-sm text-secondary hover:text-on-surface rounded-lg font-label-sm text-label-sm flex items-center gap-1 transition-colors cursor-pointer" title="Switch to Compact Table View" type="button">
+<span class="material-symbols-outlined text-[18px]">table_rows</span>
+<span class="hidden sm:inline">Table</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Row 2: Status Toggles & Scope Pills -->
+<div class="flex flex-wrap items-center justify-between gap-space-sm pt-space-xs">
+<div class="flex flex-wrap items-center gap-space-xs">
+<button class="h-7 px-space-md bg-primary text-on-primary font-label-sm text-label-sm rounded-lg shadow-sm transition-colors cursor-pointer" type="button">
+          All (159)
+        </button>
+<button class="h-7 px-space-md bg-surface-container text-on-surface-variant hover:bg-surface-container-high font-label-sm text-label-sm rounded-lg transition-colors cursor-pointer flex items-center gap-1.5" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+<span>Visible (148)</span>
+</button>
+<button class="h-7 px-space-md bg-surface-container text-on-surface-variant hover:bg-surface-container-high font-label-sm text-label-sm rounded-lg transition-colors cursor-pointer flex items-center gap-1.5" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span>Hidden (11)</span>
+</button>
+<button class="h-7 px-space-md bg-surface-container text-on-surface-variant hover:bg-surface-container-high font-label-sm text-label-sm rounded-lg transition-colors cursor-pointer flex items-center gap-1.5" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container animate-pulse"></span>
+<span>Pending Review (3)</span>
+</button>
+</div>
+<div class="flex items-center gap-space-sm text-secondary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[16px]">info</span>
+<span>Active Catalog Scope: Public Mobile Application &amp; Web Streams</span>
+</div>
+</div>
+</div>
+<!-- Track Cards Catalog Grid (3-4 Columns Responsive) -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-space-md mb-space-2xl">
+<!-- Card 1: Playing Item -->
+<div class="group bg-surface-container-lowest rounded-lg shadow-sm hover:shadow-md transition-all flex flex-col justify-between overflow-hidden relative">
+<!-- Active Play Accent Ribbon -->
+<div class="absolute top-0 left-0 right-0 h-1 bg-primary z-20"></div>
+<!-- Thumbnail & Header Zone -->
+<div class="relative w-full aspect-[16/10] overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Intricate Rajasthani sacred shrine surrounded by glowing earthen brass oil lamps with saffron flower garlands bathed in twilight atmosphere cinematic devotional portrait photography" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDztXVaKlu9SADiJGsiu3ZIgb0QUM_F556yc32OhGNtVeLe-W_ofYhH5-1rbS4eFp-S9bAwzIZiKJnAW5zOmqeKrIi-TsbZcmd3ZLvpRuhJQv4r8wCibVdEI7UIu7lgl7-LzmB8HrwmpJZDtG_anSA1bZyvMm_AsbWIDFIcX5JpikX4sWX08iu4S4_CTB8__sM5KRU-RkixTwl9-u0nwRfXaNgi6J1xEViEcmLITvJXHTKsydiOTdv_"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-transparent"></div>
+<!-- Duration Badge -->
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-lg bg-inverse-surface/90 text-inverse-on-surface font-label-sm text-label-sm backdrop-blur-sm">
+          5:46
+        </span>
+<!-- Quality & Audio Format Pill -->
+<span class="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-on-surface font-label-sm text-[10px] uppercase font-bold tracking-wider backdrop-blur-sm shadow-sm">
+          FLAC 24-bit
+        </span>
+<!-- Floating Quick Play Overlay Action -->
+<button class="absolute inset-0 m-auto w-12 h-12 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-lg transition-transform transform scale-100 hover:scale-110 cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">pause</span>
+</button>
+<!-- Status Tag top-right -->
+<div class="absolute top-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-emerald-600 font-label-sm text-[10px] font-bold uppercase backdrop-blur-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+<span>Visible</span>
+</div>
+</div>
+<!-- Core Content Details -->
+<div class="p-space-md flex-1 flex flex-col justify-between">
+<div>
+<!-- Category and Language -->
+<div class="flex items-center justify-between gap-space-xs mb-space-xs">
+<span class="px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed font-label-sm text-[11px] font-semibold uppercase">
+              Bhajan
+            </span>
+<span class="font-label-sm text-[11px] text-secondary">
+              Marwari · JB-001
+            </span>
+</div>
+<!-- Song Title -->
+<h2 class="font-headline-sm text-headline-sm text-on-surface line-clamp-2 hover:text-primary transition-colors cursor-pointer" title="मरय भजन मनड र मलक त सजत लटयल जजवल धर 2019">
+            मरय भजन मनड र मलक त सजत लटयल जजवल धर 2019
+          </h2>
+<!-- Artist Credit -->
+<div class="mt-space-2xs flex items-center gap-space-xs text-secondary font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-primary">person_apron</span>
+<span class="truncate font-medium text-on-surface">Sundar Bishnoi</span>
+</div>
+</div>
+<!-- Mini Interactive Audio Waveform Canvas -->
+<div class="mt-space-md pt-space-xs">
+<div class="flex items-center justify-between font-label-sm text-[11px] text-secondary mb-1">
+<span class="flex items-center gap-1 text-primary font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+              Streaming Live
+            </span>
+<span class="flex items-center gap-1 font-mono">
+<span class="material-symbols-outlined text-[14px]">headphones</span>
+              1,960 plays
+            </span>
+</div>
+<!-- Waveform SVG Graphics Mock with Active Saffron Segments -->
+<div class="w-full h-8 flex items-center gap-[2px] px-1 bg-surface-container-low rounded-lg py-1">
+<span class="w-1 h-3 bg-primary rounded-full"></span>
+<span class="w-1 h-5 bg-primary rounded-full"></span>
+<span class="w-1 h-7 bg-primary rounded-full"></span>
+<span class="w-1 h-4 bg-primary rounded-full"></span>
+<span class="w-1 h-6 bg-primary rounded-full"></span>
+<span class="w-1 h-8 bg-primary rounded-full"></span>
+<span class="w-1 h-5 bg-primary rounded-full"></span>
+<span class="w-1 h-3 bg-primary rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-8 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+</div>
+</div>
+</div>
+<!-- Action Toolbar Footer -->
+<div class="px-space-md py-space-sm bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-space-2xs text-secondary">
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Audio Audition" type="button">
+<span class="material-symbols-outlined text-[18px]">volume_up</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Edit Metadata" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Duplicate Track Record" type="button">
+<span class="material-symbols-outlined text-[18px]">content_copy</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-error-container hover:text-error transition-colors cursor-pointer" title="Delete Track" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+<button class="text-primary hover:text-primary-container font-label-sm text-label-sm flex items-center gap-0.5 cursor-pointer" type="button">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="group bg-surface-container-lowest rounded-lg shadow-sm hover:shadow-md transition-all flex flex-col justify-between overflow-hidden">
+<!-- Thumbnail & Header Zone -->
+<div class="relative w-full aspect-[16/10] overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Majestic golden dawn illuminating water reservoir temple ghat with ancient steps surrounded by serene devotional chanting ambiance wide landscape photography" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAE5SheFao3NhvOWVXfddZPoHi8k6K2_SeMUX8n9W7NvntAHdZnVFktEGE2B5uPHyxX2eyqm4CEGGy98IZ2ZjFaYQ1b9pRwzuwtKKaJtot4k15u5ySqfU-IeyMZnObYjJ5HxiiDdeFdKjVkgzY4UxkCoTSKApkDNeZuBGN79xTTYLIjEjgSCTFX5LKTv7y0_huH2hKeL5YdM2ZMypvIRj1psK5BTaRktsKls44wLDRWQW3QMYmjvCy-"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-transparent"></div>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-lg bg-inverse-surface/90 text-inverse-on-surface font-label-sm text-label-sm backdrop-blur-sm">
+          4:29
+        </span>
+<span class="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-on-surface font-label-sm text-[10px] uppercase font-bold tracking-wider backdrop-blur-sm shadow-sm">
+          MP3 320k
+        </span>
+<button class="absolute inset-0 m-auto w-12 h-12 rounded-full bg-surface-container-lowest/90 text-primary flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 transition-all transform scale-90 group-hover:scale-100 cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<div class="absolute top-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-emerald-600 font-label-sm text-[10px] font-bold uppercase backdrop-blur-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+<span>Visible</span>
+</div>
+</div>
+<!-- Core Content Details -->
+<div class="p-space-md flex-1 flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between gap-space-xs mb-space-xs">
+<span class="px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed font-label-sm text-[11px] font-semibold uppercase">
+              Devotional
+            </span>
+<span class="font-label-sm text-[11px] text-secondary">
+              Rajasthani · JB-002
+            </span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface line-clamp-2 hover:text-primary transition-colors cursor-pointer" title="Ubi Bai Sarwariya">
+            Ubi Bai Sarwariya (Traditional Melodic)
+          </h2>
+<div class="mt-space-2xs flex items-center gap-space-xs text-secondary font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-primary">person_apron</span>
+<span class="truncate font-medium text-on-surface">Bharmal Godara</span>
+</div>
+</div>
+<!-- Mini Waveform Canvas -->
+<div class="mt-space-md pt-space-xs">
+<div class="flex items-center justify-between font-label-sm text-[11px] text-secondary mb-1">
+<span>Studio Master</span>
+<span class="flex items-center gap-1 font-mono">
+<span class="material-symbols-outlined text-[14px]">headphones</span>
+              998 plays
+            </span>
+</div>
+<div class="w-full h-8 flex items-center gap-[2px] px-1 bg-surface-container-low rounded-lg py-1">
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-8 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-8 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-8 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+</div>
+</div>
+</div>
+<!-- Action Toolbar Footer -->
+<div class="px-space-md py-space-sm bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-space-2xs text-secondary">
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Audio Audition" type="button">
+<span class="material-symbols-outlined text-[18px]">volume_up</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Edit Metadata" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Duplicate Track Record" type="button">
+<span class="material-symbols-outlined text-[18px]">content_copy</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-error-container hover:text-error transition-colors cursor-pointer" title="Delete Track" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+<button class="text-primary hover:text-primary-container font-label-sm text-label-sm flex items-center gap-0.5 cursor-pointer" type="button">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Card 3 -->
+<div class="group bg-surface-container-lowest rounded-lg shadow-sm hover:shadow-md transition-all flex flex-col justify-between overflow-hidden">
+<!-- Thumbnail & Header Zone -->
+<div class="relative w-full aspect-[16/10] overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Traditional Indian tanpura sitar classical instruments resting on sacred silk carpet with warm saffron sunlight rays entering from sanctuary window" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCJrfOjOGAfIyEa18CpbAVLVY1j_8e7f2p2ZaiXHnVJ0jg6rNYM0L463W2E1iHLoHvrxVQIRqQQWoKw7OECtSCLVBzv50hNXflXZFua0NW6lPZC8RZkz2uq0ZT6YATOSgkLMy_scPEudngBsOBC7bJJWfRNlGv7xDhovShJRqDuHXgopx7pZSjxIjYJIdzXB37kUmCJiQcYBKYbiMVUpxHGOSEutz4c5S_to7cBf9_Fy8CQxJXd4KNu"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-transparent"></div>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-lg bg-inverse-surface/90 text-inverse-on-surface font-label-sm text-label-sm backdrop-blur-sm">
+          28:14
+        </span>
+<span class="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-on-surface font-label-sm text-[10px] uppercase font-bold tracking-wider backdrop-blur-sm shadow-sm">
+          FLAC Master
+        </span>
+<button class="absolute inset-0 m-auto w-12 h-12 rounded-full bg-surface-container-lowest/90 text-primary flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 transition-all transform scale-90 group-hover:scale-100 cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<div class="absolute top-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-emerald-600 font-label-sm text-[10px] font-bold uppercase backdrop-blur-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+<span>Visible</span>
+</div>
+</div>
+<!-- Core Content Details -->
+<div class="p-space-md flex-1 flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between gap-space-xs mb-space-xs">
+<span class="px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed font-label-sm text-[11px] font-semibold uppercase">
+              Classical
+            </span>
+<span class="font-label-sm text-[11px] text-secondary">
+              Hindi · JB-003
+            </span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface line-clamp-2 hover:text-primary transition-colors cursor-pointer" title="Nonstop 5 Superhit Mira Bhajan Series">
+            Nonstop 5 Superhit Mira Bhajan Collection (Vol. 1)
+          </h2>
+<div class="mt-space-2xs flex items-center gap-space-xs text-secondary font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-primary">person_apron</span>
+<span class="truncate font-medium text-on-surface">Sachidanand Ji Maharaj</span>
+</div>
+</div>
+<div class="mt-space-md pt-space-xs">
+<div class="flex items-center justify-between font-label-sm text-[11px] text-secondary mb-1">
+<span>Archival Longplay</span>
+<span class="flex items-center gap-1 font-mono">
+<span class="material-symbols-outlined text-[14px]">headphones</span>
+              850 plays
+            </span>
+</div>
+<div class="w-full h-8 flex items-center gap-[2px] px-1 bg-surface-container-low rounded-lg py-1">
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-8 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-1 bg-surface-variant rounded-full"></span>
+</div>
+</div>
+</div>
+<div class="px-space-md py-space-sm bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-space-2xs text-secondary">
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Audio Audition" type="button">
+<span class="material-symbols-outlined text-[18px]">volume_up</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Edit Metadata" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Duplicate Track Record" type="button">
+<span class="material-symbols-outlined text-[18px]">content_copy</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-error-container hover:text-error transition-colors cursor-pointer" title="Delete Track" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+<button class="text-primary hover:text-primary-container font-label-sm text-label-sm flex items-center gap-0.5 cursor-pointer" type="button">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Card 4: Hidden Item -->
+<div class="group bg-surface-container-lowest rounded-lg shadow-sm hover:shadow-md transition-all flex flex-col justify-between overflow-hidden opacity-90 hover:opacity-100">
+<div class="relative w-full aspect-[16/10] overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 filter grayscale-[25%]" data-alt="Traditional terracotta temple bells silhouetted against glowing orange sunrise mist in sacred desert village sanctuary" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDbSjBFSc6w7e5WxZD-FsXNrujGpSu4PMDvMRDBO_QL2gI67GHPw3DO6QlBuNNu8Fpy_SvnhfCMKuf63TSRnQ3ixsX-HEstZcgzibZlL-lGBG5V0owoAJAJ07lmGcaca7eh7uE8Bl_TO-S0F48TDAZysIbcPojjlDVBfVMPgUFSXeUgsWaxQ3VtEswmCrRcZ0EJOG3DTJoKsft8cydCzxOaqzTSkx6iSEMOKtD2Mwsfwld_GreclNRj"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-transparent"></div>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-lg bg-inverse-surface/90 text-inverse-on-surface font-label-sm text-label-sm backdrop-blur-sm">
+          7:12
+        </span>
+<span class="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-on-surface font-label-sm text-[10px] uppercase font-bold tracking-wider backdrop-blur-sm shadow-sm">
+          MP3 256k
+        </span>
+<button class="absolute inset-0 m-auto w-12 h-12 rounded-full bg-surface-container-lowest/90 text-primary flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 transition-all transform scale-90 group-hover:scale-100 cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<!-- Hidden Pill -->
+<div class="absolute top-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-secondary font-label-sm text-[10px] font-bold uppercase backdrop-blur-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span>Hidden</span>
+</div>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between gap-space-xs mb-space-xs">
+<span class="px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed font-label-sm text-[11px] font-semibold uppercase">
+              Devotional
+            </span>
+<span class="font-label-sm text-[11px] text-secondary">
+              Rajasthani · JB-004
+            </span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface line-clamp-2 hover:text-primary transition-colors cursor-pointer" title="Mhane Payara Lage Balaji">
+            Mhane Payara Lage Balaji (Salasar Dham Edition)
+          </h2>
+<div class="mt-space-2xs flex items-center gap-space-xs text-secondary font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-primary">person_apron</span>
+<span class="truncate font-medium text-on-surface">Prakash Mali</span>
+</div>
+</div>
+<div class="mt-space-md pt-space-xs">
+<div class="flex items-center justify-between font-label-sm text-[11px] text-secondary mb-1">
+<span>Internal Vault</span>
+<span class="flex items-center gap-1 font-mono">
+<span class="material-symbols-outlined text-[14px]">headphones</span>
+              412 plays
+            </span>
+</div>
+<div class="w-full h-8 flex items-center gap-[2px] px-1 bg-surface-container-low rounded-lg py-1">
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-1 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-1 bg-surface-variant rounded-full"></span>
+</div>
+</div>
+</div>
+<div class="px-space-md py-space-sm bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-space-2xs text-secondary">
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Audio Audition" type="button">
+<span class="material-symbols-outlined text-[18px]">volume_up</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Edit Metadata" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Duplicate Track Record" type="button">
+<span class="material-symbols-outlined text-[18px]">content_copy</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-error-container hover:text-error transition-colors cursor-pointer" title="Delete Track" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+<button class="text-primary hover:text-primary-container font-label-sm text-label-sm flex items-center gap-0.5 cursor-pointer" type="button">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Card 5 -->
+<div class="group bg-surface-container-lowest rounded-lg shadow-sm hover:shadow-md transition-all flex flex-col justify-between overflow-hidden">
+<div class="relative w-full aspect-[16/10] overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Barsana holy temple complex at dusk adorned with colorful floral garlands and saffron ceremonial banners with dramatic sky lighting photography" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBkJbnD2hbUY4lUTFWRY5XTiEaWGDPBHVaduUtAXn68p4wUXUCyWacVTVJQiIOyQ1xKY1ADEDztXyYNxBVmgQ_xIb7u7tINi2iJlhaLfSDHWS45OIzOS5ZNVeR63qELYNZ-Ihrx7HMQkUYN60ixW3dkefSSJkeKuEHR0NHr-Z10cXQ13WcHutQCpcRIK2e3Zf9lOHO3UKo0RVP-3EWu1JzQcJ4VdKgLidjLPcMJB10r1vvK-8qQ2XfG"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-transparent"></div>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-lg bg-inverse-surface/90 text-inverse-on-surface font-label-sm text-label-sm backdrop-blur-sm">
+          11:34
+        </span>
+<span class="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-on-surface font-label-sm text-[10px] uppercase font-bold tracking-wider backdrop-blur-sm shadow-sm">
+          FLAC 24-bit
+        </span>
+<button class="absolute inset-0 m-auto w-12 h-12 rounded-full bg-surface-container-lowest/90 text-primary flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 transition-all transform scale-90 group-hover:scale-100 cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<div class="absolute top-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-emerald-600 font-label-sm text-[10px] font-bold uppercase backdrop-blur-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+<span>Visible</span>
+</div>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between gap-space-xs mb-space-xs">
+<span class="px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed font-label-sm text-[11px] font-semibold uppercase">
+              Ghazals · Kirtan
+            </span>
+<span class="font-label-sm text-[11px] text-secondary">
+              Braj Bhasha · JB-005
+            </span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface line-clamp-2 hover:text-primary transition-colors cursor-pointer" title="Original Radhe Radhe Barsane Wali Radhe">
+            Original Radhe Radhe Barsane Wali Radhe
+          </h2>
+<div class="mt-space-2xs flex items-center gap-space-xs text-secondary font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-primary">person_apron</span>
+<span class="truncate font-medium text-on-surface">Gaurav Krishna Goswami</span>
+</div>
+</div>
+<div class="mt-space-md pt-space-xs">
+<div class="flex items-center justify-between font-label-sm text-[11px] text-secondary mb-1">
+<span>Devotional Chants</span>
+<span class="flex items-center gap-1 font-mono">
+<span class="material-symbols-outlined text-[14px]">headphones</span>
+              4,180 plays
+            </span>
+</div>
+<div class="w-full h-8 flex items-center gap-[2px] px-1 bg-surface-container-low rounded-lg py-1">
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-8 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-9 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-8 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-8 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+</div>
+</div>
+</div>
+<div class="px-space-md py-space-sm bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-space-2xs text-secondary">
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Audio Audition" type="button">
+<span class="material-symbols-outlined text-[18px]">volume_up</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Edit Metadata" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Duplicate Track Record" type="button">
+<span class="material-symbols-outlined text-[18px]">content_copy</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-error-container hover:text-error transition-colors cursor-pointer" title="Delete Track" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+<button class="text-primary hover:text-primary-container font-label-sm text-label-sm flex items-center gap-0.5 cursor-pointer" type="button">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Card 6 -->
+<div class="group bg-surface-container-lowest rounded-lg shadow-sm hover:shadow-md transition-all flex flex-col justify-between overflow-hidden">
+<div class="relative w-full aspect-[16/10] overflow-hidden bg-surface-container">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" data-alt="Traditional Bishnoi Guru Jambheshwar sacred temple hawan sacred fire flames with incensed offerings and bronze prayer vessels holy ceremony" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDFCwHxHPjcNGYBUUsUFB9OugGZTk9v_Kb_funyzy-fg5Ftkgep-rmB6uxpXkj3Idh2HJv5RSGEHo4O7LhEen-h6pEByDtCh3WCyAechmcAIepE6jDLG0MmsS24HzWG7l48YJMFXXtbtSyIGPWO64L0aKJImYGmAQkVufw0kfLpvcw5vQ7F9G_JouIPeyzENk68VaDDDtoNyxTXgUC12YQTqwySgAsXQ9lA0GWRkkgLBCfXHfDw68Xf"/>
+<div class="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-transparent"></div>
+<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-lg bg-inverse-surface/90 text-inverse-on-surface font-label-sm text-label-sm backdrop-blur-sm">
+          9:05
+        </span>
+<span class="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-on-surface font-label-sm text-[10px] uppercase font-bold tracking-wider backdrop-blur-sm shadow-sm">
+          FLAC Master
+        </span>
+<button class="absolute inset-0 m-auto w-12 h-12 rounded-full bg-surface-container-lowest/90 text-primary flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 transition-all transform scale-90 group-hover:scale-100 cursor-pointer" type="button">
+<span class="material-symbols-outlined text-[28px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<div class="absolute top-2 right-2 flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-lowest/90 text-emerald-600 font-label-sm text-[10px] font-bold uppercase backdrop-blur-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+<span>Visible</span>
+</div>
+</div>
+<div class="p-space-md flex-1 flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between gap-space-xs mb-space-xs">
+<span class="px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed font-label-sm text-[11px] font-semibold uppercase">
+              Aartiya
+            </span>
+<span class="font-label-sm text-[11px] text-secondary">
+              Rajasthani · JB-006
+            </span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface line-clamp-2 hover:text-primary transition-colors cursor-pointer" title="Jambhani Aartiya By Sant Rajuram Ji">
+            Jambhani Aartiya Sangrah (Complete Morning Stuti)
+          </h2>
+<div class="mt-space-2xs flex items-center gap-space-xs text-secondary font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-primary">person_apron</span>
+<span class="truncate font-medium text-on-surface">Sant Rajuram Ji Maharaj</span>
+</div>
+</div>
+<div class="mt-space-md pt-space-xs">
+<div class="flex items-center justify-between font-label-sm text-[11px] text-secondary mb-1">
+<span>Liturgical Recitation</span>
+<span class="flex items-center gap-1 font-mono">
+<span class="material-symbols-outlined text-[14px]">headphones</span>
+              2,450 plays
+            </span>
+</div>
+<div class="w-full h-8 flex items-center gap-[2px] px-1 bg-surface-container-low rounded-lg py-1">
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-8 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-6 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-3 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-5 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-7 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-4 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-2 bg-surface-variant rounded-full"></span>
+<span class="w-1 h-1 bg-surface-variant rounded-full"></span>
+</div>
+</div>
+</div>
+<div class="px-space-md py-space-sm bg-surface-container-low flex items-center justify-between">
+<div class="flex items-center gap-space-2xs text-secondary">
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Audio Audition" type="button">
+<span class="material-symbols-outlined text-[18px]">volume_up</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Edit Metadata" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer" title="Duplicate Track Record" type="button">
+<span class="material-symbols-outlined text-[18px]">content_copy</span>
+</button>
+<button class="p-1 rounded-lg hover:bg-error-container hover:text-error transition-colors cursor-pointer" title="Delete Track" type="button">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+<button class="text-primary hover:text-primary-container font-label-sm text-label-sm flex items-center gap-0.5 cursor-pointer" type="button">
+<span>Inspect</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Pagination Controller Bar -->
+<div class="bg-surface-container-lowest rounded-lg p-space-md shadow-sm mb-space-2xl flex flex-col sm:flex-row items-center justify-between gap-space-md">
+<div class="text-secondary font-label-md text-label-md">
+      Showing <span class="font-semibold text-on-surface">1 – 6</span> of <span class="font-semibold text-on-surface">159</span> master tracks
+    </div>
+<div class="flex items-center gap-space-xs">
+<button class="h-9 px-space-md rounded-lg bg-surface-container text-secondary opacity-50 cursor-not-allowed font-label-md text-label-md flex items-center gap-1" disabled="" type="button">
+<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+<span>Previous</span>
+</button>
+<div class="flex items-center gap-1">
+<button class="w-9 h-9 rounded-lg bg-primary text-on-primary font-label-md text-label-md font-semibold cursor-pointer" type="button">1</button>
+<button class="w-9 h-9 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors cursor-pointer" type="button">2</button>
+<button class="w-9 h-9 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors cursor-pointer" type="button">3</button>
+<span class="px-2 text-secondary">…</span>
+<button class="w-9 h-9 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md transition-colors cursor-pointer" type="button">27</button>
+</div>
+<button class="h-9 px-space-md rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-label-md flex items-center gap-1 transition-colors cursor-pointer" type="button">
+<span>Next</span>
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+</div>
+</div>
+<!-- Floating Quick Audition Player Dock (Docked at Bottom Viewport Canvas) -->
+<div class="sticky bottom-4 z-40 w-full mt-auto">
+<div class="bg-surface-container-lowest/95 backdrop-blur-md rounded-lg shadow-xl p-space-md flex flex-col md:flex-row items-center justify-between gap-space-md">
+<!-- Currently Auditioning Metadata -->
+<div class="flex items-center gap-space-md w-full md:w-1/3 min-w-0">
+<div class="relative w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="Traditional Indian sacred brass oil lamp in prayer temple altar with soft orange lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBTF3WIIhOaHgwbSCc6ESPIyqfhcIFUOcd2ai61pxwIVYXag0TTU6BSIdvwqtwtT0TAYeQBI7elsrTJkEzqgkM40zQ-pQSOWYGNx7o_0cbEuorjcsbey4O3zF4F5beIDfx8mgY9B73qMU9M5pnq-8zD_aZ-hDCZxygHhHgWRRS4rigNuGf8M8bcfM3s8pdQG9rxJy8PtJVUSw6Dgut_iauWBDZkivCvQGgcnxYvpAIdvCfomu5zAeXQ"/>
+<div class="absolute inset-0 bg-primary/20 animate-pulse"></div>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-space-xs">
+<span class="w-2 h-2 rounded-full bg-primary animate-ping"></span>
+<span class="font-label-sm text-[10px] uppercase text-primary font-bold tracking-wider">Audition Mode</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-on-surface truncate">मरय भजन मनड र मलक त सजत लटयल</span>
+<span class="font-body-sm text-[12px] text-secondary truncate">Sundar Bishnoi · Marwari Bhajan</span>
+</div>
+</div>
+<!-- Central Playback Controls & Waveform Scrubber -->
+<div class="flex flex-col items-center gap-1 w-full md:w-2/5">
+<div class="flex items-center gap-space-md">
+<button class="text-secondary hover:text-on-surface p-1 transition-colors cursor-pointer" title="Previous Track" type="button">
+<span class="material-symbols-outlined text-[20px]">skip_previous</span>
+</button>
+<button class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md hover:bg-primary-container transition-all cursor-pointer" title="Pause Audition" type="button">
+<span class="material-symbols-outlined text-[24px]" style="font-variation-settings: 'FILL' 1;">pause</span>
+</button>
+<button class="text-secondary hover:text-on-surface p-1 transition-colors cursor-pointer" title="Next Track" type="button">
+<span class="material-symbols-outlined text-[20px]">skip_next</span>
+</button>
+<button class="text-primary hover:text-primary-container p-1 transition-colors cursor-pointer" title="Repeat Single Track" type="button">
+<span class="material-symbols-outlined text-[18px]">repeat_one</span>
+</button>
+</div>
+<!-- Master Scrubber Progress Bar -->
+<div class="w-full flex items-center gap-space-sm text-secondary font-label-sm text-[11px] font-mono">
+<span>02:14</span>
+<div class="relative flex-1 h-2 bg-surface-container rounded-full overflow-hidden cursor-pointer group">
+<div class="bg-primary h-full w-[38%] rounded-full relative">
+<span class="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-surface-container-lowest rounded-full shadow opacity-0 group-hover:opacity-100 transition-opacity"></span>
+</div>
+</div>
+<span>05:46</span>
+</div>
+</div>
+<!-- Right Utility Actions (Volume, Master Quality, Quick Dismiss) -->
+<div class="hidden md:flex items-center justify-end gap-space-md w-1/3">
+<div class="flex items-center gap-space-xs text-secondary">
+<span class="material-symbols-outlined text-[20px]">volume_up</span>
+<div class="w-20 h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="bg-primary h-full w-[72%]"></div>
+</div>
+</div>
+<span class="px-2 py-1 rounded-lg bg-surface-container text-on-surface font-label-sm text-[11px] font-mono font-semibold">
+          FLAC 96kHz
+        </span>
+<button class="text-secondary hover:text-on-surface p-1 rounded-lg hover:bg-surface-container transition-colors cursor-pointer" title="Close Audition Bar" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+</div>
+</div>
+</div></main></div></body></html>

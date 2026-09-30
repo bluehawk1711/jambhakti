@@ -2,8 +2,6 @@ import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { Song } from '@/types/song';
 import {
   ArrowUpDown,
-  ChevronDown,
-  ChevronUp,
   Music,
   Pencil,
   Play,
@@ -18,7 +16,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColor } from '@/hooks/useColor';
@@ -37,8 +34,13 @@ import {
   deletePlaylist,
   renamePlaylist,
   removeSongFromPlaylist,
-  moveSongInPlaylist,
+  reorderPlaylistSongs,
 } from '@/lib/db/database';
+import { SortableList } from '@/components/ui/sortable-list';
+import type { Positions } from '@/components/ui/sortable-list/types';
+
+/** Drag slot pitch for the reorder list: row (~70px) + 10px visual gap. */
+const REORDER_SLOT_HEIGHT = 80;
 
 export default function PlaylistDetailScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name: string }>();
@@ -56,9 +58,6 @@ export default function PlaylistDetailScreen() {
   const feedback = useHaptics();
   const deleteDialog = useAlertDialog();
   const { onScrollWorklet } = useTabBarScrollSync();
-  const reorderScrollHandler = useAnimatedScrollHandler((event) => {
-    onScrollWorklet(event);
-  });
 
   const [songs, setSongs] = useState<Song[]>([]);
   const [loading, setLoading] = useState(true);
@@ -121,25 +120,28 @@ export default function PlaylistDetailScreen() {
     [id, feedback, toast, t]
   );
 
-  const handleMove = useCallback(
-    async (from: number, to: number) => {
-      if (!id) return;
-      if (to < 0 || to >= songs.length) return;
+  const handleDragEnd = useCallback(
+    (positions: Positions) => {
+      // positions: oldIndex → pixel offset. Sorted by offset = new order.
+      const order = Object.entries(positions)
+        .map(([index, y]) => ({ index: Number(index), y }))
+        .sort((a, b) => a.y - b.y)
+        .map((entry) => entry.index);
+
+      const next = order.map((i) => songs[i]);
+      const prevOrder = songs.map((s) => s.id).filter(Boolean) as string[];
+
       feedback('tick');
-      // Optimistic: reorder locally, then persist the new order.
-      setSongs((prev) => {
-        const next = [...prev];
-        const [moved] = next.splice(from, 1);
-        next.splice(to, 0, moved);
-        return next;
-      });
-      try {
-        await moveSongInPlaylist(id, from, to);
-      } catch {
+      // Optimistic: flip locally, persist the full permutation, roll back on failure.
+      setSongs(next);
+      const nextIds = next.map((s) => s.id).filter(Boolean) as string[];
+      reorderPlaylistSongs(id, nextIds).catch(() => {
+        setSongs(songs);
+        reorderPlaylistSongs(id, prevOrder).catch(() => {});
         toast.error(t('common.error'), t('playlists.reorderError', "Couldn't save the new order"));
-      }
+      });
     },
-    [id, songs.length, feedback, toast, t]
+    [songs, id, feedback, toast, t]
   );
 
   /** Dialog callback: persist the new name and update the header. */
@@ -162,7 +164,8 @@ export default function PlaylistDetailScreen() {
     router.back();
   }, [id, feedback]);
 
-  const renderReorderRow = ({ item, index }: { item: Song; index: number }) => (
+  /** Reorder row: same visual as the queue sheet — whole row is draggable. */
+  const renderReorderRow = ({ item }: { item: Song; index: number }) => (
     <View style={[styles.reorderRow, { borderColor: border }]}>
       {item.coverArt ? (
         <Image
@@ -190,31 +193,7 @@ export default function PlaylistDetailScreen() {
           {item.artist}
         </Text>
       </View>
-      <TouchableOpacity
-        onPress={() => void handleMove(index, index - 1)}
-        disabled={index === 0}
-        style={[styles.reorderBtn, index === 0 && styles.reorderBtnDisabled]}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={t('queue.moveUp', 'Move up')}
-        accessibilityState={{ disabled: index === 0 }}
-      >
-        <ChevronUp size={18} color={index === 0 ? border : foreground} />
-      </TouchableOpacity>
-      <TouchableOpacity
-        onPress={() => void handleMove(index, index + 1)}
-        disabled={index === songs.length - 1}
-        style={[styles.reorderBtn, index === songs.length - 1 && styles.reorderBtnDisabled]}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={t('queue.moveDown', 'Move down')}
-        accessibilityState={{ disabled: index === songs.length - 1 }}
-      >
-        <ChevronDown
-          size={18}
-          color={index === songs.length - 1 ? border : foreground}
-        />
-      </TouchableOpacity>
+      <ArrowUpDown size={18} color={muted} />
     </View>
   );
 
@@ -312,14 +291,21 @@ export default function PlaylistDetailScreen() {
           <ActivityIndicator size="large" color={primary} />
         </View>
       ) : isReordering ? (
-        <Animated.FlatList
+        <SortableList
           data={songs}
-          keyExtractor={(item) => item.id ?? item.uri}
-          renderItem={renderReorderRow}
+          listItemHeight={REORDER_SLOT_HEIGHT}
+          onDragEnd={handleDragEnd}
           contentContainerStyle={styles.reorderList}
           showsVerticalScrollIndicator={false}
-          onScroll={reorderScrollHandler}
-          scrollEventThrottle={16}
+          backgroundItem={
+            <View
+              style={[
+                styles.dragSlot,
+                { backgroundColor: `${primary}14`, borderColor: `${primary}33` },
+              ]}
+            />
+          }
+          renderItem={renderReorderRow}
         />
       ) : (
         <MusicList
@@ -413,26 +399,26 @@ const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   reorderList: {
     paddingHorizontal: SPACING.md + SPACING.xs,
-    paddingBottom: 120,
-    gap: SPACING.sm,
   },
   reorderRow: {
+    height: REORDER_SLOT_HEIGHT - 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm + SPACING.xs,
-    paddingVertical: SPACING.sm + SPACING.xs,
     paddingHorizontal: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    // Bottom margin = the 10px gap to the next slot (80px pitch total).
+    marginBottom: 10,
+  },
+  dragSlot: {
+    width: '100%',
+    height: REORDER_SLOT_HEIGHT - 10,
+    marginBottom: 10,
     borderRadius: RADIUS.md,
     borderWidth: 1,
   },
   reorderCover: { width: 44, height: 44, borderRadius: RADIUS.sm },
   reorderCoverPlaceholder: { alignItems: 'center', justifyContent: 'center' },
   reorderInfo: { flex: 1, gap: 2 },
-  reorderBtn: {
-    width: 32,
-    height: TOUCH_TARGET - 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reorderBtnDisabled: { opacity: 0.4 },
 });

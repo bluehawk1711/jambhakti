@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 
 import { NavMain } from "@/components/nav-main"
 import { NavUser } from "@/components/nav-user"
+import { BrandLogo } from "@/components/admin/brand-logo"
 import {
   Sidebar,
   SidebarContent,
@@ -22,8 +23,6 @@ import { NAV_ITEMS } from "@/lib/nav"
 import { useLogout } from "@/lib/queries"
 import { useAuthStore } from "@/lib/store/useAuthStore"
 import { cn } from "@/lib/utils"
-import { HugeiconsIcon } from "@hugeicons/react"
-import { CommandIcon } from "@hugeicons/core-free-icons"
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const router = useRouter()
@@ -66,7 +65,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 className="data-[slot=sidebar-menu-button]:p-1.5!"
                 render={<Link href="/dashboard" />}
               >
-                <HugeiconsIcon icon={CommandIcon} strokeWidth={2} className="size-5! text-primary" />
+                <BrandLogo
+                  imgClassName="size-5! object-contain"
+                  fallbackClassName="size-5! text-primary"
+                />
                 <span className="text-base font-semibold">Jambhakti</span>
               </SidebarMenuButton>
             </SidebarMenuItem>

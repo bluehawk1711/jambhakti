@@ -153,16 +153,34 @@ export function useToggleFavorite() {
 
       for (const key of relevantKeys) {
         const isFavoritesList = key[0] === 'favorites';
-        const transform = (songs: Song[]): Song[] =>
-          isFavoritesList
-            ? wasFavorite
-              ? songs.filter((s) => s.apiId !== song.apiId)
-              : [{ ...song, isFavorite: true }, ...songs]
-            : songs.map(flip);
+        // Flat lists: remove-or-(dedupe-then-)prepend so the song can never
+        // appear twice in one array.
+        const transform = (songs: Song[]): Song[] => {
+          if (!isFavoritesList) return songs.map(flip);
+          const without = songs.filter((s) => s.apiId !== song.apiId);
+          return wasFavorite ? without : [{ ...song, isFavorite: true }, ...without];
+        };
 
         queryClient.setQueryData(key, (old: unknown) => {
           // Screens using `useInfiniteQuery` cache pages, not a flat array.
-          if (isInfiniteSongPages(old)) return mapInfinitePages(old, transform);
+          if (isInfiniteSongPages(old)) {
+            if (!isFavoritesList) return mapInfinitePages(old, transform);
+            // Paginated favorites: touch ONLY the first page. The old code
+            // prepended the song to EVERY page, so liking a song from the
+            // player duplicated it across pages → "two children with the same
+            // key" crashes in the favorites FlatList.
+            return {
+              ...old,
+              pages: old.pages.map((page, pageIndex) => {
+                const without = page.items.filter((s) => s.apiId !== song.apiId);
+                const items =
+                  !wasFavorite && pageIndex === 0
+                    ? [{ ...song, isFavorite: true }, ...without]
+                    : without;
+                return { ...page, items };
+              }),
+            };
+          }
           if (Array.isArray(old)) return transform(old as Song[]);
           // Object payloads (e.g. the home bundle) are left to the refetch.
           return old;

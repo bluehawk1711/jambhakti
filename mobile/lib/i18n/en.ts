@@ -101,6 +101,10 @@ export const en = {
   'library.emptyDownloads': 'Nothing downloaded yet',
   'library.emptyDownloadsSub': 'Songs you save will appear here.',
   'library.managePlaylists': 'Manage playlists',
+  'library.emptyAllTitle': 'Start your library',
+  'library.emptyAllNewSub': 'Songs you like or play will show up here.',
+  'library.browseSongs': 'Browse songs',
+  'library.createPlaylist': 'Create playlist',
 
   // Profile
   'profile.title': 'Profile',
@@ -270,6 +274,8 @@ export const en = {
   'musicList.deselectAll': 'Deselect All',
   'musicList.clearSelection': 'Clear selection',
   'musicList.play': 'Play',
+  'musicList.queue': 'Queue',
+  'musicList.playlist': 'Playlist',
   'musicList.more': 'More actions',
   'musicList.noSongs': 'No songs found',
 

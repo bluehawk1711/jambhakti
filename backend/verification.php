@@ -1,4 +1,8 @@
 <?php
+/*
+legacy page no longer needed will be deleted after verification
+
+<?php
 
     $page_title = "Verify Purchase";
 
@@ -90,3 +94,4 @@
 
 
 <?php include("includes/footer.php"); ?>
+*/

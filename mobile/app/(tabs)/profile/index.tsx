@@ -2,6 +2,8 @@ import { useAuthStore } from '@/lib/store/useAuthStore';
 import { useFavorites } from '@/lib/api/queries';
 import { getAllPlaylists } from '@/lib/db/database';
 import { useTranslation } from '@/lib/i18n';
+import { useQueryClient } from '@tanstack/react-query';
+import { playbackController } from '@/lib/player/playbackController';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
@@ -30,6 +32,7 @@ export default function ProfileScreen() {
   const favorites = useFavorites(user?.id).data ?? [];
   const { t } = useTranslation();
   const logoutDialog = useAlertDialog();
+  const queryClient = useQueryClient();
 
   // Real, user-owned counts only. The old "Songs" stat showed the backend's
   // whole catalogue size — meaningless on a personal profile — and playlists
@@ -63,9 +66,17 @@ export default function ProfileScreen() {
 
   const confirmLogout = useCallback(() => {
     triggerHaptic('impact-light');
+    // Full teardown per AGENTS "Clear all data on logout": stop playback,
+    // drop every cached API list (favorites/home/search), then sign out.
+    try {
+      playbackController.stopAndClear();
+    } catch {
+      // Player may not be initialised — logout must not depend on it.
+    }
+    queryClient.clear();
     logout();
     router.replace('/auth');
-  }, [logout]);
+  }, [logout, queryClient]);
 
   const initial = (user?.name || 'U').trim().charAt(0).toUpperCase();
 

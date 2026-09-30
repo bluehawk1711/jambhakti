@@ -384,6 +384,27 @@ export async function moveSongInPlaylist(
   });
 }
 
+/**
+ * Persist an arbitrary drag-produced permutation of a playlist in ONE
+ * transaction. `order[i]` is the songId now sitting at position i.
+ * (moveSongInPlaylist only handles a single adjacent move — a drag from the
+ * SortableList jumps any distance, so it needs the full order.)
+ */
+export async function reorderPlaylistSongs(
+  playlistId: string,
+  order: string[]
+): Promise<void> {
+  const database = await getDatabase();
+  await database.withTransactionAsync(async () => {
+    for (let i = 0; i < order.length; i++) {
+      await database.runAsync(
+        "UPDATE playlist_songs SET position = ? WHERE playlistId = ? AND songId = ?",
+        [i + 1, playlistId, order[i]]
+      );
+    }
+  });
+}
+
 // ---------- Recent Plays ----------
 
 /** Minimal shape the player queue can hand over without importing store types. */

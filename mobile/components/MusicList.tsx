@@ -1,12 +1,11 @@
 import { usePlayerStore, addToQueue, playNext } from '@/lib/store/usePlayerStore';
 import { Song } from '@/types/song';
-import { FolderPlus, ListPlus, Music, Play, X } from 'lucide-react-native';
+import { Music } from 'lucide-react-native';
 import React, { useState, useCallback } from 'react';
 import {
   StyleProp,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
   ViewStyle,
 } from 'react-native';
@@ -18,6 +17,7 @@ import { useHaptics, triggerHaptic } from '@/hooks/useHaptics';
 import { useTranslation } from '@/lib/i18n';
 import { SongContextMenu } from '@/components/SongContextMenu';
 import { MusicListItem } from '@/components/MusicListItem';
+import { SongSelectionBar, SELECTION_BAR_HEIGHT } from '@/components/SongSelectionBar';
 import { AddToPlaylistSheet } from '@/components/AddToPlaylistSheet';
 import { useToggleFavorite } from '@/lib/api/queries';
 
@@ -67,6 +67,10 @@ export function MusicList({
 }: MusicListProps) {
   const [selectedSongs, setSelectedSongs] = useState<Set<string>>(new Set());
   const [isSelectMode, setIsSelectMode] = useState(false);
+  // Measured selection-bar height — both list branches pad their content by
+  // it so the floating bar never sits on top of song #1. Seeded with the
+  // bar's known height so frame 1 is already correct; onLayout refines it.
+  const [selectBarHeight, setSelectBarHeight] = useState(SELECTION_BAR_HEIGHT);
   const [contextMenuSong, setContextMenuSong] = useState<Song | null>(null);
   const [playlistTargets, setPlaylistTargets] = useState<Song[]>([]);
   const [showAddToPlaylist, setShowAddToPlaylist] = useState(false);
@@ -79,11 +83,6 @@ export function MusicList({
     onScroll?.(event);
   });
 
-  const foreground = useColor('foreground');
-  const card = useColor('card');
-  const border = useColor('border');
-  const primary = useColor('primary');
-  const primaryForeground = useColor('primaryForeground');
   const mutedForeground = useColor('mutedForeground');
 
   const toggleSelect = useCallback((songId: string) => {
@@ -227,7 +226,15 @@ export function MusicList({
       {nestedInScroll ? (
         // Plain View + map: FlatList inside a parent ScrollView triggers the
         // nested VirtualizedList warning and breaks virtualization anyway.
-        <View style={[styles.listContent, contentContainerStyle]}>
+        <View
+          style={[
+            styles.listContent,
+            contentContainerStyle,
+            // Same rule as the FlatList branch: the nested list must also
+            // clear the floating bar (this was the 'bar over song #1' bug).
+            isSelectMode && { paddingTop: selectBarHeight },
+          ]}
+        >
           {ListHeaderComponent}
           {songs.length === 0
             ? ListEmpty
@@ -245,7 +252,7 @@ export function MusicList({
             styles.listContent,
             contentContainerStyle,
             // Keep the first rows clear of the floating selection bar.
-            isSelectMode && { paddingTop: 60 },
+            isSelectMode && { paddingTop: selectBarHeight },
           ]}
           ListHeaderComponent={ListHeaderComponent}
           ListEmptyComponent={ListEmpty}
@@ -261,70 +268,16 @@ export function MusicList({
       {/* Selection bar AFTER the list: paints on top without relying on
           zIndex (Android ignores zIndex between siblings with overflow). */}
       {isSelectMode && (
-        <View
-          style={[
-            styles.selectionHeader,
-            styles.selectionHeaderOverlay,
-            { backgroundColor: card, borderBottomColor: border },
-          ]}
-        >
-          <TouchableOpacity
-            onPress={clearSelection}
-            style={[styles.selectionButton, { backgroundColor: border }]}
-            accessibilityRole="button"
-            accessibilityLabel={t('musicList.clearSelection')}
-          >
-            <X size={20} color={foreground} />
-          </TouchableOpacity>
-          <Text style={[styles.selectionCount, { color: foreground }]}>
-            {t('musicList.selected').replace('{count}', String(selectedSongs.size))}
-          </Text>
-          <View style={styles.selectionActions}>
-            <TouchableOpacity
-              onPress={selectAll}
-              style={[styles.selectionActionButton, { backgroundColor: border }]}
-              accessibilityRole="button"
-              accessibilityLabel={
-                selectedSongs.size === songs.length
-                  ? t('musicList.deselectAll')
-                  : t('musicList.selectAll')
-              }
-            >
-              <Text style={[styles.selectionActionText, { color: foreground }]}>
-                {selectedSongs.size === songs.length
-                  ? t('musicList.deselectAll')
-                  : t('musicList.selectAll')}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={queueSelected}
-              style={[styles.selectionActionButton, { backgroundColor: border }]}
-              accessibilityRole="button"
-              accessibilityLabel={t('musicList.addToQueue', 'Add to queue')}
-            >
-              <ListPlus size={16} color={foreground} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={playlistSelected}
-              style={[styles.selectionActionButton, { backgroundColor: border }]}
-              accessibilityRole="button"
-              accessibilityLabel={t('contextMenu.addToPlaylist')}
-            >
-              <FolderPlus size={16} color={foreground} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={playSelected}
-              style={[styles.playSelectedButton, { backgroundColor: primary }]}
-              accessibilityRole="button"
-              accessibilityLabel={t('musicList.play')}
-            >
-              <Play size={16} color={primaryForeground} fill={primaryForeground} />
-              <Text style={[styles.playSelectedText, { color: primaryForeground }]}>
-                {t('musicList.play')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <SongSelectionBar
+          count={selectedSongs.size}
+          total={songs.filter((s) => s.id).length}
+          onHeightChange={setSelectBarHeight}
+          onClear={clearSelection}
+          onSelectAll={selectAll}
+          onQueue={queueSelected}
+          onAddToPlaylist={playlistSelected}
+          onPlay={playSelected}
+        />
       )}
 
       <SongContextMenu
@@ -381,60 +334,6 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 20,
-  },
-  selectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  selectionHeaderOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    elevation: 8,
-  },
-  selectionButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  selectionCount: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '600',
-    marginLeft: 12,
-  },
-  selectionActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  selectionActionButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  selectionActionText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  playSelectedButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    gap: 4,
-  },
-  playSelectedText: {
-    fontSize: 12,
-    fontWeight: '600',
   },
   emptyContainer: {
     flex: 1,

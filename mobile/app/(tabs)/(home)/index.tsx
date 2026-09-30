@@ -302,6 +302,9 @@ export default function HomeScreen() {
           )}
         </View>
 
+        {/* Ad slot between the song list and the album shelf */}
+        <AdBanner style={styles.adBanner} />
+
         {/* 4. Latest albums — horizontal slider with See all (replaces the
             near-identical Curated featured card) */}
         {latestAlbums.length > 0 && (

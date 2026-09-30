@@ -3,7 +3,9 @@ import { Text } from '@/components/ui/text';
 import { useColor } from '@/hooks/useColor';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useTranslation } from '@/lib/i18n';
+import { GRADIENTS, SPACING, TOUCH_TARGET } from '@/theme/globals';
 import { router } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   Animated,
@@ -22,31 +24,32 @@ const { width } = Dimensions.get('window');
 const ONBOARDING_STEPS = [
   {
     id: '1',
-    title: 'Welcome to',
-    highlight: 'Jambhakti',
-    description: 'Your gateway to divine Jain devotional music',
+    titleKey: 'onboarding.welcome',
+    descKey: 'onboarding.welcomeDesc',
     icon: Music,
   },
   {
     id: '2',
-    title: 'Listen to the best',
-    highlight: 'bhajans',
-    description: 'Every day with Jambhakti now!',
+    titleKey: 'onboarding.bhajans',
+    descKey: 'onboarding.bhajansDesc',
     icon: Headphones,
   },
   {
     id: '3',
-    title: 'Create your',
-    highlight: 'playlists',
-    description: 'Save favorites and share with family',
+    titleKey: 'onboarding.playlists',
+    descKey: 'onboarding.playlistsDesc',
     icon: Heart,
   },
-];
+] as const;
 
 type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 const VIEWABILITY_CONFIG = { viewAreaCoveragePercentThreshold: 50 };
 
+/**
+ * Onboarding — one bold saffron gradient screen (same brand language as the
+ * auth heroes), white type, translucent icon halo, inverted white CTA pill.
+ */
 export default function OnboardingScreen() {
   const { completeOnboarding } = useOnboarding();
   const [currentStep, setCurrentStep] = useState(0);
@@ -56,11 +59,7 @@ export default function OnboardingScreen() {
   const { t } = useTranslation();
   const feedback = useHaptics();
 
-  const backgroundColor = useColor('background');
-  const foregroundColor = useColor('foreground');
   const primaryColor = useColor('primary');
-  const primaryForeground = useColor('primaryForeground');
-  const mutedColor = useColor('mutedForeground');
 
   const handleNext = () => {
     feedback('tick');
@@ -92,109 +91,107 @@ export default function OnboardingScreen() {
     []
   );
 
+  const isLastStep = currentStep === ONBOARDING_STEPS.length - 1;
+
   return (
-    <View style={[styles.container, { backgroundColor }]}>
-      {/* Skip Button */}
-      <TouchableOpacity
-        style={[styles.skipButton, { top: insets.top + 12 }]}
-        onPress={handleSkip}
-        accessibilityRole="button"
-        accessibilityLabel={t('onboarding.skip')}
+    <View style={styles.container}>
+      {/* Bold brand gradient fills the whole screen */}
+      <LinearGradient
+        colors={[GRADIENTS.brandDeep[1], GRADIENTS.brandDeep[0]]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.gradient}
       >
-        <Text style={[styles.skipText, { color: mutedColor }]}>{t('onboarding.skip')}</Text>
-      </TouchableOpacity>
+        {/* Skip */}
+        <TouchableOpacity
+          style={[styles.skipButton, { top: insets.top + SPACING.sm }]}
+          onPress={handleSkip}
+          accessibilityRole="button"
+          accessibilityLabel={t('onboarding.skip')}
+        >
+          <Text style={styles.skipText}>{t('onboarding.skip')}</Text>
+        </TouchableOpacity>
 
-      {/* Onboarding Content */}
-      <Animated.FlatList
-        ref={flatListRef}
-        data={ONBOARDING_STEPS}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-          { useNativeDriver: false }
-        )}
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={VIEWABILITY_CONFIG}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item, index }) => (
-          <View style={[styles.stepContainer, { width }]}>
-            {/* Circular Background with Icon */}
-            <View style={[styles.iconContainer, { backgroundColor: primaryColor + '20' }]}>
-              <View style={[styles.iconCircle, { backgroundColor: primaryColor, shadowColor: primaryColor }]}>
-                <item.icon size={60} color={primaryForeground} />
-              </View>
-            </View>
-
-            {/* Text Content */}
-            <View style={styles.textContainer}>
-              <Text style={[styles.title, { color: foregroundColor }]}>
-                {item.title}{' '}
-                <Text style={{ color: primaryColor }}>{item.highlight}</Text>
-              </Text>
-              <Text style={[styles.description, { color: mutedColor }]}>
-                {item.description}
-              </Text>
-            </View>
-          </View>
-        )}
-      />
-
-      {/* Pagination Dots */}
-      <View style={styles.paginationContainer}>
-        {ONBOARDING_STEPS.map((_, index) => {
-          const inputRange = [
-            (index - 1) * width,
-            index * width,
-            (index + 1) * width,
-          ];
-          const dotWidth = scrollX.interpolate({
-            inputRange,
-            outputRange: [8, 24, 8],
-            extrapolate: 'clamp',
-          });
-          const opacity = scrollX.interpolate({
-            inputRange,
-            outputRange: [0.3, 1, 0.3],
-            extrapolate: 'clamp',
-          });
-
-          return (
-            <Animated.View
-              key={index}
+        {/* Paged steps */}
+        <Animated.FlatList
+          ref={flatListRef}
+          data={ONBOARDING_STEPS}
+          horizontal
+          pagingEnabled
+          style={styles.pager}
+          showsHorizontalScrollIndicator={false}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { x: scrollX } } }],
+            { useNativeDriver: false }
+          )}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={VIEWABILITY_CONFIG}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item, index }) => (
+            <View
               style={[
-                styles.dot,
-                {
-                  width: dotWidth,
-                  backgroundColor: primaryColor,
-                  opacity,
-                },
+                styles.stepPage,
+                { width, paddingTop: insets.top + TOUCH_TARGET + SPACING.xl },
               ]}
-            />
-          );
-        })}
-      </View>
+            >
+              {/* Translucent halo + solid white disc with a brand-colored icon */}
+              <View style={styles.iconHalo}>
+                <View style={[styles.iconCircle, { shadowColor: primaryColor }]}>
+                  <item.icon size={58} color={primaryColor} strokeWidth={2.2} />
+                </View>
+              </View>
 
-      {/* Next Button */}
-      <TouchableOpacity
-        style={[styles.nextButton, { backgroundColor: primaryColor }]}
-        onPress={handleNext}
-        activeOpacity={0.8}
-        accessibilityRole="button"
-        accessibilityLabel={
-          currentStep === ONBOARDING_STEPS.length - 1
-            ? t('onboarding.getStarted')
-            : t('onboarding.next')
-        }
-      >
-        <Text style={[styles.nextButtonText, { color: primaryForeground }]}>
-          {currentStep === ONBOARDING_STEPS.length - 1
-            ? t('onboarding.getStarted')
-            : t('onboarding.next')}
-        </Text>
-        <ArrowRight size={20} color={primaryForeground} />
-      </TouchableOpacity>
+              <Text style={styles.stepTitle}>{t(item.titleKey)}</Text>
+              <Text style={styles.stepDesc}>{t(item.descKey)}</Text>
+            </View>
+          )}
+        />
+
+        {/* Refined dots + inverted CTA */}
+        <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.lg }]}>
+          <View style={styles.paginationContainer}>
+            {ONBOARDING_STEPS.map((_, index) => {
+              const inputRange = [
+                (index - 1) * width,
+                index * width,
+                (index + 1) * width,
+              ];
+              const dotWidth = scrollX.interpolate({
+                inputRange,
+                outputRange: [8, 24, 8],
+                extrapolate: 'clamp',
+              });
+              const opacity = scrollX.interpolate({
+                inputRange,
+                outputRange: [0.35, 1, 0.35],
+                extrapolate: 'clamp',
+              });
+
+              return (
+                <Animated.View
+                  key={index}
+                  style={[styles.dot, { width: dotWidth, opacity }]}
+                />
+              );
+            })}
+          </View>
+
+          <TouchableOpacity
+            style={styles.nextButton}
+            onPress={handleNext}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isLastStep ? t('onboarding.getStarted') : t('onboarding.next')
+            }
+          >
+            <Text style={styles.nextButtonText}>
+              {isLastStep ? t('onboarding.getStarted') : t('onboarding.next')}
+            </Text>
+            <ArrowRight size={20} color={primaryColor} />
+          </TouchableOpacity>
+        </View>
+      </LinearGradient>
     </View>
   );
 }
@@ -203,80 +200,101 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  gradient: {
+    flex: 1,
+  },
   skipButton: {
     position: 'absolute',
-    right: 20,
+    right: SPACING.md,
     zIndex: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
+    minHeight: TOUCH_TARGET - 4,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.md,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
   skipText: {
-    fontSize: 16,
-    fontWeight: '500',
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
   },
-  stepContainer: {
+  pager: {
+    flex: 1,
+  },
+  stepPage: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 40,
+    paddingHorizontal: SPACING.xl,
   },
-  iconContainer: {
-    width: 220,
-    height: 220,
-    borderRadius: 110,
+  iconHalo: {
+    width: 208,
+    height: 208,
+    borderRadius: 104,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 60,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
   iconCircle: {
-    width: 160,
-    height: 160,
-    borderRadius: 80,
+    width: 148,
+    height: 148,
+    borderRadius: 74,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.25,
     shadowRadius: 20,
-    elevation: 10,
+    elevation: 8,
   },
-  textContainer: {
-    alignItems: 'center',
-  },
-  title: {
+  stepTitle: {
     fontSize: 28,
-    fontWeight: 'bold',
+    fontWeight: '800',
+    color: '#FFFFFF',
     textAlign: 'center',
-    marginBottom: 16,
-    lineHeight: 36,
+    marginTop: SPACING.xl,
+    marginBottom: SPACING.sm,
   },
-  description: {
+  stepDesc: {
     fontSize: 16,
-    textAlign: 'center',
     lineHeight: 24,
+    color: 'rgba(255,255,255,0.9)',
+    textAlign: 'center',
+    maxWidth: 320,
+  },
+  footer: {
+    paddingHorizontal: SPACING.lg,
   },
   paginationContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 40,
+    marginBottom: SPACING.xl,
   },
   dot: {
     height: 8,
     borderRadius: 4,
     marginHorizontal: 4,
+    backgroundColor: '#FFFFFF',
   },
   nextButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginHorizontal: 40,
-    marginBottom: 60,
     height: 56,
     borderRadius: 28,
-    gap: 8,
+    gap: SPACING.sm,
+    backgroundColor: '#FFFFFF',
+    // Brand-tinted shadow, never pure black on a brand surface.
+    shadowColor: '#7A2E00',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    elevation: 6,
   },
   nextButtonText: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '700',
+    color: '#FF6B00',
   },
 });

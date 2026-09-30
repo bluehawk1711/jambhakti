@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={"darkMode":"class","theme":{"extend":{"colors":{"surface-container-highest":"#d3e4fe","primary-container":"#cc4900","on-tertiary-fixed-variant":"#6e3900","surface":"#f8f9ff","on-secondary-fixed-variant":"#3f465c","surface-bright":"#f8f9ff","on-tertiary-container":"#fffbff","inverse-on-surface":"#eaf1ff","outline":"#8e7166","on-error":"#ffffff","secondary-fixed-dim":"#bec6e0","on-secondary-fixed":"#131b2e","on-tertiary":"#ffffff","tertiary-fixed-dim":"#ffb77d","on-tertiary-fixed":"#2f1500","on-background":"#0b1c30","surface-container-low":"#eff4ff","on-secondary":"#ffffff","secondary-container":"#dae2fd","on-secondary-container":"#5c647a","inverse-primary":"#ffb599","background":"#f8f9ff","primary-fixed":"#ffdbce","inverse-surface":"#213145","tertiary-container":"#b15f00","surface-dim":"#cbdbf5","primary-fixed-dim":"#ffb599","surface-tint":"#a73a00","on-surface":"#0b1c30","surface-variant":"#d3e4fe","on-primary-container":"#fffbff","on-primary-fixed-variant":"#7f2b00","surface-container-high":"#dce9ff","on-error-container":"#93000a","on-surface-variant":"#5a4138","surface-container":"#e5eeff","tertiary":"#8d4b00","error-container":"#ffdad6","primary":"#a33900","secondary":"#565e74","secondary-fixed":"#dae2fd","tertiary-fixed":"#ffdcc3","outline-variant":"#e2bfb2","error":"#ba1a1a","surface-container-lowest":"#ffffff","on-primary-fixed":"#370e00","on-primary":"#ffffff"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"space-xs":"0.25rem","margin-mobile":"1rem","margin":"2rem","gutter":"1.25rem","space-lg":"1.5rem","space-2xs":"0.125rem","gutter-mobile":"0.75rem","space-md":"1rem","space-sm":"0.5rem","space-2xl":"3rem","space-xl":"2rem"},"fontFamily":{"label-sm":["Inter"],"body-sm":["Inter"],"body-lg":["Inter"],"headline-lg":["Plus Jakarta Sans"],"headline-sm":["Plus Jakarta Sans"],"label-lg":["Inter"],"headline-xl":["Plus Jakarta Sans"],"mono-metric":["Inter"],"body-md":["Inter"],"headline-md":["Plus Jakarta Sans"],"headline-xl-mobile":["Plus Jakarta Sans"],"display-lg-mobile":["Plus Jakarta Sans"],"label-md":["Inter"],"display-lg":["Plus Jakarta Sans"]},"fontSize":{"label-sm":["11px",{"lineHeight":"14px","letterSpacing":"0.05em","fontWeight":"600"}],"body-sm":["13px",{"lineHeight":"20px","letterSpacing":"0em","fontWeight":"400"}],"body-lg":["16px",{"lineHeight":"26px","letterSpacing":"0em","fontWeight":"400"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"headline-sm":["16px",{"lineHeight":"24px","letterSpacing":"-0.005em","fontWeight":"600"}],"label-lg":["14px",{"lineHeight":"20px","letterSpacing":"0.01em","fontWeight":"500"}],"headline-xl":["32px",{"lineHeight":"40px","letterSpacing":"-0.02em","fontWeight":"600"}],"mono-metric":["28px",{"lineHeight":"34px","letterSpacing":"-0.02em","fontWeight":"600"}],"body-md":["14px",{"lineHeight":"22px","letterSpacing":"0em","fontWeight":"400"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"-0.01em","fontWeight":"600"}],"headline-xl-mobile":["24px",{"lineHeight":"32px","letterSpacing":"-0.015em","fontWeight":"600"}],"display-lg-mobile":["30px",{"lineHeight":"38px","letterSpacing":"-0.02em","fontWeight":"700"}],"label-md":["12px",{"lineHeight":"16px","letterSpacing":"0.01em","fontWeight":"500"}],"display-lg":["40px",{"lineHeight":"48px","letterSpacing":"-0.025em","fontWeight":"700"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-screen w-64 bg-surface-container-lowest border-r border-secondary-container z-50 flex flex-col justify-between select-none"><div class="flex flex-col h-full overflow-hidden"><div class="h-16 px-space-md border-b border-secondary-container flex items-center justify-between shrink-0"><div class="flex items-center gap-space-sm min-w-0"><img alt="Jambhakti Logo" class="h-8 w-auto object-contain shrink-0" src="https://lh3.googleusercontent.com/aida/AEtjO1XJp-4CIxb53A7d1nyPFcyiGI8ZTxDXBAVAdeuFNXOG2pwoNm6yskgdfaoW6RRI1NoWD6sfVlLCCNOvqErhfpjZZPP7jXGCFfvsVit38WrzAd_bO5qwRF0S7e4zqyCEaB9xg_0aceiI2ul0fkPO3J_5AmHfH2hCCUBa1ZFUlZYWUGgI61CUZUoKR3qQBLMy-IYnQpRtMEX41UmMI0mYc1waKg3sqVjGkZBNkFdBnVzai_4TLekNC6MsFYQ"/><div class="flex flex-col min-w-0 leading-none"><span class="font-headline-sm text-headline-sm text-on-surface truncate tracking-tight">Jambhakti</span><span class="font-label-sm text-[10px] uppercase tracking-wider text-primary font-semibold mt-space-2xs">Admin Console</span></div></div><span class="px-space-xs py-0.5 rounded-lg bg-surface-container-high text-on-secondary-container font-label-sm text-[10px]">v2.4</span></div><div class="p-space-md shrink-0"><button class="w-full h-10 bg-primary hover:bg-primary-container text-on-primary rounded-lg font-label-lg text-label-lg flex items-center justify-center gap-space-sm shadow-[0_1px_4px_rgba(163,57,0,0.25)] transition-all cursor-pointer" type="button"><span class="material-symbols-outlined text-[20px]">add</span><span>New Song</span></button></div><div class="flex-1 overflow-y-auto px-space-sm space-y-space-2xs"><nav class="space-y-space-2xs" data-active-classes="bg-surface-container text-primary font-semibold"><div class="px-space-sm pt-space-xs pb-space-2xs font-label-sm text-label-sm text-secondary uppercase tracking-wider">Catalog &amp; Ops</div><a aria-current="page" class="flex items-center justify-between px-space-sm py-space-sm rounded-lg transition-colors bg-surface-container text-primary font-semibold" data-path="dashboard" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">dashboard</span><span class="font-label-lg text-label-lg">Dashboard</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="songs-audio" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">library_music</span><span class="font-label-lg text-label-lg">Songs &amp; Audio</span></div><span class="px-space-xs py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed font-label-sm text-label-sm">159</span></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="categories" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">category</span><span class="font-label-lg text-label-lg">Categories</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="artists-gurus" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">person_apron</span><span class="font-label-lg text-label-lg">Artists &amp; Gurus</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="albums-series" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">album</span><span class="font-label-lg text-label-lg">Albums &amp; Series</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="playlists" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">queue_music</span><span class="font-label-lg text-label-lg">Playlists</span></div></a><div class="pt-space-md px-space-sm pb-space-2xs font-label-sm text-label-sm text-secondary uppercase tracking-wider">Engagement</div><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="banners-hero-ads" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">ad</span><span class="font-label-lg text-label-lg">Banners &amp; Hero Ads</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="users-listeners" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">group</span><span class="font-label-lg text-label-lg">Users &amp; Listeners</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="community-moderation" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">forum</span><span class="font-label-lg text-label-lg">Community &amp; Moderation</span></div><span class="px-space-xs py-0.5 rounded-lg bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">3</span></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="push-notifications" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">campaign</span><span class="font-label-lg text-label-lg">Push Notifications</span></div></a><a class="flex items-center justify-between px-space-sm py-space-sm rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" data-path="settings" href="#"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined text-[20px]">tune</span><span class="font-label-lg text-label-lg">Settings</span></div></a></nav></div></div><div class="p-space-md border-t border-secondary-container bg-surface-container-low shrink-0"><div class="flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm min-w-0"><div class="relative shrink-0"><div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container font-headline-sm flex items-center justify-center text-xs font-bold">JA</div><span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-surface-container-lowest"></span></div><div class="flex flex-col min-w-0"><div class="flex items-center gap-1"><span class="font-label-md text-label-md text-on-surface truncate font-semibold">admin</span><span class="px-1.5 py-0.2 rounded-lg bg-surface-container text-secondary font-label-sm text-[10px]">Super Admin</span></div><span class="font-body-sm text-[11px] text-secondary truncate">viaviwebtech@gmail.com</span></div></div><button class="text-secondary hover:text-on-surface p-1 rounded-lg hover:bg-surface-container transition-colors shrink-0" title="Quick Options" type="button"><span class="material-symbols-outlined text-[18px]">more_vert</span></button></div></div></aside><div class="pl-64"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-md border-b border-secondary-container z-40 px-space-xl flex items-center justify-between"><div class="flex items-center gap-space-md w-full max-w-md"><div class="relative w-full"><span class="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-secondary text-[20px]">search</span><input class="w-full h-9 pl-9 pr-12 rounded-lg bg-surface-container-low border border-secondary-container text-on-surface placeholder:text-secondary font-body-sm text-body-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" placeholder="Global omni-search catalog, artists, audio files..." type="text"/><kbd class="absolute right-space-sm top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-lg border border-secondary-container bg-surface font-mono text-[10px] text-secondary">⌘K</kbd></div></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs px-space-sm py-1 rounded-lg bg-surface-container-low border border-secondary-container"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface-variant font-medium">Live 99.98%</span></div><div class="relative"><button class="h-9 px-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container border border-secondary-container text-on-surface font-label-md text-label-md flex items-center gap-1 transition-colors" type="button"><span class="material-symbols-outlined text-[18px] text-primary">add</span><span>Create</span><span class="material-symbols-outlined text-[16px] text-secondary">arrow_drop_down</span></button></div><button class="relative p-space-xs text-secondary hover:text-on-surface rounded-lg hover:bg-surface-container-low transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">notifications</span><span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-primary ring-2 ring-surface-container-lowest"></span></button><button class="p-space-xs text-secondary hover:text-on-surface rounded-lg hover:bg-surface-container-low transition-colors" type="button"><span class="material-symbols-outlined text-[20px]">light_mode</span></button><div class="h-5 w-px bg-secondary-container"></div><div class="flex items-center gap-space-sm"><img alt="Profile" class="w-8 h-8 rounded-full object-cover shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB0IKnK2FDQjdcAj_31YTeJiwU8AhFr7zekUfwEESVGk-EezGhEwT2rr1aoFxAHEpB8v42hELGK-xDwUzUrLo_Nba4u7lRY3C1rQzSyw1rNzSJdgHjEHNuRBlXIkTZz50qAz74DIKCKi5kcUKMTKbNEVQm8wZTolXX4zQCTLESJC8Y-6Suhu4LoxPqDmSiUHX1QF92pgw_oSICDhYaYW328Vw4tynLrM8v6gu5msohFwSik0yODOrIH"/><div class="hidden xl:flex flex-col leading-tight"><span class="font-label-md text-label-md text-on-surface font-semibold">Viavi Admin</span><span class="font-label-sm text-[11px] text-secondary">Admin Session</span></div></div></div></header><main class="w-full pt-16 bg-surface min-h-screen px-space-xl py-space-lg"><div class="flex flex-col w-full">
+<!-- Executive Context Bar -->
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-space-md mb-space-lg">
+<div class="space-y-space-2xs">
+<div class="flex items-center gap-space-xs">
+<span class="px-space-xs py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm uppercase tracking-widest">Administrative Mission Control</span>
+<span class="inline-flex items-center gap-1.5 px-space-xs py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
+          Telemetry Synced
+        </span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Overview &amp; Analytics</h1>
+<p class="font-body-md text-body-md text-secondary">Live devotional stream telemetry, congregation engagement dynamics, and sacred archive performance.</p>
+</div>
+<!-- Administrative Controls Palette -->
+<div class="flex flex-wrap items-center gap-space-sm">
+<!-- Time Horizon Selector -->
+<div class="relative inline-flex items-center bg-surface-container-lowest shadow-sm rounded-lg px-space-sm py-1.5 gap-space-xs">
+<span class="material-symbols-outlined text-secondary text-[18px]">calendar_today</span>
+<select class="bg-transparent font-label-md text-label-md text-on-surface font-semibold focus:outline-none cursor-pointer pr-space-xs">
+<option>Last 30 Days</option>
+<option>Last 7 Days</option>
+<option>Last Quarter (Q3)</option>
+<option>Year to Date</option>
+</select>
+</div>
+<!-- Platform Filter -->
+<div class="relative inline-flex items-center bg-surface-container-lowest shadow-sm rounded-lg px-space-sm py-1.5 gap-space-xs">
+<span class="material-symbols-outlined text-secondary text-[18px]">devices</span>
+<select class="bg-transparent font-label-md text-label-md text-on-surface font-semibold focus:outline-none cursor-pointer pr-space-xs">
+<option>All Endpoints (Android &amp; iOS)</option>
+<option>Android Client Native</option>
+<option>iOS Sanctum Portal</option>
+<option>Web &amp; Smart Audio Display</option>
+</select>
+</div>
+<!-- Split Action: Export Report -->
+<div class="inline-flex shadow-sm rounded-lg overflow-hidden">
+<button class="h-9 px-space-md bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md flex items-center gap-space-xs transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">download</span>
+<span>Export Dossier</span>
+</button>
+<button class="h-9 px-2 bg-primary-container text-on-primary hover:bg-primary transition-colors flex items-center" type="button">
+<span class="material-symbols-outlined text-[18px]">expand_more</span>
+</button>
+</div>
+</div>
+</div>
+<!-- KPI Metric Matrix (Bento 4-Column Strip) -->
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-space-md mb-space-lg">
+<!-- Card 1: Total Stream Plays -->
+<div class="bg-surface-container-lowest rounded-lg p-space-md shadow-sm flex flex-col justify-between relative overflow-hidden group">
+<div class="absolute -right-6 -bottom-6 w-28 h-28 bg-primary/5 rounded-full pointer-events-none group-hover:scale-125 transition-transform duration-500"></div>
+<div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Total Stream Plays</span>
+<span class="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-surface-container-low text-primary font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">trending_up</span>
+            +18.4%
+          </span>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-xs">
+<span class="font-mono-metric text-mono-metric text-on-surface">2,849,210</span>
+<span class="font-body-sm text-body-sm text-secondary">streams</span>
+</div>
+</div>
+<div class="mt-space-md pt-space-xs">
+<!-- High-fidelity Sparkline SVG with Saffron Gradient -->
+<svg class="w-full h-10 overflow-visible" preserveaspectratio="none" viewbox="0 0 200 40">
+<defs>
+<lineargradient id="playsGradient" x1="0%" x2="0%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#cc4900" stop-opacity="0.32"></stop>
+<stop offset="100%" stop-color="#cc4900" stop-opacity="0.0"></stop>
+</lineargradient>
+</defs>
+<path d="M 0,35 Q 25,28 45,30 T 90,16 T 135,22 T 170,8 L 200,4 L 200,40 L 0,40 Z" fill="url(#playsGradient)"></path>
+<path d="M 0,35 Q 25,28 45,30 T 90,16 T 135,22 T 170,8 L 200,4" fill="none" stroke="#a33900" stroke-linecap="round" stroke-width="2"></path>
+<circle cx="200" cy="4" fill="#a33900" r="3"></circle>
+</svg>
+<div class="flex justify-between items-center mt-1 text-secondary font-label-sm text-[10px]">
+<span>30 Days ago</span>
+<span>Today (Peak 142k)</span>
+</div>
+</div>
+</div>
+<!-- Card 2: Active Daily Listeners -->
+<div class="bg-surface-container-lowest rounded-lg p-space-md shadow-sm flex flex-col justify-between relative overflow-hidden group">
+<div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+</span>
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Active Daily Listeners</span>
+</div>
+<span class="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-surface-container-low text-primary font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">north_east</span>
+            +9.2%
+          </span>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-xs">
+<span class="font-mono-metric text-mono-metric text-on-surface">64,820</span>
+<span class="font-body-sm text-body-sm text-secondary">concurrent</span>
+</div>
+</div>
+<div class="mt-space-md space-y-space-xs">
+<div class="flex items-center justify-between font-label-sm text-label-sm text-secondary">
+<span>Congregation Density</span>
+<span class="font-semibold text-on-surface">88% Capacity</span>
+</div>
+<div class="w-full h-2 rounded bg-surface-container-high overflow-hidden">
+<div class="h-full bg-primary rounded transition-all duration-1000" style="width: 88%"></div>
+</div>
+<div class="flex justify-between items-center text-secondary font-label-sm text-[10px] pt-1">
+<span>Peak: 05:30 AM (Brahma Muhurta)</span>
+</div>
+</div>
+</div>
+<!-- Card 3: Catalog Tracks -->
+<div class="bg-surface-container-lowest rounded-lg p-space-md shadow-sm flex flex-col justify-between group">
+<div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Catalog Tracks</span>
+<a class="inline-flex items-center gap-0.5 font-label-sm text-label-sm text-primary hover:text-primary-container font-semibold transition-colors" href="#">
+<span>Manage</span>
+<span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</a>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-xs">
+<span class="font-mono-metric text-mono-metric text-on-surface">1,420</span>
+<span class="font-body-sm text-body-sm text-secondary">archival items</span>
+</div>
+</div>
+<div class="mt-space-md pt-space-xs">
+<div class="flex items-center justify-between py-1 bg-surface-container-low px-space-xs rounded font-label-sm text-label-sm">
+<span class="text-on-surface-variant flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+            Live Sanctum Public
+          </span>
+<span class="font-semibold text-on-surface">1,398 (98.4%)</span>
+</div>
+<div class="flex items-center justify-between py-1 px-space-xs mt-1 font-label-sm text-label-sm text-secondary">
+<span>Staged Audio Drafts</span>
+<span class="font-semibold text-secondary">22 waiting qa</span>
+</div>
+</div>
+</div>
+<!-- Card 4: Avg. Listening Duration -->
+<div class="bg-surface-container-lowest rounded-lg p-space-md shadow-sm flex flex-col justify-between group">
+<div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Avg. Listening Duration</span>
+<span class="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-surface-container-low text-primary font-label-sm text-label-sm font-semibold">
+<span class="material-symbols-outlined text-[14px]">trending_up</span>
+            +4.1%
+          </span>
+</div>
+<div class="mt-space-sm flex items-baseline gap-space-xs">
+<span class="font-mono-metric text-mono-metric text-on-surface">28m 14s</span>
+<span class="font-body-sm text-body-sm text-secondary">session mean</span>
+</div>
+</div>
+<!-- Animated Audio Wave Graphic Simulation -->
+<div class="mt-space-md pt-space-xs">
+<div class="flex items-end justify-between h-8 gap-1 px-1">
+<div class="w-full bg-secondary-container h-[35%] rounded-sm"></div>
+<div class="w-full bg-secondary-container h-[55%] rounded-sm"></div>
+<div class="w-full bg-primary h-[85%] rounded-sm"></div>
+<div class="w-full bg-primary h-[100%] rounded-sm"></div>
+<div class="w-full bg-primary-container h-[65%] rounded-sm"></div>
+<div class="w-full bg-secondary-container h-[45%] rounded-sm"></div>
+<div class="w-full bg-secondary-container h-[70%] rounded-sm"></div>
+<div class="w-full bg-primary h-[90%] rounded-sm"></div>
+<div class="w-full bg-primary h-[60%] rounded-sm"></div>
+<div class="w-full bg-secondary-container h-[30%] rounded-sm"></div>
+<div class="w-full bg-secondary-container h-[50%] rounded-sm"></div>
+<div class="w-full bg-primary h-[75%] rounded-sm"></div>
+<div class="w-full bg-secondary-container h-[40%] rounded-sm"></div>
+</div>
+<div class="flex justify-between items-center text-secondary font-label-sm text-[10px] mt-1.5">
+<span>High Fidelity Aarti &amp; Katha Streams</span>
+<span class="font-semibold text-primary">320kbps Lossless</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Primary Analytics Section (Asymmetric Master Grid) -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-space-md mb-space-lg">
+<!-- Stream Performance & Concurrency (8 Columns) -->
+<div class="xl:col-span-8 bg-surface-container-lowest rounded-lg p-space-lg shadow-sm flex flex-col justify-between">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-md">
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface">Streaming Trends &amp; Concurrency</h2>
+<p class="font-body-sm text-body-sm text-secondary">Hourly aggregation of listener bandwidth and track stream executions.</p>
+</div>
+<!-- Metric Switchers & Resolution Segmented Control -->
+<div class="flex items-center gap-space-xs self-start sm:self-auto">
+<div class="bg-surface-container-low p-0.5 rounded-lg flex items-center">
+<button class="px-space-sm py-1 rounded bg-surface-container-lowest shadow-sm font-label-sm text-label-sm text-primary font-semibold" type="button">Plays</button>
+<button class="px-space-sm py-1 rounded font-label-sm text-label-sm text-secondary hover:text-on-surface" type="button">Listeners</button>
+<button class="px-space-sm py-1 rounded font-label-sm text-label-sm text-secondary hover:text-on-surface" type="button">Bandwidth</button>
+</div>
+<div class="h-4 w-px bg-surface-container-high hidden sm:block"></div>
+<div class="bg-surface-container-low p-0.5 rounded-lg flex items-center">
+<button class="px-2 py-1 rounded font-label-sm text-[11px] text-secondary hover:text-on-surface" type="button">7D</button>
+<button class="px-2 py-1 rounded bg-surface-container-lowest shadow-sm font-label-sm text-[11px] text-on-surface font-semibold" type="button">30D</button>
+<button class="px-2 py-1 rounded font-label-sm text-[11px] text-secondary hover:text-on-surface" type="button">90D</button>
+<button class="px-2 py-1 rounded font-label-sm text-[11px] text-secondary hover:text-on-surface" type="button">1Y</button>
+</div>
+</div>
+</div>
+<!-- Dynamic Visual Chart SVG Canvas -->
+<div class="relative w-full h-72 my-space-sm select-none">
+<!-- Dotted Reference Guidelines -->
+<div class="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-40">
+<div class="w-full border-b border-surface-container-high border-dashed h-0 flex items-center justify-between"><span class="font-label-sm text-[10px] text-secondary">150k</span></div>
+<div class="w-full border-b border-surface-container-high border-dashed h-0 flex items-center justify-between"><span class="font-label-sm text-[10px] text-secondary">100k</span></div>
+<div class="w-full border-b border-surface-container-high border-dashed h-0 flex items-center justify-between"><span class="font-label-sm text-[10px] text-secondary">50k</span></div>
+<div class="w-full border-b border-surface-container-high border-dashed h-0 flex items-center justify-between"><span class="font-label-sm text-[10px] text-secondary">0</span></div>
+</div>
+<svg class="w-full h-full relative z-10" preserveaspectratio="none" viewbox="0 0 800 240">
+<defs>
+<lineargradient id="areaGrad" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#cc4900" stop-opacity="0.35"></stop>
+<stop offset="60%" stop-color="#cc4900" stop-opacity="0.08"></stop>
+<stop offset="100%" stop-color="#cc4900" stop-opacity="0.00"></stop>
+</lineargradient>
+<lineargradient id="comparisonGrad" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#565e74" stop-opacity="0.15"></stop>
+<stop offset="100%" stop-color="#565e74" stop-opacity="0.0"></stop>
+</lineargradient>
+</defs>
+<!-- Prior Period Ghost Trace -->
+<path d="M 0,180 C 100,190 180,160 260,170 C 340,180 420,130 500,140 C 580,150 660,110 740,120 L 800,105 L 800,240 L 0,240 Z" fill="url(#comparisonGrad)"></path>
+<path d="M 0,180 C 100,190 180,160 260,170 C 340,180 420,130 500,140 C 580,150 660,110 740,120 L 800,105" fill="none" stroke="#bec6e0" stroke-dasharray="4,4" stroke-width="1.5"></path>
+<!-- Main Performance Curve -->
+<path d="M 0,160 C 80,145 140,180 220,130 C 300,80 360,110 440,70 C 520,30 580,85 640,40 C 700,0 750,25 800,15 L 800,240 L 0,240 Z" fill="url(#areaGrad)"></path>
+<path d="M 0,160 C 80,145 140,180 220,130 C 300,80 360,110 440,70 C 520,30 580,85 640,40 C 700,0 750,25 800,15" fill="none" stroke="#a33900" stroke-linecap="round" stroke-width="2.5"></path>
+<!-- Inflection Point Markers -->
+<circle cx="220" cy="130" fill="#ffffff" r="4" stroke="#a33900" stroke-width="2"></circle>
+<circle cx="440" cy="70" fill="#ffffff" r="4" stroke="#a33900" stroke-width="2"></circle>
+<circle cx="640" cy="40" fill="#a33900" r="5" stroke="#ffffff" stroke-width="2"></circle>
+<line stroke="#a33900" stroke-dasharray="3,3" stroke-width="1" x1="640" x2="640" y1="40" y2="240"></line>
+</svg>
+<!-- Simulated Popover / Tooltip at Peak -->
+<div class="absolute left-[76%] top-[8%] -translate-x-1/2 bg-inverse-surface text-inverse-on-surface px-space-sm py-1.5 rounded shadow-lg pointer-events-none z-20 flex flex-col">
+<div class="flex items-center gap-1 font-label-sm text-[10px] text-surface-dim">
+<span class="material-symbols-outlined text-[12px] text-tertiary-fixed">event</span>
+<span>Sep 28 · Ekadashi Special</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-inverse-on-surface font-bold leading-tight">142,400 <span class="font-body-sm text-[11px] font-normal text-surface-container-high">plays</span></span>
+<span class="font-label-sm text-[9px] text-emerald-400 font-semibold">+34% vs Daily Avg</span>
+</div>
+</div>
+<!-- Timeline Label Footers -->
+<div class="flex justify-between items-center text-secondary font-label-sm text-label-sm pt-space-xs border-t border-surface-container">
+<span>Sep 01</span>
+<span>Sep 07</span>
+<span>Sep 14</span>
+<span>Sep 21</span>
+<span class="text-primary font-bold">Sep 28 (Peak)</span>
+<span>Oct 04</span>
+</div>
+</div>
+<!-- Audience by Category & Genre Breakdown (4 Columns) -->
+<div class="xl:col-span-4 bg-surface-container-lowest rounded-lg p-space-lg shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-space-xs">
+<h2 class="font-headline-md text-headline-md text-on-surface">Genre Taxonomy</h2>
+<span class="px-space-xs py-0.5 rounded bg-surface-container text-secondary font-label-sm text-[11px]">Dynamic 30D</span>
+</div>
+<p class="font-body-sm text-body-sm text-secondary mb-space-md">Listener devotion segmented by liturgical repertoire.</p>
+<!-- Donut Visual SVG Display -->
+<div class="flex items-center justify-center my-space-sm relative">
+<svg class="w-44 h-44 -rotate-90" viewbox="0 0 100 100">
+<!-- Background Ring -->
+<circle cx="50" cy="50" fill="transparent" r="40" stroke="#eff4ff" stroke-width="12"></circle>
+<!-- Bhajan (42%) -->
+<circle cx="50" cy="50" fill="transparent" r="40" stroke="#a33900" stroke-dasharray="251.2" stroke-dashoffset="145.7" stroke-linecap="round" stroke-width="12"></circle>
+<!-- Ghazals & Katha (24%) -->
+<circle cx="50" cy="50" fill="transparent" r="40" stroke="#cc4900" stroke-dasharray="251.2" stroke-dashoffset="190.9" stroke-width="12" transform="rotate(151.2 50 50)"></circle>
+<!-- Aarti (18%) -->
+<circle cx="50" cy="50" fill="transparent" r="40" stroke="#8d4b00" stroke-dasharray="251.2" stroke-dashoffset="205.9" stroke-width="12" transform="rotate(237.6 50 50)"></circle>
+<!-- Indipop Devotional (11%) -->
+<circle cx="50" cy="50" fill="transparent" r="40" stroke="#565e74" stroke-dasharray="251.2" stroke-dashoffset="223.5" stroke-width="12" transform="rotate(302.4 50 50)"></circle>
+<!-- Others (5%) -->
+<circle cx="50" cy="50" fill="transparent" r="40" stroke="#bec6e0" stroke-dasharray="251.2" stroke-dashoffset="238.6" stroke-width="12" transform="rotate(342 50 50)"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+<span class="font-headline-lg text-headline-lg text-on-surface font-bold leading-none">2.8M</span>
+<span class="font-label-sm text-[10px] uppercase tracking-wider text-secondary mt-1">Aggregated</span>
+</div>
+</div>
+</div>
+<!-- Segment Percentage Breakdown List -->
+<div class="space-y-space-xs mt-space-sm pt-space-xs">
+<div class="flex items-center justify-between text-body-sm font-body-sm">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-primary shrink-0"></span>
+<span class="text-on-surface font-medium">Bhajan &amp; Kirtan</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="text-secondary font-mono">1.19M</span>
+<span class="font-semibold text-on-surface w-10 text-right">42%</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-primary-container shrink-0"></span>
+<span class="text-on-surface font-medium">Ghazals &amp; Spiritual Discourse</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="text-secondary font-mono">683K</span>
+<span class="font-semibold text-on-surface w-10 text-right">24%</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-tertiary shrink-0"></span>
+<span class="text-on-surface font-medium">Daily Temple Aarti</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="text-secondary font-mono">512K</span>
+<span class="font-semibold text-on-surface w-10 text-right">18%</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-secondary shrink-0"></span>
+<span class="text-on-surface font-medium">Devotional Indipop</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="text-secondary font-mono">313K</span>
+<span class="font-semibold text-on-surface w-10 text-right">11%</span>
+</div>
+</div>
+<div class="flex items-center justify-between text-body-sm font-body-sm">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-secondary-fixed-dim shrink-0"></span>
+<span class="text-on-surface font-medium">Shloka &amp; Mantra Audio</span>
+</div>
+<div class="flex items-center gap-space-xs">
+<span class="text-secondary font-mono">142K</span>
+<span class="font-semibold text-on-surface w-10 text-right">5%</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Operational Insights Grid: Content Performance vs Administrative Activity -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md">
+<!-- Top Performing Tracks (7 Columns) -->
+<div class="lg:col-span-7 bg-surface-container-lowest rounded-lg p-space-lg shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-space-md">
+<div class="space-y-space-2xs">
+<h3 class="font-headline-md text-headline-md text-on-surface">Top Performing Tracks This Week</h3>
+<p class="font-body-sm text-body-sm text-secondary">Highest engagement frequencies recorded across mobile congregations.</p>
+</div>
+<a class="px-space-sm py-1 rounded bg-surface-container hover:bg-surface-container-high font-label-sm text-label-sm text-primary font-semibold transition-colors flex items-center gap-1" href="#">
+<span>Explore All 159</span>
+<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+</a>
+</div>
+<!-- Track Item List -->
+<div class="space-y-space-sm">
+<!-- Item 1 -->
+<div class="flex items-center justify-between p-space-sm rounded-lg bg-surface hover:bg-surface-container-low transition-colors group">
+<div class="flex items-center gap-space-md min-w-0">
+<span class="font-mono text-secondary font-bold text-sm w-4">01</span>
+<div class="relative w-12 h-12 rounded overflow-hidden shrink-0">
+<img class="w-full h-full object-cover" data-alt="Sacred classical portrait artwork of Radha Krishna surrounded by golden saffron petals and sunbeams in serene temple sanctum oil painting style" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA1NDkLdcKaYwW_TlHcvynK-TduC2JZkLSHmqEap_mgKm6AE7XKHQpTjlb0rH5Qjk38SgUnIZvLsrgFHst-RO85I5hDNh4KXPgN-pMZ_owblwlcTrr4cIsbhTXOpdm42vaEJIKFebBufN-KGnUMQAlf1jxp_BTuIPNiBJAU1fGVN8Jfiwmk6UIltIOXDiCPZxGzMlL2yPINA0GFx_WF-YFi0BXdAlzi_7QYGm0laQYTSn1gVe8GSefm"/>
+<button class="absolute inset-0 bg-on-surface/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-on-primary" type="button">
+<span class="material-symbols-outlined text-[24px]">play_circle</span>
+</button>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<h4 class="font-headline-sm text-headline-sm text-on-surface truncate">Original Radhe Radhe Barsane Wali</h4>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-[10px]">FLAC</span>
+</div>
+<div class="flex items-center gap-2 mt-0.5 text-secondary font-body-sm text-body-sm">
+<span>Gaurav Krishna Goswamiji</span>
+<span>•</span>
+<span>07:22</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-lg shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-mono text-on-surface font-semibold text-sm">482,910</span>
+<span class="font-label-sm text-[10px] text-emerald-600 font-semibold">+14.2%</span>
+</div>
+<button class="p-1 rounded hover:bg-surface-container text-secondary hover:text-on-surface transition-colors" title="Track Options" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+<!-- Item 2 -->
+<div class="flex items-center justify-between p-space-sm rounded-lg bg-surface hover:bg-surface-container-low transition-colors group">
+<div class="flex items-center gap-space-md min-w-0">
+<span class="font-mono text-secondary font-bold text-sm w-4">02</span>
+<div class="relative w-12 h-12 rounded overflow-hidden shrink-0">
+<img class="w-full h-full object-cover" data-alt="Traditional sacred brass diya lamp burning brightly in morning prayer ritual with marigold flower offerings architectural devotional background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuASyrYjfVvOI2g6Sq0YcylXmp_exlDOjQxfadE3lZkCWHpVbQXwFbeTOzefTCLK4TV1glFB53dcgxtIsQfw0tvRdCU53S0vRYBQK27iPYGnFLzK9waIqa1E2k9AnYl5qRbzJTmcspc3MBgxBNd_CCT_A-Rj-lJk7GRfwrEAyr8QtCI5YleXl8Ll18CFqCGrmr4V-OrBCtvy6BBpm3SAR3-C58xlqmLKe05qmuJRE66ock2ghBeZMCL-"/>
+<button class="absolute inset-0 bg-on-surface/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-on-primary" type="button">
+<span class="material-symbols-outlined text-[24px]">play_circle</span>
+</button>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<h4 class="font-headline-sm text-headline-sm text-on-surface truncate">Jambhani Sandhya Aartiya (Archive)</h4>
+<span class="px-1.5 py-0.2 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-[10px]">Verified Guru</span>
+</div>
+<div class="flex items-center gap-2 mt-0.5 text-secondary font-body-sm text-body-sm">
+<span>Swami Sachidanand Ji</span>
+<span>•</span>
+<span>14:05</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-lg shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-mono text-on-surface font-semibold text-sm">318,400</span>
+<span class="font-label-sm text-[10px] text-emerald-600 font-semibold">+8.7%</span>
+</div>
+<button class="p-1 rounded hover:bg-surface-container text-secondary hover:text-on-surface transition-colors" title="Track Options" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+<!-- Item 3 -->
+<div class="flex items-center justify-between p-space-sm rounded-lg bg-surface hover:bg-surface-container-low transition-colors group">
+<div class="flex items-center gap-space-md min-w-0">
+<span class="font-mono text-secondary font-bold text-sm w-4">03</span>
+<div class="relative w-12 h-12 rounded overflow-hidden shrink-0">
+<img class="w-full h-full object-cover" data-alt="Reverent ascetic guru reciting ancient sacred Sanskrit verses under a banyan tree at sunrise with glowing warm amber lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCOUPxKc1az3JIzRrIWFhYauMqp9k0BPfSAMBytCeOF0U5qJetIm0GYr1z1LIXNBzstZ4V27jD3iNUN0EzSXD8rKU7tCRjm5oorxef0ugXGh-1S7kXoUsDG7f1WtNKVGhkeu5Ib0X4rapFc-GmoQdzbIp02kFqJuiD9LfR0KTn4iyLKwSTf4YKs8h26WM38tYasXOY_5xeKRFIAXi1RboF68t-M64asOmtYH_jo4IRuF6YGsErwgudX"/>
+<button class="absolute inset-0 bg-on-surface/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity text-on-primary" type="button">
+<span class="material-symbols-outlined text-[24px]">play_circle</span>
+</button>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<h4 class="font-headline-sm text-headline-sm text-on-surface truncate">Shri Guru Jambheshwar Chalisa 108 Repetitions</h4>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-high text-on-surface-variant font-label-sm text-[10px]">Chant</span>
+</div>
+<div class="flex items-center gap-2 mt-0.5 text-secondary font-body-sm text-body-sm">
+<span>Pt. Somnath Shastri</span>
+<span>•</span>
+<span>45:20</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-space-lg shrink-0">
+<div class="flex flex-col items-end">
+<span class="font-mono text-on-surface font-semibold text-sm">294,150</span>
+<span class="font-label-sm text-[10px] text-emerald-600 font-semibold">+22.4%</span>
+</div>
+<button class="p-1 rounded hover:bg-surface-container text-secondary hover:text-on-surface transition-colors" title="Track Options" type="button">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Quick Audio Scrub Toolbar Simulation -->
+<div class="mt-space-md p-space-sm bg-surface-container-low rounded-lg flex items-center justify-between">
+<div class="flex items-center gap-space-sm">
+<button class="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center hover:bg-primary-container transition-colors shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">play_arrow</span>
+</button>
+<div class="flex flex-col leading-tight">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate max-w-xs">Now Monitoring Stream #1 (Global CDN)</span>
+<span class="font-label-sm text-[10px] text-secondary">Low-latency HLS • 0 packet drops</span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs text-secondary">
+<span class="font-mono text-label-sm text-xs">2.4 Gbps egress</span>
+<span class="material-symbols-outlined text-[18px] text-emerald-600">graphic_eq</span>
+</div>
+</div>
+</div>
+<!-- Realtime System & Community Stream (5 Columns) -->
+<div class="lg:col-span-5 bg-surface-container-lowest rounded-lg p-space-lg shadow-sm flex flex-col justify-between">
+<div>
+<div class="flex items-center justify-between mb-space-md">
+<div class="space-y-space-2xs">
+<h3 class="font-headline-md text-headline-md text-on-surface">System &amp; Community Feed</h3>
+<p class="font-body-sm text-body-sm text-secondary">Live administrative moderation actions &amp; broadcasts.</p>
+</div>
+<span class="flex h-2 w-2 relative">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+</span>
+</div>
+<!-- Activity Timeline -->
+<div class="space-y-space-md">
+<!-- Activity 1 -->
+<div class="flex gap-space-sm">
+<div class="w-8 h-8 rounded bg-primary-fixed text-on-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">campaign</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate">Push broadcast dispatched</span>
+<span class="font-label-sm text-[11px] text-secondary">12m ago</span>
+</div>
+<p class="font-body-sm text-body-sm text-secondary mt-0.5">Notification "Live Aarti from Mukam Dham" sent to 48,200 connected iOS &amp; Android devotees.</p>
+<div class="mt-1 flex items-center gap-2">
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-[10px]">99.4% Delivery</span>
+<span class="text-primary font-label-sm text-[10px] font-semibold">18.2% CTR</span>
+</div>
+</div>
+</div>
+<!-- Activity 2 -->
+<div class="flex gap-space-sm">
+<div class="w-8 h-8 rounded bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">queue_music</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate">3 Community Song Requests</span>
+<span class="font-label-sm text-[11px] text-secondary">48m ago</span>
+</div>
+<p class="font-body-sm text-body-sm text-secondary mt-0.5">Devotees submitted remaster requests for "Jambha Gita Adhyay 7".</p>
+<div class="mt-space-xs flex items-center gap-space-xs">
+<button class="h-7 px-space-sm bg-primary hover:bg-primary-container text-on-primary rounded font-label-sm text-[11px] font-semibold transition-colors" type="button">Review Queue</button>
+<button class="h-7 px-space-sm bg-surface-container hover:bg-surface-container-high text-on-surface rounded font-label-sm text-[11px] transition-colors" type="button">Dismiss</button>
+</div>
+</div>
+</div>
+<!-- Activity 3 -->
+<div class="flex gap-space-sm">
+<div class="w-8 h-8 rounded bg-surface-container-high text-on-surface flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate">Mastered FLAC Ingested</span>
+<span class="font-label-sm text-[11px] text-secondary">2h ago</span>
+</div>
+<p class="font-body-sm text-body-sm text-secondary mt-0.5">Automated audio checksum passed for Guru Mahima Volume 4 (96kHz/24-bit studio rip).</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Quick Platform Health Footer -->
+<div class="mt-space-md pt-space-sm border-t border-surface-container flex items-center justify-between font-label-sm text-label-sm">
+<span class="text-secondary">CDN Node Status</span>
+<div class="flex items-center gap-space-xs">
+<span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+<span class="font-semibold text-on-surface">Mumbai, Delhi &amp; Frankfurt Nominal</span>
+</div>
+</div>
+</div>
+</div>
+</div></main></div></body></html>

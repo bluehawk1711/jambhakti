@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React from 'react';
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
@@ -30,10 +31,8 @@ export default function AlbumDetailScreen() {
   }>();
   const insets = useSafeAreaInsets();
   const background = useColor('background');
-  const foreground = useColor('foreground');
   const primary = useColor('primary');
   const primaryForeground = useColor('primaryForeground');
-  const muted = useColor('mutedForeground');
   const card = useColor('card');
   const playSong = usePlayerStore((s) => s.playSong);
   const setShuffle = usePlayerStore((s) => s.setShuffle);
@@ -92,18 +91,23 @@ export default function AlbumDetailScreen() {
                 <Music size={64} color={primary} />
               </View>
             )}
+            <LinearGradient
+              colors={['rgba(0,0,0,0.12)', 'rgba(0,0,0,0.78)']}
+              locations={[0.25, 1]}
+              style={styles.heroScrim}
+            />
             <View style={styles.heroContent}>
               <Text variant="caption" style={[styles.heroLabel, { color: primary }]}>
                 {t('albums.label')}
               </Text>
               <Text
                 variant="title"
-                style={[styles.heroTitle, { color: foreground }]}
+                style={[styles.heroTitle, { color: '#FFFFFF' }]}
                 numberOfLines={2}
               >
                 {name || t('albums.unknown')}
               </Text>
-              <Text variant="caption" style={[styles.heroCount, { color: muted }]}>
+              <Text variant="caption" style={[styles.heroCount, { color: 'rgba(255,255,255,0.78)' }]}>
                 {`${songs.length} ${t('common.songs')}`}
               </Text>
             </View>
@@ -175,6 +179,10 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     width: '100%',
     height: '100%',
+  },
+  /** Gradient scrim so the title block stays legible over any artwork. */
+  heroScrim: {
+    ...StyleSheet.absoluteFill,
   },
   heroPlaceholder: {
     alignItems: 'center',
