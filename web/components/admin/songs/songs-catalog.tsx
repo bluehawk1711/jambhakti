@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   Table2,
+  X,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -39,6 +40,7 @@ export function SongsCatalogPage({
 }) {
   const [search, setSearch] = useState("")
   const [catId, setCatId] = useState("")
+  const [albumId, setAlbumId] = useState("")
   const [status, setStatus] = useState<StatusTab>("")
   const [page, setPage] = useUrlPage()
   const [editing, setEditing] = useState<Song | null>(null)
@@ -49,17 +51,20 @@ export function SongsCatalogPage({
   const setSong = useAdminPlayer((s) => s.setSong)
   const playerSong = useAdminPlayer((s) => s.song)
 
-  // Deep links: /songs?search=… (from the global search modal) and
-  // /songs?cat=… (from the category cards' "Tracks" button).
+  // Deep links: /songs?search=… (from the global search modal),
+  // /songs?cat=… (from the category cards' "Tracks" button) and
+  // /songs?album=… (from the album cards' "Tracks" button).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const initial = params.get("search")
     if (initial) setSearch(initial)
     const cat = params.get("cat")
     if (cat) setCatId(cat)
+    const album = params.get("album")
+    if (album) setAlbumId(album)
   }, [])
 
-  useResetPageOnFilterChange(setPage, [deferredSearch, catId, status])
+  useResetPageOnFilterChange(setPage, [deferredSearch, catId, albumId, status])
 
   const query = useMemo(
     () => ({
@@ -67,9 +72,10 @@ export function SongsCatalogPage({
       per_page: 12,
       search: deferredSearch.trim(),
       cat_id: catId ? Number(catId) : undefined,
+      album_id: albumId ? Number(albumId) : undefined,
       status: status === "" ? undefined : Number(status),
     }),
-    [page, deferredSearch, catId, status]
+    [page, deferredSearch, catId, albumId, status]
   )
 
   const songs = useSongs(query)
@@ -86,6 +92,16 @@ export function SongsCatalogPage({
         value: String(c.id),
       })),
     [options.data]
+  )
+
+  // Resolved name for the album filter chip (deep link only carries the id).
+  const albumName = useMemo(
+    () =>
+      albumId
+        ? (options.data?.albums.find((a) => String(a.id) === albumId)?.name ??
+          `#${albumId}`)
+        : "",
+    [albumId, options.data]
   )
 
   const rows = songs.data?.rows ?? []
@@ -205,6 +221,17 @@ export function SongsCatalogPage({
               ]}
               className="h-10 sm:w-56"
             />
+            {albumId && (
+              <button
+                type="button"
+                onClick={() => setAlbumId("")}
+                title="Clear album filter"
+                className="flex h-10 items-center gap-1.5 rounded-lg bg-primary/10 px-3 text-xs font-medium text-primary transition-colors hover:bg-primary/20"
+              >
+                Album: {albumName}
+                <X className="size-3.5" />
+              </button>
+            )}
             <div className="flex items-center rounded-lg bg-muted p-0.5">
               <span className="flex h-9 items-center gap-1.5 rounded-md bg-background px-3 text-xs font-medium text-primary shadow-sm">
                 <LayoutGrid className="size-4" />

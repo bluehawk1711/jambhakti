@@ -60,6 +60,7 @@ export function useSongs(params: {
   per_page?: number;
   search?: string;
   cat_id?: number;
+  album_id?: number | undefined;
   status?: number | "";
 }) {
   return useQuery({

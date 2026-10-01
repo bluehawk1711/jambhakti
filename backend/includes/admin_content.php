@@ -263,6 +263,7 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
         [$page, $perPage] = admin_page_params();
         $search = trim((string)($_GET['search'] ?? ''));
         $catId = intval($_GET['cat_id'] ?? 0);
+        $albumId = intval($_GET['album_id'] ?? 0);
         $status = (isset($_GET['status']) && $_GET['status'] !== '') ? intval($_GET['status']) : -1;
 
         $where = [];
@@ -280,6 +281,11 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
             $where[] = 'm.cat_id = ?';
             $types .= 'i';
             $vals[] = $catId;
+        }
+        if ($albumId > 0) {
+            $where[] = 'm.album_id = ?';
+            $types .= 'i';
+            $vals[] = $albumId;
         }
         if ($status >= 0) {
             $where[] = 'm.status = ?';
@@ -389,18 +395,41 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
         $where = [];
         $types = '';
         $vals = [];
-        admin_list_filters($where, $types, $vals, 'album_name', 'aid');
+        admin_list_filters($where, $types, $vals, 'al.album_name', 'al.aid');
+        $status = $_GET['status'] ?? '';
+        if ($status === '0' || $status === '1') {
+            $where[] = 'al.status = ?';
+            $types .= 'i';
+            $vals[] = intval($status);
+        }
         $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        // Songs attach through tbl_mp3.album_id and artists through the album's
+        // CSV artist_ids, so play totals / latest track are scalar subqueries
+        // (survive the join) while names use GROUP_CONCAT.
         $pageData = admin_paged(
             $mysqli,
-            "SELECT COUNT(*) AS c FROM tbl_album$whereSql",
-            "SELECT aid AS id, album_name, album_image, artist_ids, status FROM tbl_album$whereSql ORDER BY album_name",
+            "SELECT COUNT(*) AS c FROM tbl_album al$whereSql",
+            "SELECT al.aid AS id, al.album_name, al.album_image, al.artist_ids, al.status,
+                    COUNT(DISTINCT m.id) AS song_count,
+                    (SELECT COALESCE(SUM(m2.total_views), 0) FROM tbl_mp3 m2 WHERE m2.album_id = al.aid) AS play_count,
+                    GROUP_CONCAT(DISTINCT a.artist_name ORDER BY a.artist_name SEPARATOR ' | ') AS artist_names,
+                    (SELECT m3.mp3_title FROM tbl_mp3 m3 WHERE m3.album_id = al.aid ORDER BY m3.id DESC LIMIT 1) AS latest_track
+             FROM tbl_album al
+             LEFT JOIN tbl_mp3 m ON m.album_id = al.aid
+             LEFT JOIN tbl_artist a ON FIND_IN_SET(a.id, al.artist_ids) > 0
+             $whereSql
+             GROUP BY al.aid, al.album_name, al.album_image, al.artist_ids, al.status
+             ORDER BY al.album_name",
             $types, $vals, $page, $perPage
         );
         foreach ($pageData['rows'] as &$r) {
             $r['id'] = intval($r['id']);
             $r['image'] = admin_image_url($r['album_image']);
             $r['status'] = intval($r['status']);
+            $r['song_count'] = intval($r['song_count']);
+            $r['play_count'] = intval($r['play_count']);
+            $r['artist_names'] = (string)($r['artist_names'] ?? '');
+            $r['latest_track'] = (string)($r['latest_track'] ?? '');
         }
         unset($r);
         admin_api_ok($pageData);
@@ -411,18 +440,36 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
         $where = [];
         $types = '';
         $vals = [];
-        admin_list_filters($where, $types, $vals, 'playlist_name', 'pid');
+        admin_list_filters($where, $types, $vals, 'pl.playlist_name', 'pl.pid');
+        $status = $_GET['status'] ?? '';
+        if ($status === '0' || $status === '1') {
+            $where[] = 'pl.status = ?';
+            $types .= 'i';
+            $vals[] = intval($status);
+        }
         $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        // Playlist songs are a CSV of tbl_mp3 ids — join them to count real
+        // tracks, sum audience plays and surface the three newest titles.
         $pageData = admin_paged(
             $mysqli,
-            "SELECT COUNT(*) AS c FROM tbl_playlist$whereSql",
-            "SELECT pid AS id, playlist_name, playlist_image, playlist_songs, status FROM tbl_playlist$whereSql ORDER BY playlist_name",
+            "SELECT COUNT(*) AS c FROM tbl_playlist pl$whereSql",
+            "SELECT pl.pid AS id, pl.playlist_name, pl.playlist_image, pl.playlist_songs, pl.status,
+                    COUNT(DISTINCT m.id) AS song_count,
+                    COALESCE(SUM(m.total_views), 0) AS play_count,
+                    SUBSTRING_INDEX(GROUP_CONCAT(m.mp3_title ORDER BY m.id DESC SEPARATOR ' | '), ' | ', 3) AS sample_tracks
+             FROM tbl_playlist pl
+             LEFT JOIN tbl_mp3 m ON FIND_IN_SET(m.id, pl.playlist_songs) > 0
+             $whereSql
+             GROUP BY pl.pid, pl.playlist_name, pl.playlist_image, pl.playlist_songs, pl.status
+             ORDER BY pl.playlist_name",
             $types, $vals, $page, $perPage
         );
         foreach ($pageData['rows'] as &$r) {
             $r['id'] = intval($r['id']);
             $r['image'] = admin_image_url($r['playlist_image']);
-            $r['song_count'] = count(array_filter(array_map('intval', explode(',', (string)$r['playlist_songs']))));
+            $r['song_count'] = intval($r['song_count']);
+            $r['play_count'] = intval($r['play_count']);
+            $r['sample_tracks'] = (string)($r['sample_tracks'] ?? '');
             $r['status'] = intval($r['status']);
         }
         unset($r);

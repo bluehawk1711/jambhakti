@@ -71,6 +71,12 @@ export interface Album {
   image: string;
   artist_ids: string;
   status: number;
+  /** Aggregated across the album's songs (list_albums). */
+  song_count?: number;
+  play_count?: number;
+  /** " | "-separated artist names resolved from artist_ids. */
+  artist_names?: string;
+  latest_track?: string;
 }
 
 export interface Playlist {
@@ -81,6 +87,10 @@ export interface Playlist {
   playlist_songs: string;
   song_count: number;
   status: number;
+  /** Aggregated across the playlist's songs (list_playlists). */
+  play_count?: number;
+  /** Up to three newest titles in the playlist (" | "-separated). */
+  sample_tracks?: string;
 }
 
 export interface Banner {
