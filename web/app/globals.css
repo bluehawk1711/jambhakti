@@ -74,7 +74,8 @@
     --chart-3: #ffb366;
     --chart-4: #34c759;
     --chart-5: #0a84ff;
-    --radius: 1rem;
+    /* Tightened admin radius (stitch_ui low-radius): buttons ~6px, cards/inputs ~8px */
+    --radius: 0.5rem;
     --sidebar: #fafafa;
     --sidebar-foreground: #18181b;
     --sidebar-primary: #ff6b00;
