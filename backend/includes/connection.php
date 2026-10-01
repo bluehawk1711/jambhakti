@@ -28,9 +28,13 @@ if (!defined('DB_HOST')) {
     DEFINE('DB_HOST', getenv('DB_HOST'));
     DEFINE('DB_NAME', getenv('DB_NAME'));
 
+    // PHP 8.1+ throws mysqli_sql_exception by default, which bypasses the
+    // connect_errno check below and fatals with a blank 500. Keep legacy
+    // return-false behavior instead.
+    mysqli_report(MYSQLI_REPORT_OFF);
     $mysqli = mysqli_connect(DB_HOST, DB_USER, DB_PASSWORD, DB_NAME);
 
-    if ($mysqli->connect_errno) {
+    if ($mysqli === false) {
         // Do NOT expose connection details to users
         http_response_code(500);
         echo json_encode(['ONLINE_MP3' => [['success' => -1, 'msg' => 'Database connection failed']]]);
