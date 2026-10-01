@@ -92,6 +92,10 @@ export function PlaylistsDirectory({
     statusMutation.mutate(
       { table: "playlists", id: row.id, status: next },
       {
+        onSuccess: () =>
+          toast.success(
+            `${row.playlist_name} is now ${next === 1 ? "visible" : "hidden"}`
+          ),
         onError: (error) =>
           toast.error(
             error instanceof ApiError ? error.message : "Update failed"
@@ -127,14 +131,14 @@ export function PlaylistsDirectory({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1.5">
           <div className="text-[0.65rem] font-semibold tracking-[0.18em] text-primary uppercase">
-            Curation Desk · Editorial Selections
+            Playlists
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Playlists &amp; Curated Collections
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage {total.toLocaleString()} hand-picked playlists, their
-            tracklists and listener visibility.
+            Manage {total.toLocaleString()} playlists, their songs and app
+            visibility.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

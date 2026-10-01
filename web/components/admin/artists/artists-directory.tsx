@@ -94,14 +94,13 @@ export function ArtistsDirectory({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1.5">
           <div className="text-[0.65rem] font-semibold tracking-[0.18em] text-primary uppercase">
-            Catalog Management · Vocalists &amp; Reciters
+            Artists &amp; Gurus
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Artists &amp; Gurus Directory
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage {total.toLocaleString()} artists, albums and reciters across
-            the liturgical catalog.
+            Manage {total.toLocaleString()} artists, their albums and tracks.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -132,7 +131,7 @@ export function ArtistsDirectory({
           />
         </div>
         <span className="text-xs text-muted-foreground">
-          Roster scope: mobile app credits &amp; streaming catalog
+          Showing tracks and plays from the mobile app
         </span>
       </div>
 

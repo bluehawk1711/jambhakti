@@ -31,7 +31,7 @@ interface Slice extends GenreSlice {
   value: number
 }
 
-/** "Genre Taxonomy" — donut of lifetime plays per category with a % legend. */
+/** "Plays by genre" — donut of lifetime plays per category with a % legend. */
 export function GenreDonut({ genres }: { genres: GenreSlice[] }) {
   const totalPlays = genres.reduce((sum, g) => sum + g.plays, 0)
   const totalSongs = genres.reduce((sum, g) => sum + g.songs, 0)
@@ -59,7 +59,7 @@ export function GenreDonut({ genres }: { genres: GenreSlice[] }) {
   return (
     <Card className="h-full">
       <CardHeader>
-        <CardTitle>Genre Taxonomy</CardTitle>
+        <CardTitle>Plays by genre</CardTitle>
         <CardDescription>
           Share of lifetime plays by category · {totalSongs.toLocaleString()}{" "}
           songs

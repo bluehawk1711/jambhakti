@@ -204,7 +204,7 @@ export function StitchDashboard() {
           </CardHeader>
           <CardContent className="space-y-2">
             <div className="flex items-center justify-between text-[0.65rem] text-muted-foreground">
-              <span>Congregation density</span>
+              <span>Listener capacity</span>
               <span className="font-semibold text-foreground">
                 {listenerCapacity}% capacity
               </span>
@@ -242,7 +242,7 @@ export function StitchDashboard() {
             <CardTitle className="text-[1.75rem] leading-9 font-semibold tabular-nums">
               {(data.counts.songs ?? 0).toLocaleString()}
               <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                archival items
+                tracks
               </span>
             </CardTitle>
           </CardHeader>
@@ -280,7 +280,7 @@ export function StitchDashboard() {
             <div className="flex justify-between text-[0.65rem] text-muted-foreground">
               <span className="inline-flex items-center gap-1">
                 <Radio className="size-3 text-primary" />
-                High-fidelity devotional streams
+                Stream audio quality
               </span>
               <span className="font-semibold text-primary">320kbps</span>
             </div>

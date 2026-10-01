@@ -147,7 +147,7 @@ export function CatalogCard({
                 active ? "animate-pulse bg-primary" : "bg-primary/60"
               )}
             />
-            {active ? "Auditioning" : "Studio Master"}
+            {active ? "Now playing" : "Ready"}
           </span>
           <span className="flex items-center gap-1 tabular-nums">
             <Headphones className="size-3.5" />

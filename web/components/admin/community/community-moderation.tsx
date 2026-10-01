@@ -111,7 +111,7 @@ export function CommunityModeration() {
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
               <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
             </span>
-            Community Desk · Review Queue
+            Community
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Community Moderation &amp; Submissions

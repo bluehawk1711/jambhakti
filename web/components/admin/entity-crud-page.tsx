@@ -110,9 +110,14 @@ export function EntityCrudPage<T extends EntityRowLike>({
 
   const toggleStatus = (row: T) => {
     const next = (row.status ?? 1) === 1 ? 0 : 1;
+    const name = String(row[nameKey] ?? "Item");
     statusMutation.mutate(
       { table, id: row.id, status: next },
       {
+        onSuccess: () =>
+          toast.success(
+            `${name} is now ${next === 1 ? "visible" : "hidden"}`,
+          ),
         onError: (error) =>
           toast.error(error instanceof ApiError ? error.message : "Update failed"),
       },

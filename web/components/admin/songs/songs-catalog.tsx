@@ -151,14 +151,14 @@ export function SongsCatalogPage({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1.5">
           <div className="text-[0.65rem] font-semibold tracking-[0.18em] text-primary uppercase">
-            Catalog Repository · Archival Master
+            Songs catalog
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Songs &amp; Audio Catalog
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage {allCount.data?.total.toLocaleString() ?? "—"} master tracks,
-            lyrical metadata, audio assets and visibility.
+            Manage {allCount.data?.total.toLocaleString() ?? "—"} tracks,
+            thumbnails, audio files and visibility.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -336,7 +336,7 @@ export function SongsCatalogPage({
           <span className="font-semibold text-foreground">
             {total.toLocaleString()}
           </span>{" "}
-          master tracks
+          tracks
         </p>
         <PaginationBar
           page={page}

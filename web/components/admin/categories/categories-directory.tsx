@@ -88,6 +88,10 @@ export function CategoriesDirectory({
     statusMutation.mutate(
       { table: "categories", id: row.id, status: next },
       {
+        onSuccess: () =>
+          toast.success(
+            `${row.category_name} is now ${next === 1 ? "visible" : "hidden"}`
+          ),
         onError: (error) =>
           toast.error(
             error instanceof ApiError ? error.message : "Update failed"
@@ -123,14 +127,14 @@ export function CategoriesDirectory({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1.5">
           <div className="text-[0.65rem] font-semibold tracking-[0.18em] text-primary uppercase">
-            Liturgical Taxonomy
+            Categories
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Categories &amp; Genres Directory
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage {total.toLocaleString()} devotional classifications, track
-            associations and listener visibility.
+            Manage {total.toLocaleString()} categories, their tracks and app
+            visibility.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

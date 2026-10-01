@@ -119,7 +119,7 @@ function feedRows(d: DashboardData): CsvRow[] {
 
 function completeRows(d: DashboardData): CsvRow[] {
   return [
-    [`${d.system.app_name} admin dossier`],
+    [`${d.system.app_name} admin export`],
     ["Generated", new Date().toISOString()],
     [],
     ["# Headline stats"],
@@ -128,7 +128,7 @@ function completeRows(d: DashboardData): CsvRow[] {
     ["# Daily trends"],
     ...trendsRows(d),
     [],
-    ["# Genre taxonomy"],
+    ["# Plays by genre"],
     ...genresRows(d),
     [],
     ["# Top tracks this week"],
@@ -153,7 +153,7 @@ interface Dataset {
 
 const DATASETS: Dataset[] = [
   {
-    label: "Complete dossier (all sections)",
+    label: "All sections",
     file: "dossier-complete",
     rows: completeRows,
   },
@@ -163,7 +163,7 @@ const DATASETS: Dataset[] = [
     file: "dossier-trends",
     rows: trendsRows,
   },
-  { label: "Genre taxonomy", file: "dossier-genres", rows: genresRows },
+  { label: "Plays by genre", file: "dossier-genres", rows: genresRows },
   {
     label: "Top tracks this week",
     file: "dossier-top-week",
@@ -199,14 +199,14 @@ export function ExportDossier({ data }: { data: DashboardData }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button className="gap-1.5" aria-label="Export dossier as CSV" />
+          <Button className="gap-1.5" aria-label="Export as CSV" />
         }
       >
         <Download className="size-3.5" />
-        Export Dossier
+        Export CSV
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
-        <DropdownMenuLabel>Export dossier (CSV)</DropdownMenuLabel>
+        <DropdownMenuLabel>Export as CSV</DropdownMenuLabel>
         <DropdownMenuItem onClick={() => run(DATASETS[0])}>
           <FileSpreadsheet className="text-primary" />
           {DATASETS[0].label}

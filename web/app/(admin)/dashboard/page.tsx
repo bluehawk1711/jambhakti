@@ -23,7 +23,7 @@ export default function DashboardPage() {
         onChange={setView}
         options={[
           { value: "stitch", label: "Stitch design" },
-          { value: "mission", label: "Mission control" },
+          { value: "mission", label: "Classic" },
         ]}
       />
       {view === "stitch" ? <StitchDashboard /> : <MissionPage />}

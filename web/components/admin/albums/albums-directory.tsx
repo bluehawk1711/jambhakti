@@ -94,6 +94,10 @@ export function AlbumsDirectory({
     statusMutation.mutate(
       { table: "albums", id: row.id, status: next },
       {
+        onSuccess: () =>
+          toast.success(
+            `${row.album_name} is now ${next === 1 ? "visible" : "hidden"}`
+          ),
         onError: (error) =>
           toast.error(
             error instanceof ApiError ? error.message : "Update failed"
@@ -129,14 +133,14 @@ export function AlbumsDirectory({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1.5">
           <div className="text-[0.65rem] font-semibold tracking-[0.18em] text-primary uppercase">
-            Catalog Management · Collections
+            Albums
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Albums &amp; Collections Directory
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage {total.toLocaleString()} albums, artist credits and listener
-            visibility across the liturgical catalog.
+            Manage {total.toLocaleString()} albums, artist credits and app
+            visibility.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

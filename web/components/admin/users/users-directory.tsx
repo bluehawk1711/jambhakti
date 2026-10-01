@@ -104,14 +104,14 @@ export function UsersDirectory() {
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
               <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
             </span>
-            Engagement · Registered Audience
+            Listeners
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Users &amp; Listeners Directory
           </h1>
           <p className="text-sm text-muted-foreground">
             Manage {total.toLocaleString()} registered listeners, account types
-            and app access across the congregation.
+            and app access.
           </p>
         </div>
       </div>

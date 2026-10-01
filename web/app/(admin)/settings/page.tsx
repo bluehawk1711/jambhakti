@@ -1,26 +1,27 @@
-"use client";
+"use client"
 
-import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { useEffect, useRef, useState } from "react"
+import { toast } from "sonner"
 
-import { SettingsCard } from "@/components/admin/settings/settings-card";
-import { SETTINGS_SECTIONS } from "@/components/admin/settings/sections";
-import { SmtpCard } from "@/components/admin/settings/smtp-card";
-import { Button } from "@/components/ui/button";
-import { ImageUpload } from "@/components/ui/image-upload";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ApiError } from "@/lib/api";
-import {
-  useSaveSettings,
-  useSettings,
-  useSmtpTest,
-} from "@/lib/queries";
-import type { SettingsSection, SettingsPayload, SmtpSettings } from "@/lib/types";
+import { PushSettingsCard } from "@/components/admin/push/settings-card"
+import { SettingsCard } from "@/components/admin/settings/settings-card"
+import { SETTINGS_SECTIONS } from "@/components/admin/settings/sections"
+import { SmtpCard } from "@/components/admin/settings/smtp-card"
+import { Button } from "@/components/ui/button"
+import { ImageUpload } from "@/components/ui/image-upload"
+import { Label } from "@/components/ui/label"
+import { Skeleton } from "@/components/ui/skeleton"
+import { ApiError } from "@/lib/api"
+import { useSaveSettings, useSettings, useSmtpTest } from "@/lib/queries"
+import type {
+  SettingsSection,
+  SettingsPayload,
+  SmtpSettings,
+} from "@/lib/types"
 
 /** SMTP edits start blank — blank passwords keep whatever is stored. */
 function smtpDraft(smtp: SmtpSettings | undefined): SettingsSection {
-  if (!smtp) return {};
+  if (!smtp) return {}
   return {
     smtp_type: smtp.smtp_type || "server",
     smtp_host: smtp.smtp_host ?? "",
@@ -33,10 +34,10 @@ function smtpDraft(smtp: SmtpSettings | undefined): SettingsSection {
     smtp_gpassword: "",
     smtp_gsecure: smtp.smtp_gsecure ?? "",
     gport_no: smtp.gport_no ?? "",
-  };
+  }
 }
 
-type Drafts = Record<string, SettingsSection>;
+type Drafts = Record<string, SettingsSection>
 
 function buildDrafts(data: SettingsPayload): Drafts {
   return {
@@ -47,52 +48,52 @@ function buildDrafts(data: SettingsPayload): Drafts {
     privacy: { ...data.privacy },
     update: { ...data.update },
     smtp: smtpDraft(data.smtp),
-  };
+  }
 }
 
 export default function SettingsPage() {
-  const settings = useSettings();
-  const save = useSaveSettings();
-  const smtpTest = useSmtpTest();
+  const settings = useSettings()
+  const save = useSaveSettings()
+  const smtpTest = useSmtpTest()
 
-  const [drafts, setDrafts] = useState<Drafts>({});
-  const [logo, setLogo] = useState<File | null>(null);
-  const [testTo, setTestTo] = useState("");
-  const hydrated = useRef(false);
+  const [drafts, setDrafts] = useState<Drafts>({})
+  const [logo, setLogo] = useState<File | null>(null)
+  const [testTo, setTestTo] = useState("")
+  const hydrated = useRef(false)
 
   // Seed editable drafts once — later refetches must not clobber typing.
   useEffect(() => {
-    if (!settings.data || hydrated.current) return;
-    hydrated.current = true;
-    setDrafts(buildDrafts(settings.data));
-  }, [settings.data]);
+    if (!settings.data || hydrated.current) return
+    hydrated.current = true
+    setDrafts(buildDrafts(settings.data))
+  }, [settings.data])
 
-  const patch =
-    (section: string) =>
-    (name: string, value: string) =>
-      setDrafts((prev) => ({
-        ...prev,
-        [section]: { ...prev[section], [name]: value },
-      }));
+  const patch = (section: string) => (name: string, value: string) =>
+    setDrafts((prev) => ({
+      ...prev,
+      [section]: { ...prev[section], [name]: value },
+    }))
 
   const sectionTitle = (key: string) =>
-    SETTINGS_SECTIONS.find((s) => s.key === key)?.title ?? key;
+    SETTINGS_SECTIONS.find((s) => s.key === key)?.title ?? key
 
   const handleSave = (section: string) => {
-    const fields = drafts[section];
-    if (!fields) return;
+    const fields = drafts[section]
+    if (!fields) return
     save.mutate(
       { section, fields, logo: section === "app" ? logo : null },
       {
         onSuccess: () => {
-          toast.success(`${sectionTitle(section)} updated`);
-          if (section === "app") setLogo(null);
+          toast.success(`${sectionTitle(section)} updated`)
+          if (section === "app") setLogo(null)
         },
         onError: (error) =>
-          toast.error(error instanceof ApiError ? error.message : "Save failed"),
-      },
-    );
-  };
+          toast.error(
+            error instanceof ApiError ? error.message : "Save failed"
+          ),
+      }
+    )
+  }
 
   const handleTest = () => {
     smtpTest.mutate(
@@ -100,10 +101,12 @@ export default function SettingsPage() {
       {
         onSuccess: (result) => toast.success(`Test email sent to ${result.to}`),
         onError: (error) =>
-          toast.error(error instanceof ApiError ? error.message : "Test failed"),
-      },
-    );
-  };
+          toast.error(
+            error instanceof ApiError ? error.message : "Test failed"
+          ),
+      }
+    )
+  }
 
   if (settings.isPending) {
     return (
@@ -113,23 +116,28 @@ export default function SettingsPage() {
           <Skeleton key={i} className="h-48 w-full" />
         ))}
       </div>
-    );
+    )
   }
 
   if (settings.isError || !settings.data) {
     return (
       <div className="flex flex-col items-center gap-3 py-24 text-center">
-        <p className="text-sm text-muted-foreground">Could not load settings.</p>
+        <p className="text-sm text-muted-foreground">
+          Could not load settings.
+        </p>
         <Button variant="outline" onClick={() => void settings.refetch()}>
           Retry
         </Button>
       </div>
-    );
+    )
   }
 
   return (
     <div className="max-w-4xl space-y-6">
-      <div>
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2 text-[0.65rem] font-semibold tracking-[0.18em] text-primary uppercase">
+          Configuration
+        </div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">
           {settings.data.meta.package_name
@@ -175,6 +183,8 @@ export default function SettingsPage() {
         />
       ))}
 
+      <PushSettingsCard />
+
       <SmtpCard
         values={drafts.smtp ?? {}}
         onChange={patch("smtp")}
@@ -187,5 +197,5 @@ export default function SettingsPage() {
         testing={smtpTest.isPending}
       />
     </div>
-  );
+  )
 }

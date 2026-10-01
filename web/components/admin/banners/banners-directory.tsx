@@ -98,6 +98,10 @@ export function BannersDirectory({
     statusMutation.mutate(
       { table: "banners", id: row.id, status: next },
       {
+        onSuccess: () =>
+          toast.success(
+            `${row.banner_title} is now ${next === 1 ? "visible" : "hidden"}`
+          ),
         onError: (error) =>
           toast.error(
             error instanceof ApiError ? error.message : "Update failed"
@@ -133,7 +137,7 @@ export function BannersDirectory({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1.5">
           <div className="text-[0.65rem] font-semibold tracking-[0.18em] text-primary uppercase">
-            Home Screen · Promotions
+            Banners
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Banners &amp; Carousel Slides

@@ -20,7 +20,7 @@ const RANGE_OPTIONS: { value: TrendRange; label: string }[] = [
   { value: "1y", label: "Last 12 months" },
 ]
 
-/** Mission-control page header: eyebrow, title, range filter, Export Dossier. */
+/** Page header: eyebrow, title, range filter, CSV export. */
 export function MissionHeader({
   data,
   range,
@@ -37,21 +37,21 @@ export function MissionHeader({
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-2 text-[0.68rem] font-semibold tracking-[0.16em] text-primary uppercase">
           <Activity className="size-3.5" aria-hidden="true" />
-          Administrative Mission Control
+          Administrative overview
           <span className="h-3 w-px bg-border" aria-hidden="true" />
           <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
             <span className="relative flex size-1.5">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75" />
               <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
             </span>
-            {isFetching ? "Syncing telemetry…" : "Telemetry synced"}
+            {isFetching ? "Syncing…" : "Up to date"}
           </span>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">
           Overview &amp; Analytics
         </h1>
         <p className="text-sm text-muted-foreground">
-          Streaming, listener and catalogue telemetry for {data.system.app_name}{" "}
+          Streaming, listener and catalog data for {data.system.app_name}{" "}
           v{data.system.app_version} · {data.system.package_name}
         </p>
       </div>

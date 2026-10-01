@@ -73,7 +73,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
-          <SidebarTrigger className="size-8 shrink-0 text-sidebar-foreground/70 hover:text-sidebar-foreground" />
+          <SidebarTrigger className="size-10 shrink-0 text-sidebar-foreground/70 hover:text-sidebar-foreground [&>svg]:size-5" />
         </div>
       </SidebarHeader>
       <SidebarContent>
