@@ -101,6 +101,11 @@ export interface Banner {
   image: string;
   banner_songs: string;
   status: number;
+  /** Aggregated across the banner's linked songs (list_banners). */
+  song_count?: number;
+  play_count?: number;
+  /** Up to three newest linked titles (" | "-separated). */
+  sample_tracks?: string;
 }
 
 export interface UserRow {

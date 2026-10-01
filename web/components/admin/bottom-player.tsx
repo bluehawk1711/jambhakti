@@ -5,30 +5,20 @@ import { ChevronDown, ChevronUp, X } from "lucide-react"
 
 import MusicPlayerApple from "@/components/music-player-apple"
 import { Button } from "@/components/ui/button"
-import { useSongs } from "@/lib/queries"
-import { toPlayerSong, useAdminPlayer } from "@/lib/store/adminPlayer"
+import { useAdminPlayer } from "@/lib/store/adminPlayer"
 
 /**
  * Apple-style music player docked to the bottom of the admin shell.
  *
- * Seeds itself with the first visible catalog track so the bar is never empty;
- * "audition" actions elsewhere (songs catalog cards) call `setSong` to swap the
- * track and re-open the bar after a close. Minimize collapses to a slim now
- * playing row (state stays mounted); close hides the bar until the next
- * audition.
+ * Hidden until the admin actually plays something: "audition" actions (songs
+ * catalog cards) call `setSong`, which mounts the bar with that track. Close
+ * hides it again; a fresh audition (new song object) re-opens it. Minimize
+ * collapses to a slim now-playing row (state stays mounted).
  */
 export function BottomPlayer() {
   const song = useAdminPlayer((s) => s.song)
-  const setSong = useAdminPlayer((s) => s.setSong)
-  const seed = useSongs({ page: 1, per_page: 1, status: 1 })
   const [minimized, setMinimized] = React.useState(false)
   const [closed, setClosed] = React.useState(false)
-
-  React.useEffect(() => {
-    if (!song && seed.data?.rows[0]) {
-      setSong(toPlayerSong(seed.data.rows[0]))
-    }
-  }, [song, seed.data, setSong])
 
   // A fresh audition (new song object) re-opens the bar after a close.
   React.useEffect(() => {

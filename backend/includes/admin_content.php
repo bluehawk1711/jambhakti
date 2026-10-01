@@ -481,17 +481,36 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
         $where = [];
         $types = '';
         $vals = [];
-        admin_list_filters($where, $types, $vals, 'banner_title', 'bid');
+        admin_list_filters($where, $types, $vals, 'b.banner_title', 'b.bid');
+        $status = $_GET['status'] ?? '';
+        if ($status === '0' || $status === '1') {
+            $where[] = 'b.status = ?';
+            $types .= 'i';
+            $vals[] = intval($status);
+        }
         $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        // Banner songs are a CSV of tbl_mp3 ids — join them to count linked
+        // tracks, sum audience plays and surface the newest titles.
         $pageData = admin_paged(
             $mysqli,
-            "SELECT COUNT(*) AS c FROM tbl_banner$whereSql",
-            "SELECT bid AS id, banner_title, banner_sort_info, banner_image, banner_songs, status FROM tbl_banner$whereSql ORDER BY bid DESC",
+            "SELECT COUNT(*) AS c FROM tbl_banner b$whereSql",
+            "SELECT b.bid AS id, b.banner_title, b.banner_sort_info, b.banner_image, b.banner_songs, b.status,
+                    COUNT(DISTINCT m.id) AS song_count,
+                    COALESCE(SUM(m.total_views), 0) AS play_count,
+                    SUBSTRING_INDEX(GROUP_CONCAT(m.mp3_title ORDER BY m.id DESC SEPARATOR ' | '), ' | ', 3) AS sample_tracks
+             FROM tbl_banner b
+             LEFT JOIN tbl_mp3 m ON FIND_IN_SET(m.id, b.banner_songs) > 0
+             $whereSql
+             GROUP BY b.bid, b.banner_title, b.banner_sort_info, b.banner_image, b.banner_songs, b.status
+             ORDER BY b.bid DESC",
             $types, $vals, $page, $perPage
         );
         foreach ($pageData['rows'] as &$r) {
             $r['id'] = intval($r['id']);
             $r['image'] = admin_image_url($r['banner_image']);
+            $r['song_count'] = intval($r['song_count']);
+            $r['play_count'] = intval($r['play_count']);
+            $r['sample_tracks'] = (string)($r['sample_tracks'] ?? '');
             $r['status'] = intval($r['status']);
         }
         unset($r);
