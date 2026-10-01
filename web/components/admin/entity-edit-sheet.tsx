@@ -57,7 +57,7 @@ const ID_FIELD_SOURCES = {
 
 /**
  * Create/edit Sheet for the simple entities (categories, artists, albums…).
- * Extracted from EntityCrudPage so the redesigns (card directory, stitch views)
+ * Shared sheet editor for the entity pages (card directories, stitch views)
  * share one form instead of duplicating it.
  *
  * The form state resets from `editing` whenever the sheet opens: `editing=null`

@@ -7,7 +7,6 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, Radio } from "lucide-react"
 import { ActivityFeed } from "@/components/admin/dashboard/activity-feed"
 import { GenreDonut } from "@/components/admin/dashboard/genre-donut"
 import { MissionHeader } from "@/components/admin/dashboard/mission-header"
-import { Sparkline } from "@/components/admin/dashboard/stat-cards"
 import { TopWeek } from "@/components/admin/dashboard/top-week"
 import {
   TrendRange,
@@ -21,6 +20,35 @@ import type { DashboardStats } from "@/lib/types"
 function formatClock(seconds: number): string {
   if (seconds <= 0) return "—"
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+}
+
+/** Tiny inline sparkline (no recharts) for the stream-plays card. */
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return null
+  const w = 96
+  const h = 28
+  const max = Math.max(...values)
+  const min = Math.min(...values)
+  const span = max - min || 1
+  const points = values
+    .map((v, i) => {
+      const x = (i / (values.length - 1)) * w
+      const y = h - 2 - ((v - min) / span) * (h - 4)
+      return `${x.toFixed(1)},${y.toFixed(1)}`
+    })
+    .join(" ")
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-7 w-24" aria-hidden="true">
+      <polyline
+        points={points}
+        fill="none"
+        stroke="var(--chart-1)"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
 }
 
 function DeltaBadge({
@@ -93,8 +121,7 @@ function WaveGlyph() {
 
 /**
  * stitch_ui dashboard view (devotional_audio_administrative_suite/DESIGN.md):
- * KPI bento strip, 8/4 analytics grid, 7/5 operations grid. Mission-control
- * view stays available through the page-level Design switch.
+ * KPI bento strip, 8/4 analytics grid, 7/5 operations grid.
  */
 export function StitchDashboard() {
   const { data, isPending, isError, refetch, isFetching } = useDashboard()

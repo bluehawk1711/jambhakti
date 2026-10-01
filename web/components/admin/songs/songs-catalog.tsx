@@ -6,10 +6,8 @@ import {
   Download,
   Info,
   Layers,
-  LayoutGrid,
   Plus,
   Search,
-  Table2,
   X,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -31,13 +29,8 @@ type StatusTab = "" | "1" | "0"
 
 /**
  * "Songs & Audio Catalog" — the stitch_ui card-grid view of the songs list.
- * The classic table stays one click away via `onClassicView` (Grid/Table switch).
  */
-export function SongsCatalogPage({
-  onClassicView,
-}: {
-  onClassicView: () => void
-}) {
+export function SongsCatalogPage() {
   const [search, setSearch] = useState("")
   const [catId, setCatId] = useState("")
   const [albumId, setAlbumId] = useState("")
@@ -232,21 +225,6 @@ export function SongsCatalogPage({
                 <X className="size-3.5" />
               </button>
             )}
-            <div className="flex items-center rounded-lg bg-muted p-0.5">
-              <span className="flex h-9 items-center gap-1.5 rounded-md bg-background px-3 text-xs font-medium text-primary shadow-sm">
-                <LayoutGrid className="size-4" />
-                Grid
-              </span>
-              <button
-                type="button"
-                onClick={onClassicView}
-                title="Switch to classic table view"
-                className="flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-              >
-                <Table2 className="size-4" />
-                Table
-              </button>
-            </div>
           </div>
         </div>
 
