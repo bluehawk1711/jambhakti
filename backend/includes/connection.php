@@ -23,10 +23,10 @@ header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
 require_once __DIR__ . '/env.php';
 
 if (!defined('DB_HOST')) {
-    DEFINE('DB_USER', getenv('DB_USER'));
-    DEFINE('DB_PASSWORD', getenv('DB_PASSWORD'));
-    DEFINE('DB_HOST', getenv('DB_HOST'));
-    DEFINE('DB_NAME', getenv('DB_NAME'));
+    DEFINE('DB_USER', app_env('DB_USER'));
+    DEFINE('DB_PASSWORD', app_env('DB_PASSWORD'));
+    DEFINE('DB_HOST', app_env('DB_HOST'));
+    DEFINE('DB_NAME', app_env('DB_NAME'));
 
     // PHP 8.1+ throws mysqli_sql_exception by default, which bypasses the
     // connect_errno check below and fatals with a blank 500. Keep legacy
@@ -35,9 +35,19 @@ if (!defined('DB_HOST')) {
     $mysqli = mysqli_connect(DB_HOST, DB_USER, DB_PASSWORD, DB_NAME);
 
     if ($mysqli === false) {
-        // Do NOT expose connection details to users
+        // Safe diagnostics: file presence, parsed key NAMES and error cause
+        // only - never passwords, usernames or the DB name.
         http_response_code(500);
-        echo json_encode(['ONLINE_MP3' => [['success' => -1, 'msg' => 'Database connection failed']]]);
+        echo json_encode(['ONLINE_MP3' => [[
+            'success' => -1,
+            'msg' => 'Database connection failed',
+            'debug' => [
+                'env_file' => file_exists(__DIR__ . '/../.env') ? 'htdocs/.env found' : 'htdocs/.env MISSING',
+                'env_keys' => array_keys($GLOBALS['APP_ENV'] ?? []),
+                'db_host' => DB_HOST,
+                'cause' => classifyDbError(mysqli_connect_error()),
+            ],
+        ]]]);
         exit;
     }
 
