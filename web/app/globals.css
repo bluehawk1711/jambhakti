@@ -38,6 +38,12 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    /* Redesign tokens — soft hairline borders, dim text tier, coral accent,
+       elevated surface and the feature-card gradients. */
+    --color-hairline: var(--hairline);
+    --color-subtle: var(--subtle);
+    --color-coral: var(--coral);
+    --color-elevated: var(--elevated);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -50,41 +56,54 @@
 
 /* Jambhakti tokens — mirrors mobile/theme/colors.ts (saffron brand, iOS neutrals) */
 :root {
-    --background: #ffffff;
-    --foreground: #0a0a0a;
-    --card: #f2f2f7;
-    --card-foreground: #0a0a0a;
+    /* ---- Light theme (rebalanced: warm paper, hairline borders, deep saffron
+           so orange text/buttons keep AA contrast on white) ---- */
+    --background: #fafafa;
+    --foreground: #17171a;
+    --card: #ffffff;
+    --card-foreground: #17171a;
     --popover: #ffffff;
-    --popover-foreground: #0a0a0a;
-    --primary: #ff6b00;
+    --popover-foreground: #17171a;
+    --primary: #c2410c;
     --primary-foreground: #ffffff;
-    --secondary: #f2f2f7;
+    --secondary: #f4f4f5;
     --secondary-foreground: #18181b;
-    --muted: #f2f2f7;
-    --muted-foreground: #71717a;
-    --accent: rgba(255, 107, 0, 0.1);
-    --accent-foreground: #c2410c;
+    --muted: #f1f1f3;
+    --muted-foreground: #6b6b72;
+    --accent: rgba(194, 65, 12, 0.09);
+    --accent-foreground: #9a3412;
     --destructive: #ef4444;
     --destructive-foreground: #ffffff;
-    --border: #c6c6c8;
+    --border: rgba(15, 15, 16, 0.09);
     --input: #e4e4e7;
-    --ring: #ff6b00;
-    --chart-1: #ff6b00;
-    --chart-2: #ff8c33;
-    --chart-3: #ffb366;
+    --ring: #c2410c;
+    --chart-1: #c2410c;
+    --chart-2: #ea580c;
+    --chart-3: #fb923c;
     --chart-4: #34c759;
     --chart-5: #0a84ff;
     /* Tightened admin radius (stitch_ui low-radius): buttons ~6px, cards/inputs ~8px */
     --radius: 0.5rem;
-    --sidebar: #fafafa;
+    --sidebar: #ffffff;
     --sidebar-foreground: #18181b;
-    --sidebar-primary: #ff6b00;
+    --sidebar-primary: #c2410c;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: rgba(255, 107, 0, 0.1);
-    --sidebar-accent-foreground: #c2410c;
-    --sidebar-border: #e4e4e7;
-    --sidebar-ring: #ff6b00;
+    --sidebar-accent: rgba(194, 65, 12, 0.09);
+    --sidebar-accent-foreground: #9a3412;
+    --sidebar-border: rgba(15, 15, 16, 0.09);
+    --sidebar-ring: #c2410c;
     --apple: oklch(0.68 0.1968 17.66);
+
+    /* ---- Redesign tokens (light) ---- */
+    --hairline: rgba(15, 15, 16, 0.08);
+    --subtle: #8a8a92;
+    --coral: #c2410c;
+    --elevated: #ffffff;
+    --scroll-thumb: rgba(15, 15, 16, 0.18);
+    --scroll-thumb-hover: rgba(15, 15, 16, 0.34);
+    --hero-plum: linear-gradient(155deg, #f6eef3 0%, #efe6ee 45%, #f7f2ee 100%);
+    --hero-maroon: linear-gradient(120deg, rgba(194, 65, 12, 0.12), rgba(120, 20, 40, 0.08));
+    color-scheme: light;
 }
 
 /* Mobile dark = pure black + #1A1A1A surfaces (theme/colors.ts darkColors) */
@@ -121,6 +140,17 @@
     --sidebar-accent-foreground: #ffb366;
     --sidebar-border: #2a2a2a;
     --sidebar-ring: #ff6b00;
+
+    /* ---- Redesign tokens (dark) — additive only, existing values untouched ---- */
+    --hairline: rgba(255, 255, 255, 0.06);
+    --subtle: #6b6b72;
+    --coral: #ff6a3d;
+    --elevated: #1c1c1f;
+    --scroll-thumb: rgba(255, 255, 255, 0.13);
+    --scroll-thumb-hover: rgba(255, 255, 255, 0.26);
+    --hero-plum: linear-gradient(155deg, #2b1622 0%, #1b1118 52%, #120c10 100%);
+    --hero-maroon: linear-gradient(120deg, rgba(255, 107, 0, 0.16), rgba(122, 24, 45, 0.35));
+    color-scheme: dark;
 }
 
 @layer base {
@@ -129,9 +159,6 @@
     }
   body {
     @apply bg-background text-foreground;
-    }
-  html {
-    @apply font-sans;
     }
   /* Interactive controls get a pointer cursor (utility-layer `cursor-default`
      still wins where menus intentionally opt out). */
@@ -144,5 +171,57 @@
   select:not(:disabled),
   summary {
     cursor: pointer;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Type — Inter from next/font plus Devanagari-friendly fallbacks      */
+/* (bhajan titles are bilingual). Unlayered so it beats the preflight   */
+/* html font-family declaration.                                        */
+/* ------------------------------------------------------------------ */
+
+html {
+  font-family: var(--font-sans), "Noto Sans Devanagari", "Nirmala UI",
+    "Noto Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ------------------------------------------------------------------ */
+/* Custom scrollbars — thin, pill-shaped, theme aware (spec: "custom    */
+/* style for scrollbar"). Hover reveals the thumb; tracks stay clear.   */
+/* ------------------------------------------------------------------ */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-thumb-hover);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Motion language: one house curve for every hover/press transition. */
+@layer utilities {
+  .ease-house {
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
   }
 }

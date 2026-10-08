@@ -147,9 +147,7 @@ const DEFAULT_QUICK_ACTIONS: QuickAction[] = [
   { label: "Add member", shortcut: "R" },
 ];
 
-const DEFAULT_FILES: SearchFile[] = [
-  { name: "Invoice", ext: ".pdf", verified: true },
-];
+const DEFAULT_FILES: SearchFile[] = [];
 
 export function SearchModal({
   placeholder = "Search for action, people, instruments",

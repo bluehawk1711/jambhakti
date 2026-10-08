@@ -18,6 +18,9 @@ node_modules/
 dist/
 build/
 
+# Archives
+*.zip
+
 # Backend - media files (large, not tracked)
 backend/uploads/
 backend/images/

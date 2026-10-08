@@ -139,12 +139,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           defaultOpen
           style={
             {
-              "--sidebar-width": "calc(var(--spacing) * 72)",
+              "--sidebar-width": "calc(var(--spacing) * 72) ",
             } as React.CSSProperties
           }
         >
           <AppSidebar variant="inset" />
-          <SidebarInset className="min-h-svh bg-background">
+          <SidebarInset className="min-h-svh overflow-x-hidden bg-background">
             {/* Plain top bar — search, quick-create, theme. */}
             <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur lg:px-6">
               <SidebarTrigger className="md:hidden" />

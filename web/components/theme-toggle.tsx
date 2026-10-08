@@ -6,14 +6,14 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
-/** Light/dark switch used by the notch navbar and admin shell. */
-export function ThemeToggle() {
+/** Light/dark switch used by the notch navbar, admin shell and site topbar. */
+export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
   if (!mounted) {
-    return <Button variant="ghost" size="icon" className="size-9" aria-hidden />;
+    return <Button variant="ghost" size="icon" className={className ?? "size-9"} aria-hidden />;
   }
 
   const isDark = resolvedTheme === "dark";
@@ -21,7 +21,7 @@ export function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      className="size-9"
+      className={className ?? "size-9"}
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       onClick={() => setTheme(isDark ? "light" : "dark")}
     >

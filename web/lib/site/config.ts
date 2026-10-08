@@ -1,0 +1,28 @@
+/**
+ * Site constants — mirror of mobile/lib/api/apiConfig.ts so the website and
+ * the RN app talk to the same backend contract (api.md).
+ */
+
+/** Backend endpoint the server proxy forwards to (server-side env preferred). */
+export const SITE_API_URL =
+  process.env.API_URL ??
+  process.env.NEXT_PUBLIC_API_URL ??
+  "http://localhost:8000/api.php";
+
+/** md5(saltKey + salt) signing key — matches checkSignSalt() in the backend. */
+export const SITE_SALT_KEY = "viaviweb";
+
+/** Package allow-listed by the backend's checkSignSalt(). */
+export const SITE_PACKAGE_NAME = "com.Jambh.bhakti";
+
+/**
+ * Ads master switch — the "one boolean to hide everything" from the brief.
+ *
+ * NEXT_PUBLIC_ADS_ENABLED=false hides every AdSlot at build/deploy time;
+ * users can also flip adsEnabled at runtime (profile page, persisted in
+ * localStorage) which overrides this default.
+ */
+export const ADS_ENABLED = process.env.NEXT_PUBLIC_ADS_ENABLED !== "false";
+
+/** How long the server proxy waits on the PHP backend before giving up. */
+export const SITE_API_TIMEOUT_MS = 15_000;

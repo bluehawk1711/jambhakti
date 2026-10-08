@@ -1,0 +1,287 @@
+"use client";
+
+/**
+ * Listener auth modal — opens when a guest presses play (brief: playback is
+ * locked behind auth). On success it signs the user in AND replays the
+ * pending play that triggered the modal.
+ *
+ * Built from shared shadcn pieces: Dialog + Tabs (login/register) + Field.
+ */
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { ArrowLeft, MailCheck } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SiteApiError } from "@/lib/site/api";
+import {
+  useSiteForgotPassword,
+  useSiteLogin,
+  useSiteRegister,
+} from "@/lib/site/queries";
+import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
+import { useSiteUser } from "@/lib/site/store/useSiteUser";
+import { useSiteUi } from "@/lib/site/store/useSiteUi";
+import type { ApiUser } from "@/lib/site/types";
+
+const emailOf = (user: ApiUser) => String(user.email ?? "");
+const nameOf = (user: ApiUser, fallback: string) => String(user.name ?? fallback);
+const idOf = (user: ApiUser) => Number(user.user_id ?? 0);
+
+export function AuthModal() {
+  const open = useSiteUi((s) => s.authOpen);
+  const closeAuth = useSiteUi((s) => s.closeAuth);
+  const takePendingPlay = useSiteUi((s) => s.takePendingPlay);
+  const signIn = useSiteUser((s) => s.signIn);
+  const playTrusted = useSitePlayer((s) => s.playTrusted);
+
+  const login = useSiteLogin();
+  const register = useSiteRegister();
+  const forgot = useSiteForgotPassword();
+
+  const [tab, setTab] = useState("login");
+  // "forgot" swaps the tabs for an email-only reset form (mobile parity).
+  const [mode, setMode] = useState<"auth" | "forgot">("auth");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  /** Sign in + replay whatever play request opened this modal. */
+  const completeAuth = (user: ApiUser, welcome: string) => {
+    const userId = idOf(user);
+    if (!userId) {
+      toast.error("Sign-in failed — the API returned no user id");
+      return;
+    }
+    signIn({ userId, name: nameOf(user, email), email: emailOf(user) });
+    closeAuth();
+    toast.success(welcome);
+
+    const pending = takePendingPlay();
+    if (pending) {
+      playTrusted(pending.track, pending.queue, pending.queueIndex);
+    }
+  };
+
+  const errorMessage = (error: unknown) =>
+    error instanceof SiteApiError ? error.message : "Something went wrong — please retry";
+
+  const handleLogin = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    login.mutate(
+      { email: email.trim(), password },
+      {
+        onSuccess: (user) => completeAuth(user, `Welcome back, ${nameOf(user, emailOf(user))}`),
+        onError: (error) => toast.error(errorMessage(error)),
+      },
+    );
+  };
+
+  const handleRegister = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    register.mutate(
+      { name: name.trim(), email: email.trim(), password },
+      {
+        onSuccess: (user) => completeAuth(user, `Account created — welcome, ${name.trim()}`),
+        onError: (error) => toast.error(errorMessage(error)),
+      },
+    );
+  };
+
+  /** Email-only reset — the backend mails a new password to the address. */
+  const handleForgot = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    forgot.mutate(email.trim(), {
+      onSuccess: (result) => {
+        toast.success("Reset email sent", {
+          description:
+            result.msg ?? "Check your inbox for your new password.",
+        });
+        setMode("auth");
+        setPassword("");
+      },
+      onError: (error) => toast.error(errorMessage(error)),
+    });
+  };
+
+  const pending = useSiteUi((s) => s.pendingPlay);
+  const busy = login.isPending || register.isPending;
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) closeAuth();
+      }}
+    >
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>
+            {mode === "forgot" ? "Reset password" : "Sign in to play"}
+          </DialogTitle>
+          <DialogDescription>
+            {mode === "forgot"
+              ? "Enter your email and we'll send you a new password."
+              : pending
+                ? "Playback is for registered listeners — sign in and your song starts right away."
+                : "Browse freely, sign in to play music and save favourites."}
+          </DialogDescription>
+        </DialogHeader>
+
+        {mode === "forgot" ? (
+          <form className="flex flex-col gap-4" onSubmit={handleForgot}>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="site-forgot-email">Email</FieldLabel>
+                <Input
+                  id="site-forgot-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </Field>
+              <Field>
+                <Button type="submit" disabled={forgot.isPending} className="gap-2">
+                  <MailCheck className="size-4" />
+                  {forgot.isPending ? "Sending…" : "Send new password"}
+                </Button>
+                <FieldDescription className="text-center">
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1.5 underline underline-offset-4 hover:text-foreground"
+                    onClick={() => setMode("auth")}
+                  >
+                    <ArrowLeft className="size-3" />
+                    Back to sign in
+                  </button>
+                </FieldDescription>
+              </Field>
+            </FieldGroup>
+          </form>
+        ) : (
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="w-full">
+            <TabsTrigger value="login" className="flex-1">
+              Log in
+            </TabsTrigger>
+            <TabsTrigger value="register" className="flex-1">
+              Register
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="login">
+            <form className="flex flex-col gap-4" onSubmit={handleLogin}>
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="site-email">Email</FieldLabel>
+                  <Input
+                    id="site-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="site-password">Password</FieldLabel>
+                  <Input
+                    id="site-password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </Field>                  <Field>
+                    <Button type="submit" disabled={busy}>
+                      {login.isPending ? "Signing in…" : "Log in"}
+                    </Button>
+                    <FieldDescription className="text-center">
+                      <button
+                        type="button"
+                        className="underline underline-offset-4 hover:text-foreground"
+                        onClick={() => setMode("forgot")}
+                      >
+                        Forgot password?
+                      </button>
+                    </FieldDescription>
+                    <FieldDescription className="text-center">
+                      New here? Switch to Register above.
+                    </FieldDescription>
+                  </Field>
+              </FieldGroup>
+            </form>
+          </TabsContent>
+
+          <TabsContent value="register">
+            <form className="flex flex-col gap-4" onSubmit={handleRegister}>
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="site-name">Name</FieldLabel>
+                  <Input
+                    id="site-name"
+                    autoComplete="name"
+                    placeholder="Your name"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="site-register-email">Email</FieldLabel>
+                  <Input
+                    id="site-register-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="site-register-password">Password</FieldLabel>
+                  <Input
+                    id="site-register-password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={6}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </Field>
+                <Field>
+                  <Button type="submit" disabled={busy}>
+                    {register.isPending ? "Creating account…" : "Create account"}
+                  </Button>
+                </Field>
+              </FieldGroup>
+            </form>
+          </TabsContent>
+        </Tabs>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
