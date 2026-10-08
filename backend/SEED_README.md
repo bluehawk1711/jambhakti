@@ -14,7 +14,7 @@ php seed.php
 | Table | Count | Description |
 |-------|-------|-------------|
 | `tbl_category` | 10 | Music categories |
-| `tbl_artist` | 20 | Artists |
+| `tbl_artist` | 10 | Artists (must match song `mp3_artist` values) |
 | `tbl_album` | 15 | Albums |
 | `tbl_mp3` | 50 | Songs with local file URLs |
 | `tbl_banner` | 8 | Home banners |

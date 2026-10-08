@@ -112,16 +112,17 @@ $artistImages = [
     '500X500-removebg-preview.png', 'profile.png',
     '500X500-removebg-preview.png', 'profile.png', '500X500-removebg-preview.png',
 ];
+// Single source of truth: these names MUST match the $artists list used for
+// tbl_mp3.mp3_artist below, or artist_name_songs() returns nothing (FIND_IN_SET
+// on mp3_artist finds no rows → every artist detail page is empty).
 $artistNames = [
-    'Arijit Singh', 'Pritam', 'Lata Mangeshkar', 'Kishore Kumar', 'A. R. Rahman',
-    'Shreya Ghoshal', 'Badshah', 'Sonu Nigam', 'Alka Yagnik', 'Rahat Fateh Ali Khan',
-    'Atif Aslam', 'Mohit Chauhan', 'Udit Narayan', 'Kumar Sanu', 'Sunidhi Chauhan',
-    'Asha Bhosle', 'Mukesh', 'Jagjit Singh', 'Rahul Dravid', 'Vishal-Shekhar',
+    'Various', 'Sant Rajuram Ji', 'Raju Maharaj', 'Bishnoi Bhajan', 'Jain Bhajan Group',
+    'Traditional', 'Sachidanand Ji', 'Bharmal Godara', 'Sundar Bishnoi', 'Ashoka Bishnoi',
 ];
 for ($i = 0; $i < count($artistNames); $i++) {
     $mysqli->query("INSERT INTO tbl_artist (artist_name, artist_image) VALUES ('{$artistNames[$i]}', '{$artistImages[$i]}')");
 }
-echo "[OK] Seeded 20 artists\n";
+echo "[OK] Seeded " . count($artistNames) . " artists\n";
 
 // --- Albums (cycle real album images) ---
 $albumImages = [
@@ -130,21 +131,22 @@ $albumImages = [
     '500X500-removebg-preview.png', 'profile.png', '14136_album.png', '37171_album.png',
     '55043_album.png', '63214_album.png', '75063_album.png',
 ];
+// artist_ids reference tbl_artist.id (10 rows — see $artistNames above).
 $albumRows = [
     ['1,6,10', 'Soul of a Woman'],
     ['2,6', 'Turn Out the Lights'],
-    ['3,6,8,12', 'Baadsahho'],
+    ['3,6,8,2', 'Baadsahho'],
     ['1,7', 'Best of Arijit Singh'],
     ['5,4', 'Classical Hits'],
     ['9,10', 'Romantic Melodies'],
-    ['11,8', 'Party Anthems'],
-    ['2,13', '90s Nostalgia'],
-    ['14,15', 'Ghazal Collection'],
-    ['16,17', 'Evergreen Classics'],
+    ['1,8', 'Party Anthems'],
+    ['2,3', '90s Nostalgia'],
+    ['4,5', 'Ghazal Collection'],
+    ['6,7', 'Evergreen Classics'],
     ['1,5', 'Workout Mix'],
     ['3,7', 'Wedding Songs'],
-    ['8,11', 'DJ Mix Vol 1'],
-    ['12,2', 'Acoustic Sessions'],
+    ['8,1', 'DJ Mix Vol 1'],
+    ['2', 'Acoustic Sessions'],
     ['6,9', 'Female Vocal Hits'],
 ];
 for ($i = 0; $i < count($albumRows); $i++) {
@@ -208,10 +210,7 @@ function titleFromFilename($filename) {
     return mb_substr($base, 0, 180, 'UTF-8');
 }
 
-$artists = [
-    'Various', 'Sant Rajuram Ji', 'Raju Maharaj', 'Bishnoi Bhajan', 'Jain Bhajan Group',
-    'Traditional', 'Sachidanand Ji', 'Bharmal Godara', 'Sundar Bishnoi', 'Ashoka Bishnoi',
-];
+$artists = $artistNames; // keep song artists identical to tbl_artist rows
 
 $stmt = $mysqli->prepare("INSERT INTO tbl_mp3 (cat_id, album_id, mp3_type, mp3_title, mp3_url, mp3_thumbnail, mp3_duration, mp3_artist, mp3_description, total_rate, rate_avg, total_views, total_download, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 1)");
 
@@ -426,7 +425,7 @@ echo "Verifying...\n";
 
 $expected_minimum = [
     'tbl_category'    => 10,
-    'tbl_artist'      => 20,
+    'tbl_artist'      => 10,
     'tbl_album'       => 15,
     'tbl_mp3'         => 1,
     'tbl_banner'      => 8,

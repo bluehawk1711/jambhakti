@@ -233,7 +233,7 @@ All API calls use POST with Base64-encoded JSON in the `data` field:
 ## Seed Data Summary
 
 - 10 categories
-- 20 artists
+- 10 artists (same names as song `mp3_artist` so artist pages return songs)
 - 26 songs (50 from seed + 16 from schema)
 - 3 banners
 - 4 playlists

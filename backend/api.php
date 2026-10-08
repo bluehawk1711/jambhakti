@@ -130,6 +130,7 @@
 			'cat_id' => $data['cat_id'],
 			'mp3_type' => $data['mp3_type'],
 			'mp3_title' => $data['mp3_title'],
+			'mp3_duration' => $data['mp3_duration'] ?? '',
 			'mp3_url' => $mp3_file,
 			'mp3_thumbnail_b' => $file_path . 'images/' . $data['mp3_thumbnail'],
 			'mp3_thumbnail_s' => $file_path . 'images/thumbs/' . $data['mp3_thumbnail'],
@@ -193,6 +194,7 @@
 					$row01['cat_id'] = $data01['cat_id'];
 					$row01['mp3_type'] = $data01['mp3_type'];
 					$row01['mp3_title'] = $data01['mp3_title'];
+					$row01['mp3_duration'] = $data01['mp3_duration'] ?? '';
 
 					// Generate signed URL for local files
 					if($data01['mp3_type']=='local'){
@@ -295,6 +297,7 @@
 				$data_arr['cat_id'] = $data['cat_id'];
 				$data_arr['mp3_type'] = $data['mp3_type'];
 				$data_arr['mp3_title'] = $data['mp3_title'];
+				$data_arr['mp3_duration'] = $data['mp3_duration'] ?? '';
 				
 				// Generate signed URL for local files
 				if($data['mp3_type']=='local'){
@@ -439,6 +442,7 @@
 				$data_arr['cat_id'] = $data['cat_id'];
 				$data_arr['mp3_type'] = $data['mp3_type'];
 				$data_arr['mp3_title'] = $data['mp3_title'];
+				$data_arr['mp3_duration'] = $data['mp3_duration'] ?? '';
 				
 				// Generate signed URL for local files
 				if($data['mp3_type']=='local'){
@@ -964,6 +968,7 @@
 					$row1['cat_id'] = $data1['cat_id'];
 					$row1['mp3_type'] = $data1['mp3_type'];
 					$row1['mp3_title'] = $data1['mp3_title'];
+					$row1['mp3_duration'] = $data1['mp3_duration'] ?? '';
 					
 					// Generate signed URL for local files
 					if($data1['mp3_type']=='local'){
@@ -1023,6 +1028,7 @@
 			$row['cat_id'] = $data['cat_id'];
 			$row['mp3_type'] = $data['mp3_type'];
 			$row['mp3_title'] = $data['mp3_title'];
+			$row['mp3_duration'] = $data['mp3_duration'] ?? '';
 			
 			// Generate signed URL for local files
 			if($data['mp3_type']=='local'){
@@ -1150,6 +1156,7 @@
 				$row0['cat_id'] = $data0['cat_id'];
 				$row0['mp3_type'] = $data0['mp3_type'];
 				$row0['mp3_title'] = $data0['mp3_title'];
+				$row0['mp3_duration'] = $data0['mp3_duration'] ?? '';
 				
 				// Generate signed URL for local files
 				if($data0['mp3_type']=='local'){
@@ -1274,6 +1281,7 @@
 				$row0['cat_id'] = $data0['cat_id'];
 				$row0['mp3_type'] = $data0['mp3_type'];
 				$row0['mp3_title'] = $data0['mp3_title'];
+				$row0['mp3_duration'] = $data0['mp3_duration'] ?? '';
 				
 				// Generate signed URL for local files
 				if($data0['mp3_type']=='local'){
@@ -1841,7 +1849,11 @@
 							  </table>
 							</div>';
 					
-				$set['ONLINE_MP3'][]=array('msg' => $app_lang['register_success'],'success'=>'1');
+				// Return the new id like the Google/Facebook branches do — clients
+				// sign the user in right after a successful registration.
+				$user_id=mysqli_insert_id($mysqli);
+
+				$set['ONLINE_MP3'][]=array('user_id' => strval($user_id),'name'=>$get_method['name'],'email'=>$get_method['email'], 'msg' => $app_lang['register_success'],'success'=>'1');
 			}
 
 		}
