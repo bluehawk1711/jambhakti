@@ -1,6 +1,39 @@
 import { AnimatedTabBar } from '@/components/AnimatedTabBar';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { Redirect, Tabs } from 'expo-router';
+import { Easing, useWindowDimensions, type Animated } from 'react-native';
+
+/**
+ * Horizontal page-slide for tab scenes: each scene travels exactly one
+ * viewport width, so the outgoing and incoming pages tile with no gap
+ * mid-transition (the incoming page sits on top via the navigator's
+ * focus-based zIndex).
+ *
+ * The vendored bottom-tabs progress model is -1 = left of the active tab,
+ * 0 = active, +1 = right of it — direction therefore follows tab order for
+ * free: switching forward slides the new page in from the right, backward
+ * from the left, like a strip of pages being paged through.
+ */
+function makeSlideInterpolator(width: number) {
+  return ({ current }: { current: { progress: Animated.Value } }) => ({
+    sceneStyle: {
+      transform: [
+        {
+          translateX: current.progress.interpolate({
+            inputRange: [-1, 0, 1],
+            outputRange: [-width, 0, width],
+          }),
+        },
+      ],
+    },
+  });
+}
+
+/** Matched to the tab-bar pill (280ms ease-out-cubic) so both move as one. */
+const TAB_SLIDE_SPEC = {
+  animation: 'timing' as const,
+  config: { duration: 280, easing: Easing.out(Easing.cubic) },
+};
 
 /**
  * 4-tab bar (Home / Albums / Library / Profile).
@@ -14,6 +47,8 @@ export default function TabsLayout() {
   // restore used to reopen it after logout, which looked like "logout does
   // nothing"). Redirects to auth the moment the store clears.
   const userId = useAuthStore((s) => s.userId);
+  // Fresh width on rotate/fold — scenes slide by one viewport width.
+  const { width } = useWindowDimensions();
   if (!userId) {
     return <Redirect href="/auth" />;
   }
@@ -21,7 +56,14 @@ export default function TabsLayout() {
   return (
     <Tabs
       tabBar={(props) => <AnimatedTabBar {...props} />}
-      screenOptions={{ headerShown: false }}
+      screenOptions={{
+        headerShown: false,
+        // `transitionSpec` is what arms the animation in the vendored
+        // navigator (hasAnimation checks it) — a sceneStyleInterpolator
+        // alone would run with duration 0 and never be seen.
+        transitionSpec: TAB_SLIDE_SPEC,
+        sceneStyleInterpolator: makeSlideInterpolator(width),
+      }}
     >
       <Tabs.Screen name="(home)" options={{ title: 'Home' }} />
       <Tabs.Screen name="albums" options={{ title: 'Albums' }} />

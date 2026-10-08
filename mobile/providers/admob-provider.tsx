@@ -116,6 +116,49 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
     bannerAdUnitId.length > 0 &&
     (!usingRemoteBannerId || remoteBannerEnabled || isTestAdUnitId(bannerAdUnitId));
 
+  // ── Dev diagnostics ──────────────────────────────────────────────────────
+  // "Why is this slot empty?" must be answerable from the console alone:
+  // log whether the native module exists, and the exact resolved unit ids /
+  // switches whenever they change (a few times per session, not per frame).
+  const loggedMissingSdkRef = useRef(false);
+  useEffect(() => {
+    if (!__DEV__ || loggedMissingSdkRef.current) return;
+    if (adsSdk) return;
+    loggedMissingSdkRef.current = true;
+    console.warn(
+      '[ads] react-native-google-mobile-ads native module unavailable (Expo Go / web build?) — all ads disabled'
+    );
+  }, []);
+
+  const adsConfigLogRef = useRef('');
+  useEffect(() => {
+    if (!__DEV__) return;
+    const key = JSON.stringify([
+      bannerAdUnitId,
+      bannerEnabled,
+      interstitialAdUnitId,
+      interstitialEnabled,
+      adsReady,
+    ]);
+    if (adsConfigLogRef.current === key) return;
+    adsConfigLogRef.current = key;
+    console.log('[ads] config:', {
+      adsReady,
+      banner: bannerEnabled ? bannerAdUnitId : '(disabled)',
+      interstitial: interstitialEnabled ? interstitialAdUnitId : '(disabled)',
+      testIds:
+        isTestAdUnitId(bannerAdUnitId) || isTestAdUnitId(interstitialAdUnitId),
+      remoteConfig: configLoaded,
+    });
+  }, [
+    bannerAdUnitId,
+    bannerEnabled,
+    interstitialAdUnitId,
+    interstitialEnabled,
+    adsReady,
+    configLoaded,
+  ]);
+
   // Current route — interstitials are never shown over the full player.
   const pathname = usePathname();
 
@@ -140,11 +183,20 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
     });
     let initialized = false;
     const initSdk = () => {
-      if (initialized || !appId) return;
+      if (initialized) return;
+      if (!appId) {
+        if (__DEV__) console.warn('[ads] AdMob App ID missing — SDK not initialized');
+        return;
+      }
       initialized = true;
       sdk.default()
         .initialize()
-        .catch(() => {});
+        .then(() => {
+          if (__DEV__) console.log('[ads] SDK initialized (appId=' + appId + ')');
+        })
+        .catch((e: unknown) => {
+          if (__DEV__) console.warn('[ads] SDK init failed:', e instanceof Error ? e.message : e);
+        });
     };
 
     let settled = false;

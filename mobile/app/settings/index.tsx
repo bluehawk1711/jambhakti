@@ -1,4 +1,5 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
+import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { useTranslation, LANGUAGES, Language } from '@/lib/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { playbackController } from '@/lib/player/playbackController';
@@ -23,7 +24,9 @@ import { triggerHaptic } from '@/hooks/useHaptics';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
 import Constants from 'expo-constants';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SettingRow } from '@/components/SettingRow';
 import { AlertDialog, useAlertDialog } from '@/components/ui/alert-dialog';
+import { Host, Switch } from '@expo/ui';
 import {
   ChevronRight,
   CircleCheck,
@@ -34,10 +37,10 @@ import {
   Info,
   LogOut,
   Mail,
+  Minimize2,
   Shield,
   Star,
   User,
-  type LucideIcon,
 } from 'lucide-react-native';
 
 const APP_VERSION = Constants.expoConfig?.version || '1.0.0';
@@ -52,6 +55,12 @@ export default function SettingsScreen() {
   const [langOpen, setLangOpen] = useState(false);
   const logoutDialog = useAlertDialog();
   const queryClient = useQueryClient();
+  // `?? true`: installs persisted before this key existed lack it (persist's
+  // shallow merge replaces the whole settings object).
+  const autoExpandMiniPlayer = usePlayerStore(
+    (s) => s.settings.autoExpandMiniPlayer ?? true
+  );
+  const setAutoExpandMiniPlayer = usePlayerStore((s) => s.setAutoExpandMiniPlayer);
 
   const background = useColor('background');
   const foreground = useColor('foreground');
@@ -149,6 +158,48 @@ export default function SettingsScreen() {
           </View>
         </Animated.View>
 
+        {/* Player */}
+        <Animated.View entering={FadeInDown.delay(80).duration(400)}>
+          <Text style={[styles.sectionTitle, { color: muted }]}>{t('settings.player')}</Text>
+          <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
+            <View style={styles.row}>
+              <View style={[styles.rowIcon, { backgroundColor: `${orange}20` }]}>
+                <Minimize2 size={20} color={orange} />
+              </View>
+              <View style={styles.rowText}>
+                <Text style={[styles.rowLabel, { color: foreground }]}>
+                  {t('settings.miniPlayerAuto')}
+                </Text>
+                <Text style={[styles.rowSubtext, { color: muted }]}>
+                  {t('settings.miniPlayerAutoSub')}
+                </Text>
+              </View>
+              <View
+                accessibilityRole="switch"
+                accessibilityState={{ checked: autoExpandMiniPlayer }}
+                accessibilityLabel={t('settings.miniPlayerAuto')}
+              >
+                {/* Compose views only mount as direct children of <Host> — the
+                    bare <Switch> threw "SwitchView must be rendered as a
+                    direct child of a <Host>" and never became interactive.
+                    matchContents keeps the host hugging the switch size.
+                    The a11y wrapper sits OUTSIDE the host, so the composition
+                    boundary stays intact. */}
+                <Host matchContents>
+                  <Switch
+                    value={autoExpandMiniPlayer}
+                    onValueChange={(next) => {
+                      triggerHaptic(next ? 'toggle-on' : 'toggle-off');
+                      setAutoExpandMiniPlayer(next);
+                    }}
+                    testID="toggle-auto-expand-mini-player"
+                  />
+                </Host>
+              </View>
+            </View>
+          </View>
+        </Animated.View>
+
         {/* App */}
         <Animated.View entering={FadeInDown.delay(120).duration(400)}>
           <Text style={[styles.sectionTitle, { color: muted }]}>{t('settings.app')}</Text>
@@ -164,9 +215,6 @@ export default function SettingsScreen() {
                   color={blue}
                   label={t('settings.version')}
                   value={appDetails?.app_version || APP_VERSION}
-                  border={border}
-                  foreground={foreground}
-                  muted={muted}
                 />
                 <SettingRow
                   icon={FileText}
@@ -175,9 +223,6 @@ export default function SettingsScreen() {
                   value={t('settings.view')}
                   onPress={() => router.push('/terms')}
                   chevron
-                  border={border}
-                  foreground={foreground}
-                  muted={muted}
                 />
                 <SettingRow
                   icon={Shield}
@@ -187,9 +232,6 @@ export default function SettingsScreen() {
                   onPress={() => router.push('/privacy')}
                   chevron
                   last
-                  border={border}
-                  foreground={foreground}
-                  muted={muted}
                 />
               </>
             )}
@@ -207,9 +249,6 @@ export default function SettingsScreen() {
               value={appDetails?.app_email || t('settings.notConfigured')}
               onPress={handleContact}
               chevron
-              border={border}
-              foreground={foreground}
-              muted={muted}
             />
             {appDetails?.app_website ? (
               <SettingRow
@@ -219,9 +258,6 @@ export default function SettingsScreen() {
                 value={appDetails.app_website.replace(/^https?:\/\//, '')}
                 onPress={handleWebsite}
                 chevron
-                border={border}
-                foreground={foreground}
-                muted={muted}
               />
             ) : null}
             <SettingRow
@@ -231,9 +267,6 @@ export default function SettingsScreen() {
               value={t('settings.rateSub')}
               chevron
               last
-              border={border}
-              foreground={foreground}
-              muted={muted}
             />
           </View>
         </Animated.View>
@@ -250,9 +283,6 @@ export default function SettingsScreen() {
                 value={user.name}
                 onPress={() => router.push('/(tabs)/profile/edit')}
                 chevron
-                border={border}
-                foreground={foreground}
-                muted={muted}
               />
               <TouchableOpacity
                 style={styles.logoutRow}
@@ -340,58 +370,6 @@ export default function SettingsScreen() {
   );
 }
 
-function SettingRow({
-  icon: Icon,
-  color,
-  label,
-  value,
-  onPress,
-  chevron,
-  last,
-  border: borderColor,
-  foreground,
-  muted,
-}: {
-  icon: LucideIcon;
-  color: string;
-  label: string;
-  value: string;
-  onPress?: () => void;
-  chevron?: boolean;
-  last?: boolean;
-  border: string;
-  foreground: string;
-  muted: string;
-}) {
-  return (
-    <TouchableOpacity
-      style={[styles.row, !last && { borderBottomWidth: 1, borderBottomColor: borderColor }]}
-      onPress={
-        onPress
-          ? () => {
-              triggerHaptic('impact-light');
-              onPress();
-            }
-          : undefined
-      }
-      disabled={!onPress}
-      activeOpacity={onPress ? 0.7 : 1}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={label}
-    >
-      <View style={[styles.rowIcon, { backgroundColor: `${color}20` }]}>
-        <Icon size={20} color={color} />
-      </View>
-      <View style={styles.rowText}>
-        <Text style={[styles.rowLabel, { color: foreground }]}>{label}</Text>
-      </View>
-      <Text style={[styles.rowValue, { color: muted }]} numberOfLines={1}>
-        {value}
-      </Text>
-      {chevron && <ChevronRight size={16} color={muted} />}
-    </TouchableOpacity>
-  );
-}
 
 const styles = StyleSheet.create({
   container: { flex: 1 },

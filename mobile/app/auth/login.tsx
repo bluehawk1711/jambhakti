@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Eye, EyeOff, Lock, Mail, Sparkles } from 'lucide-react-native';
 import { ApiUrlButton } from '@/components/ApiUrlButton';
-import { Input } from '@/components/ui/input';
+import { FloatingInput } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import {
@@ -132,9 +132,10 @@ export default function LoginScreen() {
             { backgroundColor: card, borderColor: border },
           ]}
         >
-          <Input
+          <FloatingInput
             icon={Mail}
-            placeholder={t('auth.email')}
+            label={t('auth.email')}
+            placeholder="you@example.com"
             accessibilityLabel={t('auth.email')}
             value={email}
             onChangeText={(v) => {
@@ -148,9 +149,10 @@ export default function LoginScreen() {
             returnKeyType="next"
           />
 
-          <Input
+          <FloatingInput
             icon={Lock}
-            placeholder={t('auth.password')}
+            label={t('auth.password')}
+            placeholder="••••••••"
             accessibilityLabel={t('auth.password')}
             value={password}
             onChangeText={(v) => {

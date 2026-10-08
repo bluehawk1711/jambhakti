@@ -66,9 +66,6 @@ export default function HomeScreen() {
   const { user } = useAuthStore();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  // Scrolling down hides the tab bar; scrolling up (or reaching the top)
-  // brings it back — all on the UI thread.
-  const { onScrollWorklet } = useTabBarScrollSync();
 
   const homeQuery = useHome();
   const categoriesQuery = useCategories();
@@ -152,13 +149,18 @@ export default function HomeScreen() {
     isLoading || (selectedCategory > 0 && categorySongsQuery.isLoading);
 
   // Home renders inside a ParallaxScrollView, so the song list is not
-  // virtualized — `onEndReached` would never fire. An explicit footer button
-  // walks the pages instead.
+  // virtualized — a FlatList's `onEndReached` would never fire. The scroll
+  // worklet calls this near the bottom instead (automatic infinite loading).
   const loadMoreSongs = useCallback(() => {
     if (categorySongsQuery.hasNextPage && !categorySongsQuery.isFetchingNextPage) {
       void categorySongsQuery.fetchNextPage();
     }
   }, [categorySongsQuery]);
+
+  // Scrolling down hides the tab bar; scrolling up (or reaching the top)
+  // brings it back — all on the UI thread. The same worklet also triggers
+  // `loadMoreSongs` when the scroll nears the bottom.
+  const { onScrollWorklet } = useTabBarScrollSync({ onEndReached: loadMoreSongs });
 
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
@@ -203,7 +205,9 @@ export default function HomeScreen() {
             <ParallaxCarousel
               data={playlistCards}
               keyExtractor={(item) => item.id}
-              height={200}
+              height={220}
+              showIndicators={false}
+              inactiveScale={0.94}
               autoPlay
               autoPlayInterval={4500}
               onItemPress={(item) => {
@@ -276,17 +280,6 @@ export default function HomeScreen() {
               ListFooterComponent={
                 selectedCategory > 0 && categorySongsQuery.isFetchingNextPage ? (
                   <ActivityIndicator style={styles.listFooter} color={primary} />
-                ) : selectedCategory > 0 && categorySongsQuery.hasNextPage ? (
-                  <TouchableOpacity
-                    onPress={loadMoreSongs}
-                    style={styles.loadMore}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('common.loadMore', 'Load more')}
-                  >
-                    <Text variant="caption" style={{ color: primary, fontWeight: '600' }}>
-                      {t('common.loadMore', 'Load more')}
-                    </Text>
-                  </TouchableOpacity>
                 ) : undefined
               }
             />
@@ -405,8 +398,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   bannerCard: {
-    width: '92%',
-    height: 200,
+    width: '96%',
+    height: 220,
     borderRadius: RADIUS.xl,
     overflow: 'hidden',
   },
@@ -432,12 +425,6 @@ const styles = StyleSheet.create({
   },
   listFooter: {
     paddingVertical: 16,
-  },
-  loadMore: {
-    alignSelf: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: RADIUS.xxl,
   },
   errorState: {
     marginTop: 8,

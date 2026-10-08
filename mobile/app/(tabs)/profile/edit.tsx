@@ -18,7 +18,7 @@ import {
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from '@/lib/i18n';
-import { Input } from '@/components/ui/input';
+import { FloatingInput } from '@/components/ui/input';
 import {
   MIN_PASSWORD_LENGTH,
   translateError,
@@ -125,7 +125,7 @@ export default function EditProfileScreen() {
           </Animated.View>
 
           <Animated.View entering={FadeInDown.delay(80).duration(400)} style={{ gap: 14, marginBottom: 24 }}>
-            <Input
+            <FloatingInput
               label={t('edit.name')}
               icon={User}
               value={name}
@@ -137,7 +137,7 @@ export default function EditProfileScreen() {
               error={nameError}
               returnKeyType="next"
             />
-            <Input
+            <FloatingInput
               label={t('edit.email')}
               icon={Mail}
               value={email}
@@ -151,7 +151,7 @@ export default function EditProfileScreen() {
               error={emailError}
               returnKeyType="next"
             />
-            <Input
+            <FloatingInput
               label={t('edit.phone')}
               icon={Phone}
               value={phone}
@@ -160,7 +160,7 @@ export default function EditProfileScreen() {
               keyboardType="phone-pad"
               returnKeyType="done"
             />
-            <Input
+            <FloatingInput
               label={t('validation.newPassword')}
               sublabel={t('validation.newPasswordSub')}
               icon={Lock}

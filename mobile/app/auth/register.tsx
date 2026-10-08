@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Eye, EyeOff, Lock, Mail, User, UserPlus } from 'lucide-react-native';
 import { ApiUrlButton } from '@/components/ApiUrlButton';
-import { Input } from '@/components/ui/input';
+import { FloatingInput } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/ui/back-button';
 import { useToast } from '@/components/ui/toast';
@@ -144,9 +144,10 @@ export default function RegisterScreen() {
             { backgroundColor: card, borderColor: border },
           ]}
         >
-          <Input
+          <FloatingInput
             icon={User}
-            placeholder={t('auth.fullName')}
+            label={t('auth.fullName')}
+            placeholder="Your full name"
             accessibilityLabel={t('auth.fullName')}
             value={name}
             onChangeText={(v) => {
@@ -159,9 +160,10 @@ export default function RegisterScreen() {
             returnKeyType="next"
           />
 
-          <Input
+          <FloatingInput
             icon={Mail}
-            placeholder={t('auth.email')}
+            label={t('auth.email')}
+            placeholder="you@example.com"
             accessibilityLabel={t('auth.email')}
             value={email}
             onChangeText={(v) => {
@@ -176,8 +178,9 @@ export default function RegisterScreen() {
           />
 
           <View>
-            <Input
+            <FloatingInput
               icon={Lock}
+              label={t('auth.password')}
               placeholder={`Min ${MIN_PASSWORD_LENGTH} characters`}
               accessibilityLabel={t('auth.password')}
               value={password}

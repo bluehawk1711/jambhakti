@@ -243,3 +243,141 @@ Verification for the 2026-09-26 wave: `tsc --noEmit` clean, `eslint app componen
 **Files:** `components/QueueSheet.tsx`, `components/ui/sortable-list/` (new: `SortableList.tsx`, `SortableItem.tsx`, `types.ts`), `lib/store/slices/queueSlice.ts`
 **Problem:** Reordering the queue required tapping move-up/move-down chevrons (an "reorder mode") — slow and clunky for long queues.
 **Fix:** Full drag-to-sort via a new worklet-driven `SortableList`: long-press 500ms lifts a row, drag to reorder with edge auto-scroll, `triggerHaptic` on lift/drop (`scheduleOnRN` from react-native-worklets). `onDragEnd` → new `queueSlice.reorderQueue(order)` validates the permutation, calls `resetShuffleHistory()`, rebuilds tracks and remaps `currentIndex` so the SAME track keeps playing (no audio reload). `ArrowUpDown`/`ChevronUp`/`ChevronDown` and `moveTrack` removed; QueueSheet also gained a header X dismiss button (`router.back()` + haptic) and a centered empty state.
+
+---
+
+## Full Review: Performance, Speed & UI/UX (2026-10-02) — FOR REVIEW
+
+**Method:** deep code sweep applying the loaded UI/UX skills (`bna-ui`, `app-ui-design`, `mobile-app-ui-design`, `vercel-react-native-skills`) + `npx expo-doctor`. Baseline verified: `npx tsc --noEmit` clean, `npx eslint app components lib hooks providers` clean.
+
+**Numbering continues from 46. Status legend: OPEN = found not yet fixed, DONE = fixed/completed this wave (2026-10-02).**
+
+### A. Performance & Speed
+
+### 47. PlayerBar re-renders on every position tick — OPEN
+**File:** `components/PlayerBar.tsx:58` (also `components/QueueSheet.tsx:36`, `app/player/index.tsx:46`)
+**Problem:** Subscribes to the whole `s.playback` object. Position updates ~4×/sec flow through the selector and re-render these heavy components even though only the progress bar needs them. `MusicListItem` does this correctly with primitive selectors.
+**Fix direction:** select primitives (`s.playback.state`, bucketed position) or isolate the ticking value into a shared value consumed only by the seek/waveform components.
+
+### 48. Lists nested in ScrollViews are not virtualized — OPEN (known backlog)
+**Files:** `components/MusicList.tsx` (`nestedInScroll` branch uses `songs.map()`), `app/(tabs)/favorites/index.tsx` (maps ALL favorites), home maps/slices inside `ParallaxScrollView`.
+**Problem:** Unbounded row count in a plain ScrollView — jank risk for large favorites/library sets. Deliberate (nested ScrollView can't host a FlatList), but needs the planned `FlatList evaluation (FlashList)` fix from plan.md backlog.
+
+### 49. Per-row entering animations on the full favorites list — OPEN
+**File:** `app/(tabs)/favorites/index.tsx` — every row mounts with `FadeInDown.delay(min(index,8)*50)`.
+**Problem:** Animations beyond index 8 all fire at delay 400ms simultaneously; for long lists this is a burst of JS/UI work on mount. 27 `entering={Fade*}` animations app-wide in total.
+**Fix direction:** cap entering animations to the first ~8 visible rows (index guard), rest render plain.
+
+### 50. Module-scope `Dimensions.get('window')` — stale on rotation/split-screen — OPEN
+**Files:** `components/player/layout.ts:4`, `components/ui/bottom-sheet.tsx:24`, `components/ui/parallax-carousel.tsx:21`, `components/ui/toast.tsx:55`, `app/(tabs)/(home)/artists.tsx:23`, `app/(tabs)/albums/index.tsx:35`, `app/onboarding.tsx:22`
+**Problem:** Captured once at import — wrong values after rotate/fold/split-screen. Should use `useWindowDimensions()` or `Dimensions` listeners.
+
+### 51. ParallaxCarousel autoplay interval recreated every tick — OPEN (minor)
+**File:** `components/ui/parallax-carousel.tsx`
+**Problem:** `setInterval` is keyed on `activeIndex`, so it tears down/re-creates on every page change (carries an eslint-disable for it).
+
+### 52. Mixed legacy RN `Animated` + Reanimated — OPEN (low priority)
+**Files:** `AnimatedTabBar`, `CategoryTabs`, `MenuItem`, `MusicList/Item`, `player/*`, `PlayerBar`, `PlaylistCard/Row`, `ui/alert-dialog`, `ui/bottom-sheet`, `ui/button`, `ui/onboarding` use JS-thread RN `Animated` (spring press scale etc.) while the rest is Reanimated 4.
+**Problem:** JS-driven animations compete with the JS thread (lists, API). Not a bug — a consistency/perf migration candidate.
+
+### 53. Unconditional console logs — OPEN (minor)
+**Files:** `components/ui/link.tsx`, `components/ui/onboarding.tsx`
+**Problem:** Log in production builds. (admob-provider + AdBanner logs are correctly `__DEV__`-gated ✅.)
+
+### B. UI/UX (skills-applied)
+
+### 54. Zero Dynamic Type support — `allowFontScaling` never set — OPEN
+**Problem:** 0 occurrences app-wide. `app-ui-design` hard rule: text must scale with the OS font-size setting. Combined with fixed row heights, large system text will clip.
+**Fix direction:** decide a policy (respect scaling everywhere vs. `maxFontSizeMultiplier` on fixed-height rows like the mini player/toolbar).
+
+### 55. Search empty state has no recents/trending strip — OPEN (backlog item)
+**File:** `app/(tabs)/search/index.tsx`, `lib/store/search-context.tsx` (holds only `searchText`)
+**Problem:** Empty search is a dead end — `mobile-app-ui-design` wants recent searches (and/or trending) as the zero state.
+
+### 56. Bare `ActivityIndicator` instead of skeletons on 8+ screens — OPEN
+**Files:** `artists.tsx`, `recent.tsx`, `playlists/index.tsx`, `favorites/index.tsx`, `search`, `album/[id]`, `profile/edit`, `settings`
+**Problem:** `bna-ui` rule: content lists show Skeletons (perceived speed). albums/home/library already do this ✅.
+
+### 57. Pull-to-refresh exists on only 3 screens — OPEN
+**Have it:** home, albums, favorites. **Missing:** library, profile, search, recent, artists, playlists.
+
+### 58. Accessibility gaps — OPEN
+- 9 files with lucide icons and ZERO `accessibilityLabel`: `MusicList.tsx`, `ArtworkDisc`, `ui/icon`, `ui/share`, `profile/edit`, `_layout.web`, `player/index`, `privacy`, `terms` — some decorative (should then be `accessibilityElementsHidden`/`importantForAccessibility="no"`), player controls genuinely need labels.
+- `hitSlop` used only 17 times app-wide — icon-only buttons under 44pt (e.g. PlayerBar small controls) need slop.
+- Related to #54: no text-scaling = no real a11y story.
+
+### 59. Hardcoded `rgba(0,0,0,0.5)` scrims — OPEN (known from #41)
+**Files:** `app/settings/index.tsx` (`modalOverlay`), `components/AddToPlaylistSheet.tsx`, `components/ApiUrlButton.tsx` — themed `overlay` token exists in `theme/colors.ts`.
+
+### 60. Files at/over the 500-line lock — OPEN
+| File | Lines |
+|------|-------|
+| `components/ui/tabs.tsx` | 555 ⚠️ over |
+| `app/(tabs)/(home)/index.tsx` | 488 ✅ (was 503 — Load-more removal brought it under) |
+| `lib/db/database.ts` | 542 (non-component, but flagged) |
+| `components/ui/file-picker.tsx` | 528 ⚠️ over |
+| `app/settings/index.tsx` | 449 ✅ (was 479 — SettingRow extracted) |
+| `components/ui/spinner.tsx` | 477 (near) |
+| `components/QueueSheet.tsx` | 459 (near) |
+**Fix direction:** split into component + hooks + utils per AGENTS.md (settings will grow again this wave — keep under 500).
+
+### 61. OfflineScreen only mounted at the splash gate — OPEN (design question)
+**File:** `app/index.tsx` only. Other screens use `useOffline()` for copy but never block; AGENTS.md says "when device is offline show OfflineScreen".
+
+### 62. Duplicated tab implementations — OPEN (minor)
+**File:** `app/(tabs)/search/index.tsx` — hand-rolled underline tabs while BNA `Tabs` exists (auth screen uses it).
+
+### 63. `SettingRow` takes 6 manual color/text props — FIXED
+**File:** `components/SettingRow.tsx` (extracted from `app/settings/index.tsx` this wave)
+**Fix:** Row now reads `foreground`/`muted`/`border` via `useColor()`; call sites pass content props only (`icon/color/label/value/onPress/chevron/last`). The extraction also kept the settings screen under the 500-line lock (479 → 449) while making room for the new Player section.
+
+### C. Tooling — `npx expo-doctor` (17/21 pass, 4 fail)
+
+### 64. Dual lockfiles — OPEN
+`pnpm-lock.yaml` + `package-lock.json` both present (project is npm-LOCKED; the pnpm layout is also what breaks `npm install`).
+
+### 65. `adaptiveIcon` points at a non-square splash image — OPEN
+**File:** `app.json` — `foregroundImage`/`backgroundImage`/`monochromeImage` all → `./assets/images/splash.png` (1284×2778). Must be square assets; also `backgroundColor: #E6F4FE` clashes with the dark theme.
+
+### 66. `expo-dev-menu` installed as a direct dependency — OPEN
+Should be removed from `package.json` (it ships with `expo-dev-client`).
+
+### 67. 13 packages patch-behind SDK 57 — BLOCKED
+`expo ~57.0.23` (doctor wants .26), `expo-router`, `expo-notifications`, etc. **Blocked:** `npm install` is broken (pnpm-layout node_modules + arborist crash), so version bumps can't be applied this wave — noted only.
+
+### D. Ads diagnosis — "inventory empty" despite test IDs (DONE — diagnostics added)
+
+**Config verified so far ✅:**
+- Test IDs wired in 3 places: `mobile/.env.example` (all 6 keys), `app.json` `extra.admob*`, and the `react-native-google-mobile-ads` config-plugin (`androidAppId`/`iosAppId` = Google test app IDs).
+- `withAdMobCompat` plugin only patches Kotlin versions — harmless.
+- Consent flow fails OPEN (8s watchdog) by design.
+
+**Suspects (ranked), to confirm:**
+1. **Running in Expo Go / web** → `adsSdk` lazy-require fails → `null` → `AdBanner` renders nothing *silently* (no error at all). AdMob needs a dev client/EAS build.
+2. **Backend remote config overrides** (`configSlice`): `interstitialAdUnitId` prefers the server id **even in __DEV__**, and `interstitialAdEnabled` defaults `false` — so interstitials never mount unless `tbl_settings.interstital_ad = true`. Banner: server `banner_ad=false` is special-cased for test ids, but a *real* `banner_ad_id` on the server replaces the test id in production builds and can return no-fill. DB query of `tbl_settings` pending.
+3. **Consent `canRequestAds === false`** → `settle(false)` skips `mobileAds().initialize()` for the session → every request is silently rejected.
+4. **Emulator/device without Google Play Services** → classic code-3 no-fill even for test units.
+5. Interstitial interval logic: `interstitialEnabled=false` (server default) → `shouldMountInterstitial` false → no interstitial requests at all (not an error — just nothing).
+
+**Outcome:** the config chain is provably correct at every layer, so "inventory empty" is a runtime condition, not a bad ID:
+- All 6 `mobile/.env` AdMob vars use Google's public test-ID prefix (verified 6/6); `app.json` `extra.admob*` and the config-plugin App IDs are the matching test IDs (manifest `GADApplicationIdentifier` = Google test app; note the *env* App ID is decorative — JS never passes it to the SDK, only the manifest value matters); the lib's `TestIds` are platform-correct for v16.5; seeded `tbl_settings` ships `banner_ad=true` / `interstital_ad=true` with Google test unit ids (live DB query pending — MySQL not running).
+- Code bugs ruled out: consent fails open (8s watchdog), banner has the test-id special case, interstitial mounts when the server flag is on.
+- Remaining runtime suspects: (1) **Expo Go / web** → `adsSdk` null — was fully silent, now logs a warning; (2) **EEA consent `canRequestAds=false`** → SDK init skipped for the session — now logged; (3) **device/emulator without Google Play Services** — now logged as `code=N` + message; (4) **live DB override** — a real `banner_ad_id` replaces the test id in release builds (dev builds force Google's test banner).
+- **Diagnostics added (dev console):** `[ads] config:` snapshot (resolved unit ids, enabled flags, `adsReady`, remoteConfig), `[ads] SDK initialized/failed`, `[ads] AdMob App ID missing`, `[ads] banner not mounted: <reason>`, `[ads] banner failed to load: code=N <message>`. Run once in a dev build — the console now names the exact gate.
+- Still open (needs running services): live `tbl_settings` query once MySQL is up; rebuild note if the installed dev client predates `@expo/ui`/ads native code.
+
+### E. "Load more" → automatic infinite loading (DONE)
+
+**Inventory (grep-verified):**
+- Manual buttons: `app/(tabs)/(home)/index.tsx` (category songs, line 281) and `app/(tabs)/favorites/index.tsx` (line 237) — both inside `ParallaxScrollView`, where a FlatList's `onEndReached` can never fire (documented in-code), hence the buttons.
+- Already automatic (top-level FlatLists, `onEndReached` + `threshold 0.5`): `search/index.tsx:329`, `albums/index.tsx:189`, `artists.tsx:117` — no button, nothing to replace.
+
+**Implemented:** `useTabBarScrollSync` gained optional `{ onEndReached }` — the scroll worklet computes `contentSize.height − layoutMeasurement.height − y` and fires `runOnJS(dispatch)` once per approach to the bottom (armed flag re-arms as soon as scroll/content moves ≥600px away; the dispatch reads the latest callback through a ref, so query-identity changes can't go stale — mirrors the hook's existing UI-thread design). Home (`loadMoreSongs`) and favorites (`loadMore`) pass their existing guarded callbacks; **both Load-more buttons removed**, spinner footers remain. Albums/search/artists verified already-automatic (top-level FlatList `onEndReached`, not nested in a ScrollView). Other screens pass nothing → tab-bar sync behavior unchanged. Unused `styles.loadMore` removed from both screens; `common.loadMore` i18n key left in place (harmless).
+
+### F. Mini-player auto-extend on tab-hide + Settings toggle (DONE)
+- **New `hooks/useAutoExpandMiniPlayer.ts` (120 lines):** `useAnimatedReaction` on the tab-bar `visible` shared value → `runOnJS` per threshold crossing (initial run skipped — only real crossings steer the player). Hidden → `setExpanded(true)`; shown → collapse, but **only what auto mode extended itself** (`autoExtendedRef`). Gated by the persisted `settings.autoExpandMiniPlayer` pref (new `settingsSlice` key + `setAutoExpandMiniPlayer`, default `true`, `?? true` read guards installs persisted before the key existed); flipping the pref off mid-session also releases an auto-extended bar.
+- **Manual ownership (spec):** disc tap, chevron minimize and dismiss call `notifyManualInteraction()` → auto mode stays out of the way until the next route/track change (same trigger as the existing per-screen `expanded` reset).
+- **`PlayerBar` keeps only the wiring:** hook call + three one-line calls — 448 lines total (it would have been 517 inline; the extraction holds the 500-line lock).
+- **Settings:** new **Player** section with an `@expo/ui` `Switch` row (first `@expo/ui` import in the app — universal Switch = SwiftUI Toggle on iOS / Compose Switch on Android / DOM input on web), wrapped in a `role="switch"` View with `accessibilityState.checked` + label, `toggle-on/off` haptic. `SettingRow` extracted to `components/SettingRow.tsx` (fixes #63) and 5 call sites slimmed.
+- **i18n:** `settings.player`, `settings.miniPlayerAuto`, `settings.miniPlayerAutoSub` (EN + HI).
+- **Note:** needs a dev-client rebuild if the installed binary predates `@expo/ui` (first native usage of that package).

@@ -42,7 +42,6 @@ export default function FavoritesScreen() {
   const primaryForeground = useColor('primaryForeground');
 
   const [refreshing, setRefreshing] = useState(false);
-  const { onScrollWorklet } = useTabBarScrollSync();
 
   const userId = user?.id;
 
@@ -71,6 +70,12 @@ export default function FavoritesScreen() {
       void favoritesQuery.fetchNextPage();
     }
   }, [favoritesQuery]);
+
+  // Scrolling down hides the tab bar; scrolling up (or reaching the top)
+  // brings it back — all on the UI thread. The same worklet calls `loadMore`
+  // near the bottom: automatic infinite loading (a FlatList's onEndReached
+  // never fires inside this ParallaxScrollView).
+  const { onScrollWorklet } = useTabBarScrollSync({ onEndReached: loadMore });
 
   const onRefresh = useCallback(async () => {
     if (!userId) return;
@@ -228,21 +233,10 @@ export default function FavoritesScreen() {
           </Animated.View>
         )}
 
-        {/* Explicit pager — inside a plain ScrollView a FlatList's onEndReached
-            would never fire (same pattern as the home screen). */}
+        {/* Auto-pager footer — `onEndReached` fires from the scroll worklet
+            when the list nears the bottom; only the spinner remains here. */}
         {favoritesQuery.isFetchingNextPage ? (
           <ActivityIndicator style={styles.footer} color={primary} />
-        ) : favoritesQuery.hasNextPage ? (
-          <TouchableOpacity
-            onPress={loadMore}
-            style={[styles.loadMore, { borderColor: `${primary}55` }]}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.loadMore', 'Load more')}
-          >
-            <Text variant="caption" style={{ color: primary, fontWeight: '600' }}>
-              {t('common.loadMore', 'Load more')}
-            </Text>
-          </TouchableOpacity>
         ) : null}
 
         <View style={{ height: 80 }} />
@@ -386,14 +380,6 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   footer: { paddingVertical: 20 },
-  loadMore: {
-    alignSelf: 'center',
-    marginTop: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 24,
-    borderWidth: 1,
-  },
   songItem: {
     flexDirection: 'row',
     alignItems: 'center',

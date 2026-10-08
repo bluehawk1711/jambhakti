@@ -4,6 +4,7 @@ import { triggerHaptic } from '@/hooks/useHaptics';
 import { Text } from '@/components/ui/text';
 import { View } from '@/components/ui/view';
 import { useColor } from '@/hooks/useColor';
+import { useAutoExpandMiniPlayer } from '@/hooks/useAutoExpandMiniPlayer';
 import { router, usePathname, useSegments } from 'expo-router';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
@@ -66,6 +67,15 @@ export function PlayerBar() {
 
   const [expanded, setExpanded] = useState(false);
   const [dismissedForSession, setDismissedForSession] = useState(false);
+
+  // Auto-extend the bar when the tab bar hides on scroll (persisted pref,
+  // disabled after an explicit user click) — logic lives in the hook.
+  const { notifyManualInteraction } = useAutoExpandMiniPlayer({
+    expanded,
+    setExpanded,
+    pathname,
+    track,
+  });
 
   // Expanded is a per-screen UI state: navigating (push detail, tab switch,
   // auto-advance to another track) must collapse back to the disc. Left
@@ -159,6 +169,9 @@ export function PlayerBar() {
 
   const toggleExpanded = () => {
     triggerHaptic('impact-light');
+    // Explicit user click: auto mode must not fight it (cleared on the next
+    // route/track change inside the hook).
+    notifyManualInteraction();
     setExpanded((v) => !v);
   };
 
@@ -166,11 +179,13 @@ export function PlayerBar() {
   // long-press dismisses it for this playback session.
   const minimize = () => {
     triggerHaptic('impact-light');
+    notifyManualInteraction();
     setExpanded(false);
   };
 
   const dismiss = () => {
     triggerHaptic('toggle-off');
+    notifyManualInteraction();
     setExpanded(false);
     setDismissedForSession(true);
   };

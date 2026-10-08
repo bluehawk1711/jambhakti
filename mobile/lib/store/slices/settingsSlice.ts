@@ -8,6 +8,13 @@ export interface SettingsSlice {
     repeatMode: RepeatMode;
     shuffle: boolean;
     sleepTimer: { enabled: boolean; endsAt: number } | null;
+    /**
+     * UI pref: the mini player auto-expands when the tab bar hides on scroll.
+     * Reads guard with `?? true` — persist's shallow merge replaces the whole
+     * `settings` object, so installs persisted before this key existed would
+     * otherwise see `undefined`.
+     */
+    autoExpandMiniPlayer: boolean;
   };
   /** Toggle between 'off' and 'one' (loop the current song). */
   toggleRepeat: () => void;
@@ -17,6 +24,7 @@ export interface SettingsSlice {
   setRepeatMode: (mode: RepeatMode) => void;
   setSleepTimer: (durationMs: number) => void;
   clearSleepTimer: () => void;
+  setAutoExpandMiniPlayer: (enabled: boolean) => void;
 }
 
 export const createSettingsSlice: StateCreator<
@@ -29,6 +37,7 @@ export const createSettingsSlice: StateCreator<
     repeatMode: 'off',
     shuffle: false,
     sleepTimer: null,
+    autoExpandMiniPlayer: true,
   },
 
   // Shuffle and repeat are mutually exclusive: both active at once makes the
@@ -75,5 +84,10 @@ export const createSettingsSlice: StateCreator<
   clearSleepTimer: () =>
     set((draft) => {
       draft.settings.sleepTimer = null;
+    }),
+
+  setAutoExpandMiniPlayer: (enabled) =>
+    set((draft) => {
+      draft.settings.autoExpandMiniPlayer = enabled;
     }),
 });

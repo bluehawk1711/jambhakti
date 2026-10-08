@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, {
+  Extrapolation,
   interpolate,
   runOnJS,
   SharedValue,
@@ -41,8 +42,67 @@ type ParallaxCarouselProps<T> = {
   showIndicators?: boolean;
   /** Autoplay wraps back to the first card at the end. */
   loop?: boolean;
+  /**
+   * Off-centre cards rest at this scale and grow to 1 as they reach the
+   * viewport centre (1 = disabled). ~0.94 gives a subtle depth read on the
+   * paging transition without moving layout.
+   */
+  inactiveScale?: number;
   style?: ViewStyle;
 };
+
+/**
+ * One paged cell. Hooks need a component boundary (render callbacks are
+ * plain functions), so the off-centre depth scale lives here: the cell
+ * shrinks to `inactiveScale` one page away from centre and grows back to 1
+ * as it slides into the viewport — the movement is a transform, so paging
+ * layout and hit-testing stay put.
+ */
+function CarouselCell({
+  index,
+  offsetX,
+  itemWidth,
+  height,
+  inactiveScale,
+  onPress,
+  children,
+}: {
+  index: number;
+  offsetX: SharedValue<number>;
+  itemWidth: number;
+  height: number;
+  inactiveScale: number;
+  onPress?: () => void;
+  children: React.ReactNode;
+}) {
+  const scaleStyle = useAnimatedStyle(() => {
+    // Distance from centre in page units: 0 = active, 1 = one page away.
+    const distance = Math.abs(offsetX.value - index * itemWidth) / itemWidth;
+    return {
+      transform: [
+        {
+          scale: interpolate(distance, [0, 1], [1, inactiveScale], Extrapolation.CLAMP),
+        },
+      ],
+    };
+  });
+
+  return (
+    <Animated.View style={[styles.cell, { height }, scaleStyle]}>
+      {onPress ? (
+        <Pressable
+          style={styles.cellInner}
+          onPress={onPress}
+          accessibilityRole="button"
+        >
+          {children}
+        </Pressable>
+      ) : (
+        children
+      )}
+    </Animated.View>
+  );
+}
 
 /**
  * Parallax carousel adapted from arunabhverma/expo-parallax-carousel: a
@@ -50,8 +110,9 @@ type ParallaxCarouselProps<T> = {
  * clipped, rounded card as you swipe — the classic cover-flow parallax.
  *
  * Adapted for this project: theme tokens, timing curves only (no springs),
- * typed generics, press handling, dot indicators and an optional autoplay
- * loop that pauses while the user drags.
+ * typed generics, press handling, dot indicators, an optional autoplay
+ * loop that pauses while the user drags, and an opt-in depth scale that
+ * keeps off-centre cards slightly smaller until they reach the middle.
  */
 export function ParallaxCarousel<T>({
   data,
@@ -63,6 +124,7 @@ export function ParallaxCarousel<T>({
   autoPlayInterval = 4500,
   showIndicators = true,
   loop = true,
+  inactiveScale = 1,
   style,
 }: ParallaxCarouselProps<T>) {
   const primary = useColor('primary');
@@ -113,21 +175,18 @@ export function ParallaxCarousel<T>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPlay, autoPlayInterval, activeIndex, data.length, loop]);
 
-  const renderEntry = ({ item, index }: { item: T; index: number }) => {
-    const content = renderItem({ item, index, offsetX });
-    if (!onItemPress) {
-      return <View style={[styles.cell, { height }]}>{content}</View>;
-    }
-    return (
-      <Pressable
-        style={[styles.cell, { height }]}
-        onPress={() => onItemPress(item, index)}
-        accessibilityRole="button"
-      >
-        {content}
-      </Pressable>
-    );
-  };
+  const renderEntry = ({ item, index }: { item: T; index: number }) => (
+    <CarouselCell
+      index={index}
+      offsetX={offsetX}
+      itemWidth={itemWidth}
+      height={height}
+      inactiveScale={inactiveScale}
+      onPress={onItemPress ? () => onItemPress(item, index) : undefined}
+    >
+      {renderItem({ item, index, offsetX })}
+    </CarouselCell>
+  );
 
   return (
     <View style={style}>
@@ -218,6 +277,12 @@ export function ParallaxCarouselImage({
 const styles = StyleSheet.create({
   cell: {
     width: SCREEN_WIDTH,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cellInner: {
+    width: '100%',
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },

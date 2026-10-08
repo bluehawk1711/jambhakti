@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { useAdMob } from '@/providers/admob-provider';
 import { adsSdk } from '@/providers/ads/adsSdk';
@@ -27,7 +27,23 @@ export function AdBanner({ style }: AdBannerProps) {
   const { bannerEnabled, bannerAdUnitId, adsReady } = useAdMob();
   const [loaded, setLoaded] = useState(false);
 
-  if (!adsSdk || !adsReady || !bannerEnabled || !bannerAdUnitId) return null;
+  // Dev-only: name the exact gate when the slot stays hidden, so an empty
+  // placement is never a mystery (mirrors the [ads] logs in AdMobProvider).
+  const hiddenReason = !adsSdk
+    ? 'native ads SDK missing (Expo Go / web?)'
+    : !adsReady
+      ? 'waiting for consent/init (adsReady=false)'
+      : !bannerEnabled
+        ? 'banner disabled by config'
+        : !bannerAdUnitId
+          ? 'no banner unit id'
+          : null;
+  useEffect(() => {
+    if (__DEV__ && hiddenReason) console.log('[ads] banner not mounted:', hiddenReason);
+  }, [hiddenReason]);
+
+  // `!adsSdk` re-stated for TS narrowing (hiddenReason already covers it).
+  if (!adsSdk || hiddenReason) return null;
 
   return (
     <View style={[styles.container, loaded ? style : styles.hidden]}>
@@ -39,7 +55,12 @@ export function AdBanner({ style }: AdBannerProps) {
           // Error codes: 0 internal, 1 invalid request, 2 network, 3 no fill.
           // Surfaces *why* a slot stays hidden instead of leaving a dead gap.
           if (__DEV__) {
-            console.log('[ads] banner failed to load:', error?.message ?? error);
+            const code = (error as { code?: string | number } | null)?.code;
+            console.log(
+              '[ads] banner failed to load:',
+              code != null ? `code=${code}` : '',
+              error?.message ?? error
+            );
           }
         }}
       />
