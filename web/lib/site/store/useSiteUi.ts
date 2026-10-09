@@ -24,12 +24,17 @@ interface SiteUiState {
   pendingPlay: PendingPlay | null;
   /** Boolean toggle to quickly hide/show every ad slot. */
   adsEnabled: boolean;
+  /** Mobile drawer for the main nav sidebar (toggled from the header). */
+  navOpen: boolean;
 
   openAuth: (pending?: PendingPlay | null) => void;
   closeAuth: () => void;
   /** Returns the pending play (and clears it) so it can be replayed. */
   takePendingPlay: () => PendingPlay | null;
   setAdsEnabled: (enabled: boolean) => void;
+  openNav: () => void;
+  closeNav: () => void;
+  toggleNav: () => void;
 }
 
 export const useSiteUi = create<SiteUiState>()(
@@ -38,6 +43,7 @@ export const useSiteUi = create<SiteUiState>()(
       authOpen: false,
       pendingPlay: null,
       adsEnabled: ADS_ENABLED,
+      navOpen: false,
 
       openAuth: (pending) =>
         set(pending ? { authOpen: true, pendingPlay: pending } : { authOpen: true }),
@@ -48,6 +54,9 @@ export const useSiteUi = create<SiteUiState>()(
         return pending;
       },
       setAdsEnabled: (enabled) => set({ adsEnabled: enabled }),
+      openNav: () => set({ navOpen: true }),
+      closeNav: () => set({ navOpen: false }),
+      toggleNav: () => set((state) => ({ navOpen: !state.navOpen })),
     }),
     {
       name: "jambhakti_site_ui",

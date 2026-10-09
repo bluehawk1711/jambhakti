@@ -78,9 +78,12 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function NavItem({
   entry,
   active,
+  onNavigate,
 }: {
   entry: NavEntry;
   active: boolean;
+  /** Called after a nav press — the mobile drawer closes itself. */
+  onNavigate?: () => void;
 }) {
   const Icon = entry.icon;
   return (
@@ -88,6 +91,7 @@ function NavItem({
       href={entry.href}
       title={entry.label}
       aria-current={active ? "page" : undefined}
+      onClick={onNavigate}
       className={cn(
         "group relative flex h-9 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200 ease-house",
         "focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none",
@@ -116,11 +120,13 @@ function NavGroupBody({
   label,
   entries,
   pathname,
+  onNavigate,
 }: {
   label?: string;
   entries: NavEntry[];
   /** null = prerendered shell (no active state yet). */
   pathname: string | null;
+  onNavigate?: () => void;
 }) {
   return (
     <nav aria-label={label ?? "Primary"} className="flex flex-col gap-0.5">
@@ -129,6 +135,7 @@ function NavGroupBody({
         <NavItem
           key={entry.href}
           entry={entry}
+          onNavigate={onNavigate}
           active={
             pathname !== null &&
             (entry.href === "/"
@@ -145,22 +152,50 @@ function NavGroupBody({
 function ActiveNavGroup({
   label,
   entries,
+  onNavigate,
 }: {
   label?: string;
   entries: NavEntry[];
+  onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  return <NavGroupBody label={label} entries={entries} pathname={pathname} />;
+  return (
+    <NavGroupBody
+      label={label}
+      entries={entries}
+      pathname={pathname}
+      onNavigate={onNavigate}
+    />
+  );
 }
 
-function NavGroup({ label, entries }: { label?: string; entries: NavEntry[] }) {
+function NavGroup({
+  label,
+  entries,
+  onNavigate,
+}: {
+  label?: string;
+  entries: NavEntry[];
+  onNavigate?: () => void;
+}) {
   // cacheComponents: usePathname on dynamic routes (/album/[id]) needs a
   // Suspense boundary — the static shell renders with no active highlight.
   return (
     <Suspense
-      fallback={<NavGroupBody label={label} entries={entries} pathname={null} />}
+      fallback={
+        <NavGroupBody
+          label={label}
+          entries={entries}
+          pathname={null}
+          onNavigate={onNavigate}
+        />
+      }
     >
-      <ActiveNavGroup label={label} entries={entries} />
+      <ActiveNavGroup
+        label={label}
+        entries={entries}
+        onNavigate={onNavigate}
+      />
     </Suspense>
   );
 }
@@ -175,7 +210,7 @@ function PlaylistDot({ index }: { index: number }) {
   );
 }
 
-function PlaylistLinks() {
+function PlaylistLinks({ onNavigate }: { onNavigate?: () => void }) {
   const { data, isLoading } = usePlaylists(1);
   const items = (data?.items ?? []).slice(0, 6);
 
@@ -201,6 +236,7 @@ function PlaylistLinks() {
           key={playlist.pid}
           href={`/playlist/${playlist.pid}`}
           title={playlist.playlist_name}
+          onClick={onNavigate}
           className="group flex h-8 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground transition-colors duration-200 ease-house hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
         >
           <PlaylistDot index={index} />
@@ -230,7 +266,7 @@ function Brand() {
   );
 }
 
-export function SidebarNav() {
+export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const user = useSiteUser((s) => s.user);
   const openAuth = useSiteUi((s) => s.openAuth);
   const signOut = useSiteUser((s) => s.signOut);
@@ -241,13 +277,13 @@ export function SidebarNav() {
   return (
     <div className="flex flex-1 flex-col gap-5 overflow-y-auto pb-2">
       <div className="flex flex-col gap-4">
-        <NavGroup entries={PRIMARY_NAV} />
-        <NavGroup label="Your music" entries={YOUR_MUSIC} />
+        <NavGroup entries={PRIMARY_NAV} onNavigate={onNavigate} />
+        <NavGroup label="Your music" entries={YOUR_MUSIC} onNavigate={onNavigate} />
       </div>
 
       <div className="flex flex-col gap-0.5">
         <SectionLabel>Your playlists</SectionLabel>
-        <PlaylistLinks />
+        <PlaylistLinks onNavigate={onNavigate} />
         <button
           type="button"
           className={cn(footerItem, "mt-1 text-primary hover:text-primary")}
@@ -267,6 +303,7 @@ export function SidebarNav() {
         <Link
           href="/profile/settings"
           title="Settings"
+          onClick={onNavigate}
           className={footerItem}
         >
           <Settings className="size-4 shrink-0" />

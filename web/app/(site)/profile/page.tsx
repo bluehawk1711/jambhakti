@@ -1,158 +1,273 @@
 "use client";
 
 /**
- * Profile — listener account and sign-in/out. Guests see a sign-in CTA,
- * not a dead end. (The "show ads" switch was removed at the user's request.)
+ * Profile — listener account and sign-in/out, laid out to the dashboard
+ * mockup: gradient avatar + PRO badge, Edit/Log out actions, the 3-up
+ * Favorites · Playlists · Listened stats card, "• MY MUSIC" rows with
+ * colored chips, "• PREFERENCES", the full-width logout banner and the
+ * shared footer. Guests see a sign-in CTA, not a dead end.
  */
 
+import { useState } from "react";
+import Link from "next/link";
 import {
-  ChevronRight,
-  FileText,
+  Clock,
+  Disc,
+  Heart,
+  ListMusic,
   LogIn,
   LogOut,
+  Mic,
+  Pencil,
   Settings,
-  Shield,
-  UserRound,
-  UserRoundPen,
 } from "lucide-react";
-import Link from "next/link";
 import { toast } from "sonner";
 
+import {
+  AppFooter,
+  LogoutBannerButton,
+  MenuCard,
+  MenuRow,
+  ProfileAvatar,
+  SectionHeading,
+  StatsCard,
+} from "@/components/site/profile-ui";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { useSiteUser } from "@/lib/site/store/useSiteUser";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useTranslation } from "@/lib/site/i18n";
+import { useAppDetails, useFavourites, usePlaylists } from "@/lib/site/queries";
+import { useSiteFavourites } from "@/lib/site/store/useSiteFavourites";
+import { useSiteRecent } from "@/lib/site/store/useSiteRecent";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
+import { useSiteUser } from "@/lib/site/store/useSiteUser";
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="px-1 pb-1 text-xs font-bold tracking-wider text-muted-foreground uppercase">
-      {children}
-    </h2>
-  );
-}
-
-function ProfileLink({
-  href,
-  icon: Icon,
-  label,
-  sub,
-}: {
-  href: string;
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  sub: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50"
-    >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-        <Icon className="size-4.5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{label}</span>
-        <span className="block truncate text-xs text-muted-foreground">{sub}</span>
-      </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-    </Link>
-  );
+/**
+ * Compact "38h"-style label for the Listened stat: hours once past an hour,
+ * otherwise minutes — same copy as the mobile profile.
+ */
+function formatListened(seconds: number): string {
+  if (seconds <= 0) return "0m";
+  const hours = Math.floor(seconds / 3600);
+  if (hours > 0) return `${hours}h`;
+  return `${Math.max(1, Math.round(seconds / 60))}m`;
 }
 
 export default function ProfilePage() {
+  const { t } = useTranslation();
   const user = useSiteUser((s) => s.user);
   const signOut = useSiteUser((s) => s.signOut);
   const openAuth = useSiteUi((s) => s.openAuth);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+
+  const userId = user?.userId;
+  // Page 1 of favourites is already cached by the shell's useSyncFavourites,
+  // so `total` (total_records) arrives without an extra request.
+  const favourites = useFavourites(1, userId);
+  const playlists = usePlaylists(1);
+  const recentTracks = useSiteRecent((s) => s.tracks);
+  const appDetails = useAppDetails();
+
+  const favoriteCount = favourites.data?.total ?? 0;
+  const playlistCount = playlists.data?.total ?? 0;
+  // Unique-track approximation of the mobile SQLite listening stats.
+  const listenedSeconds = recentTracks.reduce(
+    (sum, track) => sum + (track.duration || 0),
+    0,
+  );
+
+  const confirmLogout = () => {
+    setLogoutOpen(false);
+    useSiteFavourites.getState().clear();
+    signOut();
+    toast.success(t("common.logout"));
+  };
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight">Profile</h1>
-        <p className="text-sm text-muted-foreground">Your listening account</p>
+    <div className="mx-auto max-w-2xl pb-6">
+      <header className="pb-1">
+        <p className="text-[11px] font-semibold tracking-[0.2em] text-subtle uppercase">
+          {t("profile.eyebrow")}
+        </p>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {t("profile.title")}
+        </h1>
       </header>
 
-      {/* Account card */}
-      <section className="flex items-center gap-4 rounded-2xl border border-border/60 bg-card/60 p-5">
-        <span className="flex size-14 items-center justify-center rounded-full bg-primary/15 text-primary">
-          <UserRound className="size-7" />
-        </span>
-        <div className="min-w-0 flex-1">
-          {user ? (
-            <>
-              <p className="truncate text-base font-semibold">
-                {user.name || "Listener"}
-              </p>
-              <p className="truncate text-sm text-muted-foreground">{user.email}</p>
-            </>
-          ) : (
-            <>
-              <p className="text-base font-semibold">Guest</p>
-              <p className="text-sm text-muted-foreground">
-                Sign in to play music and save favourites
-              </p>
-            </>
+      {/* Hero — gradient avatar, identity, actions (mockup hero). */}
+      <section className="flex flex-col items-center pt-4 pb-6 text-center">
+        <ProfileAvatar
+          name={user?.name ?? ""}
+          online={Boolean(user)}
+          className="size-24"
+          textClass="text-4xl font-bold"
+        />
+        <div className="mt-3.5 flex items-center gap-2">
+          <h2 className="text-2xl font-bold tracking-tight">
+            {user?.name || t("common.guest")}
+          </h2>
+          {user && (
+            <span
+              aria-hidden
+              className="rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] text-primary"
+            >
+              PRO
+            </span>
           )}
         </div>
-        {user ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-2"
-            onClick={() => {
-              signOut();
-              toast.success("Signed out");
-            }}
-          >
-            <LogOut className="size-4" />
-            Log out
-          </Button>
-        ) : (
-          <Button className="gap-2" onClick={() => openAuth()}>
-            <LogIn className="size-4" />
-            Sign in
-          </Button>
+        <p className="mt-1 text-sm text-subtle">
+          {user?.email || t("common.notSignedIn")}
+        </p>
+
+        <div className="mt-5 flex items-center gap-3">
+          {user ? (
+            <>
+              <Link
+                href="/profile/edit"
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_8px_20px_-8px_rgba(194,65,12,0.75)] transition-colors duration-200 ease-house hover:bg-primary/90"
+              >
+                <Pencil className="size-4" />
+                {t("profile.edit")}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setLogoutOpen(true)}
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-destructive/40 bg-elevated px-5 text-sm font-medium text-destructive transition-colors duration-200 ease-house hover:bg-destructive/10"
+              >
+                <LogOut className="size-4" />
+                {t("common.logout")}
+              </button>
+            </>
+          ) : (
+            <Button
+              size="lg"
+              className="h-10 rounded-full px-5"
+              onClick={() => openAuth()}
+            >
+              <LogIn className="size-4" />
+              {t("auth.signIn")}
+            </Button>
+          )}
+        </div>
+        {!user && (
+          <p className="mt-3 text-xs text-subtle">
+            Sign in to play music and save favourites
+          </p>
         )}
       </section>
 
-      <Separator />
+      {/* Stats — Favorites / Playlists / Listened (mockup 3-up card). */}
+      <StatsCard
+        stats={[
+          {
+            icon: Heart,
+            tone: "brand",
+            value: String(favoriteCount),
+            label: t("profile.statFavorites"),
+          },
+          {
+            icon: ListMusic,
+            tone: "purple",
+            value: String(playlistCount),
+            label: t("profile.playlists"),
+          },
+          {
+            icon: Clock,
+            tone: "orange",
+            value: formatListened(listenedSeconds),
+            label: t("profile.statListened"),
+          },
+        ]}
+      />
 
-      {/* Account links — Edit profile / Settings / Terms / Privacy (mobile profile parity). */}
-      <nav aria-label="Profile links" className="space-y-2">
-        <SectionTitle>Account</SectionTitle>
-        <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/60 [&>*+*]:border-t [&>*+*]:border-border/50">
-          <ProfileLink
-            href="/profile/edit"
-            icon={UserRoundPen}
-            label="Edit Profile"
-            sub="Update your personal information"
+      {/* My Music */}
+      <nav aria-label={t("profile.myMusic")}>
+        <SectionHeading label={t("profile.myMusic")} />
+        <MenuCard>
+          <MenuRow
+            icon={Heart}
+            tone="brand"
+            label={t("profile.favorites")}
+            sub={`${favoriteCount} ${t("profile.favoritesSub")}`}
+            href="/library/favourites"
           />
-          <ProfileLink
-            href="/profile/settings"
-            icon={Settings}
-            label="Settings"
-            sub="Theme, language, about"
+          <MenuRow
+            icon={ListMusic}
+            tone="purple"
+            label={t("profile.myPlaylists", "My Playlists")}
+            sub={t("profile.myPlaylistsSub")}
+            href="/library/playlists"
           />
-          <ProfileLink
-            href="/terms"
-            icon={FileText}
-            label="Terms & Conditions"
-            sub="Legal terms of use"
+          <MenuRow
+            icon={Clock}
+            tone="blue"
+            label={t("profile.recent")}
+            sub={t("profile.recentSub")}
+            href="/recent"
           />
-          <ProfileLink
-            href="/privacy"
-            icon={Shield}
-            label="Privacy Policy"
-            sub="How we handle your data"
+          <MenuRow
+            icon={Disc}
+            tone="green"
+            label={t("profile.albums")}
+            sub={t("profile.albumsSub")}
+            href="/library/albums"
           />
-        </div>
+          <MenuRow
+            icon={Mic}
+            tone="brand"
+            label={t("profile.artists")}
+            sub={t("profile.artistsSub")}
+            href="/library/artists"
+          />
+        </MenuCard>
       </nav>
 
-      <Separator />
+      {/* Preferences */}
+      <nav aria-label={t("profile.preferences")}>
+        <SectionHeading label={t("profile.preferences")} />
+        <MenuCard>
+          <MenuRow
+            icon={Settings}
+            tone="blue"
+            label={t("profile.settings")}
+            sub={t("profile.settingsSub")}
+            href="/profile/settings"
+          />
+        </MenuCard>
+      </nav>
 
+      {user && (
+        <LogoutBannerButton
+          label={t("profile.logoutAll")}
+          onClick={() => setLogoutOpen(true)}
+        />
+      )}
 
-      <p className="text-center text-xs text-muted-foreground">
-        Jambhakti · devotional streaming
-      </p>
+      <AppFooter brandName={appDetails.data?.app_name || "Jambhakti"} />
+
+      {/* Never sign out on a stray click — same dialog as Settings. */}
+      <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>
+        <DialogContent className="sm:max-w-xs">
+          <DialogHeader>
+            <DialogTitle>{t("common.logoutTitle")}</DialogTitle>
+            <DialogDescription>{t("common.logoutMsg")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setLogoutOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button variant="destructive" onClick={confirmLogout}>
+              {t("common.logout")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

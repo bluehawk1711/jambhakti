@@ -7,6 +7,7 @@
  * mutations invalidate their keys so every mounted view updates together.
  */
 
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -16,6 +17,11 @@ import {
   siteApi,
   unwrapAuth,
 } from "@/lib/site/api";
+import {
+  isFavourite,
+  toSongIds,
+  useSiteFavourites,
+} from "@/lib/site/store/useSiteFavourites";
 import { getSiteUser } from "@/lib/site/store/useSiteUser";
 import type {
   ApiAlbum,
@@ -50,6 +56,7 @@ export const siteQueryKeys = {
   search: (text: string, type: string, page: number, userId: number) =>
     ["site", "search", text, type, page, userId] as const,
   favourites: (userId: number, page: number) => ["site", "favourites", userId, page] as const,
+  appDetails: () => ["site", "app-details"] as const,
 };
 
 /** Favourite status varies by user — key on it so login refetches fresh. */
@@ -235,24 +242,80 @@ export function useFavourites(page: number, userId?: number) {
   );
 }
 
-/** Toggle a favourite and sync every mounted list/rail that shows hearts. */
+export interface ToggleFavouriteResult {
+  songId: number;
+  /** What the backend actually did: `success === "1"` inserts, "0" deletes. */
+  added: boolean;
+  /** Our state BEFORE the call — drives the "already favourite" copy. */
+  wasFavourite: boolean;
+}
+
+/**
+ * Toggle a favourite and sync every mounted list/rail that shows hearts.
+ *
+ * The backend INSERTs on first call (`success: "1"`) and DELETEs on the
+ * second (`success: "0"`), so the toast must follow the response — the old
+ * code said "Added to Favourites" on every click, including removals.
+ */
 export function useToggleFavourite() {
   const qc = useQueryClient();
   return useMutation({
     // getState() at call time — the user can sign in between renders.
-    mutationFn: (songId: number) =>
-      siteApi("favourite_post", {
+    mutationFn: async (songId: number): Promise<ToggleFavouriteResult> => {
+      const wasFavourite = isFavourite(songId);
+      const data = await siteApi("favourite_post", {
         post_id: songId,
         user_id: getSiteUser()?.userId ?? 0,
         type: "song",
-      }),
-    onSuccess: () => {
+      });
+      const row = extractList<{ success?: string | number }>(data)[0];
+      const added = String(row?.success ?? "1") === "1";
+      return { songId, added, wasFavourite };
+    },
+    onSuccess: ({ songId, added }) => {
+      useSiteFavourites.getState().mark(songId, added);
       void qc.invalidateQueries({ queryKey: ["site", "favourites"] });
       void qc.invalidateQueries({ queryKey: ["site", "home"] });
       void qc.invalidateQueries({ queryKey: ["site", "latest"] });
       void qc.invalidateQueries({ queryKey: ["site", "all-songs"] });
     },
   });
+}
+
+/** Toast copy that mirrors what the backend actually did. */
+export function favouriteToast(result: ToggleFavouriteResult): {
+  kind: "success" | "info";
+  message: string;
+} {
+  if (result.added && result.wasFavourite) {
+    return { kind: "info", message: "Song already in Favourites" };
+  }
+  if (result.added) {
+    return { kind: "success", message: "Added to Favourites" };
+  }
+  return { kind: "info", message: "Removed from Favourites" };
+}
+
+/** Reactive "is this song liked?" for the filled hearts. */
+export function useIsFavourite(songId?: number): boolean {
+  return useSiteFavourites((state) =>
+    typeof songId === "number" ? state.ids.includes(songId) : false,
+  );
+}
+
+/**
+ * Keeps the favourite index warm: mounts the first favourites page and merges
+ * it (plus every later page that hits the cache) into `useSiteFavourites`.
+ * Renders nothing — drop it in the shell.
+ */
+export function useSyncFavourites(userId?: number) {
+  const favourites = useFavourites(1, userId);
+  const seed = useSiteFavourites((s) => s.seed);
+  const items = favourites.data?.items;
+
+  useEffect(() => {
+    if (items) seed(toSongIds(items));
+  }, [items, seed]);
 }
 
 // ------------------------------------------------------------------- auth
@@ -305,6 +368,30 @@ export function useSiteProfileUpdate() {
 }
 
 /** forgot_pass — backend emails a reset (param is `user_email`). */
+/**
+ * Backend app identity (tbl_settings) — version, contact email, website and
+ * brand name for the Profile / Settings screens. Static rows, so it barely
+ * ever refetches.
+ */
+export interface SiteAppDetails {
+  app_name?: string;
+  app_version?: string;
+  app_email?: string;
+  app_website?: string;
+  app_developed_by?: string;
+}
+
+export function useAppDetails() {
+  return useQuery({
+    queryKey: siteQueryKeys.appDetails(),
+    queryFn: async () => {
+      const data = await siteApi("app_details", {});
+      return extractObject<SiteAppDetails>(data);
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useSiteForgotPassword() {
   return useMutation({
     mutationFn: (email: string) =>

@@ -17,7 +17,7 @@ import { toast } from "sonner";
 
 import { RowKebab, type KebabAction } from "@/components/site/list-row";
 import { toPlayableTrack } from "@/lib/site/mappers";
-import { useToggleFavourite } from "@/lib/site/queries";
+import { favouriteToast, useToggleFavourite } from "@/lib/site/queries";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
@@ -176,7 +176,10 @@ export function FeaturedBannerCard({ banner }: { banner: ApiBanner }) {
     }
     setPendingHeart(true);
     toggleFavourite.mutate(target, {
-      onSuccess: () => toast.success("Saved to Favourites"),
+      onSuccess: (result) => {
+        const { kind, message } = favouriteToast(result);
+        toast[kind](message);
+      },
       onError: () => toast.error("Could not update favourites"),
       onSettled: () => setPendingHeart(false),
     });

@@ -1,28 +1,41 @@
 "use client";
 
 /**
- * Settings — mirror of mobile/app/settings/index.tsx sections (Appearance,
- * App, Support, Account) as flat cards. Theme reuses the shared ThemeToggle;
- * legal rows link to the new /terms and /privacy pages; logout asks first,
- * like mobile's AlertDialog.
+ * Settings — mockup layout: account summary card on top, then the
+ * "• APPEARANCE & LANGUAGE", "• APPLICATION & LEGAL" and
+ * "• SUPPORT & COMMUNITY" sections with colored chips, the full-width
+ * logout banner and the shared footer. Theme reuses ThemeToggle, the
+ * language picker swaps the app dictionary, legal rows link to /terms and
+ * /privacy, and logout always asks first.
+ *
+ * Deliberate deviation from the mockup: the "Player & Audio" section
+ * (Audio Quality / Auto-expand mini player / Equalizer) is omitted — those
+ * features don't exist on web, exactly like the mobile port.
  */
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
-  ChevronRight,
+  Check,
+  Contrast,
   FileText,
   Globe,
-  Heart,
   Info,
-  LogOut,
+  LogIn,
   Mail,
   Shield,
-  User,
+  Star,
 } from "lucide-react";
 
+import {
+  AccountSummaryCard,
+  AppFooter,
+  LogoutBannerButton,
+  MenuCard,
+  MenuRow,
+  SectionHeading,
+} from "@/components/site/profile-ui";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -32,181 +45,177 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { LANGUAGES, useTranslation } from "@/lib/site/i18n";
+import {
+  useAppDetails,
+  useFavourites,
+  usePlaylists,
+} from "@/lib/site/queries";
+import { useSiteFavourites } from "@/lib/site/store/useSiteFavourites";
+import { useSiteUi } from "@/lib/site/store/useSiteUi";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
+import { cn } from "@/lib/utils";
 
-const APP_VERSION = "1.0.0";
-const CONTACT_EMAIL = "support@jambhakti.app";
-
-interface RowProps {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  sub?: string;
-  value?: string;
-  href?: string;
-  onClick?: () => void;
-  chevron?: boolean;
-  danger?: boolean;
-}
-
-function SettingRow({
-  icon: Icon,
-  label,
-  sub,
-  value,
-  href,
-  onClick,
-  chevron = false,
-  danger = false,
-}: RowProps) {
-  const body = (
-    <>
-      <span
-        className={
-          danger
-            ? "flex size-9 shrink-0 items-center justify-center rounded-lg bg-destructive/15 text-destructive"
-            : "flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary"
-        }
-      >
-        <Icon className="size-4.5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span
-          className={
-            danger
-              ? "block truncate text-sm font-semibold text-destructive"
-              : "block truncate text-sm font-semibold"
-          }
-        >
-          {label}
-        </span>
-        {sub && (
-          <span className="block truncate text-xs text-muted-foreground">{sub}</span>
-        )}
-      </span>
-      {value && (
-        <span className="max-w-40 truncate text-xs text-muted-foreground">{value}</span>
-      )}
-      {chevron && <ChevronRight className="size-4 shrink-0 text-muted-foreground" />}
-    </>
-  );
-
-  const className =
-    "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50";
-
-  if (href) {
-    return (
-      <Link href={href} className={className}>
-        {body}
-      </Link>
-    );
-  }
-  if (onClick) {
-    return (
-      <button type="button" className={className} onClick={onClick}>
-        {body}
-      </button>
-    );
-  }
-  return <div className={className}>{body}</div>;
-}
-
-function SectionCard({ children }: { children: React.ReactNode }) {
-  return (
-    <section className="overflow-hidden rounded-2xl border border-border/60 bg-card/60 [&>*+*]:border-t [&>*+*]:border-border/50">
-      {children}
-    </section>
-  );
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="px-1 pb-2 text-xs font-bold tracking-wider text-muted-foreground uppercase">
-      {children}
-    </h2>
-  );
-}
+const FALLBACK_VERSION = "1.0.0";
 
 export default function SettingsPage() {
-  const router = useRouter();
+  const { t, language, setLanguage } = useTranslation();
   const user = useSiteUser((s) => s.user);
   const signOut = useSiteUser((s) => s.signOut);
+  const openAuth = useSiteUi((s) => s.openAuth);
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+
+  const userId = user?.userId;
+  const favourites = useFavourites(1, userId);
+  const playlists = usePlaylists(1);
+  const appDetails = useAppDetails();
+
+  const favoriteCount = favourites.data?.total ?? 0;
+  const playlistCount = playlists.data?.total ?? 0;
+  const appVersion = appDetails.data?.app_version || FALLBACK_VERSION;
+  const appEmail = appDetails.data?.app_email;
+  const appWebsite = appDetails.data?.app_website;
+
+  const currentLangLabel =
+    LANGUAGES.find((entry) => entry.code === language)?.nativeLabel ?? "English";
 
   const confirmLogout = () => {
     setLogoutOpen(false);
+    useSiteFavourites.getState().clear();
     signOut();
-    toast.success("Signed out");
-    router.push("/");
+    toast.success(t("common.logout"));
   };
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">Customize your listening</p>
+    <div className="mx-auto max-w-2xl pb-6">
+      <header className="pb-1">
+        <p className="text-[11px] font-semibold tracking-[0.2em] text-subtle uppercase">
+          {t("settings.eyebrow")}
+        </p>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {t("settings.title")}
+        </h1>
+        <p className="text-sm text-subtle">{t("settings.customize")}</p>
       </header>
 
-      {/* Appearance */}
-      <div className="space-y-2">
-        <SectionTitle>Appearance</SectionTitle>
-        <SectionCard>
-          <div className="flex w-full items-center gap-3 px-4 py-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-              <Globe className="size-4.5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold">Theme</span>
-              <span className="block text-xs text-muted-foreground">
-                Light or dark mode
-              </span>
-            </span>
-            <ThemeToggle />
-          </div>
-          <SettingRow icon={Globe} label="Language" value="English" />
-        </SectionCard>
-      </div>
+      {/* Account card — identity + Edit pill + counts summary. */}
+      {user ? (
+        <div className="pt-4">
+          <AccountSummaryCard
+            name={user.name || "Listener"}
+            email={user.email}
+            favoriteCount={favoriteCount}
+            playlistCount={playlistCount}
+          />
+        </div>
+      ) : (
+        <div className="flex items-center gap-3 rounded-2xl border border-hairline bg-elevated p-4 pt-4">
+          <p className="min-w-0 flex-1 text-sm text-subtle">
+            {t("common.notSignedIn")} — sign in to save favourites and
+            playlists.
+          </p>
+          <Button size="sm" className="rounded-full px-4" onClick={() => openAuth()}>
+            <LogIn className="size-3.5" />
+            {t("auth.signIn")}
+          </Button>
+        </div>
+      )}
 
-      {/* App */}
-      <div className="space-y-2">
-        <SectionTitle>App</SectionTitle>
-        <SectionCard>
-          <SettingRow icon={Info} label="Version" value={APP_VERSION} />
-          <SettingRow
+      {/* Appearance & Language */}
+      <section>
+        <SectionHeading label={t("settings.appearanceLanguage")} />
+        <MenuCard>
+          <MenuRow
+            icon={Contrast}
+            tone="brand"
+            label={t("settings.theme")}
+            sub={t("settings.themeSub")}
+            trailing={<ThemeToggle />}
+          />
+          <MenuRow
+            icon={Globe}
+            tone="purple"
+            label={t("settings.language")}
+            sub={t("settings.languageSub")}
+            value={currentLangLabel}
+            onClick={() => setLangOpen(true)}
+            chevron
+          />
+        </MenuCard>
+      </section>
+
+      {/* Application & Legal */}
+      <section>
+        <SectionHeading label={t("settings.appLegal")} />
+        <MenuCard>
+          <MenuRow
+            icon={Info}
+            tone="blue"
+            label={t("settings.version")}
+            value={appVersion}
+            badge={
+              <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-bold tracking-[0.08em] text-primary uppercase">
+                {t("settings.latest")}
+              </span>
+            }
+          />
+          <MenuRow
             icon={FileText}
-            label="Terms & conditions"
-            sub="Legal terms of use"
-            value="View"
+            tone="orange"
+            label={t("settings.terms")}
+            value={t("settings.view")}
             href="/terms"
             chevron
           />
-          <SettingRow
+          <MenuRow
             icon={Shield}
-            label="Privacy policy"
-            sub="How we handle your data"
-            value="View"
+            tone="green"
+            label={t("settings.privacyPolicy")}
+            value={t("settings.view")}
             href="/privacy"
             chevron
           />
-        </SectionCard>
-      </div>
+        </MenuCard>
+      </section>
 
-      {/* Support */}
-      <div className="space-y-2">
-        <SectionTitle>Support</SectionTitle>
-        <SectionCard>
-          <SettingRow
+      {/* Support & Community */}
+      <section>
+        <SectionHeading label={t("settings.supportCommunity")} />
+        <MenuCard>
+          <MenuRow
             icon={Mail}
-            label="Contact us"
-            sub={CONTACT_EMAIL}
-            href={`mailto:${CONTACT_EMAIL}`}
+            tone="brand"
+            label={t("settings.contact")}
+            sub={appEmail || t("settings.notConfigured")}
+            href={appEmail ? `mailto:${appEmail}` : undefined}
+            onClick={
+              appEmail
+                ? undefined
+                : () =>
+                    toast.info(t("settings.contact"), {
+                      description: t("settings.notConfigured"),
+                    })
+            }
             chevron
           />
-          <SettingRow
-            icon={Heart}
-            label="Rate this app"
-            sub="Feedback welcome"
+          {appWebsite && (
+            <MenuRow
+              icon={Globe}
+              tone="blue"
+              label={t("settings.website")}
+              sub={appWebsite.replace(/^https?:\/\//, "")}
+              onClick={() =>
+                window.open(appWebsite, "_blank", "noopener,noreferrer")
+              }
+              chevron
+            />
+          )}
+          <MenuRow
+            icon={Star}
+            tone="yellow"
+            label={t("settings.rate")}
+            sub={t("settings.rateSub")}
             onClick={() =>
               toast.info("Thanks!", {
                 description: "Ratings open in the app stores.",
@@ -214,52 +223,70 @@ export default function SettingsPage() {
             }
             chevron
           />
-        </SectionCard>
-      </div>
+        </MenuCard>
+      </section>
 
-      {/* Account */}
-      <div className="space-y-2">
-        <SectionTitle>Account</SectionTitle>
-        <SectionCard>
-          <SettingRow
-            icon={User}
-            label="Profile"
-            sub={user?.name || "Not signed in"}
-            href="/profile/edit"
-            chevron
-          />
-          {user && (
-            <SettingRow
-              icon={LogOut}
-              label="Log out"
-              danger
-              onClick={() => setLogoutOpen(true)}
-            />
-          )}
-        </SectionCard>
-      </div>
+      {user && (
+        <LogoutBannerButton
+          label={t("settings.logoutAll")}
+          onClick={() => setLogoutOpen(true)}
+        />
+      )}
 
-      <Separator />
+      <AppFooter brandName={appDetails.data?.app_name || "Jambhakti"} />
 
-      <p className="pb-2 text-center text-xs text-muted-foreground">
-        Jambhakti · Made with devotion
-      </p>
-
-      {/* Never sign out on a stray click — same dialog as mobile. */}
+      {/* Never sign out on a stray click — same dialog as Profile. */}
       <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>
         <DialogContent className="sm:max-w-xs">
           <DialogHeader>
-            <DialogTitle>Log out</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to log out?
-            </DialogDescription>
+            <DialogTitle>{t("common.logoutTitle")}</DialogTitle>
+            <DialogDescription>{t("common.logoutMsg")}</DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setLogoutOpen(false)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
-            <Button onClick={confirmLogout}>Log out</Button>
+            <Button variant="destructive" onClick={confirmLogout}>
+              {t("common.logout")}
+            </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Language picker — same two locales as the mobile app. */}
+      <Dialog open={langOpen} onOpenChange={setLangOpen}>
+        <DialogContent className="sm:max-w-xs">
+          <DialogHeader>
+            <DialogTitle>{t("lang.title", "Language")}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            {LANGUAGES.map((entry) => {
+              const selected = language === entry.code;
+              return (
+                <button
+                  key={entry.code}
+                  type="button"
+                  onClick={() => {
+                    setLanguage(entry.code);
+                    setLangOpen(false);
+                    toast.success(
+                      entry.code === "hi" ? "भाषा बदल गई" : "Language changed",
+                    );
+                  }}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition-colors duration-200 ease-house",
+                    "focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none",
+                    selected
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-hairline text-foreground hover:bg-elevated",
+                  )}
+                >
+                  <span>{entry.nativeLabel}</span>
+                  {selected && <Check className="size-4" />}
+                </button>
+              );
+            })}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

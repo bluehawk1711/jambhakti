@@ -10,7 +10,7 @@
  */
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -24,11 +24,16 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  X,
 } from "lucide-react";
 
 import { Slider } from "@/components/ui/slider";
 import { formatTime } from "@/lib/site/mappers";
-import { useToggleFavourite } from "@/lib/site/queries";
+import {
+  favouriteToast,
+  useIsFavourite,
+  useToggleFavourite,
+} from "@/lib/site/queries";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
@@ -36,6 +41,110 @@ import { cn } from "@/lib/utils";
 
 const GHOST =
   "flex size-10 items-center justify-center rounded-full text-muted-foreground transition-all duration-200 ease-house hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none";
+
+const WIDE_QUERY = "(min-width: 1024px)";
+
+/** Viewport width as external state — no setState-in-effect flash. */
+function subscribeWide(onChange: () => void) {
+  const mq = window.matchMedia(WIDE_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+const getWide = () => window.matchMedia(WIDE_QUERY).matches;
+
+/**
+ * Queue list — one implementation for both placements: the desktop right
+ * rail and the mobile overlay drawer.
+ */
+function QueuePanel({ onClose }: { onClose?: () => void }) {
+  const queue = useSitePlayer((s) => s.queue);
+  const index = useSitePlayer((s) => s.index);
+  const isPlaying = useSitePlayer((s) => s.isPlaying);
+
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 border-b border-hairline px-5 py-4">
+        <h2 className="text-[11px] font-semibold tracking-[0.16em] text-subtle uppercase">
+          Queue
+        </h2>
+        <div className="flex items-center gap-3">
+          <span className="text-xs tabular-nums text-subtle">
+            {queue.length} track{queue.length === 1 ? "" : "s"}
+          </span>
+          {onClose && (
+            <button
+              type="button"
+              aria-label="Close queue"
+              onClick={onClose}
+              className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-house hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      <ol className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3">
+        {queue.map((item, itemIndex) => {
+          const current = itemIndex === index;
+          return (
+            <li key={`${item.id}-${itemIndex}`}>
+              <button
+                type="button"
+                onClick={() =>
+                  useSitePlayer.getState().play(item, queue, itemIndex)
+                }
+                className={cn(
+                  "group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors duration-200 ease-house",
+                  "hover:bg-elevated focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none",
+                  current && "bg-background/70",
+                )}
+              >
+                <span className="w-5 shrink-0 text-center text-xs tabular-nums text-subtle">
+                  {current && isPlaying ? "▶" : itemIndex + 1}
+                </span>
+                {item.artwork ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.artwork}
+                    alt=""
+                    className="size-9 shrink-0 rounded-lg object-cover ring-1 ring-hairline"
+                  />
+                ) : (
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background text-subtle ring-1 ring-hairline">
+                    ♪
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={cn(
+                      "block truncate text-sm font-semibold",
+                      current && "text-primary",
+                    )}
+                  >
+                    {item.title}
+                  </span>
+                  <span className="block truncate text-xs text-subtle">
+                    {item.artist}
+                  </span>
+                </span>
+                <span className="shrink-0 text-xs tabular-nums text-subtle">
+                  {item.duration > 0 ? formatTime(item.duration) : ""}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+
+        {queue.length === 0 && (
+          <li className="px-3 py-8 text-center text-xs text-subtle">
+            The queue is empty — press play on any list.
+          </li>
+        )}
+      </ol>
+    </>
+  );
+}
 
 export default function PlayerPage() {
   const router = useRouter();
@@ -57,9 +166,18 @@ export default function PlayerPage() {
   const user = useSiteUser((s) => s.user);
   const openAuth = useSiteUi((s) => s.openAuth);
   const toggleFavourite = useToggleFavourite();
-  const [pendingHeart, setPendingHeart] = useState(false);
+  // Queue sidebar: static right rail on desktop, overlay drawer on phones.
+  // `isDesktop` uses the server snapshot (true) during hydration so the
+  // prerendered HTML matches, then flips without a setState-in-effect; the
+  // queue follows the viewport until the user toggles it once.
+  const isDesktop = useSyncExternalStore(subscribeWide, getWide, () => true);
+  const [queueToggled, setQueueToggled] = useState<boolean | null>(null);
+  const queueOpen = queueToggled ?? isDesktop;
+  const setQueueOpen = (next: boolean | ((open: boolean) => boolean)) =>
+    setQueueToggled(typeof next === "function" ? next(queueOpen) : next);
 
   const track = queue[index];
+  const liked = useIsFavourite(track?.id);
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   const goBack = () => {
@@ -72,18 +190,17 @@ export default function PlayerPage() {
     if (typeof raw === "number" && duration > 0) {
       seekTo((raw / 100) * duration);
     }
-  };
-
-  const handleFavourite = () => {
+  };  const handleFavourite = () => {
     if (!user) {
       openAuth();
       return;
     }
-    setPendingHeart(true);
     toggleFavourite.mutate(track.id, {
-      onSuccess: () => toast.success("Added to Favourites"),
+      onSuccess: (result) => {
+        const { kind, message } = favouriteToast(result);
+        toast[kind](message);
+      },
       onError: () => toast.error("Could not update favourites"),
-      onSettled: () => setPendingHeart(false),
     });
   };
 
@@ -128,9 +245,9 @@ export default function PlayerPage() {
   }
 
   return (
-    <div className="flex min-h-svh flex-col lg:flex-row">
+    <div className="flex h-svh overflow-hidden lg:flex-row">
       {/* ---------------------------------------------------------- player */}
-      <section className="relative flex flex-1 flex-col px-5 py-5 lg:px-10">
+      <section className="relative flex min-h-0 min-w-0 flex-1 flex-col px-5 py-4 lg:px-10">
         <header className="flex items-center justify-between gap-3">
           <button
             type="button"
@@ -143,15 +260,27 @@ export default function PlayerPage() {
           <p className="text-[11px] font-semibold tracking-[0.2em] text-subtle uppercase">
             Now playing
           </p>
-          <span className="w-10" aria-hidden />
+          {/* Queue sidebar toggle — the only way into the queue on phones,
+              and a real collapse control on desktop. */}
+          <button
+            type="button"
+            onClick={() => setQueueOpen((open) => !open)}
+            aria-label={queueOpen ? "Hide queue" : "Show queue"}
+            aria-expanded={queueOpen}
+            aria-controls="player-queue"
+            className={cn(GHOST, queueOpen && "text-primary")}
+          >
+            <ListMusic className="size-5" />
+          </button>
         </header>
 
-        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-8 py-8">
-          {/* Artwork disc */}
+        <div className="mx-auto flex w-full max-w-xl min-h-0 flex-1 flex-col justify-center gap-5 py-4">
+          {/* Artwork disc — capped in vh so the whole layout fits the
+              viewport without a page scrollbar. */}
           <div className="flex justify-center">
             <div
               className={cn(
-                "flex aspect-square w-full max-w-sm items-center justify-center rounded-full border border-hairline bg-elevated p-6 shadow-[0_40px_90px_-40px_rgba(255,107,0,0.55)]",
+                "flex aspect-square w-full max-w-[min(17rem,32vh)] items-center justify-center rounded-full border border-hairline bg-elevated p-5 shadow-[0_40px_90px_-40px_rgba(255,107,0,0.55)]",
                 isPlaying && "animate-spin [animation-duration:18s]",
               )}
             >
@@ -180,19 +309,21 @@ export default function PlayerPage() {
             </div>
             <button
               type="button"
-              aria-label="Add to favourites"
-              aria-pressed={pendingHeart}
+              aria-label={liked ? "Remove from favourites" : "Add to favourites"}
+              aria-pressed={liked}
               onClick={handleFavourite}
               className={cn(
                 "flex size-11 items-center justify-center rounded-full transition-all duration-200 ease-house",
                 "focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none",
-                pendingHeart
+                liked
                   ? "text-coral"
                   : "text-muted-foreground hover:text-coral hover:scale-110",
                 toggleFavourite.isPending && "opacity-60",
               )}
             >
-              <Heart className={cn("size-5.5", pendingHeart && "fill-current")} />
+              <Heart
+                className={cn("size-5.5", liked && "fill-current")}
+              />
             </button>
             {toggleFavourite.isPending && (
               <Loader2 className="size-4 animate-spin text-subtle" />
@@ -270,79 +401,36 @@ export default function PlayerPage() {
         </div>
       </section>
 
-      {/* ------------------------------------------------------ queue rail */}
+      {/* ------------------------------------------- queue rail / drawer */}
+      {/* Same panel in both placements: a static rail ≥ lg, an overlay
+          drawer below it, opened by the header toggle. */}
       <aside
+        id="player-queue"
         aria-label="Queue"
-        className="flex max-h-[45vh] w-full flex-col border-t border-hairline bg-elevated/50 lg:max-h-none lg:w-[360px] lg:border-t-0 lg:border-l"
+        className={cn(
+          "min-h-0 w-[360px] shrink-0 flex-col border-l border-hairline bg-elevated/50",
+          queueOpen ? "hidden lg:flex" : "hidden",
+        )}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-hairline px-5 py-4">
-          <h2 className="text-[11px] font-semibold tracking-[0.16em] text-subtle uppercase">
-            Queue
-          </h2>
-          <span className="text-xs tabular-nums text-subtle">
-            {queue.length} track{queue.length === 1 ? "" : "s"}
-          </span>
-        </div>
-
-        <ol className="flex-1 space-y-1.5 overflow-y-auto p-3">
-          {queue.map((item, itemIndex) => {
-            const current = itemIndex === index;
-            return (
-              <li key={`${item.id}-${itemIndex}`}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    useSitePlayer.getState().play(item, queue, itemIndex)
-                  }
-                  className={cn(
-                    "group flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors duration-200 ease-house",
-                    "hover:bg-elevated focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none",
-                    current && "bg-background/70",
-                  )}
-                >
-                  <span className="w-5 shrink-0 text-center text-xs tabular-nums text-subtle">
-                    {current && isPlaying ? "▶" : itemIndex + 1}
-                  </span>
-                  {item.artwork ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={item.artwork}
-                      alt=""
-                      className="size-9 shrink-0 rounded-lg object-cover ring-1 ring-hairline"
-                    />
-                  ) : (
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background text-subtle ring-1 ring-hairline">
-                      ♪
-                    </span>
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={cn(
-                        "block truncate text-sm font-semibold",
-                        current && "text-primary",
-                      )}
-                    >
-                      {item.title}
-                    </span>
-                    <span className="block truncate text-xs text-subtle">
-                      {item.artist}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-xs tabular-nums text-subtle">
-                    {item.duration > 0 ? formatTime(item.duration) : ""}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-
-          {queue.length === 0 && (
-            <li className="px-3 py-8 text-center text-xs text-subtle">
-              The queue is empty — press play on any list.
-            </li>
-          )}
-        </ol>
+        <QueuePanel />
       </aside>
+
+      {queueOpen && !isDesktop && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            type="button"
+            aria-label="Close queue"
+            onClick={() => setQueueOpen(false)}
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+          />
+          <aside
+            aria-label="Queue"
+            className="absolute inset-y-0 right-0 flex w-[86vw] max-w-sm flex-col border-l border-hairline bg-background"
+          >
+            <QueuePanel onClose={() => setQueueOpen(false)} />
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SiteApiError } from "@/lib/site/api";
+import { useTranslation } from "@/lib/site/i18n";
 import { useSiteProfileUpdate } from "@/lib/site/queries";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
@@ -33,9 +34,9 @@ export default function EditProfilePage() {
 
   if (hydrated && !user) {
     return (
-      <div className="mx-auto max-w-md space-y-4 rounded-xl border border-dashed border-border/70 p-10 text-center">
+      <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-dashed border-hairline bg-elevated p-10 text-center">
         <h1 className="text-xl font-bold tracking-tight">Sign in first</h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-subtle">
           Your profile is tied to your account — sign in to edit it.
         </p>
         <Button className="mx-auto" onClick={() => openAuth()}>
@@ -53,6 +54,7 @@ export default function EditProfilePage() {
 
 function EditProfileForm({ user }: { user: { userId: number; name: string; email: string } }) {
   const router = useRouter();
+  const { t } = useTranslation();
   const signIn = useSiteUser((s) => s.signIn);
   const update = useSiteProfileUpdate();
 
@@ -63,9 +65,11 @@ function EditProfileForm({ user }: { user: { userId: number; name: string; email
   const [touched, setTouched] = useState(false);
 
   const nameError =
-    touched && name.trim().length === 0 ? "Name is required" : undefined;
+    touched && name.trim().length === 0 ? t("validation.required") : undefined;
   const emailError =
-    touched && !EMAIL_RE.test(email.trim()) ? "Enter a valid email address" : undefined;
+    touched && !EMAIL_RE.test(email.trim())
+      ? t("validation.email")
+      : undefined;
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -91,17 +95,17 @@ function EditProfileForm({ user }: { user: { userId: number; name: string; email
           });
           setPassword("");
           setTouched(false);
-          toast.success("Profile updated", {
-            description: "Your changes have been saved.",
+          toast.success(t("edit.saved"), {
+            description: t("edit.savedSub"),
           });
           router.push("/profile");
         },
         onError: (error) => {
-          toast.error("Update failed", {
+          toast.error(t("edit.failed"), {
             description:
               error instanceof SiteApiError
                 ? error.message
-                : "Could not update profile.",
+                : t("edit.errorSub"),
           });
         },
       },
@@ -109,22 +113,27 @@ function EditProfileForm({ user }: { user: { userId: number; name: string; email
   };
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
+    <div className="mx-auto max-w-lg space-y-5 pb-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">Edit Profile</h1>
-        <p className="text-sm text-muted-foreground">
-          Update your personal information
+        <p className="text-[11px] font-semibold tracking-[0.2em] text-subtle uppercase">
+          {t("profile.eyebrow")}
         </p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("edit.title")}</h1>
+        <p className="text-sm text-subtle">{t("edit.subtitle")}</p>
       </header>
 
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+      <form
+        className="flex flex-col gap-4 rounded-2xl border border-hairline bg-elevated p-5 sm:p-6"
+        onSubmit={handleSubmit}
+        noValidate
+      >
         <FieldGroup>
           <Field data-invalid={nameError ? true : undefined}>
-            <FieldLabel htmlFor="edit-name">Name</FieldLabel>
+            <FieldLabel htmlFor="edit-name">{t("edit.name")}</FieldLabel>
             <Input
               id="edit-name"
               autoComplete="name"
-              placeholder="Your name"
+              placeholder={t("edit.namePlaceholder")}
               value={name}
               onChange={(e) => setName(e.target.value)}
               aria-invalid={nameError ? true : undefined}
@@ -133,12 +142,12 @@ function EditProfileForm({ user }: { user: { userId: number; name: string; email
           </Field>
 
           <Field data-invalid={emailError ? true : undefined}>
-            <FieldLabel htmlFor="edit-email">Email</FieldLabel>
+            <FieldLabel htmlFor="edit-email">{t("edit.email")}</FieldLabel>
             <Input
               id="edit-email"
               type="email"
               autoComplete="email"
-              placeholder="you@example.com"
+              placeholder={t("edit.emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               aria-invalid={emailError ? true : undefined}
@@ -147,19 +156,21 @@ function EditProfileForm({ user }: { user: { userId: number; name: string; email
           </Field>
 
           <Field>
-            <FieldLabel htmlFor="edit-phone">Phone</FieldLabel>
+            <FieldLabel htmlFor="edit-phone">{t("edit.phone")}</FieldLabel>
             <Input
               id="edit-phone"
               type="tel"
               autoComplete="tel"
-              placeholder="Phone number"
+              placeholder={t("edit.phonePlaceholder")}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
           </Field>
 
           <Field>
-            <FieldLabel htmlFor="edit-password">New password</FieldLabel>
+            <FieldLabel htmlFor="edit-password">
+              {t("validation.newPassword")}
+            </FieldLabel>
             <Input
               id="edit-password"
               type="password"
@@ -168,20 +179,22 @@ function EditProfileForm({ user }: { user: { userId: number; name: string; email
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <FieldDescription>Leave empty to keep your current password.</FieldDescription>
+            <FieldDescription>
+              {t("validation.newPasswordSub")}
+            </FieldDescription>
           </Field>
 
           <Field>
             <Button type="submit" disabled={update.isPending}>
-              {update.isPending ? "Saving…" : "Save Changes"}
+              {update.isPending ? t("common.loading") : t("edit.saveChanges")}
             </Button>
-            <FieldDescription className="text-center">
+            <FieldDescription className="text-center text-subtle">
               <button
                 type="button"
                 className="underline underline-offset-4 hover:text-foreground"
                 onClick={() => router.push("/profile")}
               >
-                Cancel
+                {t("common.cancel")}
               </button>
             </FieldDescription>
           </Field>

@@ -15,7 +15,7 @@ import { EmptyState } from "@/components/site/media-strip";
 import { SongList } from "@/components/site/song-list";
 import { Button } from "@/components/ui/button";
 import { toPlayableTrack } from "@/lib/site/mappers";
-import { useCategories, useCategorySongs } from "@/lib/site/queries";
+import { useAllSongs, useCategories, useCategorySongs } from "@/lib/site/queries";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { cn } from "@/lib/utils";
@@ -34,12 +34,17 @@ export default function LibraryPage() {
   const play = useSitePlayer((s) => s.play);
   const categories = useCategories(1);
 
-  // 0 = nothing picked yet — chips select, selecting again clears.
+  // 0 = the "All" chip (deselecting a category also lands here).
   const [selected, setSelected] = useState(0);
   const categoryList = categories.data?.items ?? [];
   const active = categoryList.find((c) => Number(c.cid) === selected);
 
-  const songs = useCategorySongs(selected, 1, userId);
+  // `useCategorySongs` is disabled at catId 0, so reading it straight for the
+  // "All" chip rendered nothing — the empty state the bug report described.
+  // Fall back to the full directory so "All" actually lists every song.
+  const categorySongs = useCategorySongs(selected, 1, userId);
+  const allSongs = useAllSongs(1, userId);
+  const songs = selected > 0 ? categorySongs : allSongs;
   const items = songs.data?.items ?? [];
 
   const handlePlayAll = () => {
@@ -98,7 +103,7 @@ export default function LibraryPage() {
               Pick a category — its songs load right here.
             </p>
           </div>
-          {selected > 0 && items.length > 0 && (
+          {items.length > 0 && (
             <Button
               size="sm"
               className="h-9 gap-2 rounded-full"
@@ -151,8 +156,8 @@ export default function LibraryPage() {
           )}
         </div>
 
-        {/* Inline results for the selected category. */}
-        {selected > 0 &&
+        {/* Inline results — the selected category, or every song on "All". */}
+        {(selected > 0 || items.length > 0 || songs.isLoading) &&
           (songs.isLoading ? (
             <div className="space-y-1" aria-busy>
               {Array.from({ length: 6 }, (_, index) => (
@@ -171,7 +176,8 @@ export default function LibraryPage() {
           ) : items.length > 0 ? (
             <div>
               <p className="px-2 pb-2 text-[11px] font-semibold tracking-[0.14em] text-subtle uppercase">
-                {active?.category_name ?? "Category"} · {items.length} songs
+                {(active ? active.category_name : "All songs")} · {items.length}{" "}
+                songs
               </p>
               <SongList songs={items} />
             </div>

@@ -81,10 +81,14 @@ export async function apiRequest(
       signal: controller.signal,
     });
   } catch (error) {
+    // Always name the URL we actually hit: a stale override in AsyncStorage
+    // (ApiUrlButton) survives .env edits and keeps pointing at a dead tunnel,
+    // which otherwise looks like a generic "no connection" failure.
+    const target = getApiUrl();
     throw new ApiRequestError(
       error instanceof Error && error.name === "AbortError"
-        ? "API request timed out — is the backend server running?"
-        : "Network error — check your connection and API URL",
+        ? `API request timed out after 15s — ${target}`
+        : `Network error — could not reach ${target}`,
       -1
     );
   } finally {
@@ -92,10 +96,34 @@ export async function apiRequest(
   }
 
   if (!response.ok) {
-    throw new ApiRequestError(`API request failed: ${response.status}`, -1);
+    throw new ApiRequestError(
+      `API request failed: HTTP ${response.status} — ${getApiUrl()}`,
+      -1
+    );
   }
 
-  const result = (await response.json()) as ApiResponse | ApiError;
+  // A 200 that isn't JSON means we hit the wrong thing entirely: the ngrok
+  // free-tier browser warning page (ERR_NGROK_6024), a XAMPP/PHP error page,
+  // or a URL that no longer points at api.php. Reading it as JSON would throw
+  // a bare SyntaxError and surface as an unreadable "Something went wrong".
+  const raw = (await response.text()).trim();
+  if (!raw.startsWith("{") && !raw.startsWith("[")) {
+    throw new ApiRequestError(
+      `Expected JSON from ${getApiUrl()} but got HTML. ` +
+        "The URL may point at the ngrok browser-warning page or a PHP error page.",
+      -1
+    );
+  }
+
+  let result: ApiResponse | ApiError;
+  try {
+    result = JSON.parse(raw) as ApiResponse | ApiError;
+  } catch {
+    throw new ApiRequestError(
+      `Malformed JSON from ${getApiUrl()} — ${raw.slice(0, 120)}`,
+      -1
+    );
+  }
 
   const inner = result.ONLINE_MP3;
 

@@ -32,7 +32,11 @@ import { toast } from "sonner";
 
 import { Slider } from "@/components/ui/slider";
 import { formatTime } from "@/lib/site/mappers";
-import { useToggleFavourite } from "@/lib/site/queries";
+import {
+  favouriteToast,
+  useIsFavourite,
+  useToggleFavourite,
+} from "@/lib/site/queries";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
@@ -81,11 +85,11 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
   const user = useSiteUser((s) => s.user);
   const openAuth = useSiteUi((s) => s.openAuth);
   const toggleFavourite = useToggleFavourite();
-  const [pendingHeart, setPendingHeart] = useState(false);
 
   const volume = useVolume();
 
   const track = queue[index];
+  const liked = useIsFavourite(track?.id);
   if (!track) return null;
 
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
@@ -102,11 +106,12 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
       openAuth();
       return;
     }
-    setPendingHeart(true);
     toggleFavourite.mutate(track.id, {
-      onSuccess: () => toast.success("Added to Favourites"),
+      onSuccess: (result) => {
+        const { kind, message } = favouriteToast(result);
+        toast[kind](message);
+      },
       onError: () => toast.error("Could not update favourites"),
-      onSettled: () => setPendingHeart(false),
     });
   };
 
@@ -164,22 +169,29 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
           </Link>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{track.title}</p>
+            <Link
+              href="/player"
+              aria-label={`Open player for ${track.title}`}
+              className="block truncate text-sm font-semibold hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
+            >
+              {track.title}
+            </Link>
             <p className="truncate text-xs text-subtle">{track.artist}</p>
           </div>
 
           <button
             type="button"
             onClick={handleFavourite}
-            aria-label="Add to favourites"
+            aria-label={liked ? "Remove from favourites" : "Add to favourites"}
+            aria-pressed={liked}
             className={cn(
               "flex size-8 shrink-0 items-center justify-center rounded-full transition-all duration-200 ease-house",
               "focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none",
-              pendingHeart ? "text-coral" : "text-muted-foreground hover:text-coral hover:scale-110",
+              liked ? "text-coral" : "text-muted-foreground hover:text-coral hover:scale-110",
               toggleFavourite.isPending && "opacity-60",
             )}
           >
-            <Heart className="size-4" />
+            <Heart className={cn("size-4", liked && "fill-current")} />
           </button>
         </div>
 

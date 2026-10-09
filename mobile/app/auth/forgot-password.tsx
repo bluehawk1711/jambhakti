@@ -14,10 +14,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Mail, MailOpen, KeyRound } from 'lucide-react-native';
-import { Input } from '@/components/ui/input';
+import { Mail, MailOpen } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { ApiUrlButton } from '@/components/ApiUrlButton';
+import { FloatingInput } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { BackButton } from '@/components/ui/back-button';
+import { CreditLine } from '@/components/CreditLine';
 import { useToast } from '@/components/ui/toast';
 import { ELEVATION, GRADIENTS, RADIUS, SPACING } from '@/theme/globals';
 
@@ -76,11 +78,14 @@ export default function ForgotPasswordScreen() {
   if (sent) {
     return (
       <View style={[styles.container, { backgroundColor: background }]}>
-        <BackButton
-          style={{ marginTop: insets.top + 16, marginHorizontal: SPACING.lg }}
-          onPress={() => router.back()}
-          accessibilityLabel={t('common.back')}
-        />
+        <View
+          style={[
+            styles.topBar,
+            { paddingTop: insets.top + SPACING.md, paddingHorizontal: SPACING.lg },
+          ]}
+        >
+          <ApiUrlButton />
+        </View>
 
         <View style={styles.successContainer}>
           <View style={[styles.successIcon, { backgroundColor: card, borderColor: primary + '40' }]}>
@@ -91,7 +96,7 @@ export default function ForgotPasswordScreen() {
             We&apos;ve sent a password reset link to{'\n'}
             <Text style={{ fontWeight: '600', color: foreground }}>{email}</Text>
           </Text>
-          <Button size="lg" onPress={() => router.replace('/auth/login')} style={{ marginTop: 16 }}>
+          <Button size="lg" onPress={() => router.back()} style={{ marginTop: 16 }}>
             Back to Sign In
           </Button>
         </View>
@@ -116,14 +121,22 @@ export default function ForgotPasswordScreen() {
           end={{ x: 1, y: 1 }}
           style={[styles.hero, { paddingTop: insets.top + SPACING.md }]}
         >
-          <BackButton
-            onPress={() => router.back()}
-            accessibilityLabel={t('common.back')}
-            color="#FFFFFF"
-          />
+          {/* No back button — the "Already have an account?" link below is
+              the way out; the dev API switcher stays reachable. Guarded so a
+              release build doesn't render an empty 16px bar. */}
+          {__DEV__ ? (
+            <View style={styles.topBar}>
+              <ApiUrlButton />
+            </View>
+          ) : null}
 
           <View style={styles.heroMark}>
-            <KeyRound size={34} color="#FFFFFF" />
+            <Image
+              source={require('../../assets/images/icon.png')}
+              style={styles.heroLogo}
+              contentFit="contain"
+              accessibilityLabel="Jambhakti"
+            />
           </View>
           <Text style={styles.heroTitle}>Forgot password?</Text>
           <Text style={styles.heroSub}>
@@ -133,10 +146,10 @@ export default function ForgotPasswordScreen() {
 
         {/* Floating card form */}
         <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
-          <Input
+          <FloatingInput
             icon={Mail}
-            placeholder={t('auth.email')}
-            accessibilityLabel={t('auth.email')}
+            label={t('auth.email')}
+            placeholder="you@example.com"
             value={email}
             onChangeText={(v) => {
               setEmail(v);
@@ -170,6 +183,8 @@ export default function ForgotPasswordScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        <CreditLine label={t('credit.madeBy')} style={styles.credit} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -189,6 +204,12 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: RADIUS.xxl,
     paddingBottom: SPACING.xl + SPACING.md,
   },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginBottom: SPACING.lg,
+  },
   heroMark: {
     width: 68,
     height: 68,
@@ -196,8 +217,14 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     marginTop: SPACING.lg,
     marginBottom: SPACING.md,
+  },
+  heroLogo: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
   },
   heroTitle: {
     fontSize: 30,
@@ -257,5 +284,9 @@ const styles = StyleSheet.create({
   signInLink: {
     fontSize: 14,
     fontWeight: '700',
+  },
+  credit: {
+    alignSelf: 'center',
+    marginTop: SPACING.md,
   },
 });

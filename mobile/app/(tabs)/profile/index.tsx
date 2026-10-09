@@ -1,9 +1,10 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { useFavorites } from '@/lib/api/queries';
-import { getAllPlaylists } from '@/lib/db/database';
+import { getAllPlaylists, getListeningStats } from '@/lib/db/database';
 import { useTranslation } from '@/lib/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { playbackController } from '@/lib/player/playbackController';
+import { useConfigStore } from '@/lib/store/slices/configSlice';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
@@ -13,6 +14,10 @@ import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
 import { MenuItem } from '@/components/MenuItem';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SectionHeading } from '@/components/SectionHeading';
+import { AppFooter } from '@/components/AppFooter';
+import { LogoutBannerButton } from '@/components/LogoutBannerButton';
+import { ModeToggle } from '@/components/ui/mode-toggle';
 import { Text } from '@/components/ui/text';
 import { AlertDialog, useAlertDialog } from '@/components/ui/alert-dialog';
 import { GRADIENTS } from '@/theme/globals';
@@ -27,20 +32,36 @@ import {
   Settings,
 } from 'lucide-react-native';
 
+/**
+ * Compact "38h"-style label for the Listened stat: hours once past an hour,
+ * otherwise minutes — keeps the stat cell a fixed width.
+ */
+function formatListened(seconds: number): string {
+  if (seconds <= 0) return '0m';
+  const hours = Math.floor(seconds / 3600);
+  if (hours > 0) return `${hours}h`;
+  return `${Math.max(1, Math.round(seconds / 60))}m`;
+}
+
 export default function ProfileScreen() {
   const { user, logout } = useAuthStore();
   const favorites = useFavorites(user?.id).data ?? [];
   const { t } = useTranslation();
   const logoutDialog = useAlertDialog();
   const queryClient = useQueryClient();
+  const appDetails = useConfigStore((s) => s.appDetails);
 
   // Real, user-owned counts only. The old "Songs" stat showed the backend's
   // whole catalogue size — meaningless on a personal profile — and playlists
   // was a hardcoded ∞.
   const [playlistCount, setPlaylistCount] = useState(0);
+  const [listenedSeconds, setListenedSeconds] = useState(0);
   useEffect(() => {
     getAllPlaylists()
       .then((rows) => setPlaylistCount(rows.length))
+      .catch(() => {});
+    getListeningStats()
+      .then((stats) => setListenedSeconds(stats.seconds))
       .catch(() => {});
   }, []);
 
@@ -53,6 +74,7 @@ export default function ProfileScreen() {
   const green = useColor('green');
   const blue = useColor('blue');
   const purple = useColor('purple');
+  const orange = useColor('orange');
 
   const nav = (path: Parameters<typeof router.push>[0]) => {
     triggerHaptic('impact-light');
@@ -84,8 +106,9 @@ export default function ProfileScreen() {
     <View style={[styles.container, { backgroundColor: background }]}>
       <ScreenHeader
         title={t('profile.title')}
-        subtitle={t('settings.account')}
+        subtitle={t('profile.eyebrow')}
         showSearch
+        right={<ModeToggle />}
       />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(500)} style={styles.hero}>
@@ -159,11 +182,19 @@ export default function ProfileScreen() {
               {t('profile.playlists')}
             </Text>
           </View>
+          <View style={[styles.statDivider, { backgroundColor: border }]} />
+          <View style={styles.statItem}>
+            <Clock size={20} color={orange} />
+            <Text variant="body" style={styles.statValue}>
+              {formatListened(listenedSeconds)}
+            </Text>
+            <Text variant="caption" style={styles.statLabel}>
+              {t('profile.statListened')}
+            </Text>
+          </View>
         </Animated.View>
 
-        <Text variant="caption" style={styles.sectionLabel}>
-          {t('profile.myMusic')}
-        </Text>
+        <SectionHeading label={t('profile.myMusic')} />
         <Animated.View
           entering={FadeInDown.delay(260).duration(400)}
           style={[styles.menuCard, { backgroundColor: card, borderColor: border }]}
@@ -206,9 +237,7 @@ export default function ProfileScreen() {
           />
         </Animated.View>
 
-        <Text variant="caption" style={styles.sectionLabel}>
-          {t('settings.app')}
-        </Text>
+        <SectionHeading label={t('profile.preferences')} />
         <Animated.View
           entering={FadeInDown.delay(320).duration(400)}
           style={[styles.menuCard, { backgroundColor: card, borderColor: border }]}
@@ -224,6 +253,9 @@ export default function ProfileScreen() {
             last
           />
         </Animated.View>
+
+        <LogoutBannerButton label={t('profile.logoutAll')} onPress={handleLogout} />
+        <AppFooter brandName={appDetails?.app_name || 'Jambhakti'} />
 
         <View style={{ height: 120 }} />
       </ScrollView>
@@ -317,15 +349,6 @@ const styles = StyleSheet.create({
   statValue: { fontSize: 20, fontWeight: 'bold' },
   statLabel: { fontSize: 12 },
   statDivider: { width: 1, height: '80%', alignSelf: 'center' },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginTop: 24,
-    marginBottom: 10,
-    marginHorizontal: 24,
-  },
   menuCard: {
     marginHorizontal: 20,
     borderRadius: 20,

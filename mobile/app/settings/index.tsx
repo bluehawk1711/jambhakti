@@ -1,9 +1,11 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
+import { useFavorites } from '@/lib/api/queries';
+import { getAllPlaylists } from '@/lib/db/database';
 import { useTranslation, LANGUAGES, Language } from '@/lib/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { playbackController } from '@/lib/player/playbackController';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -14,7 +16,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModeToggle } from '@/components/ui/mode-toggle';
 import { useToast } from '@/components/ui/toast';
@@ -25,6 +27,10 @@ import { useConfigStore } from '@/lib/store/slices/configSlice';
 import Constants from 'expo-constants';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SettingRow } from '@/components/SettingRow';
+import { SectionHeading } from '@/components/SectionHeading';
+import { AccountCard } from '@/components/AccountCard';
+import { AppFooter } from '@/components/AppFooter';
+import { LogoutBannerButton } from '@/components/LogoutBannerButton';
 import { AlertDialog, useAlertDialog } from '@/components/ui/alert-dialog';
 import { Host, Switch } from '@expo/ui';
 import {
@@ -33,14 +39,11 @@ import {
   Contrast,
   FileText,
   Globe,
-  Heart,
   Info,
-  LogOut,
   Mail,
   Minimize2,
   Shield,
   Star,
-  User,
 } from 'lucide-react-native';
 
 const APP_VERSION = Constants.expoConfig?.version || '1.0.0';
@@ -52,9 +55,18 @@ export default function SettingsScreen() {
   const { t, language, setLanguage } = useTranslation();
   const appDetails = useConfigStore((s) => s.appDetails);
   const loading = !useConfigStore((s) => s.isLoaded);
+  const forceUpdateEnabled = useConfigStore((s) => s.forceUpdateEnabled);
+  const forceUpdateVersion = useConfigStore((s) => s.forceUpdateVersion);
   const [langOpen, setLangOpen] = useState(false);
   const logoutDialog = useAlertDialog();
   const queryClient = useQueryClient();
+  const favorites = useFavorites(user?.id).data ?? [];
+  const [playlistCount, setPlaylistCount] = useState(0);
+  useEffect(() => {
+    getAllPlaylists()
+      .then((rows) => setPlaylistCount(rows.length))
+      .catch(() => {});
+  }, []);
   // `?? true`: installs persisted before this key existed lack it (persist's
   // shallow merge replaces the whole settings object).
   const autoExpandMiniPlayer = usePlayerStore(
@@ -68,12 +80,17 @@ export default function SettingsScreen() {
   const muted = useColor('mutedForeground');
   const primary = useColor('primary');
   const border = useColor('border');
-  const destructive = useColor('destructive');
   const green = useColor('green');
   const blue = useColor('blue');
   const purple = useColor('purple');
   const orange = useColor('orange');
   const yellow = useColor('yellow');
+
+  const displayedVersion = appDetails?.app_version || APP_VERSION;
+  // "Latest" only when no forced upgrade is pending — claiming it otherwise
+  // would be a lie the update banner immediately contradicts.
+  const hasUpdate =
+    forceUpdateEnabled && !!forceUpdateVersion && forceUpdateVersion !== displayedVersion;
 
   const handleContact = () => {
     if (appDetails?.app_email) {
@@ -117,52 +134,34 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
-      <ScreenHeader title={t('settings.title')} subtitle={t('settings.customize')} showBack />
+      <ScreenHeader
+        title={t('settings.title')}
+        subtitle={t('settings.eyebrow')}
+        showBack
+        right={<ModeToggle />}
+      />
       <ScrollView
         contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 60 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Appearance */}
-        <Animated.View entering={FadeInDown.delay(40).duration(400)}>
-          <Text style={[styles.sectionTitle, { color: muted }]}>{t('settings.appearance')}</Text>
-          <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
-            <View style={styles.row}>
-              <View style={[styles.rowIcon, { backgroundColor: `${primary}20` }]}>
-                <Contrast size={20} color={primary} />
-              </View>
-              <View style={styles.rowText}>
-                <Text style={[styles.rowLabel, { color: foreground }]}>{t('settings.theme')}</Text>
-                <Text style={[styles.rowSubtext, { color: muted }]}>{t('settings.themeSub')}</Text>
-              </View>
-              <ModeToggle />
-            </View>
-            <TouchableOpacity
-              style={[styles.row, { borderBottomWidth: 0 }]}
-              onPress={() => {
-                triggerHaptic('impact-light');
-                setLangOpen(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={`${t('settings.language')} ${currentLangLabel}`}
-            >
-              <View style={[styles.rowIcon, { backgroundColor: `${purple}20` }]}>
-                <Globe size={20} color={purple} />
-              </View>
-              <View style={styles.rowText}>
-                <Text style={[styles.rowLabel, { color: foreground }]}>{t('settings.language')}</Text>
-                <Text style={[styles.rowSubtext, { color: muted }]}>{t('settings.languageSub')}</Text>
-              </View>
-              <Text style={[styles.rowValue, { color: muted }]}>{currentLangLabel}</Text>
-              <ChevronRight size={16} color={muted} />
-            </TouchableOpacity>
-          </View>
-        </Animated.View>
+        {/* Account */}
+        {user && (
+          <Animated.View entering={FadeInDown.duration(400)}>
+            <AccountCard
+              name={user.name}
+              email={user.email}
+              favoriteCount={favorites.length}
+              playlistCount={playlistCount}
+              onEdit={() => router.push('/(tabs)/profile/edit')}
+            />
+          </Animated.View>
+        )}
 
-        {/* Player */}
-        <Animated.View entering={FadeInDown.delay(80).duration(400)}>
-          <Text style={[styles.sectionTitle, { color: muted }]}>{t('settings.player')}</Text>
+        {/* Player & Audio */}
+        <Animated.View entering={FadeInDown.delay(40).duration(400)}>
+          <SectionHeading label={t('settings.playerAudio')} inset={0} />
           <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
-            <View style={styles.row}>
+            <View style={[styles.row, { borderBottomWidth: 0 }]}>
               <View style={[styles.rowIcon, { backgroundColor: `${orange}20` }]}>
                 <Minimize2 size={20} color={orange} />
               </View>
@@ -200,9 +199,45 @@ export default function SettingsScreen() {
           </View>
         </Animated.View>
 
-        {/* App */}
+        {/* Appearance & Language */}
+        <Animated.View entering={FadeInDown.delay(80).duration(400)}>
+          <SectionHeading label={t('settings.appearanceLanguage')} inset={0} />
+          <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
+            <View style={styles.row}>
+              <View style={[styles.rowIcon, { backgroundColor: `${primary}20` }]}>
+                <Contrast size={20} color={primary} />
+              </View>
+              <View style={styles.rowText}>
+                <Text style={[styles.rowLabel, { color: foreground }]}>{t('settings.theme')}</Text>
+                <Text style={[styles.rowSubtext, { color: muted }]}>{t('settings.themeSub')}</Text>
+              </View>
+              <ModeToggle />
+            </View>
+            <TouchableOpacity
+              style={[styles.row, { borderBottomWidth: 0 }]}
+              onPress={() => {
+                triggerHaptic('impact-light');
+                setLangOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('settings.language')} ${currentLangLabel}`}
+            >
+              <View style={[styles.rowIcon, { backgroundColor: `${purple}20` }]}>
+                <Globe size={20} color={purple} />
+              </View>
+              <View style={styles.rowText}>
+                <Text style={[styles.rowLabel, { color: foreground }]}>{t('settings.language')}</Text>
+                <Text style={[styles.rowSubtext, { color: muted }]}>{t('settings.languageSub')}</Text>
+              </View>
+              <Text style={[styles.rowValue, { color: muted }]}>{currentLangLabel}</Text>
+              <ChevronRight size={16} color={muted} />
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+
+        {/* App & Legal */}
         <Animated.View entering={FadeInDown.delay(120).duration(400)}>
-          <Text style={[styles.sectionTitle, { color: muted }]}>{t('settings.app')}</Text>
+          <SectionHeading label={t('settings.appLegal')} inset={0} />
           <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
             {loading ? (
               <View style={styles.loadingRow}>
@@ -214,7 +249,10 @@ export default function SettingsScreen() {
                   icon={Info}
                   color={blue}
                   label={t('settings.version')}
-                  value={appDetails?.app_version || APP_VERSION}
+                  value={displayedVersion}
+                  badge={
+                    hasUpdate ? t('settings.updateAvailable') : t('settings.latest')
+                  }
                 />
                 <SettingRow
                   icon={FileText}
@@ -238,9 +276,9 @@ export default function SettingsScreen() {
           </View>
         </Animated.View>
 
-        {/* Support */}
+        {/* Support & Community */}
         <Animated.View entering={FadeInDown.delay(200).duration(400)}>
-          <Text style={[styles.sectionTitle, { color: muted }]}>{t('settings.support')}</Text>
+          <SectionHeading label={t('settings.supportCommunity')} inset={0} />
           <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
             <SettingRow
               icon={Mail}
@@ -271,48 +309,15 @@ export default function SettingsScreen() {
           </View>
         </Animated.View>
 
-        {/* Account */}
-        {user && (
-          <Animated.View entering={FadeInDown.delay(280).duration(400)}>
-            <Text style={[styles.sectionTitle, { color: muted }]}>{t('settings.account')}</Text>
-            <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
-              <SettingRow
-                icon={User}
-                color={green}
-                label={t('settings.profile')}
-                value={user.name}
-                onPress={() => router.push('/(tabs)/profile/edit')}
-                chevron
-              />
-              <TouchableOpacity
-                style={styles.logoutRow}
-                onPress={handleLogout}
-                accessibilityRole="button"
-                accessibilityLabel={t('common.logout')}
-              >
-                <View style={[styles.rowIcon, { backgroundColor: `${destructive}20` }]}>
-                  <LogOut size={20} color={destructive} />
-                </View>
-                <Text style={[styles.logoutText, { color: destructive }]}>{t('common.logout')}</Text>
-              </TouchableOpacity>
-            </View>
-          </Animated.View>
-        )}
+        {/* Sign out */}
+        <LogoutBannerButton
+          label={t('settings.logoutAll')}
+          onPress={handleLogout}
+          inset={0}
+        />
 
         {/* Footer */}
-        <Animated.View entering={FadeIn.delay(400).duration(500)} style={styles.footer}>
-          <View style={[styles.footerCard, { backgroundColor: card, borderColor: border }]}>
-            <Heart size={20} color={primary} />
-            <Text style={[styles.footerText, { color: foreground }]}>
-              {appDetails?.app_name || 'Jambhakti'} • {t('settings.madeWith')}
-            </Text>
-            {appDetails?.app_developed_by ? (
-              <Text style={[styles.footerSubtext, { color: muted }]}>
-                {t('settings.developedBy')} {appDetails.app_developed_by}
-              </Text>
-            ) : null}
-          </View>
-        </Animated.View>
+        <AppFooter brandName={appDetails?.app_name || 'Jambhakti'} />
       </ScrollView>
 
       {/* Language picker */}
@@ -377,14 +382,6 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingHorizontal: 20,
   },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 10,
-    marginTop: 8,
-  },
   card: {
     borderRadius: 18,
     borderWidth: 1,
@@ -410,25 +407,6 @@ const styles = StyleSheet.create({
   rowSubtext: { fontSize: 12, marginTop: 1 },
   rowValue: { fontSize: 13, maxWidth: 140, textAlign: 'right' },
   loadingRow: { padding: 20, alignItems: 'center' },
-  logoutRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    gap: 14,
-  },
-  logoutText: { fontSize: 15, fontWeight: '600' },
-  footer: { marginTop: 16 },
-  footerCard: {
-    alignItems: 'center',
-    paddingVertical: 24,
-    paddingHorizontal: 20,
-    borderRadius: 18,
-    borderWidth: 1,
-    gap: 6,
-  },
-  footerText: { fontSize: 14, fontWeight: '600' },
-  footerSubtext: { fontSize: 12 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

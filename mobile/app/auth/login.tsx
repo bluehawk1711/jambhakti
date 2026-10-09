@@ -15,17 +15,18 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Eye, EyeOff, Lock, Mail, Sparkles } from 'lucide-react-native';
+import { Eye, EyeOff, Lock, Mail } from 'lucide-react-native';
+import { Image } from 'expo-image';
 import { ApiUrlButton } from '@/components/ApiUrlButton';
 import { FloatingInput } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { CreditLine } from '@/components/CreditLine';
 import { useToast } from '@/components/ui/toast';
 import {
   validateEmail,
   validatePassword,
   translateError,
 } from '@/lib/validation';
-import { BackButton } from '@/components/ui/back-button';
 import { ELEVATION, GRADIENTS, RADIUS, SPACING, TOUCH_TARGET } from '@/theme/globals';
 
 /**
@@ -107,17 +108,22 @@ export default function LoginScreen() {
           end={{ x: 1, y: 1 }}
           style={[styles.hero, { paddingTop: insets.top + SPACING.md }]}
         >
-          <View style={styles.topBar}>
-            <BackButton
-              onPress={() => router.back()}
-              accessibilityLabel={t('common.back')}
-              color="#FFFFFF"
-            />
-            <ApiUrlButton />
-          </View>
+          {/* Dev-only API URL switcher; the back button was removed — this is
+              the entry screen and the footer link handles navigation.
+              Guarded so a release build doesn't render an empty 16px bar. */}
+          {__DEV__ ? (
+            <View style={styles.topBar}>
+              <ApiUrlButton />
+            </View>
+          ) : null}
 
           <View style={styles.heroMark}>
-            <Sparkles size={34} color="#FFFFFF" />
+            <Image
+              source={require('../../assets/images/icon.png')}
+              style={styles.heroLogo}
+              contentFit="contain"
+              accessibilityLabel="Jambhakti"
+            />
           </View>
           <Text style={styles.heroTitle}>{t('auth.signIn')}</Text>
           <Text style={styles.heroSub}>
@@ -213,6 +219,8 @@ export default function LoginScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        <CreditLine label={t('credit.madeBy')} style={styles.credit} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -236,7 +244,7 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     marginBottom: SPACING.lg,
   },
   heroMark: {
@@ -246,7 +254,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     marginBottom: SPACING.md,
+  },
+  heroLogo: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
   },
   heroTitle: {
     fontSize: 30,
@@ -296,5 +310,9 @@ const styles = StyleSheet.create({
   signUpLink: {
     fontSize: 14,
     fontWeight: '700',
+  },
+  credit: {
+    alignSelf: 'center',
+    marginTop: SPACING.md,
   },
 });

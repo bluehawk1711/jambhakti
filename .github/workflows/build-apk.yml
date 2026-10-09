@@ -30,6 +30,28 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # GitHub-hosted runners ship ~20 GB free — not enough for Expo prebuild
+      # + Gradle caches + merged/stripped native libs for every ABI (the
+      # build died in :app:stripDebugDebugSymbols with "No space left on
+      # device"). Reclaim ~20 GB from toolchains this job never uses; every
+      # setup action below reinstalls what it needs in seconds.
+      - name: Free disk space
+        run: |
+          echo "Disk before cleanup:"; df -h /
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/.ghcup \
+            /usr/share/swift \
+            /usr/local/share/powershell \
+            /opt/hostedtoolcache
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          # Keep the Android SDK/NDK/cmake this build compiles with — only
+          # drop emulator images and sources the Gradle build never reads.
+          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          sudo rm -rf "$ANDROID_SDK/system-images" "$ANDROID_SDK/emulator" "$ANDROID_SDK/sources"
+          echo "Disk after cleanup:"; df -h /
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:

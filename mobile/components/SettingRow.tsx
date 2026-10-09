@@ -9,6 +9,8 @@ interface SettingRowProps {
   color: string;
   label: string;
   value: string;
+  /** Small accent pill rendered between label and value (e.g. "Latest"). */
+  badge?: string;
   onPress?: () => void;
   chevron?: boolean;
   /** Renders without the bottom divider (last row of a card). */
@@ -24,6 +26,7 @@ export function SettingRow({
   color,
   label,
   value,
+  badge,
   onPress,
   chevron,
   last,
@@ -54,6 +57,11 @@ export function SettingRow({
       <View style={styles.rowText}>
         <Text style={[styles.rowLabel, { color: foreground }]}>{label}</Text>
       </View>
+      {badge ? (
+        <View style={[styles.badge, { backgroundColor: `${color}20` }]}>
+          <Text style={[styles.badgeText, { color }]}>{badge}</Text>
+        </View>
+      ) : null}
       <Text style={[styles.rowValue, { color: muted }]} numberOfLines={1}>
         {value}
       </Text>
@@ -79,5 +87,11 @@ const styles = StyleSheet.create({
   },
   rowText: { flex: 1 },
   rowLabel: { fontSize: 15, fontWeight: '600' },
+  badge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  badgeText: { fontSize: 11, fontWeight: '700' },
   rowValue: { fontSize: 13, maxWidth: 140, textAlign: 'right' },
 });

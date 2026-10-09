@@ -480,6 +480,32 @@ export async function clearRecentPlays(): Promise<void> {
   await database.runAsync("DELETE FROM recent_plays");
 }
 
+/** Play count + listening time (seconds) behind the Profile "Listened" stat. */
+export interface ListeningStats {
+  plays: number;
+  seconds: number;
+}
+
+/**
+ * Total listening time derived from `recent_plays` x `songs.duration`.
+ *
+ * `logRecentPlay` prunes to the newest 100 plays, so this is *recent*
+ * listening time rather than a lifetime total — label it accordingly.
+ * The INNER JOIN skips any play whose song row is missing.
+ */
+export async function getListeningStats(): Promise<ListeningStats> {
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<{ plays: number; seconds: number | null }>(
+    `SELECT COUNT(*) AS plays, COALESCE(SUM(s.duration), 0) AS seconds
+     FROM recent_plays rp
+     INNER JOIN songs s ON s.id = rp.songId`
+  );
+  return {
+    plays: row?.plays ?? 0,
+    seconds: Math.max(0, Math.round(row?.seconds ?? 0)),
+  };
+}
+
 // ---------- API Cache ----------
 
 export async function getCached<T>(key: string): Promise<T | null> {

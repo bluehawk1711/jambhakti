@@ -7,11 +7,10 @@
  */
 
 import Link from "next/link";
-import { ChevronRight, Clock, Heart, Headphones, ListMusic, Mic, Music2 } from "lucide-react";
+import { ChevronRight, Clock, Heart, ListMusic, Mic } from "lucide-react";
 
 import { EmptyState } from "@/components/site/media-strip";
 import { ListRow } from "@/components/site/list-row";
-import { StatCard } from "@/components/site/stat-card";
 import { TrackRow } from "@/components/site/track-row";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toPlayableTrack } from "@/lib/site/mappers";
@@ -315,29 +314,4 @@ export function StreamsPreview({
   );
 }
 
-// -------------------------------------------------------------- statistics
-
-export function StatisticsBlock({
-  likes,
-  tracks,
-  streams,
-  likesHint,
-}: {
-  likes: string;
-  tracks: string;
-  streams: string;
-  likesHint?: string;
-}) {
-  return (
-    <section aria-label="Statistics" className="space-y-3">
-      <h2 className="px-1 text-[11px] font-semibold tracking-[0.16em] text-subtle uppercase">
-        Statistics
-      </h2>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Likes" value={likes} icon={Heart} hint={likesHint} />
-        <StatCard label="Tracks" value={tracks} icon={Music2} />
-        <StatCard label="Streams" value={streams} icon={Headphones} />
-      </div>
-    </section>
-  );
-}
+// Statistics were removed from home — see app/(site)/page.tsx.

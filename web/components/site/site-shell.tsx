@@ -18,9 +18,13 @@
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
+import { useSyncFavourites } from "@/lib/site/queries";
+import { useSiteUser } from "@/lib/site/store/useSiteUser";
+
 import { AudioEngine } from "@/components/site/audio-engine";
 import { AuthModal } from "@/components/site/auth-modal";
 import { MobileHeader } from "@/components/site/mobile-header";
+import { MobileNavDrawer } from "@/components/site/mobile-nav-drawer";
 import { MobileTabBar } from "@/components/site/mobile-tab-bar";
 import { PlayerBar } from "@/components/site/player-bar";
 import { SiteSidebar } from "@/components/site/sidebar";
@@ -44,6 +48,11 @@ function chromeMode(pathname: string): ChromeMode {
 }
 
 function ShellBody({ children, mode }: { children: React.ReactNode; mode: ChromeMode }) {
+  // Keeps the favourite index warm so every heart renders filled — the
+  // player bar and full player are outside any favourites page.
+  const userId = useSiteUser((s) => s.user?.userId);
+  useSyncFavourites(userId);
+
   if (mode === "fullscreen") {
     return (
       <div className="min-h-svh bg-background">
@@ -83,6 +92,7 @@ function ShellBody({ children, mode }: { children: React.ReactNode; mode: Chrome
       <AudioEngine />
       <PlayerBar />
       <MobileTabBar />
+      <MobileNavDrawer />
       <AuthModal />
     </div>
   );

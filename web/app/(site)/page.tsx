@@ -5,9 +5,13 @@
  *
  * Layout: hero row (playlist of the day + featured banner) → ad slot →
  * quick access → tabs (Playlists / Artists / Albums / Streams / Friends'
- * playlists) with a 5-6 row preview + "See all" → statistics block, with the
- * right rail (new releases / listen more often / favourite artists) as a
- * third column from xl up.
+ * playlists) with a 5-6 row preview + "See all", with the right rail (new
+ * releases / listen more often / favourite artists) as a third column from
+ * xl up.
+ *
+ * The Statistics block was removed here — likes/streams don't belong on a
+ * listening home page (they were also the reason this page pulled two extra
+ * queries).
  *
  * Sections live in components/site/home-sections.tsx; the popular table
  * moved to /popular.
@@ -24,7 +28,6 @@ import {
   PREVIEW_ROWS,
   QuickAccess,
   RowSkeletons,
-  StatisticsBlock,
   StreamsPreview,
   TABS,
   TabList,
@@ -34,16 +37,13 @@ import { EmptyState } from "@/components/site/media-strip";
 import { PlaylistRow } from "@/components/site/playlist-row";
 import { RightRail } from "@/components/site/right-rail";
 import {
-  formatCount,
   formatDurationLabel,
   toPlayableTrack,
   totalDuration,
 } from "@/lib/site/mappers";
 import {
-  useAllSongs,
   useCategories,
   useCategorySongs,
-  useFavourites,
   useHome,
   usePlaylistSongs,
   usePlaylists,
@@ -56,13 +56,37 @@ function HomeSkeleton() {
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
       <div className="space-y-6" aria-busy>
+        {/* Hero row — playlist of the day + featured banner. */}
         <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
           <div className="min-h-[300px] animate-pulse rounded-2xl bg-elevated" />
           <div className="min-h-[300px] animate-pulse rounded-2xl bg-elevated" />
         </div>
-        <div className="h-20 w-full animate-pulse rounded-2xl bg-elevated" />
-        <div className="h-8 w-2/3 animate-pulse rounded bg-elevated" />
-        <RowSkeletons />
+
+        {/* Inline banner ad slot (h-16 min-h matches AdSlot "banner"). */}
+        <div className="h-16 w-full animate-pulse rounded-xl border border-hairline bg-elevated" />
+
+        {/* Quick access — 4 tiles, same grid as the real nav. */}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div
+              key={index}
+              className="h-[68px] animate-pulse rounded-xl border border-hairline bg-elevated"
+            />
+          ))}
+        </div>
+
+        {/* Tab list + preview rows. */}
+        <section className="space-y-4">
+          <div className="flex items-end gap-5 border-b border-hairline pb-3">
+            {["w-20", "w-16", "w-16", "w-20", "w-28"].map((width, index) => (
+              <span
+                key={index}
+                className={cn("h-4 animate-pulse rounded bg-elevated", width)}
+              />
+            ))}
+          </div>
+          <RowSkeletons count={5} />
+        </section>
       </div>
       <div className="hidden h-96 animate-pulse rounded-2xl bg-elevated xl:block" />
     </div>
@@ -76,8 +100,6 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
   const home = useHome(userId);
   const playlists = usePlaylists(1);
   const categories = useCategories(1);
-  const allSongs = useAllSongs(1, userId);
-  const favourites = useFavourites(1, userId);
 
   const [tab, setTab] = useState<TabKey>("playlists");
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
@@ -223,15 +245,6 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
             />
           )}
         </section>
-
-        <StatisticsBlock
-          likes={String(favourites.data?.total ?? 0)}
-          tracks={String(allSongs.data?.total ?? 0)}
-          streams={formatCount(
-            trending.reduce((sum, song) => sum + (song.total_views || 0), 0),
-          )}
-          likesHint={userId ? undefined : "Sign in to track your likes"}
-        />
       </div>
 
       {/* Right rail — stacks under the main column below xl. */}

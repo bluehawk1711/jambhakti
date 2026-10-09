@@ -1,0 +1,67 @@
+"use client";
+
+/**
+ * Mobile drawer for the main navigation sidebar.
+ *
+ * The desktop rail (`SiteSidebar`) is `hidden` below md, so phones had no way
+ * to reach Playlists/Popular/Settings from the header. This overlay hosts the
+ * same `SidebarNav` — one source of truth for nav items — and is toggled by
+ * the hamburger in `MobileHeader` (`useSiteUi.navOpen`).
+ */
+
+import { AnimatePresence, motion } from "framer-motion";
+import { X } from "lucide-react";
+
+import { SidebarNav } from "@/components/site/sidebar";
+import { useSiteUi } from "@/lib/site/store/useSiteUi";
+
+export function MobileNavDrawer() {
+  const open = useSiteUi((s) => s.navOpen);
+  const closeNav = useSiteUi((s) => s.closeNav);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.button
+            type="button"
+            aria-label="Close navigation menu"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={closeNav}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm md:hidden"
+          />
+          <motion.aside
+            key="nav-drawer"
+            aria-label="Main navigation"
+            initial={{ x: "-100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "-100%" }}
+            transition={{ type: "tween", duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-y-0 left-0 z-50 flex w-[264px] max-w-[82vw] flex-col border-r border-hairline bg-background px-4 pt-4 md:hidden"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[15px] font-bold tracking-tight">
+                Jambhakti
+              </span>
+              <button
+                type="button"
+                aria-label="Close navigation menu"
+                onClick={closeNav}
+                className="flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-house hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
+              >
+                <X className="size-4.5" />
+              </button>
+            </div>
+
+            <div className="mt-3 min-h-0 flex-1">
+              <SidebarNav onNavigate={closeNav} />
+            </div>
+          </motion.aside>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
