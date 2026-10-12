@@ -2,7 +2,7 @@
 
 /**
  * Profile — listener account and sign-in/out, laid out to the dashboard
- * mockup: gradient avatar + PRO badge, Edit/Log out actions, the 3-up
+ * mockup: gradient avatar  Edit/Log out actions, the 3-up
  * Favorites · Playlists · Listened stats card, "• MY MUSIC" rows with
  * colored chips, "• PREFERENCES", the full-width logout banner and the
  * shared footer. Guests see a sign-in CTA, not a dead end.
@@ -129,14 +129,7 @@ export default function ProfilePage() {
             <h2 className="truncate text-2xl font-bold tracking-tight text-ink">
               {user?.name || t("common.guest")}
             </h2>
-            {user && (
-              <span
-                aria-hidden
-                className="rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] text-primary"
-              >
-                PRO
-              </span>
-            )}
+            
           </div>
           <p className="mt-1 truncate text-sm text-subtle">
             {user?.email || t("common.notSignedIn")}

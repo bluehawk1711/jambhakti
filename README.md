@@ -1,6 +1,6 @@
-# Jambhakti - Jain Bhakti Music App
+# Jambhakti - Bhakti Music App
 
-Full-stack music streaming app for Jain devotional content (bhajans, aartis, mantras, kathas).
+Full-stack music streaming app for devotional content (bhajans, aartis, mantras, kathas).
 
 ---
 

@@ -116,7 +116,7 @@ $artistImages = [
 // tbl_mp3.mp3_artist below, or artist_name_songs() returns nothing (FIND_IN_SET
 // on mp3_artist finds no rows → every artist detail page is empty).
 $artistNames = [
-    'Various', 'Sant Rajuram Ji', 'Raju Maharaj', 'Bishnoi Bhajan', 'Jain Bhajan Group',
+    'Various', 'Sant Rajuram Ji', 'Raju Maharaj', 'Bishnoi Bhajan', 'Bhajan Group',
     'Traditional', 'Sachidanand Ji', 'Bharmal Godara', 'Sundar Bishnoi', 'Ashoka Bishnoi',
 ];
 for ($i = 0; $i < count($artistNames); $i++) {

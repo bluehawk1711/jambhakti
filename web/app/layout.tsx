@@ -18,11 +18,11 @@ const fontMono = Geist_Mono({
 export const metadata: Metadata = {
   title: {
     default:
-      "Jambhakti — Jain devotional music, bhajans & stotras to stream free",
+      "Jambhakti — devotional music, bhajans & stotras to stream free",
     template: "%s · Jambhakti",
   },
   description:
-    "Stream Jain bhajans, stotras, aartis and mantras. Browse albums, artists, playlists and categories — free, on web and mobile.",
+    "Stream bhajans, stotras, aartis and mantras. Browse albums, artists, playlists and categories — free, on web and mobile.",
   applicationName: "Jambhakti",
 }
 
