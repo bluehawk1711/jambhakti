@@ -371,7 +371,7 @@ echo "[OK] Seeded 2 push tokens\n";
 
 // --- Settings (update for Jambhakti) ---
 $mysqli->query("UPDATE tbl_settings SET 
-    package_name = 'com.Jambhakti.app',
+    package_name = 'com.jambhakti.app',
     app_name = 'Jambhakti',
     app_logo = '500X500-removebg-preview.png',
     app_email = 'info@jambhakti.com',

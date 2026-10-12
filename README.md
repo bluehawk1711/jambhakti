@@ -180,7 +180,7 @@ File: `mobile/lib/api/apiConfig.ts` (reads from `mobile/app.json` `extra`)
 export const API_CONFIG = {
   baseUrl: 'http://localhost:8000/api.php',  // Local dev
   saltKey: 'jambhakti1212',
-  packageName: 'com.Jambhakti.app',
+  packageName: 'com.jambhakti.app',
 };
 ```
 

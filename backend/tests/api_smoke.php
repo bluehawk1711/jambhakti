@@ -50,7 +50,7 @@ function get_package_name()
             }
         }
     }
-    return 'com.Jambhakti.app';
+    return 'com.jambhakti.app';
 }
 
 $PACKAGE_NAME = get_package_name();

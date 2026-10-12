@@ -6,15 +6,15 @@
  * The Toaster was NOT ported — the site already uses sonner globally.
  */
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ButtonHTMLAttributes,
-  type ReactNode,
-  type Ref,
-  type PointerEvent as ReactPointerEvent,
+import { useEffect, useRef, useState } from "react";
+import type {
+  ButtonHTMLAttributes,
+  CSSProperties,
+  ReactNode,
+  Ref,
+  PointerEvent as ReactPointerEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { Loader2, Music2, X } from "lucide-react";
 
 import { clamp, gradientFrom, initials } from "@/components/site/ab/format";
@@ -167,6 +167,16 @@ export function Skeleton({ className }: { className?: string }) {
 }
 
 /* -------------------------------- Tooltip --------------------------------- */
+/**
+ * Hover tooltip portaled to document.body.
+ *
+ * The collapsed site rail is a 5rem `<aside>` with `overflow-hidden` (glass
+ * panel, rounded corners) — an inline absolutely-positioned bubble gets
+ * clipped at the panel edge no matter its z-index. Portaling the bubble out
+ * of the sidebar and positioning it with `position: fixed` coordinates
+ * measured from the trigger makes it immune to ancestor clipping, and the
+ * body-level z-[100] keeps it above every in-page surface.
+ */
 export function Tooltip({
   children,
   content,
@@ -176,26 +186,86 @@ export function Tooltip({
   content: ReactNode;
   position?: "top" | "bottom" | "left" | "right";
 }) {
-  const posClasses = {
-    top: "bottom-full left-1/2 -translate-x-1/2 mb-2",
-    bottom: "top-full left-1/2 -translate-x-1/2 mt-2",
-    left: "right-full top-1/2 -translate-y-1/2 mr-2",
-    right: "left-full top-1/2 -translate-y-1/2 ml-2",
+  const [open, setOpen] = useState(false);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const anchorRef = useRef<HTMLDivElement | null>(null);
+
+  const show = () => {
+    const el = anchorRef.current;
+    if (!el) return;
+    setRect(el.getBoundingClientRect());
+    setOpen(true);
   };
+  const hide = () => setOpen(false);
+
+  // Hover position is captured once on show; a scroll/resize would leave the
+  // fixed bubble behind, so dismiss it instead of tracking (the pointer is
+  // usually over the trigger anyway — re-showing is instant).
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = () => setOpen(false);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
+    return () => {
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
+    };
+  }, [open]);
+
+  const GAP = 10; // px — mirror the old mb-2/ml-2 spacing
+  // Only computed when open (client-side, post-hover) — never during SSR
+  // prerender, where `window` doesn't exist.
+  const anchorRect = open ? rect : null;
+  let posStyles: CSSProperties | undefined;
+  if (anchorRect) {
+    posStyles =
+      position === "top"
+        ? {
+            bottom: window.innerHeight - anchorRect.top + GAP,
+            left: anchorRect.left + anchorRect.width / 2,
+            transform: "translateX(-50%)",
+          }
+        : position === "bottom"
+          ? {
+              top: anchorRect.bottom + GAP,
+              left: anchorRect.left + anchorRect.width / 2,
+              transform: "translateX(-50%)",
+            }
+          : position === "left"
+            ? {
+                top: anchorRect.top + anchorRect.height / 2,
+                right: window.innerWidth - anchorRect.left + GAP,
+                transform: "translateY(-50%)",
+              }
+            : {
+                top: anchorRect.top + anchorRect.height / 2,
+                left: anchorRect.right + GAP,
+                transform: "translateY(-50%)",
+              };
+  }
 
   return (
-    <div className="group relative inline-flex items-center justify-center">
+    <div
+      ref={anchorRef}
+      className="group relative inline-flex items-center justify-center"
+      onPointerEnter={show}
+      onPointerLeave={hide}
+      onFocusCapture={show}
+      onBlurCapture={hide}
+    >
       {children}
-      <div
-        className={cn(
-          "pointer-events-none absolute z-[100] scale-95 opacity-0 transition-all duration-200 group-hover:scale-100 group-hover:opacity-100",
-          posClasses[position],
+      {posStyles &&
+        createPortal(
+          <div
+            className="pointer-events-none fixed z-[100] animate-fade-in"
+            style={posStyles}
+          >
+            <div className="whitespace-nowrap rounded-lg border border-white/10 bg-black/90 px-2.5 py-1.5 text-[11px] font-bold tracking-wide text-white shadow-xl backdrop-blur-md">
+              {content}
+            </div>
+          </div>,
+          document.body,
         )}
-      >
-        <div className="whitespace-nowrap rounded-lg border border-white/10 bg-black/90 px-2.5 py-1.5 text-[11px] font-bold tracking-wide text-white shadow-xl backdrop-blur-md">
-          {content}
-        </div>
-      </div>
     </div>
   );
 }

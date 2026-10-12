@@ -36,7 +36,7 @@ export const API_CONFIG = {
     extra.apiUrl ||
     "http://localhost:8000/api.php",
   saltKey: env.EXPO_PUBLIC_SALT_KEY || extra.saltKey || "jambhakti1212",
-  packageName: env.EXPO_PUBLIC_PACKAGE_NAME || extra.packageName || "com.Jambhakti.app",
+  packageName: env.EXPO_PUBLIC_PACKAGE_NAME || extra.packageName || "com.jambhakti.app",
 };
 
 export const ADMOB_CONFIG = {

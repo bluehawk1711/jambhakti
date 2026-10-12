@@ -107,7 +107,7 @@ Skills live in `.agents/skills/`. **Project AGENTS.md locks always override any 
 // lib/api/apiConfig.ts
 API_CONFIG.baseUrl = "http://localhost:8000/api.php";
 API_CONFIG.saltKey = "jambhakti1212";
-API_CONFIG.packageName = "com.Jambhakti.app";
+API_CONFIG.packageName = "com.jambhakti.app";
 ```
 
 ### Request Format

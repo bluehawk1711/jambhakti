@@ -10,7 +10,7 @@
     "extra": {
       "apiUrl": "http://localhost:8000/api.php",
       "saltKey": "jambhakti1212",
-      "packageName": "com.Jambhakti.app",
+      "packageName": "com.jambhakti.app",
       "ngrokSkipBrowserWarning": "true",
       "admobAndroidAppId": "ca-app-pub-3940256099942544~3347511713",
       "admobAndroidBanner": "ca-app-pub-3940256099942544/6300978111",
@@ -22,7 +22,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.Jambhakti.app",
+      "bundleIdentifier": "com.jambhakti.app",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio",
@@ -40,7 +40,7 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "monochromeImage": "./assets/images/monochrome-icon.png"
       },
-      "package": "com.Jambhakti.app",
+      "package": "com.jambhakti.app",
       "predictiveBackGestureEnabled": true,
       "permissions": [
         "FOREGROUND_SERVICE",

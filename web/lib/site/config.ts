@@ -13,7 +13,7 @@ export const SITE_API_URL =
 export const SITE_SALT_KEY = "jambhakti1212";
 
 /** Package allow-listed by the backend's checkSignSalt(). */
-export const SITE_PACKAGE_NAME = "com.Jambhakti.app";
+export const SITE_PACKAGE_NAME = "com.jambhakti.app";
 
 /**
  * Ads master switch — the "one boolean to hide everything" from the brief.
