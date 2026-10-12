@@ -2,17 +2,20 @@
 
 /**
  * Phone top header — mirrors the RN app's HomeHeader (logo, search entry,
- * auth avatar). Only rendered below lg where the desktop topbar hides.
+ * auth avatar) plus AuraBeats' mobile brand block: name stacked over the
+ * current route label. Only rendered below md where the desktop topbar hides.
  */
 
 import { useRouter } from "next/navigation";
-import { Menu, Music2, Search, UserRound } from "lucide-react";
+import { Menu, Search, UserRound } from "lucide-react";
 
+import LogoIcon from "@/assets/logo/logo-icon";
+import { routeLabel } from "@/components/site/topbar";
 import { Button } from "@/components/ui/button";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
 
-export function MobileHeader() {
+export function MobileHeader({ pathname }: { pathname?: string }) {
   const router = useRouter();
   const user = useSiteUser((s) => s.user);
   const openAuth = useSiteUi((s) => s.openAuth);
@@ -20,8 +23,8 @@ export function MobileHeader() {
   const navOpen = useSiteUi((s) => s.navOpen);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-hairline bg-background/85 px-3 backdrop-blur md:hidden">
-      {/* Main sidebar toggle — the desktop rail is hidden below md, so the
+    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-elev/80 px-3 backdrop-blur-xl md:hidden">
+      {/* Main sidebar toggle — the desktop panel is hidden below md, so the
           header carries the only way into it. */}
       <Button
         variant="ghost"
@@ -36,15 +39,21 @@ export function MobileHeader() {
 
       <button
         type="button"
-        className="flex min-w-0 items-center gap-2"
+        className="flex min-w-0 items-center gap-2.5"
         onClick={() => router.push("/")}
         aria-label="Jambhakti home"
       >
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-          <Music2 className="size-4" />
+        <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(140deg,#ff8c33,#ff6b00_55%,#c2410c)] text-white shadow-[0_6px_16px_-8px_rgba(255,107,0,0.6)]">
+          <LogoIcon className="size-5.5" />
+          <span aria-hidden className="absolute inset-0 rounded-xl ring-1 ring-white/20" />
         </span>
-        <span className="truncate text-sm font-bold tracking-tight">
-          Jambhakti
+        <span className="flex min-w-0 flex-col items-start leading-tight">
+          <span className="truncate text-sm font-black tracking-tight">
+            Jambhakti
+          </span>
+          <span className="truncate text-[10px] font-semibold text-subtle">
+            {routeLabel(pathname)}
+          </span>
         </span>
       </button>
 

@@ -1,10 +1,13 @@
 "use client";
 
 /**
- * RightRail — replaces the old "curated album" panel + raw promo image.
+ * RightRail — the home page's side content, now rendered BELOW the hero as
+ * part of the bento grid (owner: the New Releases section was removed so the
+ * banner could grow).
  *
- * Sections: NEW RELEASES · LISTEN MORE OFTEN · FAVOURITE ARTISTS (ranked)
- * plus a small, clearly-labelled Sponsored card (never full-bleed).
+ * Sections: LISTEN MORE OFTEN · FAVOURITE ARTISTS (ranked) plus a small,
+ * clearly-labelled Sponsored card (never full-bleed). Each block is its own
+ * glass card so it lines up with the rest of the bento tiles.
  */
 
 import Link from "next/link";
@@ -12,16 +15,16 @@ import { Heart } from "lucide-react";
 
 import { AdSlot } from "@/components/site/ad-slot";
 import { ArtistRankItem } from "@/components/site/artist-rank-item";
-import { ListRow, RowKebab, type KebabAction } from "@/components/site/list-row";
+import { ListRow } from "@/components/site/list-row";
 import { TrackRow } from "@/components/site/track-row";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toPlayableTrack } from "@/lib/site/mappers";
-import { useFavourites, useLatestSongs } from "@/lib/site/queries";
+import { useFavourites } from "@/lib/site/queries";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteRecent } from "@/lib/site/store/useSiteRecent";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
-import type { ApiArtist, ApiSong } from "@/lib/site/types";
+import type { ApiArtist } from "@/lib/site/types";
 
 const RAIL_LIMIT = 4;
 
@@ -61,66 +64,6 @@ function SectionHeader({
         </Link>
       )}
     </div>
-  );
-}
-
-function NewReleases({ userId }: { userId?: number }) {
-  const latest = useLatestSongs(1, userId);
-  const items = (latest.data?.items ?? []).slice(0, RAIL_LIMIT);
-
-  if (latest.isLoading) {
-    return (
-      <div className="space-y-2 px-2" aria-busy>
-        {Array.from({ length: RAIL_LIMIT }, (_, index) => (
-          <div key={index} className="flex h-14 items-center gap-3">
-            <Skeleton className="size-10 rounded-lg" />
-            <span className="flex-1 space-y-2">
-              <Skeleton className="h-3.5 w-2/3" />
-              <Skeleton className="h-3 w-1/2" />
-            </span>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  if (items.length === 0) return null;
-
-  return (
-    <div className="space-y-1.5">
-      {items.map((song) => (
-        <NewReleaseRow key={song.id} song={song} />
-      ))}
-    </div>
-  );
-}
-
-function NewReleaseRow({ song }: { song: ApiSong }) {
-  const play = useSitePlayer((s) => s.play);
-  const isPlaying = useSitePlayer((s) => s.isPlaying);
-  const isCurrent = useSitePlayer((s) => s.queue[s.index]?.id === song.id);
-
-  const handlePlay = () => {
-    const track = toPlayableTrack(song);
-    play(track, [track], 0);
-  };
-
-  const actions: KebabAction[] = [{ label: "Play now", onSelect: handlePlay }];
-
-  return (
-    <ListRow
-      title={song.mp3_title}
-      subtitle={
-        [song.mp3_artist || "Unknown artist", song.category_name]
-          .filter(Boolean)
-          .join(" · ") || "Single"
-      }
-      image={song.mp3_thumbnail_b || song.mp3_thumbnail_s}
-      onPlay={handlePlay}
-      playing={isCurrent && isPlaying}
-      isCurrent={isCurrent}
-      right={<RowKebab label={song.mp3_title} actions={actions} />}
-    />
   );
 }
 
@@ -204,7 +147,7 @@ function ListenMoreOften() {
   const queue = songs.map((song) => toPlayableTrack(song));
 
   return (
-    <div className="space-y-1.5">
+    <div role="list" className="space-y-1.5">
       {songs.map((song, index) => (
         <TrackRow
           key={song.id}
@@ -219,28 +162,26 @@ function ListenMoreOften() {
 }
 
 export function RightRail({ artists }: { artists: ApiArtist[] }) {
-  const userId = useSiteUser((s) => s.user?.userId);
   const ranked = artists.slice(0, 5);
 
   return (
     <aside
       aria-label="Discover"
-      className="flex min-w-0 flex-col gap-6"
+      className="flex min-w-0 flex-col gap-4"
     >
-      <section aria-label="New releases" className="space-y-2">
-        <SectionHeader
-          title="New releases"
-          seeAllHref="/library/songs"
-        />
-        <NewReleases userId={userId} />
-      </section>
-
-      <section aria-label="Listen more often" className="space-y-2">
+      {/* Each block is a bento card so it aligns with the browse panel. */}
+      <section
+        aria-label="Listen more often"
+        className="blur-panel min-w-0 space-y-2.5 p-4"
+      >
         <SectionHeader title="Listen more often" />
         <ListenMoreOften />
       </section>
 
-      <section aria-label="Favourite artists" className="space-y-2">
+      <section
+        aria-label="Favourite artists"
+        className="blur-panel min-w-0 space-y-2.5 p-4"
+      >
         <SectionHeader
           title="Favourite artists"
           seeAllHref="/library/artists"

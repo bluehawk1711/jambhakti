@@ -27,7 +27,7 @@ foreach (array_slice($argv, 1) as $arg) {
     }
 }
 
-$SALT_KEY = 'viaviweb';
+$SALT_KEY = 'jambhakti1212';  // must match backend/.env API_SALT_KEY
 
 /** PHP 7.4 has no array_is_list(); api.php targets 7.4. */
 function is_list_array(array $value)
@@ -50,7 +50,7 @@ function get_package_name()
             }
         }
     }
-    return 'com.Jambh.bhakti';
+    return 'com.Jambhakti.app';
 }
 
 $PACKAGE_NAME = get_package_name();
@@ -59,7 +59,7 @@ $PACKAGE_NAME = get_package_name();
  * POST a correctly signed payload and normalise the result.
  * Returns ['ok' => bool, 'http' => int, 'error' => ?string, 'data' => ?array].
  */
-function signed_request($baseUrl, $methodName, array $params = [], $packageName = '', $saltKey = 'viaviweb')
+function signed_request($baseUrl, $methodName, array $params = [], $packageName = '', $saltKey = 'jambhakti1212')
 {
     $salt = bin2hex(random_bytes(8));
     $payload = array_merge([

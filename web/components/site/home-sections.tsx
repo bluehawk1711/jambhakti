@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { ChevronRight, Clock, Heart, ListMusic, Mic } from "lucide-react";
 
+import { Chip } from "@/components/site/ab/ui";
 import { EmptyState } from "@/components/site/media-strip";
 import { ListRow } from "@/components/site/list-row";
 import { TrackRow } from "@/components/site/track-row";
@@ -22,7 +23,6 @@ export const TAB_KEYS = [
   "artists",
   "albums",
   "streams",
-  "friends",
 ] as const;
 export type TabKey = (typeof TAB_KEYS)[number];
 
@@ -31,7 +31,6 @@ export const TABS: { key: TabKey; label: string; seeAll?: string }[] = [
   { key: "artists", label: "Artists", seeAll: "/library/artists" },
   { key: "albums", label: "Albums", seeAll: "/library/albums" },
   { key: "streams", label: "Streams", seeAll: "/popular" },
-  { key: "friends", label: "Friends' playlists" },
 ];
 
 /** Rows per tab — previews cap at 5-6 rows + "See all". */
@@ -57,8 +56,8 @@ export function RowSkeletons({ count = 5 }: { count?: number }) {
 
 const QUICK_ACCESS = [
   { label: "Liked Songs", href: "/library/favourites", icon: Heart, hint: "Your hearts" },
-  { label: "Recent", href: "/recent", icon: Clock, hint: "Listening history" },
-  { label: "Artists", href: "/library/artists", icon: Mic, hint: "Browse by voice" },
+  { label: "Recent", href: "/recent", icon: Clock, hint: "History" },
+  { label: "Artists", href: "/library/artists", icon: Mic, hint: "By voice" },
   { label: "Playlists", href: "/library/playlists", icon: ListMusic, hint: "Curated mixes" },
 ] as const;
 
@@ -74,16 +73,16 @@ export function QuickAccess() {
           <Link
             key={item.label}
             href={item.href}
-            className="group flex items-center gap-3 rounded-xl border border-hairline bg-elevated p-3 transition-all duration-200 ease-house hover:-translate-y-0.5 hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
+            className="group blur-panel flex items-center gap-2.5 p-3 transition-transform duration-200 hover:-translate-y-1 focus-ring"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-white">
-              <Icon className="size-4.5" />
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent transition-colors duration-200 group-hover:bg-accent group-hover:text-white">
+              <Icon className="size-4" />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold">
+              <span className="block truncate text-[13px] leading-tight font-bold text-ink">
                 {item.label}
               </span>
-              <span className="block truncate text-xs text-subtle">
+              <span className="block truncate text-xs leading-tight text-ink3">
                 {item.hint}
               </span>
             </span>
@@ -106,11 +105,13 @@ export function TabList({
   seeAllHref?: string;
 }) {
   return (
-    <div className="flex items-end justify-between gap-4 border-b border-hairline">
+    <div className="flex items-end justify-between gap-4 border-b border-line">
+      {/* Saffron pill chips (AuraBeats Chip) — wrap instead of scroll, so no
+          scrollbar ever appears next to the tab row. */}
       <div
         role="tablist"
         aria-label="Home sections"
-        className="flex gap-5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex flex-wrap gap-2 pb-2.5"
       >
         {TABS.map((tab) => {
           const isActive = tab.key === active;
@@ -122,21 +123,13 @@ export function TabList({
               aria-selected={isActive}
               onClick={() => onSelect(tab.key)}
               className={cn(
-                "relative shrink-0 pb-3 text-sm font-medium whitespace-nowrap transition-colors duration-200 ease-house",
-                "focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
+                "focus-ring shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200",
                 isActive
-                  ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "border-transparent bg-accent text-white shadow-[0_8px_26px_-10px_var(--c-accent)]"
+                  : "border border-line bg-foreground/[0.02] text-ink2 hover:border-accent/60 hover:text-ink",
               )}
             >
               {tab.label}
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-primary transition-all duration-200 ease-house",
-                  isActive ? "opacity-100" : "opacity-0",
-                )}
-              />
             </button>
           );
         })}
@@ -145,7 +138,7 @@ export function TabList({
       {seeAllHref && (
         <Link
           href={seeAllHref}
-          className="hidden shrink-0 items-center gap-1 pb-3 text-xs font-semibold text-muted-foreground transition-colors duration-200 hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none sm:flex"
+          className="hidden shrink-0 items-center gap-1 pb-3 text-xs font-semibold text-ink3 transition-colors duration-200 hover:text-accent focus-ring sm:flex"
         >
           See all
           <ChevronRight className="size-3.5" />
@@ -256,50 +249,38 @@ export function StreamsPreview({
 
   return (
     <div className="space-y-3">
-      {/* Category filter — picks the list below (radio stations retired). */}
+      {/* Category filter — saffron pills (AB Chip), picks the list below. */}
       <div
         role="tablist"
         aria-label="Song categories"
-        className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex flex-wrap gap-2"
       >
-        <button
-          type="button"
+        <Chip
+          active={selected === 0}
           role="tab"
           aria-selected={selected === 0}
           onClick={() => onSelect(0)}
-          className={cn(
-            "shrink-0 rounded-full border px-4 py-1.5 text-xs font-medium transition-all duration-200 ease-house",
-            selected === 0
-              ? "border-primary bg-primary text-white"
-              : "border-hairline text-muted-foreground hover:border-primary/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-          )}
         >
           All
-        </button>
+        </Chip>
         {categories.map((category, index) => {
           const cid = Number(category.cid);
           const active = selected === index + 1;
           return (
-            <button
+            <Chip
               key={category.cid}
-              type="button"
+              active={active}
               role="tab"
               aria-selected={active}
               onClick={() => onSelect(cid)}
-              className={cn(
-                "shrink-0 rounded-full border px-4 py-1.5 text-xs font-medium transition-all duration-200 ease-house",
-                active
-                  ? "border-primary bg-primary text-white"
-                  : "border-hairline text-muted-foreground hover:border-primary/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-              )}
             >
               {category.category_name}
-            </button>
+            </Chip>
           );
         })}
       </div>
 
-      <div className="space-y-1.5">
+      <div role="list" className="space-y-1.5">
         {songs.slice(0, PREVIEW_ROWS).map((song, index) => (
           <TrackRow
             key={`${song.id}-${index}`}

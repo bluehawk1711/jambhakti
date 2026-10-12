@@ -246,7 +246,7 @@ export function ImageUpload({
             <p className="text-xs font-medium text-muted-foreground">
               {dragActive ? "Drop it here" : "Drag & drop an image"}
             </p>
-            <p className="max-w-40 text-[0.7rem] text-muted-foreground/70">
+            <p className="max-w-40 text-[0.7rem] text-subtle">
               You&apos;ll be able to zoom, pan and rotate before uploading.
             </p>
           </label>
@@ -262,14 +262,26 @@ export function ImageUpload({
             </Button>
             {preview && (
               <div className="flex items-center gap-2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={preview}
-                  alt=""
-                  className="size-10 rounded-md border border-border bg-muted object-cover"
-                />
+                {/* Existing cover — click opens the full image (new tab). */}
+                <a
+                  href={preview}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open full image"
+                  className="group/preview relative block"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={preview}
+                    alt="Current cover"
+                    className="size-10 rounded-md border border-border bg-muted object-cover transition-opacity group-hover/preview:opacity-80"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center rounded-md bg-black/40 opacity-0 transition-opacity group-hover/preview:opacity-100">
+                    <ZoomIn className="size-3.5 text-white" />
+                  </span>
+                </a>
                 <span className="text-xs text-muted-foreground">
-                  {file ? file.name : "Current image"}
+                  {file ? file.name : "Current image — click to open"}
                 </span>
                 {file && (
                   <Button
@@ -362,13 +374,25 @@ export function ImageUpload({
       {stage === "done" && (
         <div className={cn(ENTRANCE_ANIMATION, "space-y-2")}>
           <div className="relative w-fit">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={resultUrl ?? existingUrl ?? undefined}
-              alt=""
-              className="rounded-lg border border-border bg-muted object-cover"
-              style={{ width: FRAME_SIZE * 0.7, height: FRAME_SIZE * 0.7 }}
-            />
+            {/* Ready cover — click opens the full image (new tab). */}
+            <a
+              href={resultUrl ?? existingUrl ?? undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open full image"
+              className="group/preview relative block"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={resultUrl ?? existingUrl ?? undefined}
+                alt=""
+                className="rounded-lg border border-border bg-muted object-cover transition-opacity group-hover/preview:opacity-80"
+                style={{ width: FRAME_SIZE * 0.7, height: FRAME_SIZE * 0.7 }}
+              />
+              <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/40 opacity-0 transition-opacity group-hover/preview:opacity-100">
+                <ZoomIn className="size-5 text-white" />
+              </span>
+            </a>
             <span className="absolute right-1 bottom-1 flex size-7 animate-in items-center justify-center rounded-full bg-emerald-500 text-white duration-300 zoom-in">
               <Check className="size-4" />
             </span>

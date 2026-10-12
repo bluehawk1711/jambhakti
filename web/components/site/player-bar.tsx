@@ -1,21 +1,21 @@
 "use client";
 
 /**
- * PlayerBar — the fixed 72px bottom bar.
+ * PlayerBar — AuraBeats floating pill (their src/components/PlayerBar.tsx).
  *
- * Left: cover + title + artist + heart. Centre: prev / big circular play /
- * next with a thin coral progress line and times. Right: volume (icon +
- * slider), shuffle, repeat and the queue opener (→ /player).
+ * A pointer-events-none viewport strip centres a max-w-[1200px] glass pill:
+ * - phone: pinned above the tab bar, seek strip on the pill's top edge
+ * - desktop (md+): bottom-5, three clusters — now playing (25%), transport
+ *   with the seek row underneath, right cluster (queue + volume)
  *
- * Phones: compact bar docked ABOVE the MobileTabBar (bottom-14).
- * Shuffle / repeat / heart all raise a toast so every control confirms.
- * Player logic itself is untouched — this is a view over useSitePlayer.
+ * Artwork spins as a dashed ring while playing; shuffle/repeat/favourite
+ * still raise toasts so every control confirms. Player logic itself is
+ * untouched — this is a view over useSitePlayer.
  */
 
 import {
-  Heart,
   ListMusic,
-  Loader2,
+  Maximize2,
   Pause,
   Play,
   Repeat,
@@ -26,24 +26,18 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import Link from "next/link";
+import { motion } from "motion/react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { Artwork, IconButton } from "@/components/site/ab/ui";
+import { FavButton } from "@/components/site/fav-button";
 import { Slider } from "@/components/ui/slider";
 import { formatTime } from "@/lib/site/mappers";
-import {
-  favouriteToast,
-  useIsFavourite,
-  useToggleFavourite,
-} from "@/lib/site/queries";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
-import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { cn } from "@/lib/utils";
-
-const GHOST_BTN =
-  "flex size-9 items-center justify-center rounded-full text-muted-foreground transition-all duration-200 ease-house hover:bg-background/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none";
 
 /** Volume lives on the singleton <audio> element — no store changes. */
 function useVolume() {
@@ -68,6 +62,7 @@ function useVolume() {
 }
 
 export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
+  const router = useRouter();
   const queue = useSitePlayer((s) => s.queue);
   const index = useSitePlayer((s) => s.index);
   const isPlaying = useSitePlayer((s) => s.isPlaying);
@@ -82,14 +77,12 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
   const toggleShuffle = useSitePlayer((s) => s.toggleShuffle);
   const cycleRepeat = useSitePlayer((s) => s.cycleRepeat);
 
-  const user = useSiteUser((s) => s.user);
-  const openAuth = useSiteUi((s) => s.openAuth);
-  const toggleFavourite = useToggleFavourite();
+  // Tab bar slides away on scroll-down — the pill drops with it.
+  const tabHidden = useSiteUi((s) => s.tabHidden);
 
   const volume = useVolume();
 
   const track = queue[index];
-  const liked = useIsFavourite(track?.id);
   if (!track) return null;
 
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
@@ -99,20 +92,6 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
     if (typeof raw === "number" && duration > 0) {
       seekTo((raw / 100) * duration);
     }
-  };
-
-  const handleFavourite = () => {
-    if (!user) {
-      openAuth();
-      return;
-    }
-    toggleFavourite.mutate(track.id, {
-      onSuccess: (result) => {
-        const { kind, message } = favouriteToast(result);
-        toast[kind](message);
-      },
-      onError: () => toast.error("Could not update favourites"),
-    });
   };
 
   const handleShuffle = () => {
@@ -134,214 +113,238 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
     );
   };
 
+  const openPlayer = () => router.push("/player");
+
   return (
-    <div
+    <motion.div
       role="region"
       aria-label="Now playing"
+      // Subtle entrance — the pill eases up the moment a track starts.
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
-        "fixed inset-x-0 z-40 border-t border-hairline bg-elevated/95 backdrop-blur supports-[backdrop-filter]:bg-elevated/90",
-        aboveTabBar ? "bottom-14 md:bottom-0 md:h-[72px]" : "bottom-0 h-16 md:h-[72px]",
+        "pointer-events-none fixed inset-x-0 z-[45] flex justify-center px-2 transition-[bottom] duration-300 ease-house md:px-5",
+        aboveTabBar
+          ? tabHidden
+            ? "bottom-[calc(env(safe-area-inset-bottom)+1rem)] md:bottom-5"
+            : "bottom-[calc(3.75rem+env(safe-area-inset-bottom))] md:bottom-5"
+          : "bottom-[calc(env(safe-area-inset-bottom)+1rem)] md:bottom-5",
       )}
     >
-      <div className="mx-auto flex h-16 w-full max-w-screen-2xl items-center gap-3 px-3 sm:gap-4 sm:px-5 md:h-full">
-        {/* ---- Left: cover + titles + heart ---- */}
-        <div className="flex min-w-0 flex-1 items-center gap-3 md:w-64 md:flex-none">
-          <Link
-            href="/player"
-            aria-label={`Open player for ${track.title}`}
-            className="group relative shrink-0"
-          >
-            {track.artwork ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={track.artwork}
-                alt=""
-                className="size-11 rounded-lg object-cover ring-1 ring-hairline transition-transform duration-200 ease-house group-hover:scale-105"
-              />
-            ) : (
-              <span className="flex size-11 items-center justify-center rounded-lg bg-background text-muted-foreground ring-1 ring-hairline">
-                ♪
-              </span>
-            )}
-            <span className="pointer-events-none absolute inset-0 hidden items-center justify-center rounded-lg bg-black/50 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 md:flex">
-              <Play className="size-4 fill-current" />
-            </span>
-          </Link>
-
-          <div className="min-w-0 flex-1">
-            <Link
-              href="/player"
-              aria-label={`Open player for ${track.title}`}
-              className="block truncate text-sm font-semibold hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
-            >
-              {track.title}
-            </Link>
-            <p className="truncate text-xs text-subtle">{track.artist}</p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleFavourite}
-            aria-label={liked ? "Remove from favourites" : "Add to favourites"}
-            aria-pressed={liked}
-            className={cn(
-              "flex size-8 shrink-0 items-center justify-center rounded-full transition-all duration-200 ease-house",
-              "focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none",
-              liked ? "text-coral" : "text-muted-foreground hover:text-coral hover:scale-110",
-              toggleFavourite.isPending && "opacity-60",
-            )}
-          >
-            <Heart className={cn("size-4", liked && "fill-current")} />
-          </button>
-        </div>
-
-        {/* ---- Centre: transport + progress ---- */}
-        <div className="hidden flex-1 flex-col items-center gap-1 md:flex">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              className={cn(GHOST_BTN, shuffle && "text-coral")}
-              aria-label="Shuffle"
-              aria-pressed={shuffle}
-              onClick={handleShuffle}
-            >
-              <Shuffle className="size-4" />
-            </button>
-
-            <button
-              type="button"
-              className={GHOST_BTN}
-              aria-label="Previous track"
-              onClick={prev}
-            >
-              <SkipBack className="size-4 fill-current" />
-            </button>
-
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label={isPlaying ? "Pause" : "Play"}
-              className="flex size-10 items-center justify-center rounded-full bg-foreground text-background transition-all duration-200 ease-house hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-            >
-              {isPlaying ? (
-                <Pause className="size-4.5 fill-current" />
-              ) : (
-                <Play className="size-4.5 fill-current translate-x-px" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              className={GHOST_BTN}
-              aria-label="Next track"
-              onClick={next}
-            >
-              <SkipForward className="size-4 fill-current" />
-            </button>
-
-            <button
-              type="button"
-              className={cn(GHOST_BTN, repeat !== "off" && "text-coral")}
-              aria-label={`Repeat ${repeat}`}
-              onClick={handleRepeat}
-            >
-              {repeat === "one" ? (
-                <Repeat1 className="size-4" />
-              ) : (
-                <Repeat className="size-4" />
-              )}
-            </button>
-          </div>
-
-          <div className="flex w-full max-w-xl items-center gap-2">
-            <span className="w-9 text-right text-[0.65rem] tabular-nums text-subtle">
-              {formatTime(currentTime)}
-            </span>
-            <Slider
-              value={[progress]}
-              min={0}
-              max={100}
-              step={0.1}
-              aria-label="Seek"
-              onValueChange={handleSeek}
-              className="flex-1"
-            />
-            <span className="w-9 text-[0.65rem] tabular-nums text-subtle">
-              {formatTime(duration)}
-            </span>
-          </div>
-        </div>
-
-        {/* ---- Right: volume + shuffle/repeat (mobile) + queue ---- */}
-        <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
-          <button
-            type="button"
-            className={GHOST_BTN}
-            aria-label={volume.muted ? "Unmute" : "Mute"}
-            onClick={volume.toggleMute}
-          >
-            {volume.muted || volume.volume === 0 ? (
-              <VolumeX className="size-4" />
-            ) : (
-              <Volume2 className="size-4" />
-            )}
-          </button>
-          {/* Fixed-width wrapper: the Slider root's `data-horizontal:w-full`
-              wins over a width utility, which collapses it inside a
-              shrink-to-fit flex cluster. */}
-          <div className="w-24 shrink-0">
-            <Slider
-              value={[volume.muted ? 0 : volume.volume]}
-              min={0}
-              max={100}
-              step={1}
-              aria-label="Volume"
-              onValueChange={(value) => {
-                const raw = Array.isArray(value) ? value[0] : value;
-                if (typeof raw === "number") volume.setVolume(raw);
-              }}
-              className="w-full"
-            />
-          </div>
-        </div>
-
-        <Link
-          href="/player"
-          aria-label="Open queue"
-          className={cn(GHOST_BTN, "hidden shrink-0 md:flex")}
-          title="Queue"
+      <div className="glass-inset pointer-events-auto relative w-full max-w-[1200px] rounded-[1.6rem] border border-line bg-elev/95 px-4 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.55rem)] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] backdrop-blur-xl md:rounded-[2rem] md:px-6 md:py-3">
+        {/* phone: seek strip pinned to the pill's top edge (tap to seek) */}
+        <div
+          className="absolute top-0 right-0 left-0 h-[3px] overflow-hidden rounded-t-[1.6rem] md:hidden"
+          onClick={(e) => {
+            if (duration <= 0) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const pct = Math.min(
+              1,
+              Math.max(0, (e.clientX - rect.left) / rect.width),
+            );
+            seekTo(pct * duration);
+          }}
         >
-          <ListMusic className="size-4" />
-        </Link>
+          <div
+            aria-hidden
+            className="h-full bg-accent shadow-[0_0_10px_var(--c-accent)]"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
 
-        {toggleFavourite.isPending && (
-          <Loader2 className="size-3.5 shrink-0 animate-spin text-subtle md:hidden" />
-        )}
+        <div className="mt-2 flex items-center gap-3 md:mt-0 md:gap-4">
+          {/* ---- left: now playing + heart (heart is a sibling — a button
+              inside the open-player button navigated away on like) ---- */}
+          <div className="flex min-w-0 flex-1 items-center gap-1 md:w-[25%] md:flex-none md:gap-2">
+            <button
+              type="button"
+              onClick={openPlayer}
+              className="focus-ring group flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
+            >
+            <div className="relative h-10 w-10 shrink-0 sm:h-12 sm:w-12">
+              <span className="pointer-events-none absolute inset-0 rounded-full bg-white/[0.05] blur-[6px]" />
+              <Artwork
+                src={track.artwork}
+                alt={track.title}
+                className={cn(
+                  "h-full w-full",
+                  isPlaying && "shadow-[0_0_20px_-4px_var(--c-accent)]",
+                )}
+                rounded={isPlaying ? "rounded-full" : "rounded-lg"}
+              />
+              {isPlaying && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -inset-[2px] animate-spin-med rounded-full border border-dashed border-accent/40"
+                />
+              )}
+            </div>
 
-        {/* ---- Phone transport (compact) ---- */}
-        <div className="flex shrink-0 items-center gap-1 md:hidden">
-          <button
-            type="button"
-            className="flex size-10 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-200 active:scale-95"
-            aria-label={isPlaying ? "Pause" : "Play"}
-            onClick={toggle}
-          >
-            {isPlaying ? (
-              <Pause className="size-5 fill-current" />
-            ) : (
-              <Play className="size-5 fill-current translate-x-px" />
-            )}
-          </button>
-          <button
-            type="button"
-            className={GHOST_BTN}
-            aria-label="Next track"
-            onClick={next}
-          >
-            <SkipForward className="size-4.5 fill-current" />
-          </button>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-bold text-ink sm:text-sm">
+                {track.title}
+              </p>
+              <p className="truncate text-[10px] text-ink3 sm:text-[11px]">
+                {track.artist}
+              </p>
+            </div>
+            </button>
+
+            <FavButton
+              songId={track.id}
+              className="shrink-0 text-ink3 opacity-40 hover:opacity-100"
+              favedClassName="text-accent opacity-100"
+              iconClassName="h-3.5 w-3.5 sm:h-4 sm:w-4"
+            />
+          </div>
+
+          {/* ---- centre: transport + (desktop) seek row ---- */}
+          <div className="flex flex-col items-center gap-0.5 md:flex-1 md:max-w-xl">
+            <div className="flex items-center gap-1 sm:gap-4">
+              <IconButton
+                size="sm"
+                active={shuffle}
+                onClick={handleShuffle}
+                aria-label="Shuffle"
+                tooltip="Shuffle"
+                className="hidden sm:inline-flex"
+              >
+                <Shuffle className="h-4 w-4" />
+              </IconButton>
+
+              <IconButton
+                size="sm"
+                onClick={prev}
+                aria-label="Previous track"
+                tooltip="Previous"
+              >
+                <SkipBack className="h-4 w-4 fill-current" />
+              </IconButton>
+
+              <button
+                type="button"
+                onClick={toggle}
+                aria-label={isPlaying ? "Pause" : "Play"}
+                className={cn(
+                  "relative flex h-9 w-9 items-center justify-center rounded-full transition-all duration-200 hover:scale-105 active:scale-95 focus-ring sm:h-11 sm:w-11",
+                  isPlaying
+                    ? "bg-accent text-background shadow-[0_0_20px_-4px_var(--c-accent)]"
+                    : "bg-foreground text-background",
+                )}
+              >
+                {isPlaying ? (
+                  <Pause className="h-4 w-4 fill-current sm:h-5 sm:w-5" />
+                ) : (
+                  <Play className="h-4 w-4 translate-x-px fill-current sm:h-5 sm:w-5" />
+                )}
+              </button>
+
+              <IconButton
+                size="sm"
+                onClick={next}
+                aria-label="Next track"
+                tooltip="Next"
+              >
+                <SkipForward className="h-4 w-4 fill-current" />
+              </IconButton>
+
+              <IconButton
+                size="sm"
+                active={repeat === "one"}
+                onClick={handleRepeat}
+                aria-label={`Repeat ${repeat}`}
+                tooltip={repeat === "one" ? "Repeat: On" : "Repeat: Off"}
+                className={cn("hidden sm:inline-flex", repeat === "all" && "text-accent")}
+              >
+                {repeat === "one" ? (
+                  <Repeat1 className="h-4 w-4" />
+                ) : (
+                  <Repeat className="h-4 w-4" />
+                )}
+              </IconButton>
+            </div>
+
+            {/* desktop seek row */}
+            <div className="hidden w-full items-center gap-2.5 md:flex">
+              <span className="w-10 text-right text-[11px] tabular-nums text-ink3">
+                {formatTime(currentTime)}
+              </span>
+              <Slider
+                value={[progress]}
+                min={0}
+                max={100}
+                step={0.1}
+                aria-label="Seek"
+                onValueChange={handleSeek}
+                className="flex-1"
+              />
+              <span className="w-10 text-[11px] tabular-nums text-ink3">
+                {formatTime(duration)}
+              </span>
+            </div>
+          </div>
+
+          {/* ---- right: queue + volume + expand ---- */}
+          <div className="flex items-center justify-end gap-1 md:w-[25%] md:gap-2">
+            <IconButton
+              size="sm"
+              onClick={openPlayer}
+              aria-label="Open queue"
+              tooltip="Queue"
+              className="relative"
+            >
+              <ListMusic className="h-4 w-4" />
+              {queue.length > 1 && (
+                <span className="absolute -top-0.5 -right-0.5 rounded-full bg-accent px-1 text-[9px] leading-[13px] font-bold text-background">
+                  {queue.length > 99 ? "99" : queue.length}
+                </span>
+              )}
+            </IconButton>
+
+            <div className="hidden items-center gap-1.5 md:flex">
+              <IconButton
+                size="sm"
+                onClick={volume.toggleMute}
+                aria-label={volume.muted ? "Unmute" : "Mute"}
+              >
+                {volume.muted || volume.volume === 0 ? (
+                  <VolumeX className="h-4 w-4" />
+                ) : (
+                  <Volume2 className="h-4 w-4" />
+                )}
+              </IconButton>
+              {/* Fixed-width wrapper: the Slider root's `data-horizontal:w-full`
+                  wins over a width utility, which collapses it inside a
+                  shrink-to-fit flex cluster. */}
+              <div className="w-20 shrink-0 lg:w-28">
+                <Slider
+                  value={[volume.muted ? 0 : volume.volume]}
+                  min={0}
+                  max={100}
+                  step={1}
+                  aria-label="Volume"
+                  onValueChange={(value) => {
+                    const raw = Array.isArray(value) ? value[0] : value;
+                    if (typeof raw === "number") volume.setVolume(raw);
+                  }}
+                  className="w-full"
+                />
+              </div>
+            </div>
+
+            <IconButton
+              size="sm"
+              onClick={openPlayer}
+              aria-label="Expand player"
+              tooltip="Expand"
+              className="hidden md:inline-flex"
+            >
+              <Maximize2 className="h-4 w-4" />
+            </IconButton>
+          </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

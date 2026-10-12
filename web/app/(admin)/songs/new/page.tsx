@@ -19,7 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { ApiError } from "@/lib/api"
-import { useFormOptions, useSongSave } from "@/lib/queries"
+import { useSongSave } from "@/lib/queries"
 import {
   clearSongDraft,
   formatDraftTime,
@@ -35,7 +35,6 @@ import {
  */
 export default function NewSongPage() {
   const router = useRouter()
-  const options = useFormOptions()
   const save = useSongSave()
 
   const [values, setValues] = useState<SongFormValues>(EMPTY_SONG_FORM)
@@ -170,7 +169,6 @@ export default function NewSongPage() {
             <SongForm
               value={values}
               onChange={patch}
-              options={options.data}
               audio={audio}
               thumbnail={thumbnail}
               onAudioChange={setAudio}

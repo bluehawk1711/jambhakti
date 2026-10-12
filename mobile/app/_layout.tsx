@@ -71,6 +71,8 @@ function RootNavigator() {
 
   useEffect(() => {
     if (Platform.OS === 'android') {
+      // Icon contrast tracks the theme (background is edge-to-edge/transparent
+      // on RN 0.86 — the screen's own background shows through).
       NavigationBar.setStyle(colorScheme === 'light' ? 'dark' : 'light');
     }
   }, [colorScheme]);

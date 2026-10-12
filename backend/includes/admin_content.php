@@ -57,6 +57,79 @@ function admin_page_params(): array
 }
 
 /**
+ * Attach picked songs to the entity row_save just created/updated.
+ * Contract (row_save body): `song_ids` = [12, 15] (array) or "12,15" (CSV).
+ * Per table the attach differs (mirrors how the app joins songs):
+ *   categories → tbl_mp3.cat_id = cid
+ *   albums     → tbl_mp3.album_id = aid
+ *   artists    → artist name appended to tbl_mp3.mp3_artist CSV
+ *                (the FIND_IN_SET(name, mp3_artist) contract)
+ *   playlists  → tbl_playlist.playlist_songs = CSV of song ids
+ * Returns how many song rows changed (0 when nothing to do).
+ */
+function admin_attach_songs($mysqli, string $key, int $id, $raw): int
+{
+    if ($raw === null || $raw === '' || $raw === []) return 0;
+    $parts = is_array($raw) ? $raw : explode(',', (string) $raw);
+    $ids = [];
+    foreach ($parts as $part) {
+        $n = intval($part);
+        if ($n > 0) $ids[$n] = $n; // keyed = dedupe
+    }
+    if (!$ids) return 0;
+    $in = implode(',', array_values($ids));
+
+    if ($key === 'categories' || $key === 'albums') {
+        $col = $key === 'categories' ? 'cat_id' : 'album_id';
+        if (!$stmt = $mysqli->prepare("UPDATE tbl_mp3 SET `$col` = ? WHERE id IN ($in)")) return 0;
+        $stmt->bind_param('i', $id);
+        $ok = $stmt->execute();
+        $affected = $stmt->affected_rows;
+        $stmt->close();
+        return $ok ? max(0, $affected) : 0;
+    }
+
+    if ($key === 'artists') {
+        // Songs point at artists by NAME (CSV in mp3_artist) — append ours
+        // where it's missing, never clobber existing credits.
+        $name = '';
+        if ($stmt = $mysqli->prepare('SELECT artist_name FROM tbl_artist WHERE id = ?')) {
+            $stmt->bind_param('i', $id);
+            $stmt->execute();
+            $stmt->bind_result($name);
+            $stmt->fetch();
+            $stmt->close();
+        }
+        $name = trim((string) $name);
+        if ($name === '') return 0;
+        $sql = "UPDATE tbl_mp3
+                SET mp3_artist = CASE
+                      WHEN mp3_artist IS NULL OR mp3_artist = '' THEN ?
+                      ELSE CONCAT(mp3_artist, ',', ?) END
+                WHERE id IN ($in) AND FIND_IN_SET(?, mp3_artist) = 0";
+        if (!$stmt = $mysqli->prepare($sql)) return 0;
+        $stmt->bind_param('sss', $name, $name, $name);
+        $ok = $stmt->execute();
+        $affected = $stmt->affected_rows;
+        $stmt->close();
+        return $ok ? max(0, $affected) : 0;
+    }
+
+    if ($key === 'playlists') {
+        // Playlist membership is a CSV of song ids on the playlist row —
+        // the picker replaces it wholesale (matches the old admin forms).
+        $csv = implode(',', array_values($ids));
+        if (!$stmt = $mysqli->prepare('UPDATE tbl_playlist SET playlist_songs = ? WHERE pid = ?')) return 0;
+        $stmt->bind_param('si', $csv, $id);
+        $ok = $stmt->execute();
+        $stmt->close();
+        return $ok ? count($ids) : 0;
+    }
+
+    return 0;
+}
+
+/**
  * Parse the `ids=1,2,3` filter into unique positive ints (safe to inline).
  * Returns [] when the param is absent/empty, null when present but unusable
  * (caller turns that into an always-false WHERE).
@@ -339,7 +412,7 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
              LEFT JOIN tbl_mp3 m ON m.cat_id = c.cid
              $whereSql
              GROUP BY c.cid, c.category_name, c.category_image, c.status
-             ORDER BY c.category_name",
+             ORDER BY c.cid DESC",
             $types, $vals, $page, $perPage
         );
         foreach ($pageData['rows'] as &$r) {
@@ -375,7 +448,7 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
              LEFT JOIN tbl_mp3 m ON m.album_id = al.aid
              $whereSql
              GROUP BY a.id, a.artist_name, a.artist_image
-             ORDER BY a.artist_name",
+             ORDER BY a.id DESC",
             $types, $vals, $page, $perPage
         );
         foreach ($pageData['rows'] as &$r) {
@@ -419,7 +492,7 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
              LEFT JOIN tbl_artist a ON FIND_IN_SET(a.id, al.artist_ids) > 0
              $whereSql
              GROUP BY al.aid, al.album_name, al.album_image, al.artist_ids, al.status
-             ORDER BY al.album_name",
+             ORDER BY al.aid DESC",
             $types, $vals, $page, $perPage
         );
         foreach ($pageData['rows'] as &$r) {
@@ -461,7 +534,7 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
              LEFT JOIN tbl_mp3 m ON FIND_IN_SET(m.id, pl.playlist_songs) > 0
              $whereSql
              GROUP BY pl.pid, pl.playlist_name, pl.playlist_image, pl.playlist_songs, pl.status
-             ORDER BY pl.playlist_name",
+             ORDER BY pl.pid DESC",
             $types, $vals, $page, $perPage
         );
         foreach ($pageData['rows'] as &$r) {
@@ -710,7 +783,11 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
             $ok = $stmt->execute();
             $stmt->close();
             if (!$ok) admin_api_err('Update failed', 500);
-            admin_api_ok(['id' => $id, 'updated' => true]);
+            // Optional song attach (multi-select picker in the edit sheet).
+            $attached = array_key_exists('song_ids', $body)
+                ? admin_attach_songs($mysqli, $key, $id, $body['song_ids'])
+                : 0;
+            admin_api_ok(['id' => $id, 'updated' => true, 'attached' => $attached]);
         }
 
         // Insert
@@ -728,7 +805,10 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
         $newId = intval($stmt->insert_id);
         $stmt->close();
         if (!$ok) admin_api_err('Insert failed', 500);
-        admin_api_ok(['id' => $newId, 'created' => true], 201);
+        $attached = array_key_exists('song_ids', $body)
+            ? admin_attach_songs($mysqli, $key, $newId, $body['song_ids'])
+            : 0;
+        admin_api_ok(['id' => $newId, 'created' => true, 'attached' => $attached], 201);
     }
 
     // ------------------------------------------------------------------

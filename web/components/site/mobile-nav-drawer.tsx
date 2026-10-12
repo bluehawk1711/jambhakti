@@ -12,6 +12,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 
+import LogoIcon from "@/assets/logo/logo-icon";
 import { SidebarNav } from "@/components/site/sidebar";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
 
@@ -43,8 +44,14 @@ export function MobileNavDrawer() {
             className="fixed inset-y-0 left-0 z-50 flex w-[264px] max-w-[82vw] flex-col border-r border-hairline bg-background px-4 pt-4 md:hidden"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[15px] font-bold tracking-tight">
-                Jambhakti
+              <span className="flex items-center gap-2.5">
+                <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(140deg,#ff8c33,#ff6b00_55%,#c2410c)] text-white shadow-[0_6px_16px_-8px_rgba(255,107,0,0.6)]">
+                  <LogoIcon className="size-5.5" />
+                  <span aria-hidden className="absolute inset-0 rounded-xl ring-1 ring-white/20" />
+                </span>
+                <span className="text-[15px] font-bold tracking-tight">
+                  Jambhakti
+                </span>
               </span>
               <button
                 type="button"
@@ -56,7 +63,7 @@ export function MobileNavDrawer() {
               </button>
             </div>
 
-            <div className="mt-3 min-h-0 flex-1">
+            <div className="mt-3 flex min-h-0 flex-1 flex-col">
               <SidebarNav onNavigate={closeNav} />
             </div>
           </motion.aside>

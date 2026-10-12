@@ -9,6 +9,7 @@
 
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import {
   extractList,
@@ -246,8 +247,6 @@ export interface ToggleFavouriteResult {
   songId: number;
   /** What the backend actually did: `success === "1"` inserts, "0" deletes. */
   added: boolean;
-  /** Our state BEFORE the call — drives the "already favourite" copy. */
-  wasFavourite: boolean;
 }
 
 /**
@@ -256,28 +255,53 @@ export interface ToggleFavouriteResult {
  * The backend INSERTs on first call (`success: "1"`) and DELETEs on the
  * second (`success: "0"`), so the toast must follow the response — the old
  * code said "Added to Favourites" on every click, including removals.
+ *
+ * Robustness ("sometimes can't be liked" report):
+ *  - ids are normalised (`"12"` vs `12` broke `includes()` matching),
+ *  - the flip is optimistic with rollback on error,
+ *  - an empty/error payload throws instead of silently marking success,
+ *  - every site query is invalidated so no list keeps a stale snapshot.
  */
 export function useToggleFavourite() {
   const qc = useQueryClient();
   return useMutation({
     // getState() at call time — the user can sign in between renders.
     mutationFn: async (songId: number): Promise<ToggleFavouriteResult> => {
-      const wasFavourite = isFavourite(songId);
+      const id = Number(songId);
+      if (!Number.isFinite(id) || id <= 0) {
+        throw new Error("Invalid song id");
+      }
       const data = await siteApi("favourite_post", {
-        post_id: songId,
+        post_id: id,
         user_id: getSiteUser()?.userId ?? 0,
         type: "song",
       });
       const row = extractList<{ success?: string | number }>(data)[0];
-      const added = String(row?.success ?? "1") === "1";
-      return { songId, added, wasFavourite };
+      if (!row || row.success === undefined) {
+        throw new Error("Unexpected favourite_post response");
+      }
+      const added = String(row.success) === "1";
+      return { songId: id, added };
+    },
+    // Optimistic flip so the heart reacts on the first paint of the click.
+    onMutate: (songId) => {
+      const id = Number(songId);
+      const prev = useSiteFavourites.getState().ids;
+      useSiteFavourites.getState().mark(id, !isFavourite(id));
+      return { prev, id };
+    },
+    // Roll back the optimistic flip and surface the failure once.
+    onError: (_error, _songId, context) => {
+      if (context) useSiteFavourites.setState({ ids: context.prev });
+      toast.error("Could not update favourites");
     },
     onSuccess: ({ songId, added }) => {
       useSiteFavourites.getState().mark(songId, added);
-      void qc.invalidateQueries({ queryKey: ["site", "favourites"] });
-      void qc.invalidateQueries({ queryKey: ["site", "home"] });
-      void qc.invalidateQueries({ queryKey: ["site", "latest"] });
-      void qc.invalidateQueries({ queryKey: ["site", "all-songs"] });
+    },
+    // Every list that renders a heart (search/category/album/playlist pages
+    // included) refetches its `is_favourite` snapshot together.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["site"] });
     },
   });
 }
@@ -287,19 +311,16 @@ export function favouriteToast(result: ToggleFavouriteResult): {
   kind: "success" | "info";
   message: string;
 } {
-  if (result.added && result.wasFavourite) {
-    return { kind: "info", message: "Song already in Favourites" };
-  }
-  if (result.added) {
-    return { kind: "success", message: "Added to Favourites" };
-  }
-  return { kind: "info", message: "Removed from Favourites" };
+  return result.added
+    ? { kind: "success", message: "Added to Favourites" }
+    : { kind: "info", message: "Removed from Favourites" };
 }
 
 /** Reactive "is this song liked?" for the filled hearts. */
 export function useIsFavourite(songId?: number): boolean {
+  const id = Number(songId ?? 0);
   return useSiteFavourites((state) =>
-    typeof songId === "number" ? state.ids.includes(songId) : false,
+    Number.isFinite(id) && id > 0 ? state.ids.includes(id) : false,
   );
 }
 

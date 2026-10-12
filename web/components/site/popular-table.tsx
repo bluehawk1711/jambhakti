@@ -52,10 +52,10 @@ export function PopularTable({ songs, loading = false }: PopularTableProps) {
 
   return (
     <section aria-label="Popular songs" className="space-y-1.5">
-      {/* Sticky column labels — sit under the 64px top bar while scrolling. */}
+      {/* Sticky column labels — pins to the top of the panel scroller (the
+          topbar lives outside it), opaque so rows never bleed through. */}
       <div
-        role="row"
-        className="sticky top-16 z-10 hidden items-center gap-3 border-b border-hairline bg-background/95 px-2 pb-2 text-[11px] font-semibold tracking-[0.14em] text-subtle uppercase backdrop-blur md:flex"
+        className="sticky top-0 z-10 hidden items-center gap-3 border-b border-hairline bg-[var(--card)] px-2 pb-2 pt-1 text-[11px] font-semibold tracking-[0.14em] text-subtle uppercase backdrop-blur md:flex"
       >
         <span className="w-5 text-center">#</span>
         <span className="size-10" aria-hidden />
@@ -65,7 +65,7 @@ export function PopularTable({ songs, loading = false }: PopularTableProps) {
         <span className="size-8" aria-hidden />
       </div>
 
-      <div role="table" aria-label="Popular songs" className="space-y-1.5">
+      <div role="list" aria-label="Popular songs" className="space-y-1.5">
         {songs.map((song, index) => (
           <TrackRow
             key={`${song.id}-${index}`}

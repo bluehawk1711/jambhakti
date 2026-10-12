@@ -22,6 +22,10 @@ interface ListPageProps {
   loading?: boolean;
   emptyTitle?: string;
   emptyHint?: string;
+  /** AuraBeats hero tile — gradient square + icon (favourites parity). */
+  hero?: { icon: React.ReactNode };
+  /** Right-hand banner action (Play all, etc.). */
+  action?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -35,18 +39,41 @@ export function ListPage({
   loading = false,
   emptyTitle = "Nothing here yet",
   emptyHint,
+  hero,
+  action,
   children,
 }: ListPageProps) {
   return (
     <div className="mx-auto max-w-screen-2xl space-y-5">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        {subtitle || total !== undefined ? (
-          <p className="text-sm text-muted-foreground">
-            {subtitle ??
-              (total !== undefined ? `${total} item${total === 1 ? "" : "s"}` : "")}
-          </p>
-        ) : null}
+      {/* AuraBeats banner — glass panel, optional gradient hero tile. */}
+      <header className="blur-panel flex flex-wrap items-center justify-between gap-4 p-5">
+        <div className="flex min-w-0 items-center gap-4">
+          {hero && (
+            <span
+              className="flex aspect-square w-16 shrink-0 items-center justify-center rounded-2xl shadow-xl sm:w-20"
+              style={{
+                backgroundImage:
+                  "linear-gradient(135deg, var(--c-accent), var(--c-accent2))",
+              }}
+            >
+              {hero.icon}
+            </span>
+          )}
+          <div className="min-w-0">
+            <h1 className="text-2xl font-black tracking-tight text-ink">
+              {title}
+            </h1>
+            {subtitle || total !== undefined ? (
+              <p className="mt-1 text-xs text-ink3">
+                {subtitle ??
+                  (total !== undefined
+                    ? `${total} item${total === 1 ? "" : "s"}`
+                    : "")}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        {action && <div className="flex items-center gap-2">{action}</div>}
       </header>
 
       {loading ? (
@@ -102,7 +129,7 @@ export function ListPage({
 /** Grid container for MediaCard children (used inside ListPage). */
 export function CardGrid({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 xl:grid-cols-6">
       {children}
     </div>
   );

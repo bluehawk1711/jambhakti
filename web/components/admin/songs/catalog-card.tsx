@@ -10,6 +10,7 @@ import {
   Volume2,
 } from "lucide-react"
 
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button"
 import { cn } from "@/lib/utils"
 import type { Song } from "@/lib/types"
 
@@ -159,33 +160,33 @@ export function CatalogCard({
       {/* Action toolbar */}
       <div className="flex items-center justify-between border-t border-border/60 bg-muted/50 px-4 py-2">
         <div className="flex items-center gap-0.5 text-muted-foreground">
-          <button
-            type="button"
-            title="Audio audition"
-            aria-label="Audio audition"
+          <TooltipIconButton
+            label="Audio audition"
+            variant="ghost"
+            size="icon-sm"
             onClick={onAudition}
-            className="rounded-md p-1.5 transition-colors hover:bg-muted hover:text-foreground"
+            className="hover:bg-muted hover:text-foreground"
           >
             <Volume2 className="size-4" />
-          </button>
-          <button
-            type="button"
-            title="Edit metadata"
-            aria-label="Edit metadata"
+          </TooltipIconButton>
+          <TooltipIconButton
+            label="Edit metadata"
+            variant="ghost"
+            size="icon-sm"
             onClick={onEdit}
-            className="rounded-md p-1.5 transition-colors hover:bg-muted hover:text-foreground"
+            className="hover:bg-muted hover:text-foreground"
           >
             <Pencil className="size-4" />
-          </button>
-          <button
-            type="button"
-            title="Delete track"
-            aria-label="Delete track"
+          </TooltipIconButton>
+          <TooltipIconButton
+            label="Delete track"
+            variant="ghost"
+            size="icon-sm"
             onClick={onDelete}
-            className="rounded-md p-1.5 transition-colors hover:bg-destructive/10 hover:text-destructive"
+            className="hover:bg-destructive/10 hover:text-destructive"
           >
             <Trash2 className="size-4" />
-          </button>
+          </TooltipIconButton>
         </div>
         <button
           type="button"

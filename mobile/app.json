@@ -6,11 +6,11 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "extra": {
       "apiUrl": "http://localhost:8000/api.php",
-      "saltKey": "viaviweb",
-      "packageName": "com.Jambh.bhakti",
+      "saltKey": "jambhakti1212",
+      "packageName": "com.Jambhakti.app",
       "ngrokSkipBrowserWarning": "true",
       "admobAndroidAppId": "ca-app-pub-3940256099942544~3347511713",
       "admobAndroidBanner": "ca-app-pub-3940256099942544/6300978111",
@@ -18,25 +18,29 @@
       "admobIosAppId": "ca-app-pub-3940256099942544~1458002511",
       "admobIosBanner": "ca-app-pub-3940256099942544/2934735716",
       "admobIosInterstitial": "ca-app-pub-3940256099942544/4411468910",
-      "onesignalAppId": ""
+      "onesignalAppId": "6ea62e6d-a9a4-4d98-953f-682192b5ad96"
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.jambh.bhakti",
+      "bundleIdentifier": "com.Jambhakti.app",
       "infoPlist": {
         "UIBackgroundModes": [
-          "audio"
+          "audio",
+          "remote-notification"
         ]
+      },
+      "entitlements": {
+        "aps-environment": "production"
       }
     },
     "android": {
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/splash.png",
-        "backgroundImage": "./assets/images/splash.png",
-        "monochromeImage": "./assets/images/splash.png"
+        "backgroundColor": "#F7F4EE",
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "monochromeImage": "./assets/images/monochrome-icon.png"
       },
-      "package": "com.Jambh.bhakti",
+      "package": "com.Jambhakti.app",
       "predictiveBackGestureEnabled": true,
       "permissions": [
         "FOREGROUND_SERVICE",
@@ -49,14 +53,30 @@
       "favicon": "./assets/images/icon.png"
     },
     "plugins": [
+      [
+        "onesignal-expo-plugin",
+        {
+          "mode": "production",
+          "disableLocation": true
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableProguardInReleaseBuilds": true,
+            "enableShrinkResources": true
+          }
+        }
+      ],
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/icon.png",
-          "imageWidth": 200,
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 300,
           "resizeMode": "contain",
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#F7F4EE",
           "dark": {
             "backgroundColor": "#000000"
           }
@@ -71,7 +91,7 @@
       [
         "expo-widgets",
         {
-          "groupIdentifier": "group.com.jambh.bhakti",
+          "groupIdentifier": "group.com.jambhakti.app",
           "widgets": [
             {
               "name": "NowPlayingWidget",
@@ -91,13 +111,6 @@
               ]
             }
           ]
-        }
-      ],
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/images/icon.png",
-          "color": "#FFFFFF"
         }
       ],
       [

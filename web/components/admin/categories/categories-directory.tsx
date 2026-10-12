@@ -21,6 +21,7 @@ import {
 import { PaginationBar } from "@/components/admin/pagination-bar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button"
 import { ApiError } from "@/lib/api"
 import { useEntityList, useRowStatus } from "@/lib/queries"
 import type { Category } from "@/lib/types"
@@ -33,6 +34,14 @@ export const CATEGORY_FIELDS: EntityFieldDef[] = [
     label: "Category name",
     required: true,
     placeholder: "Devotional",
+  },
+  {
+    // Attach contract (backend row_save → admin_attach_songs): picked songs
+    // get cat_id = this category on save.
+    name: "song_ids",
+    label: "Attach songs",
+    type: "songs",
+    placeholder: "Pick songs to move into this category…",
   },
 ]
 
@@ -138,16 +147,6 @@ export function CategoriesDirectory({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() =>
-              toast.info("Batch actions", {
-                description: "Batch publish tools land next.",
-              })
-            }
-          >
-            Batch Actions
-          </Button>
           <Button onClick={openCreate}>
             <Plus className="size-3.5" />
             New Category
@@ -394,25 +393,25 @@ function CategoryCard({
             <ListMusic className="size-3.5 text-primary" />
             Tracks
           </Link>
-          <button
-            type="button"
-            title="Edit category"
-            aria-label={`Edit ${cat.category_name}`}
+          <TooltipIconButton
+            label={`Edit ${cat.category_name}`}
+            variant="ghost"
+            size="icon-sm"
             onClick={onEdit}
-            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+            className="text-muted-foreground hover:bg-background hover:text-foreground"
           >
             <Pencil className="size-4" />
-          </button>
+          </TooltipIconButton>
         </div>
-        <button
-          type="button"
-          title="Delete category"
-          aria-label={`Delete ${cat.category_name}`}
+        <TooltipIconButton
+          label={`Delete ${cat.category_name}`}
+          variant="ghost"
+          size="icon-sm"
           onClick={onDelete}
-          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
           <Trash2 className="size-4" />
-        </button>
+        </TooltipIconButton>
       </div>
     </div>
   )

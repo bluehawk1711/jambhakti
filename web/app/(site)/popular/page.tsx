@@ -30,25 +30,32 @@ export default function PopularPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <Link
         href="/"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none"
+        className="inline-flex items-center gap-1.5 text-sm text-ink3 transition-colors duration-200 hover:text-accent focus-ring"
       >
         <ChevronLeft className="size-4" />
         Back to home
       </Link>
 
-      <header className="space-y-1">
-        <p className="text-[11px] font-semibold tracking-[0.16em] text-subtle uppercase">
+      {/* AuraBeats banner — glass panel */}
+      <header className="blur-panel p-5">
+        <p className="text-[11px] font-semibold tracking-[0.16em] text-ink3 uppercase">
           Ranked by streams
         </p>
-        <h1 className="text-3xl font-bold tracking-tight">Popular</h1>
-        <p className="text-sm text-subtle">
+        <h1 className="mt-1 text-3xl font-black tracking-tight text-ink">
+          Popular
+        </h1>
+        <p className="mt-1 text-xs text-ink3">
           {songs.length > 0
             ? `${songs.length} tracks playing across Jambhakti`
             : "The most played tracks on Jambhakti"}
         </p>
       </header>
 
-      <PopularTable songs={songs} loading={loading} />
+      {/* No overflow-hidden here: it became the sticky header's scrollport
+          and pushed the header down onto row 1 (the reported overlap). */}
+      <div className="blur-panel p-1.5 sm:p-3">
+        <PopularTable songs={songs} loading={loading} />
+      </div>
     </div>
   );
 }

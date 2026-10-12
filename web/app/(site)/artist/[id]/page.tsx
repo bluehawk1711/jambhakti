@@ -10,11 +10,11 @@ import { Suspense, use } from "react";
 
 import { EmptyState } from "@/components/site/media-strip";
 import { SongList } from "@/components/site/song-list";
-import { Button } from "@/components/ui/button";
 import { toPlayableTrack } from "@/lib/site/mappers";
 import { useArtistSongs, useArtists } from "@/lib/site/queries";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
+import { cn } from "@/lib/utils";
 
 export default function ArtistPage({
   params,
@@ -24,7 +24,7 @@ export default function ArtistPage({
   // cacheComponents: awaiting dynamic params suspends — needs a boundary.
   return (
     <Suspense
-      fallback={<div className="h-64 animate-pulse rounded-2xl bg-muted" />}
+      fallback={<div className="blur-panel h-56 w-full animate-pulse rounded-2xl" />}
     >
       <ArtistContent params={params} />
     </Suspense>
@@ -59,9 +59,10 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
   const loading = artists.isLoading || songs.isLoading;
 
   return (
-    <div className="mx-auto max-w-screen-2xl space-y-6">
-      <header className="flex flex-col items-start gap-5 sm:flex-row sm:items-end">
-        <span className="size-40 shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-border/60 sm:size-44">
+    <div className="mx-auto max-w-screen-2xl space-y-6 pb-4">
+      {/* AuraBeats hero — glass panel, round art, eyebrow/title/meta/Play. */}
+      <header className="blur-panel flex flex-col gap-5 p-5 sm:flex-row sm:items-end">
+        <span className="mx-auto size-36 shrink-0 overflow-hidden rounded-full bg-elev shadow-xl ring-1 ring-black/10 sm:mx-0 sm:size-40">
           {artist?.artist_image ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -70,41 +71,53 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
               className="size-full object-cover"
             />
           ) : (
-            <span className="flex size-full items-center justify-center text-5xl text-muted-foreground">
+            <span className="flex size-full items-center justify-center text-5xl text-ink3">
               ♪
             </span>
           )}
         </span>
 
-        <div className="space-y-2">
-          <p className="text-[0.7rem] font-semibold tracking-widest text-muted-foreground uppercase">
+        <div className="min-w-0 flex-1 text-center sm:text-left">
+          <p className="text-[10px] font-bold tracking-[0.2em] text-ink3 uppercase">
             Artist
           </p>
-          <h1 className="text-3xl font-bold tracking-tight">
+          <h1 className="mt-1 truncate text-3xl font-black tracking-tight text-ink">
             {artist?.artist_name ?? (loading ? "Loading…" : "Artist")}
           </h1>
-          <Button
-            className="h-10 gap-2 rounded-full px-5"
+          <p className="mt-1 text-xs text-ink3">
+            {items.length} song{items.length === 1 ? "" : "s"} on Jambhakti
+          </p>
+
+          <button
+            type="button"
             onClick={handlePlayAll}
             disabled={items.length === 0}
+            className={cn(
+              "focus-ring mt-4 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-background shadow-[0_14px_34px_-14px_var(--c-accent)] transition",
+              "hover:brightness-110 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none",
+            )}
           >
-            <Play className="size-4 fill-current" />
-            Play all
-          </Button>
+            <Play className="size-4 fill-current" /> Play all
+          </button>
         </div>
       </header>
 
       {loading ? (
-        <div className="space-y-2" aria-busy>
+        <div className="blur-panel space-y-3 p-4" aria-busy>
           {Array.from({ length: 6 }, (_, index) => (
-            <div key={index} className="flex items-center gap-3 rounded-lg px-2 py-2">
-              <span className="size-10 animate-pulse rounded-md bg-muted" />
-              <span className="h-4 w-1/3 animate-pulse rounded bg-muted" />
+            <div key={index} className="flex items-center gap-3">
+              <span className="size-10 animate-pulse rounded-lg bg-elev2" />
+              <span className="flex-1 space-y-2">
+                <span className="block h-3.5 w-1/3 animate-pulse rounded bg-elev2" />
+                <span className="block h-3 w-1/4 animate-pulse rounded bg-elev2" />
+              </span>
             </div>
           ))}
         </div>
       ) : items.length > 0 ? (
-        <SongList songs={items} />
+        <div className="blur-panel p-1.5 sm:p-2">
+          <SongList songs={items} />
+        </div>
       ) : (
         <EmptyState
           title="No songs from this artist"

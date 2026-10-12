@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
+
 import { AudioSourceTabs } from "@/components/admin/songs/audio-source-tabs";
+import { AdvanceSelect } from "@/components/ui/advance-select";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,10 +12,8 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { FormOptions } from "@/lib/types";
 
 /** All fields as strings (form-friendly); converted on submit. */
 export interface SongFormValues {
@@ -25,6 +26,29 @@ export interface SongFormValues {
   mp3_artist: string;
   mp3_description: string;
   status: string; // "1" | "0"
+}
+
+/** Seconds → "m:ss" (the catalog duration format). */
+export function secondsToDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60)
+  const s = Math.round(seconds % 60)
+  return `${m}:${s.toString().padStart(2, "0")}`
+}
+
+/** Read duration from audio metadata (works for File blobs and URLs). */
+function probeDuration(src: string): Promise<number | null> {
+  return new Promise((resolve) => {
+    const audio = new Audio()
+    const done = (result: number | null) => {
+      audio.src = ""
+      resolve(result)
+    }
+    audio.preload = "metadata"
+    audio.onloadedmetadata = () =>
+      done(Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : null)
+    audio.onerror = () => done(null)
+    audio.src = src
+  })
 }
 
 export const EMPTY_SONG_FORM: SongFormValues = {
@@ -67,7 +91,6 @@ export function songToFormValues(song: {
 interface SongFormProps {
   value: SongFormValues;
   onChange: (patch: Partial<SongFormValues>) => void;
-  options: FormOptions | undefined;
   audio?: File | null;
   thumbnail?: File | null;
   onAudioChange?: (file: File | null) => void;
@@ -81,7 +104,6 @@ interface SongFormProps {
 export function SongForm({
   value,
   onChange,
-  options,
   audio,
   thumbnail,
   onAudioChange,
@@ -90,6 +112,34 @@ export function SongForm({
   currentThumbnailUrl,
 }: SongFormProps) {
   const set = (patch: Partial<SongFormValues>) => onChange(patch);
+
+  // Auto-fill duration from the picked file (or typed URL) via HTMLAudioElement
+  // metadata — no more guessing m:ss by hand. URL probing is best-effort (CORS
+  // can block it); a manual value is never overwritten.
+  useEffect(() => {
+    if (audio) {
+      const objectUrl = URL.createObjectURL(audio)
+      let cancelled = false
+      probeDuration(objectUrl).then((seconds) => {
+        if (!cancelled && seconds) set({ mp3_duration: secondsToDuration(seconds) })
+        URL.revokeObjectURL(objectUrl)
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+    if (value.mp3_type === "server_url" && value.mp3_url) {
+      const timer = window.setTimeout(() => {
+        probeDuration(value.mp3_url).then((seconds) => {
+          if (seconds && !value.mp3_duration) {
+            set({ mp3_duration: secondsToDuration(seconds) })
+          }
+        })
+      }, 600)
+      return () => window.clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audio, value.mp3_url, value.mp3_type]);
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -106,43 +156,51 @@ export function SongForm({
 
       <div className="space-y-2">
         <Label>Category *</Label>
-        <Select value={value.cat_id} onValueChange={(v) => set({ cat_id: v ?? "" })}>
-          <SelectTrigger className="w-full" aria-label="Category">
-            <SelectValue placeholder="Select category" />
-          </SelectTrigger>
-          <SelectContent>
-            {(options?.categories ?? []).map((c) => (
-              <SelectItem key={c.id} value={String(c.id)}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <AdvanceSelect
+          action="list_categories"
+          rowToOption={(row) => ({
+            id: Number(row.id),
+            label: String(row.category_name),
+          })}
+          value={value.cat_id}
+          onChange={(v) => set({ cat_id: v })}
+          placeholder="Select category"
+          searchPlaceholder="Search categories…"
+          aria-label="Category"
+        />
       </div>
 
       <div className="space-y-2">
         <Label>Album</Label>
-        <Select value={value.album_id} onValueChange={(v) => set({ album_id: v ?? "" })}>
-          <SelectTrigger className="w-full" aria-label="Album">
-            <SelectValue placeholder="Select album (optional)" />
-          </SelectTrigger>
-          <SelectContent>
-            {(options?.albums ?? []).map((a) => (
-              <SelectItem key={a.id} value={String(a.id)}>
-                {a.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <AdvanceSelect
+          action="list_albums"
+          rowToOption={(row) => ({
+            id: Number(row.id),
+            label: String(row.album_name),
+          })}
+          value={value.album_id}
+          onChange={(v) => set({ album_id: v })}
+          placeholder="Select album (optional)"
+          searchPlaceholder="Search albums…"
+          aria-label="Album"
+        />
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="song-artist">Artists</Label>
-        <Input
-          id="song-artist"
-          placeholder="comma-separated names"
+        <Label>Artists</Label>
+        <AdvanceSelect
+          action="list_artists"
+          rowToOption={(row) => ({
+            id: Number(row.id),
+            label: String(row.artist_name),
+          })}
           value={value.mp3_artist}
-          onChange={(e) => set({ mp3_artist: e.target.value })}
+          onChange={(v) => set({ mp3_artist: v })}
+          multiple
+          valueMode="label"
+          placeholder="Select artists…"
+          searchPlaceholder="Search artists…"
+          aria-label="Artists"
         />
       </div>
 
@@ -160,18 +218,18 @@ export function SongForm({
         <Label htmlFor="song-duration">Duration</Label>
         <Input
           id="song-duration"
-          placeholder="4:35 (optional)"
+          placeholder="Auto-filled from the audio file"
           value={value.mp3_duration}
           onChange={(e) => set({ mp3_duration: e.target.value })}
         />
       </div>
 
       <div className="space-y-2">
-        <Label>Status</Label>
-        <Select value={value.status} onValueChange={(v) => set({ status: v ?? "1" })}>
-          <SelectTrigger className="w-full" aria-label="Status">
-            <SelectValue />
-          </SelectTrigger>
+        <Label>Status</Label>          <Select value={value.status} onValueChange={(v) => set({ status: v ?? "1" })}>
+            <SelectTrigger className="w-full" aria-label="Status">
+              {/* Base UI SelectValue renders the raw value ("1") — show the label. */}
+              {value.status === "0" ? "Hidden" : "Visible"}
+            </SelectTrigger>
           <SelectContent>
             <SelectItem value="1">Visible</SelectItem>
             <SelectItem value="0">Hidden</SelectItem>

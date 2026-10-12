@@ -35,8 +35,8 @@ export const API_CONFIG = {
     env.EXPO_PUBLIC_API_URL ||
     extra.apiUrl ||
     "http://localhost:8000/api.php",
-  saltKey: env.EXPO_PUBLIC_SALT_KEY || extra.saltKey || "viaviweb",
-  packageName: env.EXPO_PUBLIC_PACKAGE_NAME || extra.packageName || "com.Jambh.bhakti",
+  saltKey: env.EXPO_PUBLIC_SALT_KEY || extra.saltKey || "jambhakti1212",
+  packageName: env.EXPO_PUBLIC_PACKAGE_NAME || extra.packageName || "com.Jambhakti.app",
 };
 
 export const ADMOB_CONFIG = {

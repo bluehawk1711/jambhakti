@@ -11,14 +11,13 @@ import { useState } from "react";
 import { Disc3, Heart, ListMusic, Mic, Music2, Clock, Play } from "lucide-react";
 
 import { AdSlot } from "@/components/site/ad-slot";
+import { Chip, SectionHeader } from "@/components/site/ab/ui";
 import { EmptyState } from "@/components/site/media-strip";
 import { SongList } from "@/components/site/song-list";
-import { Button } from "@/components/ui/button";
 import { toPlayableTrack } from "@/lib/site/mappers";
 import { useAllSongs, useCategories, useCategorySongs } from "@/lib/site/queries";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
-import { cn } from "@/lib/utils";
 
 const SECTIONS = [
   { label: "Favourites", href: "/library/favourites", icon: Heart, hint: "Songs you loved" },
@@ -55,11 +54,26 @@ export default function LibraryPage() {
 
   return (
     <div className="mx-auto max-w-screen-2xl space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight">Your Library</h1>
-        <p className="text-sm text-subtle">
-          Everything you listen to, in one place
-        </p>
+      {/* AuraBeats library banner */}
+      <header className="blur-panel flex flex-wrap items-center justify-between gap-4 p-5">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-ink">
+            Your library
+          </h1>
+          <p className="mt-1 text-xs text-ink3">
+            Everything you listen to, in one place
+          </p>
+        </div>
+        {items.length > 0 && (
+          <button
+            type="button"
+            onClick={handlePlayAll}
+            className="focus-ring inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-bold text-white shadow-[0_14px_34px_-18px_var(--c-accent)] transition hover:brightness-110 active:scale-[0.97]"
+          >
+            <Play className="size-3.5 fill-current" />
+            Play all
+          </button>
+        )}
       </header>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -69,16 +83,16 @@ export default function LibraryPage() {
             <Link
               key={section.href}
               href={section.href}
-              className="group flex items-center gap-3 rounded-xl border border-hairline bg-elevated p-4 transition-all duration-200 ease-house hover:-translate-y-0.5 hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
+              className="group blur-panel flex items-center gap-3 p-4 transition-transform duration-200 hover:-translate-y-1 focus-ring"
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-white">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent transition-colors group-hover:bg-accent group-hover:text-white">
                 <Icon className="size-5" />
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">
+                <span className="block truncate text-sm font-bold text-ink">
                   {section.label}
                 </span>
-                <span className="block truncate text-xs text-subtle">
+                <span className="block truncate text-xs text-ink3">
                   {section.hint}
                 </span>
               </span>
@@ -94,65 +108,33 @@ export default function LibraryPage() {
       />
 
       <section aria-label="Browse categories" className="space-y-4">
-        <div className="flex items-end justify-between gap-3 border-b border-hairline pb-3">
-          <div>
-            <h2 className="text-lg font-bold tracking-tight">
-              Browse categories
-            </h2>
-            <p className="text-xs text-subtle">
-              Pick a category — its songs load right here.
-            </p>
-          </div>
-          {items.length > 0 && (
-            <Button
-              size="sm"
-              className="h-9 gap-2 rounded-full"
-              onClick={handlePlayAll}
-            >
-              <Play className="size-3.5 fill-current" />
-              Play all
-            </Button>
-          )}
-        </div>
+        <SectionHeader
+          title="Browse categories"
+          subtitle="Pick a category — its songs load right here."
+        />
 
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            aria-pressed={selected === 0}
-            onClick={() => setSelected(0)}
-            className={cn(
-              "rounded-full border px-4 py-1.5 text-xs font-medium transition-all duration-200 ease-house",
-              selected === 0
-                ? "border-primary bg-primary text-white"
-                : "border-hairline text-muted-foreground hover:border-primary/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-            )}
-          >
+          <Chip active={selected === 0} aria-pressed={selected === 0} onClick={() => setSelected(0)}>
             All
-          </button>
+          </Chip>
 
           {(categories.data?.items ?? []).map((category) => {
             const cid = Number(category.cid);
             const isActive = selected === cid;
             return (
-              <button
+              <Chip
                 key={category.cid}
-                type="button"
+                active={isActive}
                 aria-pressed={isActive}
                 onClick={() => setSelected(isActive ? 0 : cid)}
-                className={cn(
-                  "rounded-full border px-4 py-1.5 text-xs font-medium transition-all duration-200 ease-house",
-                  isActive
-                    ? "border-primary bg-primary text-white"
-                    : "border-hairline text-muted-foreground hover:border-primary/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none",
-                )}
               >
                 {category.category_name}
-              </button>
+              </Chip>
             );
           })}
 
           {categories.isLoading && (
-            <span className="self-center text-xs text-subtle">Loading…</span>
+            <span className="self-center text-xs text-ink3">Loading…</span>
           )}
         </div>
 
@@ -174,8 +156,8 @@ export default function LibraryPage() {
               ))}
             </div>
           ) : items.length > 0 ? (
-            <div>
-              <p className="px-2 pb-2 text-[11px] font-semibold tracking-[0.14em] text-subtle uppercase">
+            <div className="blur-panel p-1.5 sm:p-2">
+              <p className="px-2 pt-1 pb-2 text-[11px] font-semibold tracking-[0.14em] text-ink3 uppercase">
                 {(active ? active.category_name : "All songs")} · {items.length}{" "}
                 songs
               </p>

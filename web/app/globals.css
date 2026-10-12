@@ -25,7 +25,17 @@
     --color-border: var(--border);
     --color-destructive: var(--destructive);
     --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
+    /* AuraBeats port: `accent` = brand colour (saffron primary), so their
+       classnames (text-accent / bg-accent / border-accent) compile as-is.
+       shadcn's subtle fill keeps working via `bg-accent/15` in ui files. */
+    --color-accent: var(--primary);
+    --color-accent2: var(--chart-2);
+    --color-ink: var(--foreground);
+    --color-ink2: var(--muted-foreground);
+    --color-ink3: var(--subtle);
+    --color-line: var(--hairline);
+    --color-elev: var(--card);
+    --color-elev2: var(--muted);
     --color-muted-foreground: var(--muted-foreground);
     --color-muted: var(--muted);
     --color-secondary-foreground: var(--secondary-foreground);
@@ -58,23 +68,23 @@
 :root {
     /* ---- Light theme (rebalanced: warm paper, hairline borders, deep saffron
            so orange text/buttons keep AA contrast on white) ---- */
-    --background: #fafafa;
+    --background: #faf7f2;
     --foreground: #17171a;
-    --card: #ffffff;
+    --card: rgba(255, 255, 255, 0.8);
     --card-foreground: #17171a;
     --popover: #ffffff;
     --popover-foreground: #17171a;
     --primary: #c2410c;
     --primary-foreground: #ffffff;
-    --secondary: #f4f4f5;
+    --secondary: #f6f1ea;
     --secondary-foreground: #18181b;
-    --muted: #f1f1f3;
+    --muted: #f3ede6;
     --muted-foreground: #6b6b72;
     --accent: rgba(194, 65, 12, 0.09);
     --accent-foreground: #9a3412;
     --destructive: #ef4444;
     --destructive-foreground: #ffffff;
-    --border: rgba(15, 15, 16, 0.09);
+    --border: rgba(46, 30, 12, 0.10);
     --input: #e4e4e7;
     --ring: #c2410c;
     --chart-1: #c2410c;
@@ -95,62 +105,103 @@
     --apple: oklch(0.68 0.1968 17.66);
 
     /* ---- Redesign tokens (light) ---- */
-    --hairline: rgba(15, 15, 16, 0.08);
-    --subtle: #8a8a92;
+    --hairline: rgba(46, 30, 12, 0.09);
+    /* WCAG AA: #8a8a92 was only 3.28:1 on #fafafa / 3.42:1 on white. */
+    --subtle: #6b6b72;
     --coral: #c2410c;
-    --elevated: #ffffff;
-    --scroll-thumb: rgba(15, 15, 16, 0.18);
-    --scroll-thumb-hover: rgba(15, 15, 16, 0.34);
-    --hero-plum: linear-gradient(155deg, #f6eef3 0%, #efe6ee 45%, #f7f2ee 100%);
-    --hero-maroon: linear-gradient(120deg, rgba(194, 65, 12, 0.12), rgba(120, 20, 40, 0.08));
+    --elevated: rgba(255, 255, 255, 0.75);
+    --scroll-thumb: rgba(46, 30, 12, 0.18);
+    --scroll-thumb-hover: rgba(46, 30, 12, 0.34);
+    --hero-plum: linear-gradient(155deg, #fff1e3 0%, #ffe8d4 45%, #fbf6f0 100%);
+    --hero-maroon: linear-gradient(120deg, rgba(194, 65, 12, 0.14), rgba(146, 64, 14, 0.10));
+
+    /* AuraBeats engine vars — read by their inline styles (glow shadows,
+       slider gradients, accent picker). Kept in sync with --primary. */
+    --c-accent: #c2410c;
+    --c-accent2: #ea580c;
+    --accent-rgb: 194 65 12;
+    /* Panel engine — glassy only (Glassy/Modern toggle removed: light/dark
+       only was the locked decision; nothing sets html[data-theme] anymore). */
+    --panel-blur: 20px;
+    --panel-radius: var(--radius-2xl);
+    --panel-glass-shadow: 0 12px 40px -14px rgba(0, 0, 0, 0.55),
+        0 2px 8px -2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.1);
     color-scheme: light;
 }
 
 /* Mobile dark = pure black + #1A1A1A surfaces (theme/colors.ts darkColors) */
 .dark {
-    --background: #000000;
+    --background: #06030f;
     --foreground: #ffffff;
-    --card: #1a1a1a;
+    --card: rgb(14 9 30 / 0.78);
     --card-foreground: #ffffff;
-    --popover: #1a1a1a;
+    --popover: #120c22;
     --popover-foreground: #ffffff;
-    --primary: #ff6b00;
-    --primary-foreground: #ffffff;
-    --secondary: #1a1a1a;
+    --primary: #f97316;
+    /* WCAG AA: #f97316 (AuraBeats "Ember" saffron) with near-black text =
+       7.5:1 — the white-on-orange 2.85:1 failure stays fixed. */
+    --primary-foreground: #0a0a0a;
+    --secondary: #150f28;
     --secondary-foreground: #ffffff;
-    --muted: #1c1c1e;
+    --muted: #191230;
     --muted-foreground: #a0a0a0;
-    --accent: rgba(255, 140, 51, 0.16);
-    --accent-foreground: #ffb366;
+    --accent: rgba(249, 115, 22, 0.16);
+    --accent-foreground: #fdba74;
     --destructive: #dc2626;
     --destructive-foreground: #ffffff;
-    --border: #2a2a2a;
-    --input: #2a2a2a;
-    --ring: #ff6b00;
-    --chart-1: #ff6b00;
-    --chart-2: #ff8c33;
+    --border: rgba(255, 255, 255, 0.11);
+    --input: rgba(255, 255, 255, 0.14);
+    --ring: #f97316;
+    --chart-1: #f97316;
+    --chart-2: #fb923c;
     --chart-3: #ffb366;
     --chart-4: #30d158;
     --chart-5: #0a84ff;
-    --sidebar: #0c0c0c;
+    --sidebar: #0a0616;
     --sidebar-foreground: #ffffff;
-    --sidebar-primary: #ff6b00;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: rgba(255, 140, 51, 0.16);
-    --sidebar-accent-foreground: #ffb366;
-    --sidebar-border: #2a2a2a;
-    --sidebar-ring: #ff6b00;
+    --sidebar-primary: #f97316;
+    --sidebar-primary-foreground: #0a0a0a;
+    --sidebar-accent: rgba(249, 115, 22, 0.16);
+    --sidebar-accent-foreground: #fdba74;
+    --sidebar-border: rgba(255, 255, 255, 0.11);
+    --sidebar-ring: #f97316;
 
     /* ---- Redesign tokens (dark) — additive only, existing values untouched ---- */
-    --hairline: rgba(255, 255, 255, 0.06);
-    --subtle: #6b6b72;
-    --coral: #ff6a3d;
-    --elevated: #1c1c1f;
+    --hairline: rgba(255, 255, 255, 0.09);
+    /* WCAG AA: #6b6b72 was only 3.97:1 on black / 3.21:1 on #1c1c1f. */
+    --subtle: #8a8a92;
+    --coral: #ff7a33;
+    --elevated: rgba(255, 255, 255, 0.05);
     --scroll-thumb: rgba(255, 255, 255, 0.13);
-    --scroll-thumb-hover: rgba(255, 255, 255, 0.26);
-    --hero-plum: linear-gradient(155deg, #2b1622 0%, #1b1118 52%, #120c10 100%);
-    --hero-maroon: linear-gradient(120deg, rgba(255, 107, 0, 0.16), rgba(122, 24, 45, 0.35));
+    --scroll-thumb-hover: rgba(249, 115, 22, 0.55);
+    --hero-plum: linear-gradient(155deg, #241206 0%, #170b06 52%, #100705 100%);
+    --hero-maroon: linear-gradient(120deg, rgba(249, 115, 22, 0.18), rgba(146, 64, 14, 0.32));
+
+    /* AuraBeats engine vars (dark) — "Ember" saffron is the default accent. */
+    --c-accent: #f97316;
+    --c-accent2: #fb923c;
+    --accent-rgb: 249 115 22;
     color-scheme: dark;
+}
+
+/* ------------------------------- Admin scope ------------------------------- */
+/* The admin shares the site tokens but is a dense, flat management UI —
+   inside .admin-scope the surfaces go nearly opaque, borders warm up a step
+   and shadows deepen so tables/cards keep crisp contrast in both themes. */
+.admin-scope {
+    --card: rgba(255, 255, 255, 0.94);
+    --border: rgba(46, 30, 12, 0.14);
+    --hairline: rgba(46, 30, 12, 0.13);
+    --input: #ded4c4;
+    --sidebar-border: rgba(46, 30, 12, 0.12);
+}
+
+.dark .admin-scope {
+    --card: rgb(16 10 30 / 0.92);
+    --border: rgba(255, 255, 255, 0.14);
+    --hairline: rgba(255, 255, 255, 0.12);
+    --input: rgba(255, 255, 255, 0.16);
+    --sidebar-border: rgba(255, 255, 255, 0.12);
 }
 
 @layer base {
@@ -223,5 +274,269 @@ html {
 @layer utilities {
   .ease-house {
     transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* AuraBeats design port (github.com/jakariatanjim-svg/aurabeats) —    */
+/* glassy panels + fixed aurora glow layer + saffron (Ember) accents. */
+/* Source of truth: their src/index.css + src/hooks/useTheme.tsx        */
+/* (the repo ships no design.md).                                      */
+/* ------------------------------------------------------------------ */
+
+/* Fixed aurora glow — sits behind all content (z-index -1). */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 50% at 12% 20%, color-mix(in oklab, #f97316 14%, transparent) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 45% at 88% 6%, color-mix(in oklab, #ff7a33 10%, transparent) 0%, transparent 70%),
+    radial-gradient(ellipse 55% 55% at 50% 105%, color-mix(in oklab, #ff0080 7%, transparent) 0%, transparent 65%);
+}
+
+.light body::before {
+  opacity: 0.45;
+}
+
+/* Frosted-glass surfaces (cards, elevated rows, sidebar) — their
+   blur-panel behaviour, applied wherever the glass tokens are used. */
+.bg-card,
+.bg-elevated,
+.bg-sidebar {
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+::selection {
+  background: rgba(249, 115, 22, 0.45);
+}
+
+/* AuraBeats utility set (Tailwind v4 @utility), saffron-tinted. */
+@utility panel {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+@utility blur-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--panel-radius);
+  backdrop-filter: blur(var(--panel-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--panel-blur)) saturate(160%);
+  box-shadow: var(--panel-glass-shadow);
+}
+
+@utility glow-ring {
+  box-shadow:
+    0 0 0 1px rgba(249, 115, 22, 0.45),
+    0 0 28px rgba(249, 115, 22, 0.30),
+    0 18px 50px -28px rgba(249, 115, 22, 0.40);
+}
+
+@utility glow-soft {
+  box-shadow: 0 8px 40px -12px rgba(249, 115, 22, 0.55);
+}
+
+@utility text-glow {
+  text-shadow: 0 0 18px rgba(249, 115, 22, 0.55);
+}
+
+@keyframes ab-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ab-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ab-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ab-slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes ab-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ab-eq {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes ab-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes ab-pulse-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 22px -4px rgba(249, 115, 22, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 46px 4px rgba(249, 115, 22, 0.75);
+  }
+}
+
+@keyframes ab-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes ab-drift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@utility animate-fade-up {
+  animation: ab-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-fade-in {
+  animation: ab-fade-in 0.35s ease both;
+}
+
+@utility animate-scale-in {
+  animation: ab-scale-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-slide-up {
+  animation: ab-slide-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-spin-slow {
+  animation: ab-spin 22s linear infinite;
+}
+
+@utility animate-spin-med {
+  animation: ab-spin 8s linear infinite;
+}
+
+@utility animate-pulse-glow {
+  animation: ab-pulse-glow 3.2s ease-in-out infinite;
+}
+
+@utility animate-float {
+  animation: ab-float 6s ease-in-out infinite;
+}
+
+@utility gradient-drift {
+  background-size: 200% 200%;
+  animation: ab-drift 14s ease infinite;
+}
+
+/* ------------------------ AuraBeats controls ------------------------- */
+
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid rgba(249, 115, 22, 0.7);
+    outline-offset: 2px;
+  }
+}
+
+@utility glass-inset {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility eq-bar {
+  transform-origin: bottom;
+  animation: ab-eq 1s ease-in-out infinite;
+}
+
+/* Shimmer skeleton — AuraBeats `.skeleton`. */
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--elevated);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--foreground) 10%, transparent),
+      transparent
+    );
+    animation: ab-shimmer 1.6s infinite;
+  }
+}
+
+/* Marquee — long titles scroll inside narrow slots (About/footer). */
+.marquee-track {
+  display: inline-block;
+  white-space: nowrap;
+  animation: ab-marquee 12s linear infinite;
+}
+
+@keyframes ab-marquee {
+  0%,
+  12% {
+    transform: translateX(0);
+  }
+  88%,
+  100% {
+    transform: translateX(calc(-100% + var(--mq-w, 200px)));
   }
 }

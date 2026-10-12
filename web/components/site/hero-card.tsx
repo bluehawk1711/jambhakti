@@ -3,20 +3,23 @@
 /**
  * Hero cards.
  *
- * 1. PlaylistOfDayCard — square-ish plum/maroon gradient card: eyebrow label,
- *    real playlist title, "N tracks · duration", artwork with a soft glow.
+ * 1. PlaylistOfDayCard — full-cover artwork card (plan: left card full-cover
+ *    image, play docked bottom-right) with a readability wash when art exists.
  * 2. FeaturedBannerCard — wide banner with a dark gradient overlay (never
  *    text over raw raster), centred round play, title + meta bottom-left,
- *    heart + more top-right and a thin coral progress line on the bottom.
+ *    glowing "Play now" CTA pill + duration chip, heart + more top-right and
+ *    a thin coral progress line on the bottom.
+ * 3. FeaturedBannerSlider — crossfades every home_banner entry with dots.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Heart, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { toast } from "sonner";
 
+import { FavButton } from "@/components/site/fav-button";
 import { RowKebab, type KebabAction } from "@/components/site/list-row";
-import { toPlayableTrack } from "@/lib/site/mappers";
+import { formatDurationLabel, toPlayableTrack, totalDuration } from "@/lib/site/mappers";
 import { favouriteToast, useToggleFavourite } from "@/lib/site/queries";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
@@ -40,6 +43,9 @@ export interface PlaylistOfDayData {
 
 export function PlaylistOfDayCard({ data }: { data: PlaylistOfDayData }) {
   const isPlaying = useSitePlayer((s) => s.isPlaying);
+  // With artwork the card is a photo (dark wash + white copy); without it the
+  // light plum gradient keeps the normal ink colours.
+  const cover = Boolean(data.image);
 
   const handlePlay = () => {
     if (!data.playable) {
@@ -52,69 +58,85 @@ export function PlaylistOfDayCard({ data }: { data: PlaylistOfDayData }) {
   return (
     <article
       aria-label={`Playlist of the day: ${data.title}`}
-      className="group relative isolate flex min-h-[300px] flex-col overflow-hidden rounded-2xl border border-hairline bg-[image:var(--hero-plum)] p-5 transition-transform duration-200 ease-house hover:-translate-y-0.5"
+      className="group relative isolate flex min-h-[300px] flex-col overflow-hidden rounded-2xl border border-line bg-[image:var(--hero-plum)] p-5 transition-transform duration-200 ease-house hover:-translate-y-0.5"
     >
-      {/* Soft maroon wash so the card reads as a feature, not a flat panel. */}
+      {/* Full-cover artwork (plan: left card full-cover image). */}
+      {cover && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={data.image}
+          alt=""
+          aria-hidden
+          className="absolute inset-0 -z-20 size-full object-cover transition-transform duration-500 ease-house group-hover:scale-105"
+        />
+      )}
+      {/* Readability wash over raw raster; the maroon wash shows without art. */}
       <div
         aria-hidden
-        className="absolute inset-0 -z-10 bg-[image:var(--hero-maroon)] opacity-70"
+        className={cn(
+          "absolute inset-0 -z-10 opacity-70",
+          cover
+            ? "bg-[linear-gradient(to_top,rgba(0,0,0,0.92)_0%,rgba(0,0,0,0.58)_45%,rgba(0,0,0,0.32)_100%)] opacity-100"
+            : "bg-[image:var(--hero-maroon)]",
+        )}
       />
 
       <header>
-        <p className="text-[11px] font-semibold tracking-[0.16em] text-subtle uppercase">
+        <p
+          className={cn(
+            "text-[11px] font-semibold tracking-[0.16em] uppercase",
+            cover ? "text-white/60" : "text-subtle",
+          )}
+        >
           Playlist of the day
         </p>
-        <h2 className="mt-1.5 line-clamp-1 text-xl font-bold tracking-tight">
+        <h2
+          className={cn(
+            "mt-1.5 line-clamp-1 text-xl font-black tracking-tight",
+            cover && "text-white drop-shadow",
+          )}
+        >
           {data.title}
         </h2>
-        <p className="mt-1 text-xs text-subtle">
+        <p
+          className={cn(
+            "mt-1 text-xs",
+            cover ? "text-white/70" : "text-subtle",
+          )}
+        >
           {data.trackCount} tracks
           {data.durationLabel ? ` · ${data.durationLabel}` : ""}
         </p>
       </header>
 
-      <div className="relative mt-5 flex flex-1 items-center justify-center">
-        {/* Glow behind the artwork. */}
-        <span
-          aria-hidden
-          className="absolute size-40 rounded-full bg-primary/35 blur-3xl"
-        />
-        <span className="relative block size-40 overflow-hidden rounded-2xl ring-1 ring-white/10 shadow-[0_28px_60px_-24px_rgba(255,107,0,0.75)] sm:size-44">
-          {data.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={data.image}
-              alt=""
-              className="size-full object-cover transition-transform duration-300 ease-house group-hover:scale-105"
-            />
-          ) : (
-            <span className="flex size-full items-center justify-center bg-black/30 text-4xl text-white/70">
-              ♪
-            </span>
+      {/* Footer — open chip left, play docked bottom-right (plan). */}
+      <div className="mt-auto flex items-end justify-between gap-3 pt-6">
+        <Link
+          href={data.href}
+          className={cn(
+            "inline-flex w-fit items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold tracking-wide uppercase backdrop-blur transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none",
+            cover
+              ? "bg-black/40 text-white/85 hover:bg-black/60"
+              : "border border-line bg-foreground/5 text-ink2 hover:bg-foreground/10",
           )}
-        </span>
+        >
+          Open playlist
+        </Link>
 
         <button
           type="button"
           onClick={handlePlay}
           aria-label={`Play ${data.title}`}
           aria-disabled={!data.playable}
-          className="absolute right-2 bottom-2 flex size-11 items-center justify-center rounded-full bg-primary text-white shadow-[0_10px_30px_-8px_rgba(255,107,0,0.9)] transition-all duration-200 ease-house hover:scale-105 active:scale-95 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+          className="focus-ring flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-background shadow-[0_12px_32px_-10px_var(--c-accent)] transition-all duration-200 ease-house hover:scale-105 active:scale-95"
         >
           {isPlaying ? (
-            <Pause className="size-4.5 fill-current" />
+            <Pause className="size-5 fill-current" />
           ) : (
-            <Play className="size-4.5 fill-current" />
+            <Play className="size-5 fill-current translate-x-0.5" />
           )}
         </button>
       </div>
-
-      <Link
-        href={data.href}
-        className="mt-4 inline-flex w-fit items-center gap-1 rounded-full bg-black/25 px-3 py-1 text-[11px] font-semibold tracking-wide text-white/85 uppercase backdrop-blur transition-colors duration-200 hover:bg-black/40 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
-      >
-        Open playlist
-      </Link>
     </article>
   );
 }
@@ -128,7 +150,6 @@ export function FeaturedBannerCard({ banner }: { banner: ApiBanner }) {
   const songs = banner.songs_list ?? [];
   const play = useSitePlayer((s) => s.play);
   const toggle = useSitePlayer((s) => s.toggle);
-  const isPlaying = useSitePlayer((s) => s.isPlaying);
   const currentId = useSitePlayer((s) => s.queue[s.index]?.id ?? 0);
   const currentTime = useSitePlayer((s) => s.currentTime);
   const duration = useSitePlayer((s) => s.duration);
@@ -136,17 +157,18 @@ export function FeaturedBannerCard({ banner }: { banner: ApiBanner }) {
   const user = useSiteUser((s) => s.user);
   const openAuth = useSiteUi((s) => s.openAuth);
   const toggleFavourite = useToggleFavourite();
-  const [pendingHeart, setPendingHeart] = useState(false);
 
   const queue = songs.map((song) =>
     toPlayableTrack(song, { albumName: banner.banner_title }),
   );
   const firstId = songs[0]?.id ?? 0;
   const isCurrent = currentId > 0 && songs.some((song) => song.id === currentId);
-  const faved = Boolean(songs.find((song) => song.id === currentId)?.is_favourite);
+  /** Heart tracks the same target handleHeart toggles (current song, else first). */
+  const heartTarget = isCurrent ? currentId : firstId;
 
   const progress =
     isCurrent && duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const bannerDuration = formatDurationLabel(totalDuration(songs));
 
   const handlePlay = () => {
     if (queue.length === 0) {
@@ -167,21 +189,11 @@ export function FeaturedBannerCard({ banner }: { banner: ApiBanner }) {
       openAuth();
       return;
     }
-    const target = isCurrent ? currentId : firstId;
-    if (!target) {
-      toast.info("Nothing to save yet", {
-        description: "This banner has no songs attached yet.",
-      });
-      return;
-    }
-    setPendingHeart(true);
-    toggleFavourite.mutate(target, {
+    toggleFavourite.mutate(heartTarget, {
       onSuccess: (result) => {
         const { kind, message } = favouriteToast(result);
         toast[kind](message);
       },
-      onError: () => toast.error("Could not update favourites"),
-      onSettled: () => setPendingHeart(false),
     });
   };
 
@@ -211,20 +223,12 @@ export function FeaturedBannerCard({ banner }: { banner: ApiBanner }) {
       />
 
       {/* Top-right actions */}
-      <div className="absolute top-4 right-4 flex gap-2">
-        <button
-          type="button"
-          onClick={handleHeart}
-          aria-label={faved ? "Remove from favourites" : "Add to favourites"}
-          aria-pressed={faved}
-          className={cn(
-            GLASS_BTN,
-            faved && "text-coral",
-            pendingHeart && "opacity-60",
-          )}
-        >
-          <Heart className={cn("size-4", faved && "fill-current")} />
-        </button>
+      <div className="absolute top-4 right-4 z-20 flex gap-2">
+        <FavButton
+          songId={heartTarget > 0 ? heartTarget : undefined}
+          className={GLASS_BTN}
+          favedClassName="text-coral"
+        />
         <RowKebab
           label={banner.banner_title || "Featured"}
           actions={actions}
@@ -232,32 +236,34 @@ export function FeaturedBannerCard({ banner }: { banner: ApiBanner }) {
         />
       </div>
 
-      {/* Centred round play */}
-      <button
-        type="button"
-        onClick={handlePlay}
-        aria-label={`Play ${banner.banner_title || "featured banner"}`}
-        aria-disabled={queue.length === 0}
-        className="absolute inset-0 z-10 m-auto flex size-14 items-center justify-center rounded-full bg-white/95 text-black shadow-[0_18px_44px_-16px_rgba(0,0,0,0.9)] transition-all duration-200 ease-house hover:scale-110 hover:bg-white active:scale-95 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
-      >
-        {isCurrent && isPlaying ? (
-          <Pause className="size-5 fill-current" />
-        ) : (
-          <Play className="size-5 fill-current translate-x-0.5" />
-        )}
-      </button>
-
-      {/* Bottom-left copy */}
+      {/* Bottom-left copy + glowing CTA (no floating centre play — on a
+          300px-tall banner it landed on top of the title). */}
       <div className="relative mt-auto p-5">
         <p className="line-clamp-1 text-[11px] font-semibold tracking-[0.16em] text-white/60 uppercase">
           {banner.banner_sort_info || "Featured"}
         </p>
-        <h2 className="mt-1.5 line-clamp-1 text-2xl font-bold tracking-tight text-white">
+        <h2 className="mt-1.5 line-clamp-1 text-2xl font-black tracking-tight text-white">
           {banner.banner_title || "Featured"}
         </h2>
         <p className="mt-1 line-clamp-1 text-xs text-white/70">
           {songs.length} songs in this banner
         </p>
+
+        {/* AuraBeats banner CTA — saffron pill with glow + duration chip. */}
+        <div className="mt-3 flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handlePlay}
+            disabled={queue.length === 0}
+            className="focus-ring inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-background shadow-[0_14px_34px_-14px_var(--c-accent)] transition hover:brightness-110 active:scale-[0.97] disabled:opacity-50"
+          >
+            <Play className="size-4 fill-current" /> Play now
+          </button>
+          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white/85 backdrop-blur">
+            {bannerDuration ? `${bannerDuration} · ` : ""}
+            {songs.length} songs
+          </span>
+        </div>
       </div>
 
       {/* Thin coral progress along the bottom edge */}
@@ -268,5 +274,52 @@ export function FeaturedBannerCard({ banner }: { banner: ApiBanner }) {
         />
       </div>
     </article>
+  );
+}
+
+/**
+ * Rotating banner slider (plan: right card → slider over the whole
+ * home_banner list). Crossfades every 7s; dots jump between banners.
+ */
+export function FeaturedBannerSlider({ banners }: { banners: ApiBanner[] }) {
+  const [active, setActive] = useState(0);
+
+  useEffect(() => {
+    if (banners.length <= 1) return;
+    const timer = setInterval(() => {
+      setActive((i) => (i + 1) % banners.length);
+    }, 7000);
+    return () => clearInterval(timer);
+  }, [banners.length]);
+
+  if (banners.length === 0) return null;
+  const index = Math.min(active, banners.length - 1);
+
+  return (
+    <div className="relative">
+      <div key={index} className="animate-fade-in">
+        <FeaturedBannerCard banner={banners[index]} />
+      </div>
+
+      {banners.length > 1 && (
+        <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/45 px-2 py-1 backdrop-blur">
+          {banners.map((banner, i) => (
+            <button
+              key={banner.bid ?? i}
+              type="button"
+              aria-label={`Show banner ${i + 1}`}
+              aria-current={i === index}
+              onClick={() => setActive(i)}
+              className={cn(
+                "h-2 rounded-full transition-all duration-200",
+                i === index
+                  ? "w-5 bg-white shadow-[0_0_10px_rgba(255,255,255,0.6)]"
+                  : "w-2 bg-white/40 hover:bg-white/75",
+              )}
+            />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

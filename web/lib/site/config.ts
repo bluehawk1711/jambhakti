@@ -10,10 +10,10 @@ export const SITE_API_URL =
   "http://localhost:8000/api.php";
 
 /** md5(saltKey + salt) signing key — matches checkSignSalt() in the backend. */
-export const SITE_SALT_KEY = "viaviweb";
+export const SITE_SALT_KEY = "jambhakti1212";
 
 /** Package allow-listed by the backend's checkSignSalt(). */
-export const SITE_PACKAGE_NAME = "com.Jambh.bhakti";
+export const SITE_PACKAGE_NAME = "com.Jambhakti.app";
 
 /**
  * Ads master switch — the "one boolean to hide everything" from the brief.

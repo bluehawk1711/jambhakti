@@ -33,6 +33,7 @@ export default function ArtistsPage() {
             key={artist.id}
             card={artistToCard(artist)}
             href={`/artist/${artist.id}`}
+            fluid
           />
         ))}
       </CardGrid>

@@ -96,7 +96,7 @@ export function LegalPage({
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-white transition-all duration-200 ease-house hover:brightness-110 active:scale-95 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+          className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-all duration-200 ease-house hover:brightness-110 active:scale-95 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
         >
           <ArrowLeft className="size-4" />
           Back to Jambhakti

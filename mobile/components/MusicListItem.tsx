@@ -1,6 +1,6 @@
 import { Song } from '@/types/song';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
-import { Check, Ellipsis, Music } from 'lucide-react-native';
+import { Check, EllipsisVertical, Music } from 'lucide-react-native';
 import React, { memo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -159,7 +159,7 @@ export const MusicListItem = memo(function MusicListItem({
             accessibilityLabel={`${t('musicList.more')}: ${song.title}`}
             hitSlop={8}
           >
-            <Ellipsis size={16} color={mutedForeground} />
+            <EllipsisVertical size={16} color={mutedForeground} />
           </TouchableOpacity>
         </View>
       </TouchableOpacity>

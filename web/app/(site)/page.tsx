@@ -1,13 +1,15 @@
 "use client";
 
 /**
- * Home — the dashboard.
+ * Home — the dashboard, laid out as a bento grid (owner request).
  *
- * Layout: hero row (playlist of the day + featured banner) → ad slot →
- * quick access → tabs (Playlists / Artists / Albums / Streams / Friends'
- * playlists) with a 5-6 row preview + "See all", with the right rail (new
- * releases / listen more often / favourite artists) as a third column from
- * xl up.
+ * Rows: hero (full-cover playlist of the day + wide featured banner — the
+ * side rail no longer sits beside it, so the banner gets the full remaining
+ * width) → ad slot → quick-access tiles → a 3-col bento where the browse
+ * panel (Playlists / Artists / Albums / Streams previews) spans two columns
+ * and the former side content (Listen more often / Favourite artists) sits
+ * in the last column, aligned below the hero. The New Releases section was
+ * removed.
  *
  * The Statistics block was removed here — likes/streams don't belong on a
  * listening home page (they were also the reason this page pulled two extra
@@ -21,7 +23,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { AdSlot } from "@/components/site/ad-slot";
-import { FeaturedBannerCard, PlaylistOfDayCard } from "@/components/site/hero-card";
+import { FeaturedBannerSlider, PlaylistOfDayCard } from "@/components/site/hero-card";
 import {
   AlbumPreview,
   ArtistPreview,
@@ -54,29 +56,29 @@ import { cn } from "@/lib/utils";
 
 function HomeSkeleton() {
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="space-y-6" aria-busy>
-        {/* Hero row — playlist of the day + featured banner. */}
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-          <div className="min-h-[300px] animate-pulse rounded-2xl bg-elevated" />
-          <div className="min-h-[300px] animate-pulse rounded-2xl bg-elevated" />
-        </div>
+    <div className="space-y-4" aria-busy>
+      {/* Hero row — playlist of the day + featured banner. */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+        <div className="min-h-[300px] animate-pulse rounded-2xl bg-elevated" />
+        <div className="min-h-[300px] animate-pulse rounded-2xl bg-elevated" />
+      </div>
 
-        {/* Inline banner ad slot (h-16 min-h matches AdSlot "banner"). */}
-        <div className="h-16 w-full animate-pulse rounded-xl border border-hairline bg-elevated" />
+      {/* Inline banner ad slot (h-16 min-h matches AdSlot "banner"). */}
+      <div className="h-16 w-full animate-pulse rounded-xl border border-hairline bg-elevated" />
 
-        {/* Quick access — 4 tiles, same grid as the real nav. */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {Array.from({ length: 4 }, (_, index) => (
-            <div
-              key={index}
-              className="h-[68px] animate-pulse rounded-xl border border-hairline bg-elevated"
-            />
-          ))}
-        </div>
+      {/* Quick access — 4 tiles, same grid as the real nav. */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div
+            key={index}
+            className="h-[68px] animate-pulse rounded-xl border border-hairline bg-elevated"
+          />
+        ))}
+      </div>
 
-        {/* Tab list + preview rows. */}
-        <section className="space-y-4">
+      {/* Bento content — browse panel + side cards below the hero. */}
+      <div className="grid items-start gap-4 xl:grid-cols-3">
+        <div className="min-w-0 space-y-4 xl:col-span-2">
           <div className="flex items-end gap-5 border-b border-hairline pb-3">
             {["w-20", "w-16", "w-16", "w-20", "w-28"].map((width, index) => (
               <span
@@ -86,9 +88,12 @@ function HomeSkeleton() {
             ))}
           </div>
           <RowSkeletons count={5} />
-        </section>
+        </div>
+        <div className="space-y-4">
+          <div className="h-44 animate-pulse rounded-2xl bg-elevated" />
+          <div className="h-52 animate-pulse rounded-2xl bg-elevated" />
+        </div>
       </div>
-      <div className="hidden h-96 animate-pulse rounded-2xl bg-elevated xl:block" />
     </div>
   );
 }
@@ -115,7 +120,6 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
   const trending = home.data?.trending ?? [];
   const albums = home.data?.albums ?? [];
   const artists = home.data?.artists ?? [];
-  const banner = banners[0];
   const playlistItems = playlists.data?.items ?? [];
 
   // Playlist of the day — first playlist, falling back to the trending mix.
@@ -156,17 +160,18 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
   }
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="min-w-0 space-y-6">
-        {/* Hero row — one focus card, one banner. */}
-        <div
-          className={cn(
-            "grid gap-5",
-            banner
-              ? "lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]"
-              : "lg:grid-cols-[minmax(0,340px)]",
-          )}
-        >
+    // Bento grid — the hero spans full width (no rail beside it, so the
+    // banner grows), tiles below, then browse panel + side content 2/3 · 1/3.
+    <div className="space-y-4">
+      {/* Hero row — one focus card, one wide banner slider. */}
+      <div
+        className={cn(
+          "grid gap-4",
+          banners.length > 0
+            ? "lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]"
+            : "lg:grid-cols-[minmax(0,340px)]",
+        )}
+      >
           {playlists.isLoading && !dayPlaylist ? (
             <div className="min-h-[300px] animate-pulse rounded-2xl bg-elevated" />
           ) : (
@@ -191,8 +196,8 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
 
           {home.isLoading ? (
             <div className="min-h-[300px] animate-pulse rounded-2xl bg-elevated" />
-          ) : banner ? (
-            <FeaturedBannerCard banner={banner} />
+          ) : banners.length > 0 ? (
+            <FeaturedBannerSlider banners={banners} />
           ) : null}
         </div>
 
@@ -205,10 +210,15 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
 
         <QuickAccess />
 
-        {/* Tabs + 5-6 row preview + See all. */}
-        <section aria-label="Browse" className="space-y-4">
-          <TabList active={tab} onSelect={setTab} seeAllHref={seeAllHref} />
+        {/* Bento content — browse panel (2/3) + side content below the hero. */}
+        <div className="grid items-start gap-4 xl:grid-cols-3">
+          <section
+            aria-label="Browse"
+            className="blur-panel min-w-0 p-4 sm:p-5 xl:col-span-2"
+          >
+            <TabList active={tab} onSelect={setTab} seeAllHref={seeAllHref} />
 
+            <div className="space-y-4 pt-4">
           {tab === "playlists" &&
             (playlists.isLoading ? (
               <RowSkeletons count={5} />
@@ -237,20 +247,12 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
               onSelect={(cid) => setSelectedCategory(cid)}
             />
           )}
+            </div>
+          </section>
 
-          {tab === "friends" && (
-            <EmptyState
-              title="No shared playlists yet"
-              hint="Playlists your friends share with you will appear here."
-            />
-          )}
-        </section>
-      </div>
-
-      {/* Right rail — stacks under the main column below xl. */}
-      <div className="min-w-0">
-        <RightRail artists={artists} />
-      </div>
+          {/* Side content — the old rail, now aligned below the hero. */}
+          <RightRail artists={artists} />
+        </div>
     </div>
   );
 }

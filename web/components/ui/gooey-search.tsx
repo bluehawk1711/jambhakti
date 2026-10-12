@@ -386,7 +386,7 @@ export function GooeySearch({
                   tabIndex={0}
                   onClick={() => handleSelect(item)}
                   onKeyDown={(e) => e.key === "Enter" && handleSelect(item)}
-                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm transition-colors hover:bg-accent focus:bg-accent focus:outline-none"
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm transition-colors hover:bg-accent/15 focus:bg-accent/15 focus:outline-none"
                 >
                   <InfoSvgIcon />
                   <span className="truncate">{item}</span>

@@ -67,14 +67,14 @@ data=BASE64_ENCODED_JSON
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `method_name` | string | Yes | API method to call |
-| `sign` | string | Yes | MD5 signature: `md5("viaviweb" + salt)` |
+| `sign` | string | Yes | MD5 signature: `md5("jambhakti1212" + salt)` |
 | `salt` | string | Yes | Random salt string |
 | `package_name` | string | Yes | App package name (must match server config) |
 
 ### Signing Algorithm
 
 ```php
-$key = "viaviweb";
+$key = "jambhakti1212";
 $sign = md5($key . $salt);
 ```
 
@@ -1826,7 +1826,7 @@ See `security.md` for complete security audit. Key issues:
 
 1. **SQL Injection:** All API endpoints are vulnerable to SQL injection
 2. **Weak Authentication:** MD5 password hashing, no rate limiting
-3. **Hardcoded Keys:** API signing key (`viaviweb`) exposed in source code
+3. **Hardcoded Keys:** API signing key (`jambhakti1212`) exposed in source code
 4. **No CSRF Protection:** Admin forms lack CSRF tokens
 5. **Exposed File Manager:** `filemanager/` directory accessible with weak key
 6. **No Input Validation:** User input flows directly to SQL queries

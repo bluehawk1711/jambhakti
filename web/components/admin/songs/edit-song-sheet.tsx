@@ -18,7 +18,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { useSongSave, useFormOptions } from "@/lib/queries";
+import { useSongSave } from "@/lib/queries";
 import { ApiError } from "@/lib/api";
 import type { Song } from "@/lib/types";
 
@@ -38,7 +38,6 @@ export function EditSongSheet({
   const [values, setValues] = useState<SongFormValues>(EMPTY_SONG_FORM);
   const [audio, setAudio] = useState<File | null>(null);
   const [thumbnail, setThumbnail] = useState<File | null>(null);
-  const options = useFormOptions();
   const save = useSongSave();
 
   useEffect(() => {
@@ -106,7 +105,6 @@ export function EditSongSheet({
           <SongForm
             value={values}
             onChange={patch}
-            options={options.data}
             audio={audio}
             thumbnail={thumbnail}
             onAudioChange={setAudio}

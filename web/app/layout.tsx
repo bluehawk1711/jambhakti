@@ -1,15 +1,30 @@
-import { Geist_Mono, Inter } from "next/font/google"
+import type { Metadata } from "next"
+import { Geist_Mono, Outfit } from "next/font/google"
 
 import "./globals.css"
 import { Providers } from "@/components/providers"
 import { cn } from "@/lib/utils";
 
-const inter = Inter({subsets:['latin'],variable:'--font-sans'})
+const outfit = Outfit({subsets:['latin'],variable:'--font-sans'})
 
 const fontMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
 })
+
+/* axe "serious" finding: document.title was empty on every route — no
+   segment below is a server component, so the root layout owns the title.
+   The template extends it if a page ever exports its own metadata. */
+export const metadata: Metadata = {
+  title: {
+    default:
+      "Jambhakti — Jain devotional music, bhajans & stotras to stream free",
+    template: "%s · Jambhakti",
+  },
+  description:
+    "Stream Jain bhajans, stotras, aartis and mantras. Browse albums, artists, playlists and categories — free, on web and mobile.",
+  applicationName: "Jambhakti",
+}
 
 export default function RootLayout({
   children,
@@ -20,7 +35,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", inter.variable)}
+      className={cn("antialiased", fontMono.variable, "font-sans", outfit.variable)}
     >
       <body>
         <Providers>{children}</Providers>

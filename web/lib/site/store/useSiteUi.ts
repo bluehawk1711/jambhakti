@@ -26,6 +26,9 @@ interface SiteUiState {
   adsEnabled: boolean;
   /** Mobile drawer for the main nav sidebar (toggled from the header). */
   navOpen: boolean;
+  /** Phone tab bar slid out of view (scrolling down) — the player pill
+   *  follows it so no floating gap is left behind. Not persisted. */
+  tabHidden: boolean;
 
   openAuth: (pending?: PendingPlay | null) => void;
   closeAuth: () => void;
@@ -35,6 +38,7 @@ interface SiteUiState {
   openNav: () => void;
   closeNav: () => void;
   toggleNav: () => void;
+  setTabHidden: (hidden: boolean) => void;
 }
 
 export const useSiteUi = create<SiteUiState>()(
@@ -44,6 +48,7 @@ export const useSiteUi = create<SiteUiState>()(
       pendingPlay: null,
       adsEnabled: ADS_ENABLED,
       navOpen: false,
+      tabHidden: false,
 
       openAuth: (pending) =>
         set(pending ? { authOpen: true, pendingPlay: pending } : { authOpen: true }),
@@ -57,6 +62,7 @@ export const useSiteUi = create<SiteUiState>()(
       openNav: () => set({ navOpen: true }),
       closeNav: () => set({ navOpen: false }),
       toggleNav: () => set((state) => ({ navOpen: !state.navOpen })),
+      setTabHidden: (hidden) => set({ tabHidden: hidden }),
     }),
     {
       name: "jambhakti_site_ui",

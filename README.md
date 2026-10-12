@@ -44,7 +44,7 @@ php backend/tests/api_smoke.php
 # Public:    https://countdown-rocket-hatred.ngrok-free.dev/api.php
 # Health:    http://localhost:8000/api.php?health=1
 # Admin:     http://localhost:8000/
-# Login:     admin / admin
+# Login:     admin / admin (will be changed in the production)
 ```
 
 ### Mobile App (ACTIVE PROJECT)
@@ -72,9 +72,9 @@ jambhakti/
 │   ├── api.php           Main API endpoint (32 methods)
 │   ├── install/          database.sql schema
 │   ├── includes/         connection, env, functions, helpers
-│   └── ...               Admin CRUD pages
+│   └── ...               Admin CRUD pages (Admin Panel is kept and not deleted for now )
 │
-├── mobile/               React Native app (ACTIVE PROJECT — BNA UI)
+├── mobile/               React Native app (ACTIVE PROJECT)
 │   ├── app/              Expo Router screens
 │   ├── components/       UI components + components/ui (BNA UI)
 │   ├── lib/api/          API layer (config, signing, methods, adapter)
@@ -84,14 +84,10 @@ jambhakti/
 │   ├── theme/            BNA UI theme (colors, globals)
 │   └── types/            TypeScript definitions
 │
-├── rn-music-player/      (LEGACY — code reference only)
-├── web/                  Next.js web app (not active)
+├── web/                  Next.js web ( admin + web)
 ├── api.md                API documentation
-├── security.md           Security audit
-├── comparison.md         Project comparison
 ├── plan.md               Implementation plan
-├── memory.md             Work log
-└── PROJECT_LOCK.md       Decision lock file
+
 ```
 
 ---
@@ -183,8 +179,8 @@ File: `mobile/lib/api/apiConfig.ts` (reads from `mobile/app.json` `extra`)
 ```typescript
 export const API_CONFIG = {
   baseUrl: 'http://localhost:8000/api.php',  // Local dev
-  saltKey: 'viaviweb',
-  packageName: 'com.Jambh.bhakti',
+  saltKey: 'jambhakti1212',
+  packageName: 'com.Jambhakti.app',
 };
 ```
 
@@ -192,4 +188,6 @@ export const API_CONFIG = {
 
 ## License
 
-Private project. All rights reserved.
+Private project. All rights reserved. 
+
+Developed BY Gaurav Dadhich (https://gaurav-dadhich-portfolio.vercel.app)

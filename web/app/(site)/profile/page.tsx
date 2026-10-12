@@ -8,12 +8,15 @@
  * shared footer. Guests see a sign-in CTA, not a dead end.
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Clock,
+  Contrast,
   Disc,
   Heart,
+  Info,
   ListMusic,
   LogIn,
   LogOut,
@@ -28,6 +31,7 @@ import {
   LogoutBannerButton,
   MenuCard,
   MenuRow,
+  ModeSegmented,
   ProfileAvatar,
   SectionHeading,
   StatsCard,
@@ -60,6 +64,7 @@ function formatListened(seconds: number): string {
 }
 
 export default function ProfilePage() {
+  const router = useRouter();
   const { t } = useTranslation();
   const user = useSiteUser((s) => s.user);
   const signOut = useSiteUser((s) => s.signOut);
@@ -76,6 +81,7 @@ export default function ProfilePage() {
 
   const favoriteCount = favourites.data?.total ?? 0;
   const playlistCount = playlists.data?.total ?? 0;
+  const appVersion = appDetails.data?.app_version || "1.0.0";
   // Unique-track approximation of the mobile SQLite listening stats.
   const listenedSeconds = recentTracks.reduce(
     (sum, track) => sum + (track.duration || 0),
@@ -87,45 +93,62 @@ export default function ProfilePage() {
     useSiteFavourites.getState().clear();
     signOut();
     toast.success(t("common.logout"));
+    // Logout always lands on the home page (web flow decision).
+    router.push("/");
   };
 
+  // Logged-out visitors are taken straight to login (auth modal) instead of
+  // a dead guest profile. Read from getState() at mount only, so logging out
+  // from this page doesn't immediately reopen the modal.
+  useEffect(() => {
+    if (!useSiteUser.getState().user) useSiteUi.getState().openAuth();
+  }, []);
+
   return (
-    <div className="mx-auto max-w-2xl pb-6">
+    <div className="mx-auto max-w-5xl px-4 pt-2 pb-10 sm:px-6">
       <header className="pb-1">
-        <p className="text-[11px] font-semibold tracking-[0.2em] text-subtle uppercase">
+        <p className="text-[10px] font-bold tracking-[0.2em] text-accent uppercase">
           {t("profile.eyebrow")}
         </p>
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="mt-1 text-2xl font-black tracking-tight text-ink">
           {t("profile.title")}
         </h1>
       </header>
 
-      {/* Hero — gradient avatar, identity, actions (mockup hero). */}
-      <section className="flex flex-col items-center pt-4 pb-6 text-center">
+      {/* Hero — one layout at every width (mobile == desktop, owner request). */}
+      <section className="blur-panel mt-4 mb-6 flex flex-col items-center gap-5 p-6 text-center">
         <ProfileAvatar
           name={user?.name ?? ""}
           online={Boolean(user)}
-          className="size-24"
-          textClass="text-4xl font-bold"
+          className="size-20 shrink-0"
+          textClass="text-3xl font-bold"
         />
-        <div className="mt-3.5 flex items-center gap-2">
-          <h2 className="text-2xl font-bold tracking-tight">
-            {user?.name || t("common.guest")}
-          </h2>
-          {user && (
-            <span
-              aria-hidden
-              className="rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] text-primary"
-            >
-              PRO
-            </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <h2 className="truncate text-2xl font-bold tracking-tight text-ink">
+              {user?.name || t("common.guest")}
+            </h2>
+            {user && (
+              <span
+                aria-hidden
+                className="rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-bold tracking-[0.12em] text-primary"
+              >
+                PRO
+              </span>
+            )}
+          </div>
+          <p className="mt-1 truncate text-sm text-subtle">
+            {user?.email || t("common.notSignedIn")}
+          </p>
+          {!user && (
+            <p className="mt-1.5 text-xs text-subtle">
+              Sign in to play music and save favourites
+            </p>
           )}
         </div>
-        <p className="mt-1 text-sm text-subtle">
-          {user?.email || t("common.notSignedIn")}
-        </p>
 
-        <div className="mt-5 flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           {user ? (
             <>
               <Link
@@ -155,12 +178,11 @@ export default function ProfilePage() {
             </Button>
           )}
         </div>
-        {!user && (
-          <p className="mt-3 text-xs text-subtle">
-            Sign in to play music and save favourites
-          </p>
-        )}
       </section>
+
+      {/* Desktop layout dropped — one stacked column at every width. */}
+      <div className="space-y-6">
+      <div className="space-y-6">
 
       {/* Stats — Favorites / Playlists / Listened (mockup 3-up card). */}
       <StatsCard
@@ -227,6 +249,7 @@ export default function ProfilePage() {
           />
         </MenuCard>
       </nav>
+      </div>
 
       {/* Preferences */}
       <nav aria-label={t("profile.preferences")}>
@@ -238,9 +261,29 @@ export default function ProfilePage() {
             label={t("profile.settings")}
             sub={t("profile.settingsSub")}
             href="/profile/settings"
+            chevron
+          />
+          <MenuRow
+            icon={Contrast}
+            tone="brand"
+            label={t("settings.theme")}
+            sub={t("settings.themeSub")}
+            trailing={<ModeSegmented />}
+          />
+          <MenuRow
+            icon={Info}
+            tone="green"
+            label={t("settings.version")}
+            value={appVersion}
+            badge={
+              <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-bold tracking-[0.08em] text-primary uppercase">
+                {t("settings.latest")}
+              </span>
+            }
           />
         </MenuCard>
       </nav>
+      </div>
 
       {user && (
         <LogoutBannerButton
@@ -249,7 +292,7 @@ export default function ProfilePage() {
         />
       )}
 
-      <AppFooter brandName={appDetails.data?.app_name || "Jambhakti"} />
+      <AppFooter />
 
       {/* Never sign out on a stray click — same dialog as Settings. */}
       <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>

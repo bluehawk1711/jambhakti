@@ -12,7 +12,7 @@ function generateSalt(): string {
 }
 
 /**
- * Backend signing: md5(key + salt) where key = API_CONFIG.saltKey ("viaviweb").
+ * Backend signing: md5(key + salt) where key = API_CONFIG.saltKey 
  * Matches checkSignSalt() in backend/includes/function.php.
  */
 export async function generateSignature(salt: string): Promise<string> {

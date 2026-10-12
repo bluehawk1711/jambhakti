@@ -22,6 +22,7 @@ import {
 import { PaginationBar } from "@/components/admin/pagination-bar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button"
 import { ApiError } from "@/lib/api"
 import { useEntityList, useRowStatus } from "@/lib/queries"
 import type { Album } from "@/lib/types"
@@ -424,25 +425,25 @@ function AlbumCard({
             <ListMusic className="size-3.5 text-primary" />
             Tracks
           </Link>
-          <button
-            type="button"
-            title="Edit album"
-            aria-label={`Edit ${album.album_name}`}
+          <TooltipIconButton
+            label={`Edit ${album.album_name}`}
+            variant="ghost"
+            size="icon-sm"
             onClick={onEdit}
-            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+            className="text-muted-foreground hover:bg-background hover:text-foreground"
           >
             <Pencil className="size-4" />
-          </button>
+          </TooltipIconButton>
         </div>
-        <button
-          type="button"
-          title="Delete album"
-          aria-label={`Delete ${album.album_name}`}
+        <TooltipIconButton
+          label={`Delete ${album.album_name}`}
+          variant="ghost"
+          size="icon-sm"
           onClick={onDelete}
-          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
           <Trash2 className="size-4" />
-        </button>
+        </TooltipIconButton>
       </div>
     </div>
   )

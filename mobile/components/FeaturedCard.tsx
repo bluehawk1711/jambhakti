@@ -1,4 +1,4 @@
-import { Heart, MoreHorizontal, Play } from 'lucide-react-native';
+import { Heart, MoreVertical, Play } from 'lucide-react-native';
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -111,7 +111,7 @@ export function FeaturedCard({ title, subtitle, imageUrl, song }: FeaturedCardPr
             accessibilityRole="button"
             accessibilityLabel={t('contextMenu.addToQueue')}
           >
-            <MoreHorizontal size={22} color={primaryFg} />
+            <MoreVertical size={22} color={primaryFg} />
           </TouchableOpacity>
         </View>
       </View>

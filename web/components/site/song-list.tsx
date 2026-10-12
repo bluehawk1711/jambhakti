@@ -29,7 +29,7 @@ export function SongList({ songs, emptyTitle, emptyHint }: SongListProps) {
   const queue: PlayableTrack[] = songs.map((song) => toPlayableTrack(song));
 
   return (
-    <div role="table" aria-label="Songs" className="space-y-1.5">
+    <div role="list" aria-label="Songs" className="space-y-1.5">
       {songs.map((song, index) => (
         <TrackRow
           key={`${song.id}-${index}`}

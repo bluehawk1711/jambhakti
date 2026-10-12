@@ -9,7 +9,9 @@
 
 import type { ComponentType, ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, Heart, LogOut, Pencil } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronRight, LogOut, Moon, Pencil, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
 
 import { useTranslation } from "@/lib/site/i18n";
 import { cn } from "@/lib/utils";
@@ -35,7 +37,7 @@ const TONE_TEXT: Record<ChipTone, string> = {
   yellow: "text-[#b45309] dark:text-[#eab308]",
 };
 
-/** "• MY MUSIC" — uppercase label with the small primary bullet. */
+/** "• MY MUSIC" — uppercase label with the small primary bullet (AB ink3 tier). */
 export function SectionHeading({
   label,
   className,
@@ -46,20 +48,20 @@ export function SectionHeading({
   return (
     <h2
       className={cn(
-        "flex items-center gap-2 pt-6 pb-2.5 text-xs font-bold tracking-[0.1em] text-subtle uppercase",
+        "flex items-center gap-2 pt-6 pb-2.5 text-[10px] font-bold tracking-[0.16em] text-ink3 uppercase",
         className,
       )}
     >
-      <span aria-hidden className="size-1.5 rounded-[2px] bg-primary" />
+      <span aria-hidden className="size-1.5 rounded-[2px] bg-accent" />
       {label}
     </h2>
   );
 }
 
-/** Hairline card whose rows separate themselves — one source of truth. */
+/** Glass card whose rows separate themselves — one source of truth. */
 export function MenuCard({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-hairline bg-elevated [&>*+*]:border-t [&>*+*]:border-hairline">
+    <div className="blur-panel overflow-hidden rounded-2xl [&>*+*]:border-t [&>*+*]:border-line">
       {children}
     </div>
   );
@@ -109,7 +111,7 @@ export function MenuRow({
         <span className="flex items-center gap-2">
           <span
             className={cn(
-              "truncate text-sm font-semibold",
+              "truncate text-sm font-bold text-ink",
               danger && "text-destructive",
             )}
           >
@@ -117,20 +119,20 @@ export function MenuRow({
           </span>
           {badge}
         </span>
-        {sub && <span className="block truncate text-xs text-subtle">{sub}</span>}
+        {sub && <span className="block truncate text-xs text-ink3">{sub}</span>}
       </span>
       {trailing ??
         (value !== undefined && (
-          <span className="max-w-40 truncate text-xs text-subtle">{value}</span>
+          <span className="max-w-40 truncate text-xs text-ink3">{value}</span>
         ))}
       {chevron && !trailing && (
-        <ChevronRight className="size-4 shrink-0 text-subtle" />
+        <ChevronRight className="size-4 shrink-0 text-ink3" />
       )}
     </>
   );
 
   const className =
-    "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-200 ease-house hover:bg-subtle/10 focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none";
+    "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-200 ease-house hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:outline-none";
 
   if (href) {
     return (
@@ -187,21 +189,23 @@ export interface ProfileStat {
   label: string;
 }
 
-/** Three-up Favorites / Playlists / Listened card from the Profile mockup. */
+/** Three-up Favorites / Playlists / Listened card — glass, AB stat tiles. */
 export function StatsCard({ stats }: { stats: ProfileStat[] }) {
   return (
-    <div className="grid grid-cols-3 overflow-hidden rounded-2xl border border-hairline bg-elevated">
+    <div className="blur-panel grid grid-cols-3 overflow-hidden rounded-2xl">
       {stats.map((stat, index) => (
         <div
           key={stat.label}
           className={cn(
             "flex flex-col items-center gap-1 px-2 py-4",
-            index > 0 && "border-l border-hairline",
+            index > 0 && "border-l border-line",
           )}
         >
           <stat.icon className={cn("size-5", TONE_TEXT[stat.tone ?? "brand"])} />
-          <span className="text-xl font-bold tabular-nums">{stat.value}</span>
-          <span className="text-xs text-subtle">{stat.label}</span>
+          <span className="text-xl font-black tabular-nums text-ink">
+            {stat.value}
+          </span>
+          <span className="text-xs text-ink3">{stat.label}</span>
         </div>
       ))}
     </div>
@@ -231,18 +235,14 @@ export function LogoutBannerButton({
 const PORTFOLIO_URL = "https://gaurav-dadhich-portfolio.vercel.app/";
 
 /**
- * Shared footer: brand pill ("Jambhakti ♥ Made with devotion") plus the
- * tappable "Developed by Gaurav Dadhich" credit line.
+ * Shared footer: just the tappable "Developed by Gaurav Dadhich" credit
+ * line. The "Jambhakti ♥ Made with devotion" brand pill was removed here on
+ * the owner's request (way too big on the profile screens).
  */
-export function AppFooter({ brandName = "Jambhakti" }: { brandName?: string }) {
+export function AppFooter() {
   const { t } = useTranslation();
   return (
-    <div className="mt-6 flex flex-col items-center gap-2 pb-2">
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-elevated px-3.5 py-2 text-xs">
-        <Heart className="size-3.5 fill-primary text-primary" />
-        <span className="font-bold">{brandName}</span>
-        <span className="text-subtle">• {t("settings.madeWith")}</span>
-      </span>
+    <div className="mt-6 flex flex-col items-center pb-2">
       <a
         href={PORTFOLIO_URL}
         target="_blank"
@@ -272,7 +272,7 @@ export function AccountSummaryCard({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-2xl border border-hairline bg-elevated p-4">
+    <div className="blur-panel p-4">
       <div className="flex items-center gap-3">
         <ProfileAvatar name={name} className="size-13" textClass="text-xl font-bold" />
         <div className="min-w-0 flex-1">
@@ -287,12 +287,57 @@ export function AccountSummaryCard({
           {t("settings.edit")}
         </Link>
       </div>
-      <p className="mt-3 text-xs text-subtle">
+      <p className="mt-3 text-xs text-ink3">
         {t("settings.accountSummary", undefined, {
           favorites: favoriteCount,
           playlists: playlistCount,
         })}
       </p>
+    </div>
+  );
+}
+
+/**
+ * AuraBeats SettingsView "Light / Dark" segmented pill — their blur-panel
+ * w-max switch (mode only; no Glassy/Modern cores, no accent picker here —
+ * light/dark only was the locked decision).
+ */
+export function ModeSegmented() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
+  // Hydration-safe placeholder sized like the pill (resolvedTheme is
+  // unavailable during SSR).
+  if (!mounted) {
+    return <div className="skeleton h-9 w-40 shrink-0 rounded-full" aria-hidden />;
+  }
+
+  const mode = resolvedTheme === "dark" ? "dark" : "light";
+
+  return (
+    <div className="blur-panel flex w-max shrink-0 items-center gap-0.5 p-1.5">
+      {(["dark", "light"] as const).map((key) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={mode === key}
+          onClick={() => setTheme(key)}
+          className={cn(
+            "focus-ring flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition",
+            mode === key
+              ? "bg-accent text-white shadow-[0_8px_26px_-10px_var(--c-accent)]"
+              : "text-ink3 hover:text-ink",
+          )}
+        >
+          {key === "dark" ? (
+            <Moon className="h-3.5 w-3.5" />
+          ) : (
+            <Sun className="h-3.5 w-3.5" />
+          )}
+          <span className="capitalize">{key}</span>
+        </button>
+      ))}
     </div>
   );
 }

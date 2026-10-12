@@ -307,7 +307,7 @@ function checkSignSalt($data_info)
 {
     global $mysqli;
 
-    $key = "viaviweb";
+    $key = "jambhakti1212"; 
     $data_arr = json_decode(urldecode(base64_decode($data_info)), true);
 
     if (!$data_arr || !is_array($data_arr)) {

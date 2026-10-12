@@ -10,7 +10,7 @@
  */
 
 import Link from "next/link";
-import { MoreHorizontal, Pause, Play } from "lucide-react";
+import { MoreVertical, Pause, Play } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -50,7 +50,7 @@ export function RowKebab({
           />
         }
       >
-        <MoreHorizontal className="size-4" />
+        <MoreVertical className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
         {actions.map((action) => (
@@ -82,7 +82,7 @@ export function RowPlayButton({
       aria-label={playing ? `Pause ${label}` : `Play ${label}`}
       className={cn(
         "flex size-9 shrink-0 items-center justify-center rounded-full border border-hairline text-muted-foreground transition-all duration-200 ease-house",
-        "hover:border-primary/60 hover:bg-primary hover:text-white hover:scale-105 active:scale-95",
+        "hover:border-primary/60 hover:bg-primary hover:text-primary-foreground hover:scale-105 active:scale-95",
         "focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none",
         playing && "border-primary/60 text-primary",
       )}

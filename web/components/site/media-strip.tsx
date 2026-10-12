@@ -6,6 +6,8 @@
  * everywhere (brief: shared UI + mobile layout parity).
  */
 
+import { Sparkles } from "lucide-react";
+
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface MediaStripProps {
@@ -60,10 +62,21 @@ export function EmptyState({
   title: string;
   hint?: string;
 }) {
+  // AuraBeats EmptyState — glass panel + sparkle badge instead of the old
+  // dashed-border box.
   return (
-    <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border/70 px-6 py-10 text-center">
-      <p className="text-sm font-medium text-muted-foreground">{title}</p>
-      {hint && <p className="text-xs text-muted-foreground/70">{hint}</p>}
+    <div className="blur-panel flex flex-col items-center gap-3 p-10 text-center">
+      <span className="flex size-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+        <Sparkles className="size-6" />
+      </span>
+      <div>
+        <p className="text-sm font-bold text-ink">{title}</p>
+        {hint && (
+          <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-ink3">
+            {hint}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

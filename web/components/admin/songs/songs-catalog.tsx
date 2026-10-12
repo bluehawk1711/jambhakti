@@ -3,9 +3,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import {
-  Download,
   Info,
-  Layers,
   Plus,
   Search,
   X,
@@ -155,28 +153,6 @@ export function SongsCatalogPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() =>
-              toast.info("Import metadata", {
-                description: "CSV import lands in the next batch.",
-              })
-            }
-          >
-            <Download className="size-3.5" />
-            Import Metadata
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() =>
-              toast.info("Batch actions", {
-                description: "Batch publish tools land next.",
-              })
-            }
-          >
-            <Layers className="size-3.5" />
-            Batch Actions
-          </Button>
           <Button render={<Link href="/songs/new" />}>
             <Plus className="size-3.5" />
             New Song

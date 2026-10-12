@@ -1,68 +1,111 @@
 "use client";
 
 /**
- * Top bar — SearchBar on the left, then cast/browse, notifications bell,
- * theme toggle and the circular avatar.
+ * Top bar — AuraBeats TopBar port.
+ *
+ * Their header: page title + engine note on the left, search pill in the
+ * middle, light/dark toggle + avatar on the right. We keep exactly that:
+ * no bell (notifications don't exist here), no Glassy/Modern switch or
+ * accent picker (user decision: light/dark only).
  */
 
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { Bell, Library, UserRound } from "lucide-react";
+import { ChevronDown, Search, UserRound, Wifi } from "lucide-react";
 
-import { SearchBar } from "@/components/site/search-bar";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
+import { useSiteUser } from "@/lib/site/store/useSiteUser";
+import { cn } from "@/lib/utils";
 
-const ICON_BTN =
-  "flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors duration-200 ease-house hover:bg-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none";
+/** Longest-prefix route label — drives the title and the phone subtitle. */
+export function routeLabel(pathname?: string): string {
+  const path = pathname ?? "/";
+  const map: Array<[string, string]> = [
+    ["/search", "Search"],
+    ["/popular", "Popular"],
+    ["/recent", "Recently Played"],
+    ["/library/favourites", "Favourites"],
+    ["/library/albums", "Albums"],
+    ["/library/songs", "Songs"],
+    ["/library/artists", "Artists"],
+    ["/library/playlists", "Playlists"],
+    ["/library", "Your Library"],
+    ["/playlist", "Playlist"],
+    ["/album", "Album"],
+    ["/artist", "Artist"],
+    ["/profile/settings", "Settings"],
+    ["/profile/edit", "Edit profile"],
+    ["/profile", "Profile"],
+    ["/terms", "Terms of Service"],
+    ["/privacy", "Privacy Policy"],
+    ["/login", "Sign in"],
+  ];
+  let label = "Discover";
+  let best = 0;
+  for (const [prefix, text] of map) {
+    if (
+      (path === prefix || path.startsWith(`${prefix}/`)) &&
+      prefix.length > best
+    ) {
+      best = prefix.length;
+      label = text;
+    }
+  }
+  return label;
+}
 
-export function SiteTopbar() {
+export function SiteTopbar({ pathname }: { pathname?: string }) {
   const router = useRouter();
   const user = useSiteUser((s) => s.user);
   const openAuth = useSiteUi((s) => s.openAuth);
 
   const initials = (user?.name || user?.email || "?").trim().charAt(0).toUpperCase();
+  const onSearch = pathname === "/search";
 
   return (
-    <header className="sticky top-0 z-30 hidden h-16 shrink-0 items-center gap-3 border-b border-hairline bg-background/85 px-5 backdrop-blur md:flex">
-      <SearchBar className="max-w-2xl" />
+    <header className="sticky top-0 z-40 hidden shrink-0 items-center gap-2.5 border-b border-line bg-elev/80 px-3 py-2.5 backdrop-blur-xl sm:gap-4 sm:px-6 sm:py-3 md:flex">
+      {/* Title + engine note (their routeLabel + failover line) */}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-lg font-black tracking-tight text-ink drop-shadow-sm sm:text-xl">
+          {routeLabel(pathname)}
+        </p>
+        <p className="mt-0.5 hidden items-center gap-1.5 text-xs font-medium text-ink3 sm:flex">
+          <Wifi className="h-3.5 w-3.5 shrink-0 text-accent drop-shadow-[0_0_8px_var(--c-accent)]" />
+          Jain devotional streaming engine
+        </p>
+      </div>
 
-      <div className="ml-auto flex items-center gap-2">
+      {/* Search pill — hidden on /search so the page keeps one search field */}
+      {!onSearch && (
         <button
           type="button"
-          aria-label="Open library"
-          className={ICON_BTN}
-          onClick={() => router.push("/library")}
+          onClick={() => router.push("/search")}
+          className="focus-ring glass-inset hidden items-center gap-2 rounded-full border border-line/80 bg-foreground/[0.03] px-4 py-2.5 text-xs text-ink3 transition hover:border-accent hover:text-accent lg:flex"
         >
-          <Library className="size-4.5" />
+          <Search className="h-3.5 w-3.5" />
+          Search bhajans, artists, albums
+          <ChevronDown className="h-3 w-3 -rotate-90 opacity-60" />
         </button>
+      )}
 
-        <button
-          type="button"
-          aria-label="Notifications"
-          className={ICON_BTN}
-          onClick={() =>
-            toast.info("No new notifications", {
-              description: "You are all caught up.",
-            })
-          }
-        >
-          <Bell className="size-4.5" />
-        </button>
-
-        <ThemeToggle className={ICON_BTN} />
+      <div className="ml-auto flex items-center gap-2 sm:gap-2.5">
+        <ThemeToggle
+          className={cn(
+            "size-10 rounded-full border border-line text-ink2",
+            "hover:border-accent/50 hover:bg-transparent hover:text-ink",
+          )}
+        />
 
         <button
           type="button"
           aria-label={user ? "Open profile" : "Sign in"}
           onClick={() => (user ? router.push("/profile") : openAuth())}
-          className="flex size-9 items-center justify-center rounded-full bg-elevated text-sm font-bold text-foreground ring-1 ring-hairline transition-shadow duration-200 ease-house hover:ring-primary/50 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
+          className="focus-ring flex size-10 items-center justify-center rounded-full bg-elev text-sm font-bold text-ink ring-1 ring-line transition-shadow hover:ring-accent/50"
         >
           {user ? (
             <span>{initials}</span>
           ) : (
-            <UserRound className="size-4.5 text-muted-foreground" />
+            <UserRound className="size-4.5 text-ink3" />
           )}
         </button>
       </div>

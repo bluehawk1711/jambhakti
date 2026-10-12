@@ -1,50 +1,56 @@
+/**
+ * Light palette — rebased on the web design tokens (web/app/globals.css):
+ * warm paper background, white cards, deep saffron primary so white
+ * foreground text passes WCAG AA (5.2:1 vs the old #FF6B00 at 2.9:1), and
+ * warm hairline borders. Dark keeps the pure-black mockup language.
+ */
 const lightColors = {
-  // Base colors
-  background: '#FFFFFF',
-  foreground: '#000000',
+  // Base colors — web paper (#F7F4EE) + ink (#2E1E0C)
+  background: '#F7F4EE',
+  foreground: '#2E1E0C',
 
-  // Card colors
-  card: '#F2F2F7',
-  cardForeground: '#000000',
+  // Card colors — white cards on paper (iOS grouped-list contrast)
+  card: '#FFFFFF',
+  cardForeground: '#2E1E0C',
 
   // Popover colors
-  popover: '#F2F2F7',
-  popoverForeground: '#000000',
+  popover: '#FFFFFF',
+  popoverForeground: '#2E1E0C',
 
-  // Primary colors - Saffron/Orange theme
-  primary: '#FF6B00',
+  // Primary colors — deep saffron (#C2410C): AA-safe under white text
+  primary: '#C2410C',
   primaryForeground: '#FFFFFF',
 
-  // Secondary colors
-  secondary: '#F2F2F7',
-  secondaryForeground: '#18181b',
+  // Secondary colors — warm neutral, matches paper
+  secondary: '#EFEADF',
+  secondaryForeground: '#2E1E0C',
 
   // Muted colors
   muted: '#78788033',
-  mutedForeground: '#71717a',
+  mutedForeground: '#6B6B72',
 
-  // Accent colors
-  accent: '#FF8C33',
+  // Accent colors — rich saffron for highlights/non-text fills
+  accent: '#E85D04',
   accentForeground: '#FFFFFF',
 
   // Destructive colors
   destructive: '#ef4444',
   destructiveForeground: '#FFFFFF',
 
-  // Border and input
-  border: '#C6C6C8',
-  input: '#e4e4e7',
-  ring: '#FF6B00',
+  // Border and input — warm hairlines (web border-light equivalent)
+  border: '#E3DACC',
+  input: '#E3DACC',
+  ring: '#C2410C',
 
   // Text colors
-  text: '#000000',
-  textMuted: '#71717a',
+  text: '#2E1E0C',
+  textMuted: '#6B6B72',
 
   // Legacy support for existing components
-  tint: '#FF6B00',
-  icon: '#71717a',
-  tabIconDefault: '#71717a',
-  tabIconSelected: '#FF6B00',
+  tint: '#C2410C',
+  icon: '#6B6B72',
+  tabIconDefault: '#6B6B72',
+  tabIconSelected: '#C2410C',
 
   // Default buttons, links, Send button, selected tabs
   blue: '#007AFF',

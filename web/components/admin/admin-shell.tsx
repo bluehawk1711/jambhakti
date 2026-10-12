@@ -16,6 +16,7 @@ import { BloomMenu } from "@/components/motion/bloom-menu"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { SearchModal, type SearchResult } from "@/components/ui/search-modal"
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button"
 import {
   SidebarInset,
   SidebarProvider,
@@ -118,15 +119,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         }}
         className="hidden sm:inline-flex"
       />
-      <Button
+      <TooltipIconButton
+        label="Search"
         variant="ghost"
         size="icon"
         className="size-9"
-        aria-label="Search (opens global search)"
         onClick={() => setSearchOpen(true)}
       >
         <SearchIcon className="size-4" />
-      </Button>
+      </TooltipIconButton>
       <ThemeToggle />
     </div>
   )
@@ -135,7 +136,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthGuard>
       <TooltipProvider delay={150}>
+        {/* admin-scope: crisper card/border tokens for the management UI
+            (see globals.css — same palette, denser contrast). Covers the
+            sidebar + inset so both surfaces match. */}
         <SidebarProvider
+          className="admin-scope"
           defaultOpen
           style={
             {
@@ -162,15 +167,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   ⌘K
                 </kbd>
               </button>
-              <Button
+              <TooltipIconButton
+                label="Search"
                 variant="ghost"
                 size="icon"
                 className="size-9 sm:hidden"
-                aria-label="Search (opens global search)"
                 onClick={() => setSearchOpen(true)}
               >
                 <SearchIcon className="size-4" />
-              </Button>
+              </TooltipIconButton>
               <div className="ml-auto flex items-center gap-1.5">
                 {navActions}
               </div>

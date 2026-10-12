@@ -36,6 +36,10 @@ interface SitePlayerState {
   play: (track: PlayableTrack, queue?: PlayableTrack[], queueIndex?: number) => void;
   /** Play without re-checking auth (called by the auth modal's resume). */
   playTrusted: (track: PlayableTrack, queue: PlayableTrack[], queueIndex: number) => void;
+  /** Append after the current track (AuraBeats "Add to queue"). */
+  addToQueue: (track: PlayableTrack) => void;
+  /** Insert directly after the current track (AuraBeats "Play next"). */
+  playNext: (track: PlayableTrack) => void;
   toggle: () => void;
   pause: () => void;
   next: () => void;
@@ -43,6 +47,8 @@ interface SitePlayerState {
   seekTo: (seconds: number) => void;
   toggleShuffle: () => void;
   cycleRepeat: () => void;
+  /** Close the player: stop audio and clear the queue (✕ on /player). */
+  stop: () => void;
 
   /** Audio engine callbacks. */
   setProgress: (currentTime: number, duration: number) => void;
@@ -108,6 +114,37 @@ export const useSitePlayer = create<SitePlayerState>()((set, get) => {
 
     playTrusted: (track, queue, queueIndex) => {
       start(track, queue, queueIndex);
+    },
+
+    addToQueue: (track) => {
+      if (!getSiteUser()) {
+        useSiteUi.getState().openAuth();
+        return;
+      }
+      const { queue, index, isPlaying } = get();
+      // Empty queue — "queueing" the first track starts it, like AuraBeats.
+      if (queue.length === 0 || !isPlaying) {
+        start(track, [track], 0);
+        return;
+      }
+      const next = [...queue];
+      next.splice(index + 1, 0, track);
+      set({ queue: next });
+    },
+
+    playNext: (track) => {
+      if (!getSiteUser()) {
+        useSiteUi.getState().openAuth();
+        return;
+      }
+      const { queue, index, isPlaying } = get();
+      if (queue.length === 0 || !isPlaying) {
+        start(track, [track], 0);
+        return;
+      }
+      const next = [...queue];
+      next.splice(index + 1, 0, track);
+      set({ queue: next });
     },
 
     toggle: () => {
@@ -180,6 +217,17 @@ export const useSitePlayer = create<SitePlayerState>()((set, get) => {
           repeat,
           shuffle: repeat !== "off" ? false : state.shuffle,
         };
+      }),
+
+    stop: () =>
+      set({
+        queue: [],
+        index: 0,
+        isPlaying: false,
+        currentTime: 0,
+        duration: 0,
+        seekRequest: 0,
+        seekTarget: 0,
       }),
   };
 });

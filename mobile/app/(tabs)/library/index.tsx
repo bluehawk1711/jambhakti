@@ -17,7 +17,7 @@ import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
-import { Download, Heart, ListMusic, MoreHorizontal, Music } from 'lucide-react-native';
+import { Download, Heart, ListMusic, MoreVertical, Music } from 'lucide-react-native';
 
 const LIBRARY_TABS = ['All', 'Playlists', 'Liked Songs', 'Downloads'] as const;
 
@@ -154,7 +154,7 @@ export default function LibraryScreen() {
             accessibilityLabel={t('library.managePlaylists', 'Manage playlists')}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <MoreHorizontal size={20} color={primary} />
+            <MoreVertical size={20} color={primary} />
           </TouchableOpacity>
         }
       />

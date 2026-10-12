@@ -14,6 +14,7 @@
  */
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Check,
@@ -33,9 +34,9 @@ import {
   LogoutBannerButton,
   MenuCard,
   MenuRow,
+  ModeSegmented,
   SectionHeading,
 } from "@/components/site/profile-ui";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -59,6 +60,7 @@ import { cn } from "@/lib/utils";
 const FALLBACK_VERSION = "1.0.0";
 
 export default function SettingsPage() {
+  const router = useRouter();
   const { t, language, setLanguage } = useTranslation();
   const user = useSiteUser((s) => s.user);
   const signOut = useSiteUser((s) => s.signOut);
@@ -85,23 +87,31 @@ export default function SettingsPage() {
     useSiteFavourites.getState().clear();
     signOut();
     toast.success(t("common.logout"));
+    // Logout always lands on the home page (web flow decision).
+    router.push("/");
   };
 
   return (
-    <div className="mx-auto max-w-2xl pb-6">
-      <header className="pb-1">
-        <p className="text-[11px] font-semibold tracking-[0.2em] text-subtle uppercase">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 pt-2 pb-10 sm:px-6">
+      {/* Header + account card — stacked at every width (mobile == desktop,
+          owner request: the 2-up desktop split looked bad). */}
+      <div className="space-y-6">
+      {/* AuraBeats appearance banner — glass panel, accent eyebrow. */}
+      <header className="blur-panel p-5">
+        <p className="text-[10px] font-bold tracking-[0.2em] text-accent uppercase">
           {t("settings.eyebrow")}
         </p>
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="mt-1 text-2xl font-black tracking-tight text-ink">
           {t("settings.title")}
         </h1>
-        <p className="text-sm text-subtle">{t("settings.customize")}</p>
+        <p className="mt-1 max-w-xl text-xs leading-relaxed text-ink3">
+          {t("settings.customize")}
+        </p>
       </header>
 
       {/* Account card — identity + Edit pill + counts summary. */}
       {user ? (
-        <div className="pt-4">
+        <div>
           <AccountSummaryCard
             name={user.name || "Listener"}
             email={user.email}
@@ -110,8 +120,8 @@ export default function SettingsPage() {
           />
         </div>
       ) : (
-        <div className="flex items-center gap-3 rounded-2xl border border-hairline bg-elevated p-4 pt-4">
-          <p className="min-w-0 flex-1 text-sm text-subtle">
+        <div className="blur-panel flex items-center gap-3 p-4">
+          <p className="min-w-0 flex-1 text-xs leading-relaxed text-ink3">
             {t("common.notSignedIn")} — sign in to save favourites and
             playlists.
           </p>
@@ -121,7 +131,10 @@ export default function SettingsPage() {
           </Button>
         </div>
       )}
+      </div>
 
+      {/* Sections in one column at every width. */}
+      <div className="space-y-6">
       {/* Appearance & Language */}
       <section>
         <SectionHeading label={t("settings.appearanceLanguage")} />
@@ -131,7 +144,7 @@ export default function SettingsPage() {
             tone="brand"
             label={t("settings.theme")}
             sub={t("settings.themeSub")}
-            trailing={<ThemeToggle />}
+            trailing={<ModeSegmented />}
           />
           <MenuRow
             icon={Globe}
@@ -225,6 +238,7 @@ export default function SettingsPage() {
           />
         </MenuCard>
       </section>
+      </div>
 
       {user && (
         <LogoutBannerButton
@@ -233,7 +247,7 @@ export default function SettingsPage() {
         />
       )}
 
-      <AppFooter brandName={appDetails.data?.app_name || "Jambhakti"} />
+      <AppFooter />
 
       {/* Never sign out on a stray click — same dialog as Profile. */}
       <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>

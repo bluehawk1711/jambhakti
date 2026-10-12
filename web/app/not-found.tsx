@@ -51,7 +51,7 @@ export default function NotFound() {
 
         <Link
           href="/"
-          className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-white shadow-[0_16px_36px_-16px_rgba(255,107,0,0.9)] transition-all duration-200 ease-house hover:brightness-110 active:scale-95 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+          className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_16px_36px_-16px_rgba(255,107,0,0.9)] transition-all duration-200 ease-house hover:brightness-110 active:scale-95 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
         >
           <Home className="size-4" />
           Back to home

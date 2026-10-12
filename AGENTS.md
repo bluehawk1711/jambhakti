@@ -2,9 +2,9 @@
 
 ## Project Overview
 
-**Jambhakti** is a full-stack Jain devotional music streaming app.
+**Jambhakti** is a full-stack devotional music streaming app.
 
-- **Backend:** PHP 7.4 + MySQL (Viaviwebtech template, pirated)
+- **Backend:** PHP 7.4 + MySQL + OneSignal 
 - **Mobile:** React Native 0.86 + Expo SDK 57 (TypeScript)
 - **Active Project:** `mobile/` (BNA UI)
 
@@ -43,7 +43,7 @@ npm run build
 
 ### React Native / Expo
 - Expo Router for navigation
-- Zustand for state management (not Context)
+- Zustand for state management
 - SQLite for persistent data
 - BNA UI + StyleSheet for styling (NOT NativeWind)
 - Functional components only (no class components)
@@ -106,13 +106,13 @@ Skills live in `.agents/skills/`. **Project AGENTS.md locks always override any 
 ```typescript
 // lib/api/apiConfig.ts
 API_CONFIG.baseUrl = "http://localhost:8000/api.php";
-API_CONFIG.saltKey = "viaviweb";
-API_CONFIG.packageName = "com.Jambh.bhakti";
+API_CONFIG.saltKey = "jambhakti1212";
+API_CONFIG.packageName = "com.Jambhakti.app";
 ```
 
 ### Request Format
 - POST with Base64-encoded JSON in `data` field
-- Signed with MD5: `md5("viaviweb" + salt)`
+- Signed with MD5: `md5("jambhakti" + salt)`
 - All responses wrapped in `ONLINE_MP3` key
 
 ### Making API Calls
@@ -157,14 +157,14 @@ refactor: extract API service layer
 ## Testing
 
 ### Manual Testing Checklist
-- [ ] App loads without crash
-- [ ] Home screen displays API data
-- [ ] Songs play from streaming URLs
-- [ ] Search returns results
-- [ ] Favorites sync with server
-- [ ] Push notifications received
-- [ ] Ads display correctly
-- [ ] Offline mode works
+- [x] App loads without crash
+- [x] Home screen displays API data
+- [x] Songs play from streaming URLs
+- [x] Search returns results
+- [x] Favorites sync with server
+- [x] Push notifications received 
+- [x] Ads display correctly
+
 
 ### Test Ad Unit IDs (Development)
 ```

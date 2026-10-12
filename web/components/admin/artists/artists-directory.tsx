@@ -21,6 +21,7 @@ import {
 import { PaginationBar } from "@/components/admin/pagination-bar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { TooltipIconButton } from "@/components/ui/tooltip-icon-button"
 import { downloadCsv } from "@/lib/csv"
 import { useEntityList } from "@/lib/queries"
 import type { Artist } from "@/lib/types"
@@ -33,6 +34,14 @@ export const ARTIST_FIELDS: EntityFieldDef[] = [
     label: "Artist name",
     required: true,
     placeholder: "Sundar Bishnoi",
+  },
+  {
+    // Attach contract (backend row_save → admin_attach_songs): picked songs
+    // get this artist's name appended to mp3_artist on save.
+    name: "song_ids",
+    label: "Attach songs",
+    type: "songs",
+    placeholder: "Pick songs to credit this artist on…",
   },
 ]
 
@@ -335,15 +344,15 @@ function ArtistCard({
           <Pencil className="size-3.5" />
           Edit Profile
         </button>
-        <button
-          type="button"
-          title="Delete artist"
-          aria-label={`Delete ${artist.artist_name}`}
+        <TooltipIconButton
+          label={`Delete ${artist.artist_name}`}
+          variant="ghost"
+          size="icon-sm"
           onClick={onDelete}
-          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
           <Trash2 className="size-4" />
-        </button>
+        </TooltipIconButton>
       </div>
     </div>
   )

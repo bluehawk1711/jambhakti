@@ -25,16 +25,31 @@ interface SiteFavouritesState {
   clear: () => void;
 }
 
+/**
+ * Backend JSON often carries string ids (`"id":"12"`). Everything that
+ * reaches this store is normalised to a number, otherwise `ids.includes("12")
+ * "` never matches the numeric ids seeded from the favourites pages and the
+ * heart silently toggles the wrong way.
+ */
+function toId(songId: number): number {
+  const id = Number(songId);
+  return Number.isFinite(id) ? id : 0;
+}
+
 export const useSiteFavourites = create<SiteFavouritesState>()((set) => ({
   ids: [],
   mark: (songId, favourite) =>
-    set((state) => ({
-      ids: favourite
-        ? state.ids.includes(songId)
-          ? state.ids
-          : [...state.ids, songId]
-        : state.ids.filter((id) => id !== songId),
-    })),
+    set((state) => {
+      const id = toId(songId);
+      if (id <= 0) return state;
+      return {
+        ids: favourite
+          ? state.ids.includes(id)
+            ? state.ids
+            : [...state.ids, id]
+          : state.ids.filter((existing) => existing !== id),
+      };
+    }),
   seed: (ids) =>
     set((state) => {
       if (ids.length === 0) return state;
@@ -47,9 +62,10 @@ export const useSiteFavourites = create<SiteFavouritesState>()((set) => ({
   clear: () => set({ ids: [] }),
 }));
 
-/** Non-reactive read for mutation callbacks. */
+/** Non-reactive read for mutation callbacks (string ids accepted). */
 export function isFavourite(songId: number): boolean {
-  return useSiteFavourites.getState().ids.includes(songId);
+  const id = toId(songId);
+  return id > 0 && useSiteFavourites.getState().ids.includes(id);
 }
 
 /** Extract numeric song ids from an API page (skips unparseable rows). */

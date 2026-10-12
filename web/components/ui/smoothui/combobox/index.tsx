@@ -152,7 +152,7 @@ export default function Combobox({
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledBy}
             className={cn(
-              "h-9 w-full justify-between px-3 py-2 text-left font-normal [&:hover_*]:text-black",
+              "h-9 w-full justify-between px-3 py-2 text-left font-normal",
               !selectedLabel && "text-muted-foreground",
               shouldReduceMotion && "!transition-none !duration-0",
               className

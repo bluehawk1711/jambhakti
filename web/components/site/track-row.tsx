@@ -9,14 +9,13 @@
  * Duration comes from the catalog `mp3_duration` exposed by api.php.
  */
 
-import { Heart, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 
+import { FavButton } from "@/components/site/fav-button";
 import { RowKebab, type KebabAction } from "@/components/site/list-row";
 import { durationToSeconds, toPlayableTrack } from "@/lib/site/mappers";
-import { useToggleFavourite } from "@/lib/site/queries";
+import { openAddToPlaylist } from "@/lib/site/store/usePlaylistUi";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
-import { useSiteUser } from "@/lib/site/store/useSiteUser";
-import { useSiteUi } from "@/lib/site/store/useSiteUi";
 import type { ApiSong, PlayableTrack } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 
@@ -52,14 +51,18 @@ export function TrackRow({
   const isPlaying = useSitePlayer((s) => s.isPlaying);
   const isCurrent = useSitePlayer((s) => s.queue[s.index]?.id === song.id);
 
-  const user = useSiteUser((s) => s.user);
-  const openAuth = useSiteUi((s) => s.openAuth);
-  const toggleFavourite = useToggleFavourite();
-
   const artwork = song.mp3_thumbnail_b || song.mp3_thumbnail_s;
-  const faved = Boolean(song.is_favourite);
   const duration = durationToSeconds(song.mp3_duration);
   const durationLabel = duration > 0 ? toTime(duration) : "";
+
+  // Every row can save itself to a user playlist; callers can append more.
+  const kebabActions: KebabAction[] = [
+    ...(actions ?? []),
+    {
+      label: "Add to playlist",
+      onSelect: () => openAddToPlaylist([toPlayableTrack(song)]),
+    },
+  ];
 
   const handlePlay = () => {
     if (isCurrent) {
@@ -69,17 +72,9 @@ export function TrackRow({
     play(toPlayableTrack(song), queue, index);
   };
 
-  const handleFavourite = () => {
-    if (!user) {
-      openAuth();
-      return;
-    }
-    toggleFavourite.mutate(song.id);
-  };
-
   return (
     <div
-      role="row"
+      role="listitem"
       className={cn(
         "group flex h-14 items-center gap-3 rounded-xl border border-transparent px-2 transition-colors duration-200 ease-house",
         "bg-elevated/40 hover:border-hairline hover:bg-elevated focus-within:bg-elevated",
@@ -87,32 +82,11 @@ export function TrackRow({
         className,
       )}
     >
-      {/* Rank — swaps to a play control on hover (pauses when current). */}
+      {/* Rank — plain number; play lives on the artwork only (two play
+          icons on hover was reported as bad UX on /popular). */}
       {showRank ? (
-        <span className="relative flex w-6 shrink-0 items-center justify-center">
-          <span
-            className={cn(
-              "text-xs tabular-nums text-subtle transition-opacity duration-150",
-              isCurrent ? "opacity-0" : "group-hover:opacity-0",
-            )}
-          >
-            {index + 1}
-          </span>
-          <button
-            type="button"
-            onClick={handlePlay}
-            aria-label={`${isCurrent && isPlaying ? "Pause" : "Play"} ${song.mp3_title}`}
-            className={cn(
-              "absolute flex items-center justify-center text-primary opacity-0 transition-opacity duration-150 focus-visible:opacity-100 group-hover:opacity-100",
-              isCurrent && "opacity-100",
-            )}
-          >
-            {isCurrent && isPlaying ? (
-              <Pause className="size-3.5 fill-current" />
-            ) : (
-              <Play className="size-3.5 fill-current" />
-            )}
-          </button>
+        <span className="flex w-6 shrink-0 items-center justify-center text-xs tabular-nums text-subtle">
+          {index + 1}
         </span>
       ) : null}
 
@@ -169,24 +143,13 @@ export function TrackRow({
         </span>
       )}
 
-      <button
-        type="button"
-        onClick={handleFavourite}
-        aria-label={faved ? "Remove from favourites" : "Add to favourites"}
-        aria-pressed={faved}
-        className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-full transition-all duration-200 ease-house",
-          "focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none",
-          faved
-            ? "text-coral"
-            : "text-subtle hover:text-foreground hover:scale-110",
-          toggleFavourite.isPending && "opacity-50",
-        )}
-      >
-        <Heart className={cn("size-4", faved && "fill-current")} />
-      </button>
+      <FavButton
+        songId={song.id}
+        className="text-subtle hover:text-foreground hover:scale-110"
+        favedClassName="text-coral"
+      />
 
-      {actions && <RowKebab label={song.mp3_title} actions={actions} />}
+      <RowKebab label={song.mp3_title} actions={kebabActions} />
     </div>
   );
 }

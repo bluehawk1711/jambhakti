@@ -33,6 +33,7 @@ export default function AlbumsPage() {
             key={album.aid}
             card={albumToCard(album)}
             href={`/album/${album.aid}`}
+            fluid
           />
         ))}
       </CardGrid>

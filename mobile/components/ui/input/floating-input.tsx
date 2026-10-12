@@ -144,7 +144,7 @@ export const FloatingInput = forwardRef<TextInput, FloatingInputProps>(
           }}
           disabled={disabled}
         >
-          {/* Icon — pinned left, label starts after it. */}
+          {/* Icon — pinned left, label + typed text start after it. */}
           {icon && (
             <View
               style={{
@@ -193,6 +193,10 @@ export const FloatingInput = forwardRef<TextInput, FloatingInputProps>(
                   fontSize: FONT_SIZE,
                   color: disabled ? muted : error ? danger : textColor,
                   paddingVertical: 0,
+                  // Without this the text/placeholder starts at the
+                  // container's 16px padding and runs under the pinned icon
+                  // (icon box = 16..32; 16 + 28 = 44 = the label's left).
+                  paddingLeft: icon ? 28 : 0,
                   paddingRight: rightComponent ? 40 : 0,
                 },
                 inputStyle,
