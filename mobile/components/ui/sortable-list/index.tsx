@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { View } from 'react-native';
 
 import Animated, {
@@ -63,6 +63,23 @@ function SortableList<T>({
     );
 
   const positions = useSharedValue<Positions>(initialPositions);
+
+  // Keep the positions map in lockstep with data length. `useSharedValue`
+  // only seeds the map ONCE — when a queue row was removed (X button) or
+  // appended while the sheet stayed open, stale keys survived:
+  //  • removal → onDragEnd's order had more entries than tracks, and
+  //    reorderQueue's length check rejected it — drag silently did nothing;
+  //  • append → the new index had no y, so its row rendered at a broken slot.
+  // Missing indices are seeded at their canonical rank slot (the settled
+  // positions are always 0, h, 2h, … so i * h lands after every existing row).
+  useEffect(() => {
+    const current = positions.get();
+    const next: Positions = {};
+    for (let i = 0; i < data.length; i++) {
+      next[i] = current[i] ?? i * listItemHeight;
+    }
+    positions.set(next);
+  }, [data.length, listItemHeight, positions]);
 
   const animatedIndex = useSharedValue<number | null>(null);
 

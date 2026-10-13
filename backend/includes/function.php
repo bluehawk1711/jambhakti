@@ -307,7 +307,11 @@ function checkSignSalt($data_info)
 {
     global $mysqli;
 
-    $key = "jambhakti1212"; 
+    // Salt key comes from backend/.env (API_SALT_KEY) — the same file
+    // tests/api_smoke.php reads — with the legacy literal as fallback so a
+    // missing .env keeps today's behavior instead of breaking every request.
+    $key = function_exists('app_env') ? app_env('API_SALT_KEY', 'jambhakti1212') : 'jambhakti1212';
+    if ($key === '') $key = 'jambhakti1212';
     $data_arr = json_decode(urldecode(base64_decode($data_info)), true);
 
     if (!$data_arr || !is_array($data_arr)) {

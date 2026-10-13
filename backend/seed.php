@@ -5,13 +5,19 @@ ini_set('display_errors', '1');
  * Jambhakti Database Seed Script
  * 
  * Seeds the database with test data for local development.
- * Usage: php seed.php
+ * Usage: php seed.php [--users-only]
+ *
+ * --users-only reseeds ONLY the test accounts plus user-owned rows
+ * (favourites / active log / push tokens). Songs, categories, banners,
+ * albums and settings are left untouched.
  * 
  * Requirements:
  * - MySQL/MariaDB running on localhost
  * - Database 'online_mp3_app_buyer' created (or will be created)
  * - PHP 7.4+ with mysqli extension
  */
+
+$usersOnly = in_array('--users-only', $argv ?? [], true);
 
 $host = '127.0.0.1';
 $user = 'root';
@@ -43,7 +49,9 @@ echo "[OK] Database '$dbname' ready\n";
 
 // Read and execute the schema
 $schema_file = __DIR__ . '/install/database.sql';
-if (file_exists($schema_file)) {
+if ($usersOnly) {
+    echo "[SKIP] --users-only: schema left untouched\n";
+} elseif (file_exists($schema_file)) {
     $schema = file_get_contents($schema_file);
     // Remove INSERT statements from schema (we'll add our own)
     $schema = preg_replace('/INSERT INTO.*?;/si', '', $schema);
@@ -69,21 +77,28 @@ if (!$mysqli->query("SET AUTOCOMMIT = 1")) {
     die("[ERROR] Could not re-enable autocommit: " . $mysqli->error . "\n");
 }
 
-// Clear existing data
-$tables = ['tbl_active_log', 'tbl_favourite', 'tbl_mp3_views', 'tbl_rating', 'tbl_reports', 
-           'tbl_song_suggest', 'tbl_mp3', 'tbl_playlist', 'tbl_album', 'tbl_artist', 
-           'tbl_banner', 'tbl_category', 'tbl_users', 'tbl_push_tokens'];
+// Clear existing data (users-only mode touches ONLY user-owned rows)
+$tables = $usersOnly
+    ? ['tbl_active_log', 'tbl_favourite', 'tbl_push_tokens', 'tbl_users']
+    : ['tbl_active_log', 'tbl_favourite', 'tbl_mp3_views', 'tbl_rating', 'tbl_reports',
+       'tbl_song_suggest', 'tbl_mp3', 'tbl_playlist', 'tbl_album', 'tbl_artist',
+       'tbl_banner', 'tbl_category', 'tbl_users', 'tbl_push_tokens'];
 foreach ($tables as $table) {
     $mysqli->query("DELETE FROM `$table`");
     $mysqli->query("ALTER TABLE `$table` AUTO_INCREMENT = 1");
 }
-echo "[OK] Cleared existing data\n";
+echo $usersOnly
+    ? "[OK] Cleared user rows (users, favourites, active log, push tokens)\n"
+    : "[OK] Cleared existing data\n";
 
 // ===========================================
 // SEED DATA
 // ===========================================
 
 echo "\nSeeding data...\n";
+
+// Content block (categories → playlists). Skipped entirely in --users-only mode.
+if (!$usersOnly) {
 
 // --- Categories (real files from backend/images) ---
 $categories = [
@@ -283,6 +298,7 @@ for ($i = 0; $i < count($playlists); $i++) {
     $mysqli->query("INSERT INTO tbl_playlist (playlist_name, playlist_image, playlist_songs, status) VALUES ('{$p[0]}', '{$img}', '{$p[1]}', 1)");
 }
 echo "[OK] Seeded 10 playlists\n";
+}
 
 // --- Users (test accounts) ---
 $pw = password_hash('password', PASSWORD_BCRYPT);
@@ -310,11 +326,19 @@ if (!$user_stmt) {
 }
 
 // --- Favourites (user 1 favourites songs 1-10) ---
-for ($i = 1; $i <= 10; $i++) {
+// Songs come from the live table in --users-only mode, so link only as many
+// as actually exist (never orphan favourite rows).
+$favRes = $mysqli->query("SELECT COUNT(*) AS c FROM tbl_mp3");
+$favSongs = $favRes ? (int) mysqli_fetch_assoc($favRes)['c'] : 0;
+$favCount = min(10, $favSongs);
+for ($i = 1; $i <= $favCount; $i++) {
     $mysqli->query("INSERT INTO tbl_favourite (post_id, user_id, type, created_at) VALUES ($i, 1, 'song', " . time() . ")");
 }
-echo "[OK] Seeded 10 favourites for user 1\n";
+echo $favCount > 0
+    ? "[OK] Seeded $favCount favourites for user 1\n"
+    : "[SKIP] No songs available to favourite\n";
 
+if (!$usersOnly) {
 // --- MP3 Views (realistic view counts) ---
 $view_stmt = $mysqli->prepare("INSERT INTO tbl_mp3_views (mp3_id, views, date) VALUES (?, ?, ?)");
 $dates = ['2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06', '2026-09-07', '2026-09-08', '2026-09-09', '2026-09-10'];
@@ -349,6 +373,7 @@ foreach ($suggestions as $suggest) {
     $mysqli->query("INSERT INTO tbl_song_suggest (user_id, song_title, message, song_image) VALUES ({$suggest[0]}, '{$suggest[1]}', '{$suggest[2]}', '{$suggest[3]}')");
 }
 echo "[OK] Seeded 3 song suggestions\n";
+}
 
 // --- Push Tokens (test) ---
 // Columns must match the live table (created by migrations/add_indexes.sql) and
@@ -369,7 +394,8 @@ foreach ($push_tokens as $token) {
 }
 echo "[OK] Seeded 2 push tokens\n";
 
-// --- Settings (update for Jambhakti) ---
+// --- Settings (update for Jambhakti) — content mode only ---
+if (!$usersOnly) {
 $mysqli->query("UPDATE tbl_settings SET 
     package_name = 'com.jambhakti.app',
     app_name = 'Jambhakti',
@@ -382,6 +408,7 @@ $mysqli->query("UPDATE tbl_settings SET
     api_cat_post_order_by = 'DESC'
 WHERE id = 1");
 echo "[OK] Updated settings for Jambhakti (logo: 500X500-removebg-preview.png)\n";
+}
 
 // ===========================================
 // SUMMARY
@@ -393,6 +420,15 @@ echo "Host: $host\n";
 echo "User: root\n";
 echo "Password: (empty)\n\n";
 
+if ($usersOnly) {
+    echo "Mode: --users-only (content tables untouched)\n";
+    echo "- 5 test users (password: 'password')\n";
+    echo "- favourites + push tokens refreshed for the new user ids\n\n";
+    echo "Test accounts:\n";
+    echo "- test@example.com / password\n";
+    echo "- john@example.com / password\n";
+    echo "- jane@example.com / password\n\n";
+} else {
 echo "Seeded data:\n";
 echo "- 10 categories\n";
 echo "- 20 artists\n";
@@ -414,6 +450,7 @@ echo "- jane@example.com / password\n\n";
 
 echo "Local file URLs pattern:\n";
 echo "http://localhost:8000/uploads/{filename}\n\n";
+}
 
 // ===========================================
 // VERIFY — the seed must actually be in the database
@@ -423,7 +460,9 @@ echo "http://localhost:8000/uploads/{filename}\n\n";
 // declaring success, so a future regression fails loudly instead of quietly.
 echo "Verifying...\n";
 
-$expected_minimum = [
+$expected_minimum = $usersOnly ? [
+    'tbl_users'       => 5,
+] : [
     'tbl_category'    => 10,
     'tbl_artist'      => 10,
     'tbl_album'       => 15,
@@ -431,7 +470,7 @@ $expected_minimum = [
     'tbl_banner'      => 8,
     'tbl_playlist'    => 10,
     'tbl_users'       => 5,
-    'tbl_favourite'   => 10,
+    'tbl_favourite'   => $favCount,
     'tbl_mp3_views'   => 1,
     'tbl_rating'      => 20,
     'tbl_song_suggest'=> 3,
@@ -475,10 +514,11 @@ if ($verifyConn->connect_errno) {
     $mysqli->close();
     exit(1);
 }
-$freshResult = $verifyConn->query("SELECT COUNT(*) AS c FROM tbl_mp3");
+$verifyTable = $usersOnly ? 'tbl_users' : 'tbl_mp3';
+$freshResult = $verifyConn->query("SELECT COUNT(*) AS c FROM `$verifyTable`");
 if ($freshResult) $freshCount = (int) mysqli_fetch_assoc($freshResult)['c'];
 $verifyConn->close();
-echo "  independent connection sees $freshCount songs -> " . ($freshCount > 0 ? "COMMITTED" : "NOT COMMITTED") . "\n";
+echo "  independent connection sees $freshCount rows in $verifyTable -> " . ($freshCount > 0 ? "COMMITTED" : "NOT COMMITTED") . "\n";
 if ($freshCount === 0) {
     echo "\n[FAILED] Rows are not committed.\n";
     $mysqli->close();

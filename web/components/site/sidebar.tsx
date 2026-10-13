@@ -52,7 +52,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useFavourites, usePlaylists } from "@/lib/site/queries";
+import { useFavourites, usePlaylists, useAppDetails } from "@/lib/site/queries";
 import { usePlaylistUi } from "@/lib/site/store/usePlaylistUi";
 import { useSiteFavourites } from "@/lib/site/store/useSiteFavourites";
 import {
@@ -565,6 +565,11 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
 export function SiteSidebar() {
   const [collapsed, setCollapsed] = useState(false);
 
+  // Backend logo (tbl_settings.app_logo via the public app_details API).
+  // Falls back to the brand SVG below while loading or when none is set.
+  const app = useAppDetails();
+  const logoUrl = app.data?.app_logo_url?.trim() || undefined;
+
   // Read the persisted preference after mount (localStorage is unavailable
   // during SSR/hydration — the panel briefly renders expanded, like before).
   useEffect(() => {
@@ -583,7 +588,16 @@ export function SiteSidebar() {
 
   const brandTile = (
     <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(140deg,#ff8c33,#ff6b00_55%,#c2410c)] text-white shadow-[0_8px_20px_-6px_rgba(255,107,0,0.55)]">
-      <LogoIcon className="h-6 w-6" />
+      {logoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={logoUrl}
+          alt="Jambhakti"
+          className="h-7 w-7 rounded-lg object-contain"
+        />
+      ) : (
+        <LogoIcon className="h-6 w-6" />
+      )}
       <span aria-hidden className="absolute inset-0 rounded-2xl ring-1 ring-white/20" />
     </span>
   );

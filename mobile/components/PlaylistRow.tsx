@@ -6,6 +6,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
 import { useTranslation } from '@/lib/i18n';
+import { ELEVATION } from '@/theme/globals';
 
 interface PlaylistRowProps {
   title: string;
@@ -34,6 +35,8 @@ export function PlaylistRow({
   const foreground = useColor('foreground');
   const muted = useColor('mutedForeground');
   const card = useColor('card');
+  const border = useColor('border');
+  const background = useColor('background');
   const primary = useColor('primary');
   const primaryFg = useColor('primaryForeground');
   const { t } = useTranslation();
@@ -41,7 +44,7 @@ export function PlaylistRow({
   return (
     <Animated.View entering={FadeInDown.delay(Math.min(index, 6) * 50).duration(350)}>
       <TouchableOpacity
-        style={styles.row}
+        style={[styles.row, { backgroundColor: card, borderColor: border }, ELEVATION.low]}
         onPress={() => {
           triggerHaptic('impact-light');
           onPress();
@@ -59,7 +62,7 @@ export function PlaylistRow({
             recyclingKey={`pl_${title}`}
           />
         ) : (
-          <View style={[styles.artwork, styles.artworkPlaceholder, { backgroundColor: card }]}>
+          <View style={[styles.artwork, styles.artworkPlaceholder, { backgroundColor: background }]}>
             {PlaceholderIcon ? (
               <PlaceholderIcon size={22} color={primary} />
             ) : (
@@ -99,9 +102,15 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 12,
     paddingVertical: 10,
     gap: 14,
+    // Card surface with margin + hairline + low shadow: transparent rows on
+    // the paper background read as flat in light mode.
+    marginHorizontal: 14,
+    marginVertical: 4,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   artwork: {
     width: 64,

@@ -18,7 +18,7 @@ import {
   deletePlaylist,
   renamePlaylist,
   type PlaylistRow,
-} from '@/lib/db/database';
+} from '@/lib/api/userPlaylists';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useTranslation } from '@/lib/i18n';
 import { AlertDialog, useAlertDialog } from '@/components/ui/alert-dialog';

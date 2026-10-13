@@ -1,7 +1,7 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { useFavorites } from '@/lib/api/queries';
-import { getAllPlaylists } from '@/lib/db/database';
+import { getAllPlaylists } from '@/lib/api/userPlaylists';
 import { useTranslation, LANGUAGES, Language } from '@/lib/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { playbackController } from '@/lib/player/playbackController';

@@ -1,6 +1,7 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { useFavorites } from '@/lib/api/queries';
-import { getAllPlaylists, getListeningStats } from '@/lib/db/database';
+import { getListeningStats } from '@/lib/db/database';
+import { getAllPlaylists } from '@/lib/api/userPlaylists';
 import { useTranslation } from '@/lib/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { playbackController } from '@/lib/player/playbackController';
@@ -78,7 +79,12 @@ export default function ProfileScreen() {
 
   const nav = (path: Parameters<typeof router.push>[0]) => {
     triggerHaptic('impact-light');
-    router.push(path);
+    // navigate, not push: destinations like /(tabs)/(home)/playlists and
+    // /(tabs)/(home)/recent live in ANOTHER tab's stack — push switches to
+    // the Home tab first, so the user briefly lands on Home before the pushed
+    // screen slides in. navigate resolves the nested screen in one
+    // transaction and opens it directly.
+    router.navigate(path);
   };
 
   const handleLogout = useCallback(() => {

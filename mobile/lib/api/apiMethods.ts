@@ -14,6 +14,7 @@ import type {
   ApiPlaylistDetail,
   ApiSong,
   ApiUser,
+  ApiUserPlaylist,
 } from "@/types/api";
 
 /** All 32 backend API methods (api.md). */
@@ -346,6 +347,106 @@ export const api = {
       type: "song",
     });
     return extractList(data) as unknown as ApiSong[];
+  },
+
+  // ---------- User playlists (server-side — shared with the web player) ----------
+
+  getUserPlaylists: async (userId: string): Promise<ApiUserPlaylist[]> => {
+    const data = await apiRequest("user_playlists", { user_id: userId });
+    return extractList(data) as unknown as ApiUserPlaylist[];
+  },
+
+  getUserPlaylistSongs: async (
+    userId: string,
+    playlistId: number
+  ): Promise<ApiUserPlaylist> => {
+    const data = await apiRequest("user_playlist_songs", {
+      user_id: userId,
+      playlist_id: playlistId,
+    });
+    return extractObject(data) as unknown as ApiUserPlaylist;
+  },
+
+  createUserPlaylist: async (
+    userId: string,
+    name: string
+  ): Promise<{ msg: string; success: string | number; playlist_id: number }> => {
+    const data = await apiRequest("create_user_playlist", {
+      user_id: userId,
+      name,
+    });
+    return extractObject(data) as unknown as {
+      msg: string;
+      success: string | number;
+      playlist_id: number;
+    };
+  },
+
+  renameUserPlaylist: async (
+    userId: string,
+    playlistId: number,
+    name: string
+  ): Promise<{ msg: string; success: string | number }> => {
+    const data = await apiRequest("rename_user_playlist", {
+      user_id: userId,
+      playlist_id: playlistId,
+      name,
+    });
+    return extractObject(data) as unknown as { msg: string; success: string | number };
+  },
+
+  deleteUserPlaylist: async (
+    userId: string,
+    playlistId: number
+  ): Promise<{ msg: string; success: string | number }> => {
+    const data = await apiRequest("delete_user_playlist", {
+      user_id: userId,
+      playlist_id: playlistId,
+    });
+    return extractObject(data) as unknown as { msg: string; success: string | number };
+  },
+
+  addUserPlaylistSongs: async (
+    userId: string,
+    playlistId: number,
+    songIds: number[]
+  ): Promise<{ msg: string; success: string | number; added?: number }> => {
+    const data = await apiRequest("add_user_playlist_songs", {
+      user_id: userId,
+      playlist_id: playlistId,
+      song_ids: songIds,
+    });
+    return extractObject(data) as unknown as {
+      msg: string;
+      success: string | number;
+      added?: number;
+    };
+  },
+
+  removeUserPlaylistSong: async (
+    userId: string,
+    playlistId: number,
+    songId: number
+  ): Promise<{ msg: string; success: string | number }> => {
+    const data = await apiRequest("remove_user_playlist_song", {
+      user_id: userId,
+      playlist_id: playlistId,
+      song_id: songId,
+    });
+    return extractObject(data) as unknown as { msg: string; success: string | number };
+  },
+
+  reorderUserPlaylist: async (
+    userId: string,
+    playlistId: number,
+    order: number[]
+  ): Promise<{ msg: string; success: string | number }> => {
+    const data = await apiRequest("reorder_user_playlist", {
+      user_id: userId,
+      playlist_id: playlistId,
+      order,
+    });
+    return extractObject(data) as unknown as { msg: string; success: string | number };
   },
 
   // ---------- Rating / Reports ----------

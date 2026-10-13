@@ -167,7 +167,12 @@ export default function HomeScreen() {
       <ParallaxScrollView
         headerHeight={HEADER_HEIGHT}
         contentStyle={{ padding: 0, gap: 0 }}
-        contentContainerStyle={{ paddingBottom: 20 }}
+        contentContainerStyle={{
+          // Clear the floating tab bar (~66px + safe inset): with 20 the last
+          // ad banner rested underneath the bar, so taps meant for a tab hit
+          // the creative.
+          paddingBottom: 140,
+        }}
         onScrollHandler={onScrollWorklet}
         refreshControl={
           <RefreshControl

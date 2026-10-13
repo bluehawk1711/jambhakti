@@ -18,6 +18,41 @@
  *   - data.cat_id / artist_id / album_id / song_id kept for legacy deep links
  */
 
+// env.php (app_env) normally arrives via connection.php — load it defensively
+// so credential fallback works however this file is included.
+if (!function_exists('app_env')) {
+    require_once __DIR__ . '/env.php';
+}
+
+/**
+ * OneSignal credentials: tbl_settings first (set via Settings / push_settings),
+ * falling back to backend/.env (ONESIGNAL_APP_ID / ONESIGNAL_REST_KEY) when the
+ * settings row is empty — a fresh install ships both keys there.
+ *
+ * @return array{0:string,1:string,2:string} [app_id, rest_key, source]
+ *         source: 'settings' = both from tbl_settings,
+ *                 'env'      = at least one value came from .env,
+ *                 ''         = incomplete (cannot send)
+ */
+function admin_push_credentials($mysqli): array
+{
+    $dbAppId = $dbRestKey = '';
+    if ($res = mysqli_query($mysqli, "SELECT onesignal_app_id, onesignal_rest_key FROM tbl_settings WHERE id = '1'")) {
+        if ($row = mysqli_fetch_assoc($res)) {
+            $dbAppId = trim((string)$row['onesignal_app_id']);
+            $dbRestKey = trim((string)$row['onesignal_rest_key']);
+        }
+    }
+    $appId = $dbAppId !== '' ? $dbAppId : trim(app_env('ONESIGNAL_APP_ID'));
+    $restKey = $dbRestKey !== '' ? $dbRestKey : trim(app_env('ONESIGNAL_REST_KEY'));
+
+    $source = '';
+    if ($appId !== '' && $restKey !== '') {
+        $source = ($dbAppId !== '' && $dbRestKey !== '') ? 'settings' : 'env';
+    }
+    return [$appId, $restKey, $source];
+}
+
 /** Dispatch table — returns true when the action was handled (echoes + exits). */
 function admin_api_push_action($mysqli, string $action, string $method): bool
 {
@@ -59,18 +94,14 @@ function admin_api_push_action($mysqli, string $action, string $method): bool
             }
         }
 
-        $appId = $restKey = '';
-        if ($res = mysqli_query($mysqli, "SELECT onesignal_app_id, onesignal_rest_key FROM tbl_settings WHERE id = '1'")) {
-            if ($row = mysqli_fetch_assoc($res)) {
-                $appId = (string)$row['onesignal_app_id'];
-                $restKey = (string)$row['onesignal_rest_key'];
-            }
-        }
+        [$appId, $restKey, $source] = admin_push_credentials($mysqli);
         admin_api_ok([
             'onesignal_app_id' => $appId,
             'rest_key_set' => $restKey !== '',
             'rest_key_preview' => $restKey === '' ? '' : substr($restKey, 0, 4) . str_repeat('•', 12),
             'configured' => $appId !== '' && $restKey !== '',
+            // 'settings' = saved in the admin panel, 'env' = read from backend/.env.
+            'source' => $source,
         ]);
     }
 
@@ -177,8 +208,12 @@ function admin_api_push_action($mysqli, string $action, string $method): bool
         ];
         if ($url !== '') $data['url'] = $url;
 
+        // Resolve credentials (tbl_settings first, backend/.env fallback) —
+        // used for both the payload and the send authorization.
+        [$pushAppId, $pushRestKey, $pushSource] = admin_push_credentials($mysqli);
+
         $fields = [
-            'app_id' => defined('ONESIGNAL_APP_ID') ? ONESIGNAL_APP_ID : '',
+            'app_id' => $pushAppId,
             'included_segments' => ['All'],
             'headings' => ['en' => $title],
             'contents' => ['en' => $message],
@@ -192,15 +227,12 @@ function admin_api_push_action($mysqli, string $action, string $method): bool
                 'dry_run' => true,
                 'payload' => $fields,
                 'target' => ['type' => $targetType, 'label' => $targetLabel],
+                'source' => $pushSource,
             ]);
         }
 
-        $restKey = '';
-        if ($res = mysqli_query($mysqli, "SELECT onesignal_rest_key FROM tbl_settings WHERE id = '1'")) {
-            if ($row = mysqli_fetch_assoc($res)) $restKey = (string)$row['onesignal_rest_key'];
-        }
-        if ($fields['app_id'] === '' || $restKey === '') {
-            admin_api_err('OneSignal is not configured — set the App ID and REST key first', 422);
+        if ($pushAppId === '' || $pushRestKey === '') {
+            admin_api_err('OneSignal is not configured — set the App ID and REST key in Settings (or backend/.env)', 422);
         }
 
         // Fire the broadcast (Basic auth = current OneSignal v1 convention).
@@ -210,7 +242,7 @@ function admin_api_push_action($mysqli, string $action, string $method): bool
             CURLOPT_POST => true,
             CURLOPT_HTTPHEADER => [
                 'Content-Type: application/json; charset=utf-8',
-                'Authorization: Basic ' . $restKey,
+                'Authorization: Basic ' . $pushRestKey,
             ],
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => 20,

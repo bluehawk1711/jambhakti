@@ -1009,6 +1009,16 @@
 		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	} 
+	else if(in_array($get_method['method_name'], [
+		'user_playlists', 'user_playlist_songs', 'create_user_playlist',
+		'rename_user_playlist', 'delete_user_playlist', 'add_user_playlist_songs',
+		'remove_user_playlist_song', 'reorder_user_playlist'
+	], true))
+	{
+		// User-created playlists (shared by mobile + web) — includes/user_playlists.php
+		require_once __DIR__ . '/includes/user_playlists.php';
+		handle_user_playlist_method($mysqli, $get_method, $file_path);
+	}
 	else if($get_method['method_name'] == "single_song") 
 	{
 
@@ -2361,6 +2371,15 @@
 
 			$row['app_name'] = $data['app_name'];
 			$row['app_logo'] = $data['app_logo'];
+			// Bare filename only — public web consumers (site sidebar) need the
+			// same absolute URL every other image in this API ships with
+			// (see build_song_row: $file_path . 'images/' . ...).
+			$logo_src = trim($data['app_logo']);
+			$row['app_logo_url'] = $logo_src === ''
+				? ''
+				: (preg_match('#^https?://#i', $logo_src)
+					? $logo_src
+					: $file_path . 'images/' . ltrim($logo_src, '/'));
 			$row['app_version'] = $data['app_version'];
 			$row['app_author'] = $data['app_author'];
 			$row['app_contact'] = $data['app_contact'];

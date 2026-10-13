@@ -3,9 +3,10 @@ import { Text } from '@/components/ui/text';
 import { useColor } from '@/hooks/useColor';
 import { CORNERS, FONT_SIZE } from '@/theme/globals';
 import { LucideProps } from 'lucide-react-native';
-import React, { forwardRef, useEffect, useState } from 'react';
+import React, { forwardRef, memo, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
+  StyleSheet,
   TextInput,
   TextInputProps,
   TextStyle,
@@ -27,6 +28,15 @@ import Animated, {
  *
  * Drop-in replacement for Input on single-line fields (auth + profile edit):
  * same icon / rightComponent / error / sublabel surface.
+ *
+ * Render-churn note: every keystroke re-renders the parent screen, and this
+ * component used to rebuild every inline style object + the right component
+ * for each character. Handing a secure Android TextInput fresh props on every
+ * keystroke can re-apply its input type and momentarily drop the password
+ * transformation (plaintext flash). Static styles now live at module scope
+ * and the dynamic ones are memoized on *primitive* deps (colors, booleans),
+ * so typing alone never changes the identity of anything the native input
+ * receives except the text itself.
  */
 export interface FloatingInputProps extends Omit<TextInputProps, 'style'> {
   /** Field name — doubles as the floating label + accessibilityLabel. */
@@ -48,7 +58,51 @@ const FIELD_HEIGHT = 56;
 const REST_TOP = 18; // vertically centers a 16px label in FIELD_HEIGHT
 const FLOAT_SHIFT = 13; // rides up to ~top 5 + smaller font
 
-export const FloatingInput = forwardRef<TextInput, FloatingInputProps>(
+/** Static layout styles — module scope so re-renders reuse the same objects. */
+const base = StyleSheet.create({
+  pressable: {
+    minHeight: FIELD_HEIGHT,
+    borderRadius: CORNERS,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+  },
+  iconWrap: {
+    position: 'absolute',
+    left: 16,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+  },
+  label: {
+    position: 'absolute',
+    top: REST_TOP,
+    fontWeight: '600',
+  },
+  input: {
+    fontSize: FONT_SIZE,
+    paddingVertical: 0,
+  },
+  rightWrap: {
+    position: 'absolute',
+    right: 8,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+  },
+  sublabel: {
+    marginLeft: 16,
+    marginTop: 4,
+    fontSize: 12,
+  },
+  errorText: {
+    marginLeft: 16,
+    marginTop: 4,
+    fontSize: 13,
+  },
+});
+
+const FloatingInputInner = forwardRef<TextInput, FloatingInputProps>(
   (
     {
       label,
@@ -104,6 +158,54 @@ export const FloatingInput = forwardRef<TextInput, FloatingInputProps>(
         ? primary
         : muted;
 
+    // Primitive flags: the deps of every memo below stay stable while typing
+    // (the rightComponent *element* may be rebuilt by the parent each
+    // keystroke — only its presence matters here).
+    const hasIcon = icon != null;
+    const hasRight = rightComponent != null;
+
+    const pressableStyle = useMemo(
+      () => [
+        base.pressable,
+        {
+          borderColor: error ? danger : isFocused ? primary : borderColor,
+          backgroundColor: disabled ? muted + '20' : cardColor,
+          opacity: disabled ? 0.6 : 1,
+        },
+      ],
+      [error, isFocused, disabled, danger, primary, borderColor, muted, cardColor]
+    );
+
+    const labelBaseStyle = useMemo(
+      () => [base.label, { left: hasIcon ? 44 : 16, color: labelColor }],
+      [hasIcon, labelColor]
+    );
+
+    const inputBaseStyle = useMemo(
+      () => [
+        base.input,
+        {
+          color: disabled ? muted : error ? danger : textColor,
+          // Without this the text/placeholder starts at the container's 16px
+          // padding and runs under the pinned icon (icon box = 16..32;
+          // 16 + 28 = 44 = the label's left).
+          paddingLeft: hasIcon ? 28 : 0,
+          paddingRight: hasRight ? 40 : 0,
+        },
+      ],
+      [disabled, muted, error, danger, textColor, hasIcon, hasRight]
+    );
+
+    const sublabelStyle = useMemo(
+      () => [base.sublabel, { color: muted }],
+      [muted]
+    );
+
+    const errorTextStyle = useMemo(
+      () => [base.errorText, { color: danger }],
+      [danger]
+    );
+
     const handleFocus = (e: any) => {
       setIsFocused(true);
       onFocus?.(e);
@@ -123,20 +225,7 @@ export const FloatingInput = forwardRef<TextInput, FloatingInputProps>(
     return (
       <View style={containerStyle}>
         <Pressable
-          style={{
-            minHeight: FIELD_HEIGHT,
-            borderRadius: CORNERS,
-            borderWidth: 1,
-            borderColor: error
-              ? danger
-              : isFocused
-                ? primary
-                : borderColor,
-            backgroundColor: disabled ? muted + '20' : cardColor,
-            paddingHorizontal: 16,
-            justifyContent: 'center',
-            opacity: disabled ? 0.6 : 1,
-          }}
+          style={pressableStyle}
           onPress={() => {
             if (!disabled && ref && 'current' in ref && ref.current) {
               ref.current.focus();
@@ -146,16 +235,7 @@ export const FloatingInput = forwardRef<TextInput, FloatingInputProps>(
         >
           {/* Icon — pinned left, label + typed text start after it. */}
           {icon && (
-            <View
-              style={{
-                position: 'absolute',
-                left: 16,
-                top: 0,
-                bottom: 0,
-                justifyContent: 'center',
-              }}
-              pointerEvents="none"
-            >
+            <View style={base.iconWrap} pointerEvents="none">
               <Icon
                 name={icon}
                 size={16}
@@ -169,17 +249,7 @@ export const FloatingInput = forwardRef<TextInput, FloatingInputProps>(
             <Animated.Text
               numberOfLines={1}
               pointerEvents="none"
-              style={[
-                {
-                  position: 'absolute',
-                  left: icon ? 44 : 16,
-                  top: REST_TOP,
-                  color: labelColor,
-                  fontWeight: '600',
-                },
-                labelAnim,
-                labelStyle,
-              ]}
+              style={[labelBaseStyle, labelAnim, labelStyle]}
             >
               {label}
             </Animated.Text>
@@ -188,19 +258,7 @@ export const FloatingInput = forwardRef<TextInput, FloatingInputProps>(
           <Animated.View style={inputAnim}>
             <TextInput
               ref={ref}
-              style={[
-                {
-                  fontSize: FONT_SIZE,
-                  color: disabled ? muted : error ? danger : textColor,
-                  paddingVertical: 0,
-                  // Without this the text/placeholder starts at the
-                  // container's 16px padding and runs under the pinned icon
-                  // (icon box = 16..32; 16 + 28 = 44 = the label's left).
-                  paddingLeft: icon ? 28 : 0,
-                  paddingRight: rightComponent ? 40 : 0,
-                },
-                inputStyle,
-              ]}
+              style={[inputBaseStyle, inputStyle]}
               // Resting state shows the label as the placeholder; only hint
               // while the label is floated (focused) to avoid double text.
               placeholder={isFocused ? placeholder : undefined}
@@ -217,43 +275,24 @@ export const FloatingInput = forwardRef<TextInput, FloatingInputProps>(
 
           {/* Password eye etc. — pinned right, vertically centered. */}
           {rightComponent && (
-            <View
-              style={{
-                position: 'absolute',
-                right: 8,
-                top: 0,
-                bottom: 0,
-                justifyContent: 'center',
-              }}
-            >
-              {renderRightComponent()}
-            </View>
+            <View style={base.rightWrap}>{renderRightComponent()}</View>
           )}
         </Pressable>
 
         {!error && sublabel && (
-          <Text
-            style={[
-              { marginLeft: 16, marginTop: 4, fontSize: 12, color: muted },
-              labelStyle,
-            ]}
-          >
-            {sublabel}
-          </Text>
+          <Text style={[sublabelStyle, labelStyle]}>{sublabel}</Text>
         )}
 
-        {error && (
-          <Text
-            style={[
-              { marginLeft: 16, marginTop: 4, fontSize: 13, color: danger },
-              errorStyle,
-            ]}
-          >
-            {error}
-          </Text>
-        )}
+        {error && <Text style={[errorTextStyle, errorStyle]}>{error}</Text>}
       </View>
     );
   }
 );
-FloatingInput.displayName = 'FloatingInput';
+FloatingInputInner.displayName = 'FloatingInput';
+
+/**
+ * Memoized: screens that pass a memoized rightComponent (the password eye)
+ * and stable handlers skip re-rendering the input entirely for unrelated
+ * parent state changes (loading, toast, …).
+ */
+export const FloatingInput = memo(FloatingInputInner);

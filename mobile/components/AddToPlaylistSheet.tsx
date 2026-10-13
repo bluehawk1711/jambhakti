@@ -21,7 +21,7 @@ import {
   createPlaylist,
   getAllPlaylists,
   type PlaylistRow,
-} from '@/lib/db/database';
+} from '@/lib/api/userPlaylists';
 import type { Song } from '@/types/song';
 
 interface AddToPlaylistSheetProps {

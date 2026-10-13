@@ -17,7 +17,7 @@ import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
-import { Download, Heart, ListMusic, MoreVertical, Music } from 'lucide-react-native';
+import { Download, Heart, ListMusic, Music } from 'lucide-react-native';
 
 const LIBRARY_TABS = ['All', 'Playlists', 'Liked Songs', 'Downloads'] as const;
 
@@ -112,7 +112,8 @@ export default function LibraryScreen() {
   };
 
   const openPlaylistDetail = (pid: number, name: string) => {
-    router.push({
+    // navigate: the detail lives in the Home tab's stack (see header button).
+    router.navigate({
       pathname: '/(tabs)/(home)/playlists/[id]',
       params: { id: String(pid), name },
     });
@@ -148,13 +149,17 @@ export default function LibraryScreen() {
             style={[styles.headerBtn, { backgroundColor: card, borderColor: border }]}
             onPress={() => {
               triggerHaptic('impact-light');
-              router.push('/(tabs)/(home)/playlists');
+              // navigate, not push: playlists live in the Home tab's stack —
+              // push flashes Home first, then the playlists screen.
+              router.navigate('/(tabs)/(home)/playlists');
             }}
             accessibilityRole="button"
             accessibilityLabel={t('library.managePlaylists', 'Manage playlists')}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <MoreVertical size={20} color={primary} />
+            {/* ListMusic (not MoreVertical): the button opens the playlists
+                screen — a 3-dot "more options" glyph promised a menu. */}
+            <ListMusic size={20} color={primary} />
           </TouchableOpacity>
         }
       />
@@ -221,7 +226,7 @@ export default function LibraryScreen() {
               action={
                 <Button
                   size="sm"
-                  onPress={() => router.push('/(tabs)/(home)/playlists')}
+                  onPress={() => router.navigate('/(tabs)/(home)/playlists')}
                 >
                   {t('library.createPlaylist', 'Create playlist')}
                 </Button>

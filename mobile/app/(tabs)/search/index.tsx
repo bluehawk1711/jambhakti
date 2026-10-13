@@ -8,7 +8,7 @@ import { View } from "@/components/ui/view";
 import { Button } from "@/components/ui/button";
 import { useColor } from "@/hooks/useColor";
 import { triggerHaptic } from "@/hooks/useHaptics";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import {
   useSearchSongsInfinite,
   useSearchArtistsInfinite,
@@ -21,6 +21,7 @@ import {
   ListRenderItemInfo,
   Pressable,
   StyleSheet,
+  TextInput,
   TouchableOpacity,
 } from "react-native";
 import Animated, { useAnimatedScrollHandler } from "react-native-reanimated";
@@ -56,6 +57,18 @@ export default function SearchScreen() {
   });
 
   const [selectedTab, setSelectedTab] = useState<SearchTab>("Songs");
+
+  const inputRef = useRef<TextInput>(null);
+
+  // Keyboard opens whenever the search tab is entered. autoFocus would only
+  // fire on first mount — the tab screen stays mounted after that, so this
+  // re-focuses on every tab return (and not while a result is being viewed,
+  // which keeps focus state unchanged between focus events).
+  useFocusEffect(
+    useCallback(() => {
+      inputRef.current?.focus();
+    }, [])
+  );
 
   // Debounce input into `debouncedQuery`; React Query keys per tab+query, so
   // stale responses and duplicate requests are handled by the cache itself.
@@ -259,6 +272,7 @@ export default function SearchScreen() {
       {/* In-page search input (native header search bar was removed with the double-header fix). */}
       <View style={styles.searchContainer}>
         <Input
+          ref={inputRef}
           placeholder={t("search.placeholder")}
           value={searchText}
           onChangeText={setSearchText}

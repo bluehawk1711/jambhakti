@@ -19,7 +19,6 @@ import { Image } from 'expo-image';
 import { ApiUrlButton } from '@/components/ApiUrlButton';
 import { FloatingInput } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { CreditLine } from '@/components/CreditLine';
 import { useToast } from '@/components/ui/toast';
 import { ELEVATION, GRADIENTS, RADIUS, SPACING } from '@/theme/globals';
 
@@ -184,7 +183,6 @@ export default function ForgotPasswordScreen() {
           </TouchableOpacity>
         </View>
 
-        <CreditLine label={t('credit.madeBy')} style={styles.credit} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -284,9 +282,5 @@ const styles = StyleSheet.create({
   signInLink: {
     fontSize: 14,
     fontWeight: '700',
-  },
-  credit: {
-    alignSelf: 'center',
-    marginTop: SPACING.md,
   },
 });

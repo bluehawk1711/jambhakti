@@ -32,35 +32,56 @@ export function PlaylistUiHost() {
   const create = useSitePlaylists((s) => s.create);
   const addTracks = useSitePlaylists((s) => s.addTracks);
 
-  const handleCreate = (name: string) => {
-    const id = create(name);
-    closeCreate();
-    toast.success(`Playlist “${name}” created`);
-    router.push(`/playlist/${id}`);
-  };
-
-  const handleAddTo = (playlistId: string, playlistName: string) => {
-    if (!addToTracks) return;
-    const added = addTracks(playlistId, addToTracks);
-    closeAddTo();
-    if (added > 0) {
-      toast.success(
-        `Added ${added} song${added === 1 ? "" : "s"} to “${playlistName}”`,
+  const handleCreate = async (name: string) => {
+    try {
+      const id = await create(name);
+      closeCreate();
+      toast.success(`Playlist “${name}” created`);
+      router.push(`/playlist/${id}`);
+    } catch (error) {
+      toast.error(
+        "Couldn’t create playlist",
+        error instanceof Error ? error.message : undefined,
       );
-    } else {
-      toast.info(`Already in “${playlistName}”`);
     }
   };
 
-  const handleCreateWithTracks = (name: string) => {
+  const handleAddTo = async (playlistId: string, playlistName: string) => {
     if (!addToTracks) return;
-    const id = create(name, addToTracks);
+    closeAddTo();
+    try {
+      const added = await addTracks(playlistId, addToTracks);
+      if (added > 0) {
+        toast.success(
+          `Added ${added} song${added === 1 ? "" : "s"} to “${playlistName}”`,
+        );
+      } else {
+        toast.info(`Already in “${playlistName}”`);
+      }
+    } catch (error) {
+      toast.error(
+        "Couldn’t add songs",
+        error instanceof Error ? error.message : undefined,
+      );
+    }
+  };
+
+  const handleCreateWithTracks = async (name: string) => {
+    if (!addToTracks) return;
     const count = addToTracks.length;
     closeAddTo();
-    toast.success(
-      `Created “${name}” with ${count} song${count === 1 ? "" : "s"}`,
-    );
-    router.push(`/playlist/${id}`);
+    try {
+      const id = await create(name, addToTracks);
+      toast.success(
+        `Created “${name}” with ${count} song${count === 1 ? "" : "s"}`,
+      );
+      router.push(`/playlist/${id}`);
+    } catch (error) {
+      toast.error(
+        "Couldn’t create playlist",
+        error instanceof Error ? error.message : undefined,
+      );
+    }
   };
 
   return (

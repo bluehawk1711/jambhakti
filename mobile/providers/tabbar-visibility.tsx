@@ -100,5 +100,11 @@ export function CollapsibleTabBarContainer({ children }: CollapsibleTabBarContai
 const styles = StyleSheet.create({
   host: {
     width: '100%',
+    // The floating bar must win the draw/touch race against in-content native
+    // views. AdMob banners (native Android views with their own elevation)
+    // sitting behind the bar were receiving the taps meant for a tab; a
+    // matching zIndex (iOS) + elevation (Android) keeps hit-testing on top.
+    zIndex: 10,
+    elevation: 8,
   },
 });

@@ -14,6 +14,7 @@ import { Image } from 'expo-image';
 import { useColor } from '@/hooks/useColor';
 import { useTranslation } from '@/lib/i18n';
 import { formatTime } from '@/lib/formatTime';
+import { ELEVATION } from '@/theme/globals';
 
 export interface MusicListItemProps {
   song: Song;
@@ -50,6 +51,7 @@ export const MusicListItem = memo(function MusicListItem({
 
   const foreground = useColor('foreground');
   const card = useColor('card');
+  const border = useColor('border');
   const primary = useColor('primary');
   const primaryForeground = useColor('primaryForeground');
   const mutedForeground = useColor('mutedForeground');
@@ -75,7 +77,14 @@ export const MusicListItem = memo(function MusicListItem({
   return (
     <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
       <TouchableOpacity
-        style={[styles.itemContainer, isSelected && { backgroundColor: primary + '10' }]}
+        style={[
+          styles.itemContainer,
+          // Card surface: rows used to sit transparently on the page
+          // background — in light mode (white-on-paper) they had no
+          // separation or depth at all.
+          { backgroundColor: isSelected ? primary + '10' : card, borderColor: border },
+          ELEVATION.low,
+        ]}
         onPress={() => onPress(song, index)}
         onLongPress={() => onLongPress(song, index)}
         onPressIn={handlePressIn}
@@ -174,6 +183,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     gap: 12,
+    marginHorizontal: 12,
+    marginVertical: 4,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   checkbox: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   checkboxInner: {

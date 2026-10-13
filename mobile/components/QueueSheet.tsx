@@ -24,7 +24,7 @@ import { useColor } from '@/hooks/useColor';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from '@/lib/i18n';
-import { SPACING, TOUCH_TARGET } from '@/theme/globals';
+import { SPACING, TOUCH_TARGET, ELEVATION } from '@/theme/globals';
 import type { QueueItem } from '@/lib/store/slices/queueSlice';
 import type { Positions } from '@/components/ui/sortable-list/types';
 
@@ -87,6 +87,9 @@ export function QueueSheet() {
               backgroundColor: isCurrentTrack ? `${primary}14` : card,
               borderColor: isCurrentTrack ? `${primary}55` : border,
             },
+            // Lifts each row off the sheet: in light mode the sheet AND the
+            // rows are white, so the hairline alone left them nearly invisible.
+            ELEVATION.low,
           ]}
           onPress={() => {
             feedback('impact-light');

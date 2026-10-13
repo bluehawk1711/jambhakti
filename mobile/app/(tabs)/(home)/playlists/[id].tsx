@@ -35,7 +35,7 @@ import {
   renamePlaylist,
   removeSongFromPlaylist,
   reorderPlaylistSongs,
-} from '@/lib/db/database';
+} from '@/lib/api/userPlaylists';
 import { SortableList } from '@/components/ui/sortable-list';
 import type { Positions } from '@/components/ui/sortable-list/types';
 
@@ -60,6 +60,10 @@ export default function PlaylistDetailScreen() {
   const { onScrollWorklet } = useTabBarScrollSync();
 
   const [songs, setSongs] = useState<Song[]>([]);
+  // "u-…" ids are the listener's own playlist (rename/delete/reorder/remove
+  // apply); a bare numeric id is an editorial playlist opened from Library —
+  // those are read-only here.
+  const isUserPlaylist = typeof id === 'string' && id.startsWith('u-');
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState(name ?? '');
   const [renameOpen, setRenameOpen] = useState(false);
@@ -213,33 +217,37 @@ export default function PlaylistDetailScreen() {
           {title || t('playlists.title')}
         </Text>
 
-        <TouchableOpacity
-          onPress={() => setRenameOpen(true)}
-          style={styles.headerButton}
-          accessibilityRole="button"
-          accessibilityLabel={t('playlists.rename', 'Rename playlist')}
-        >
-          <Pencil size={20} color={muted} />
-        </TouchableOpacity>
+        {isUserPlaylist && (
+          <>
+            <TouchableOpacity
+              onPress={() => setRenameOpen(true)}
+              style={styles.headerButton}
+              accessibilityRole="button"
+              accessibilityLabel={t('playlists.rename', 'Rename playlist')}
+            >
+              <Pencil size={20} color={muted} />
+            </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={() => {
-            feedback('warning');
-            deleteDialog.open();
-          }}
-          style={styles.headerButton}
-          accessibilityRole="button"
-          accessibilityLabel={t('queue.deleteTitle')}
-        >
-          <Trash size={20} color={destructive} />
-        </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                feedback('warning');
+                deleteDialog.open();
+              }}
+              style={styles.headerButton}
+              accessibilityRole="button"
+              accessibilityLabel={t('queue.deleteTitle')}
+            >
+              <Trash size={20} color={destructive} />
+            </TouchableOpacity>
+          </>
+        )}
       </View>
 
       <View style={styles.stats}>
         <Text variant="caption" style={{ color: muted }}>
           {`${songs.length} ${t('common.songs')}`}
         </Text>
-        {songs.length > 1 && (
+        {isUserPlaylist && songs.length > 1 && (
           <TouchableOpacity
             onPress={() => {
               feedback('selection');
@@ -314,7 +322,7 @@ export default function PlaylistDetailScreen() {
           showDuration={false}
           showArtist
           onScroll={onScrollWorklet}
-          onRemoveSong={(song) => void handleRemoveSong(song)}
+          onRemoveSong={isUserPlaylist ? (song) => void handleRemoveSong(song) : undefined}
           removeSongLabel={t('playlists.removeSong', 'Remove from playlist')}
           contentContainerStyle={{ paddingBottom: 120 }}
         />

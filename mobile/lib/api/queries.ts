@@ -59,24 +59,30 @@ export interface HomeData {
   artists: ApiArtist[];
 }
 
+/**
+ * Shared home fetcher — used by useHome() and by the login-screen warm-up
+ * (lib/api/appCache.ts) so both paths produce byte-identical cache entries.
+ */
+export async function fetchHomeData(userId?: string): Promise<HomeData> {
+  const data = await api.getHomeAll(userId);
+  return {
+    banners: (data.banners || []).map((banner) => ({
+      bid: banner.bid,
+      title: banner.banner_title,
+      subtitle: banner.banner_sort_info,
+      image: banner.banner_image,
+      songs: adaptApiSongs(banner.songs_list || []),
+    })),
+    trending: adaptApiSongs(data.trending || []),
+    albums: data.albums || [],
+    artists: data.artists || [],
+  };
+}
+
 export function useHome(): UseQueryResult<HomeData, Error> {
   return useQuery({
     queryKey: queryKeys.home(currentUserId()),
-    queryFn: async (): Promise<HomeData> => {
-      const data = await api.getHomeAll(currentUserId());
-      return {
-        banners: (data.banners || []).map((banner) => ({
-          bid: banner.bid,
-          title: banner.banner_title,
-          subtitle: banner.banner_sort_info,
-          image: banner.banner_image,
-          songs: adaptApiSongs(banner.songs_list || []),
-        })),
-        trending: adaptApiSongs(data.trending || []),
-        albums: data.albums || [],
-        artists: data.artists || [],
-      };
-    },
+    queryFn: () => fetchHomeData(currentUserId()),
     staleTime: 10 * 60 * 1000,
   });
 }
@@ -253,27 +259,34 @@ export function usePlaylists(): UseQueryResult<ApiPlaylist[], Error> {
   });
 }
 
+/**
+ * Parallel fetch of every listed banner's songs; a single banner failing
+ * resolves to an empty list instead of rejecting the batch. Shared by
+ * useBannerSongsBatch() and the login-screen warm-up.
+ */
+export async function fetchBannerSongsBatch(
+  bannerIds: number[],
+  userId?: string
+): Promise<Record<number, Song[]>> {
+  const results = await Promise.all(
+    bannerIds.map(async (bid) => {
+      try {
+        const songs = adaptApiSongs(await api.getBannerSongs(bid, 1, userId));
+        return [bid, songs] as const;
+      } catch {
+        return [bid, [] as Song[]] as const;
+      }
+    })
+  );
+  return Object.fromEntries(results);
+}
+
 export function useBannerSongsBatch(
   bannerIds: number[]
 ): UseQueryResult<Record<number, Song[]>, Error> {
   return useQuery({
     queryKey: queryKeys.bannerSongsBatch(bannerIds, currentUserId()),
-    queryFn: async () => {
-      // Parallel — was a sequential for/await loop adding seconds to home load.
-      const results = await Promise.all(
-        bannerIds.map(async (bid) => {
-          try {
-            const songs = adaptApiSongs(
-              await api.getBannerSongs(bid, 1, currentUserId())
-            );
-            return [bid, songs] as const;
-          } catch {
-            return [bid, [] as Song[]] as const;
-          }
-        })
-      );
-      return Object.fromEntries(results);
-    },
+    queryFn: () => fetchBannerSongsBatch(bannerIds, currentUserId()),
     enabled: bannerIds.length > 0,
     staleTime: 10 * 60 * 1000,
   });

@@ -92,6 +92,17 @@ export interface ApiPlaylistDetail {
   songs_list: ApiSong[];
 }
 
+/** A user-created playlist row (user_playlists / user_playlist_songs). */
+export interface ApiUserPlaylist {
+  playlist_id: number;
+  playlist_name: string;
+  total_songs?: number | string;
+  total_records?: number | string;
+  created_at?: number | string;
+  updated_at?: number | string;
+  songs_list: ApiSong[];
+}
+
 export interface ApiUser {
   user_id: string | number;
   name: string;

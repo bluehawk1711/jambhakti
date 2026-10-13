@@ -3,7 +3,7 @@ import { api } from '@/lib/api/apiMethods';
 import { useColor } from '@/hooks/useColor';
 import { useTranslation } from '@/lib/i18n';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -19,8 +19,8 @@ import { Eye, EyeOff, Lock, Mail } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { ApiUrlButton } from '@/components/ApiUrlButton';
 import { FloatingInput } from '@/components/ui/input';
+import { adoptCacheForUser, warmPublicCache } from '@/lib/api/appCache';
 import { Button } from '@/components/ui/button';
-import { CreditLine } from '@/components/CreditLine';
 import { useToast } from '@/components/ui/toast';
 import {
   validateEmail,
@@ -52,7 +52,55 @@ export default function LoginScreen() {
   const primary = useColor('primary');
   const mutedForeground = useColor('mutedForeground');
 
-  const handleLogin = async () => {
+  // Stable handlers + a memoized eye button: while typing, the password
+  // FloatingInput's only changing prop is `value` — fresh style objects or a
+  // rebuilt eye button on every keystroke can make Android's secure input
+  // re-apply its input type and flash the plaintext for a frame.
+  const onEmailChange = useCallback(
+    (v: string) => {
+      setEmail(v);
+      if (errors.email) setErrors((e) => ({ ...e, email: undefined }));
+    },
+    [errors.email]
+  );
+
+  const onPasswordChange = useCallback(
+    (v: string) => {
+      setPassword(v);
+      if (errors.password) setErrors((e) => ({ ...e, password: undefined }));
+    },
+    [errors.password]
+  );
+
+  const passwordEye = useMemo(
+    () => (
+      <TouchableOpacity
+        onPress={() => setShowPassword((s) => !s)}
+        hitSlop={8}
+        style={styles.eyeButton}
+        accessibilityRole="button"
+        accessibilityLabel={
+          showPassword ? t('auth.hidePassword') : t('auth.showPassword')
+        }
+      >
+        {showPassword ? (
+          <EyeOff size={18} color={mutedForeground} />
+        ) : (
+          <Eye size={18} color={mutedForeground} />
+        )}
+      </TouchableOpacity>
+    ),
+    [showPassword, mutedForeground, t]
+  );
+
+  // Warm the public feed (home/categories/playlists/banner songs) while the
+  // user types — adopted under their user key on success so home mounts with
+  // data instead of a skeleton. Dedupes: fresh entries skip the network.
+  useEffect(() => {
+    warmPublicCache();
+  }, []);
+
+  const handleLogin = useCallback(async () => {
     const emailError = validateEmail(email);
     const passwordError = validatePassword(password);
     const nextErrors: typeof errors = {};
@@ -77,6 +125,9 @@ export default function LoginScreen() {
           },
           String(result.user_id)
         );
+        // Re-key the guest warm-up payload to this user + refresh per-user
+        // fields in the background — must happen before navigating to home.
+        adoptCacheForUser(String(result.user_id));
         router.replace('/(tabs)/(home)');
       } else {
         toast.error(t('auth.login'), result.msg || 'Invalid credentials');
@@ -89,7 +140,7 @@ export default function LoginScreen() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [email, password, t, toast, login]);
 
   return (
     <KeyboardAvoidingView
@@ -144,10 +195,7 @@ export default function LoginScreen() {
             placeholder="you@example.com"
             accessibilityLabel={t('auth.email')}
             value={email}
-            onChangeText={(v) => {
-              setEmail(v);
-              if (errors.email) setErrors((e) => ({ ...e, email: undefined }));
-            }}
+            onChangeText={onEmailChange}
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
@@ -161,30 +209,11 @@ export default function LoginScreen() {
             placeholder="••••••••"
             accessibilityLabel={t('auth.password')}
             value={password}
-            onChangeText={(v) => {
-              setPassword(v);
-              if (errors.password) setErrors((e) => ({ ...e, password: undefined }));
-            }}
+            onChangeText={onPasswordChange}
             secureTextEntry={!showPassword}
             autoComplete="password"
             error={errors.password}
-            rightComponent={
-              <TouchableOpacity
-                onPress={() => setShowPassword(!showPassword)}
-                hitSlop={8}
-                style={styles.eyeButton}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  showPassword ? t('auth.hidePassword') : t('auth.showPassword')
-                }
-              >
-                {showPassword ? (
-                  <EyeOff size={18} color={mutedForeground} />
-                ) : (
-                  <Eye size={18} color={mutedForeground} />
-                )}
-              </TouchableOpacity>
-            }
+            rightComponent={passwordEye}
             returnKeyType="done"
             onSubmitEditing={handleLogin}
           />
@@ -220,7 +249,6 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
 
-        <CreditLine label={t('credit.madeBy')} style={styles.credit} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -310,9 +338,5 @@ const styles = StyleSheet.create({
   signUpLink: {
     fontSize: 14,
     fontWeight: '700',
-  },
-  credit: {
-    alignSelf: 'center',
-    marginTop: SPACING.md,
   },
 });

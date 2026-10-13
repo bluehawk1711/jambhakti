@@ -400,6 +400,10 @@ export interface SiteAppDetails {
   app_email?: string;
   app_website?: string;
   app_developed_by?: string;
+  /** Stored logo filename (tbl_settings.app_logo). */
+  app_logo?: string;
+  /** Absolute URL of the stored logo (falls back to the brand SVG). */
+  app_logo_url?: string;
 }
 
 export function useAppDetails() {

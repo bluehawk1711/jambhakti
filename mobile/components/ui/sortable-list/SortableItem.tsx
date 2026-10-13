@@ -119,7 +119,11 @@ const SortableItem: FC<SortableListItemProps> = ({
   const prevPositions = useSharedValue<Positions>({});
 
   const panGesture = Gesture.Pan()
-    .activateAfterLongPress(500)
+    // 300ms (was 500): half a second felt like "drag doesn't work" — the row
+    // has to be held noticeably still before the pan arms. Taps still pass
+    // through to the row's press handlers because the gesture needs the hold
+    // first.
+    .activateAfterLongPress(300)
     .onStart(({ translationX }) => {
       prevPositions.set({ ...positions.get() });
 

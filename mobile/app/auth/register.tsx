@@ -3,7 +3,7 @@ import { api } from '@/lib/api/apiMethods';
 import { useColor } from '@/hooks/useColor';
 import { useTranslation } from '@/lib/i18n';
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -19,8 +19,8 @@ import { Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { ApiUrlButton } from '@/components/ApiUrlButton';
 import { FloatingInput } from '@/components/ui/input';
+import { adoptCacheForUser, warmPublicCache } from '@/lib/api/appCache';
 import { Button } from '@/components/ui/button';
-import { CreditLine } from '@/components/CreditLine';
 import { useToast } from '@/components/ui/toast';
 import {
   validateEmail,
@@ -62,7 +62,62 @@ export default function RegisterScreen() {
 
   const strength = useMemo(() => passwordStrength(password), [password]);
 
-  const handleRegister = async () => {
+  // Stable handlers + a memoized eye button: while typing, the password
+  // FloatingInput's only changing prop is `value` — fresh style objects or a
+  // rebuilt eye button on every keystroke can make Android's secure input
+  // re-apply its input type and flash the plaintext for a frame.
+  const onNameChange = useCallback(
+    (v: string) => {
+      setName(v);
+      if (errors.name) setErrors((e) => ({ ...e, name: undefined }));
+    },
+    [errors.name]
+  );
+
+  const onEmailChange = useCallback(
+    (v: string) => {
+      setEmail(v);
+      if (errors.email) setErrors((e) => ({ ...e, email: undefined }));
+    },
+    [errors.email]
+  );
+
+  const onPasswordChange = useCallback(
+    (v: string) => {
+      setPassword(v);
+      if (errors.password) setErrors((e) => ({ ...e, password: undefined }));
+    },
+    [errors.password]
+  );
+
+  const passwordEye = useMemo(
+    () => (
+      <TouchableOpacity
+        onPress={() => setShowPassword((s) => !s)}
+        hitSlop={8}
+        style={styles.eyeButton}
+        accessibilityRole="button"
+        accessibilityLabel={
+          showPassword ? t('auth.hidePassword') : t('auth.showPassword')
+        }
+      >
+        {showPassword ? (
+          <EyeOff size={18} color={mutedForeground} />
+        ) : (
+          <Eye size={18} color={mutedForeground} />
+        )}
+      </TouchableOpacity>
+    ),
+    [showPassword, mutedForeground, t]
+  );
+
+  // Same warm-up as login: fetch the public feed while the form is filled in
+  // so the first home render after auto-login has data (see appCache.ts).
+  useEffect(() => {
+    warmPublicCache();
+  }, []);
+
+  const handleRegister = useCallback(async () => {
     const nextErrors: typeof errors = {};
     const nameError = validateName(name);
     const emailError = validateEmail(email);
@@ -89,6 +144,9 @@ export default function RegisterScreen() {
           },
           String(result.user_id)
         );
+        // Re-key the guest warm-up payload to this user + refresh per-user
+        // fields in the background — must happen before navigating to home.
+        adoptCacheForUser(String(result.user_id));
         router.replace('/(tabs)/(home)');
       } else {
         toast.error(t('auth.register'), result.msg || 'Registration failed');
@@ -101,7 +159,7 @@ export default function RegisterScreen() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [name, email, password, t, toast, register]);
 
   return (
     <KeyboardAvoidingView
@@ -156,10 +214,7 @@ export default function RegisterScreen() {
             placeholder="Your full name"
             accessibilityLabel={t('auth.fullName')}
             value={name}
-            onChangeText={(v) => {
-              setName(v);
-              if (errors.name) setErrors((e) => ({ ...e, name: undefined }));
-            }}
+            onChangeText={onNameChange}
             autoCapitalize="words"
             autoComplete="name"
             error={errors.name}
@@ -172,10 +227,7 @@ export default function RegisterScreen() {
             placeholder="you@example.com"
             accessibilityLabel={t('auth.email')}
             value={email}
-            onChangeText={(v) => {
-              setEmail(v);
-              if (errors.email) setErrors((e) => ({ ...e, email: undefined }));
-            }}
+            onChangeText={onEmailChange}
             keyboardType="email-address"
             autoCapitalize="none"
             autoComplete="email"
@@ -190,30 +242,11 @@ export default function RegisterScreen() {
               placeholder={`Min ${MIN_PASSWORD_LENGTH} characters`}
               accessibilityLabel={t('auth.password')}
               value={password}
-              onChangeText={(v) => {
-                setPassword(v);
-                if (errors.password) setErrors((e) => ({ ...e, password: undefined }));
-              }}
+              onChangeText={onPasswordChange}
               secureTextEntry={!showPassword}
               autoComplete="password-new"
               error={errors.password}
-              rightComponent={
-                <TouchableOpacity
-                  onPress={() => setShowPassword(!showPassword)}
-                  hitSlop={8}
-                  style={styles.eyeButton}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    showPassword ? t('auth.hidePassword') : t('auth.showPassword')
-                  }
-                >
-                  {showPassword ? (
-                    <EyeOff size={18} color={mutedForeground} />
-                  ) : (
-                    <Eye size={18} color={mutedForeground} />
-                  )}
-                </TouchableOpacity>
-              }
+              rightComponent={passwordEye}
               returnKeyType="done"
               onSubmitEditing={handleRegister}
             />
@@ -265,7 +298,6 @@ export default function RegisterScreen() {
           </TouchableOpacity>
         </View>
 
-        <CreditLine label={t('credit.madeBy')} style={styles.credit} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -366,9 +398,5 @@ const styles = StyleSheet.create({
   signInLink: {
     fontSize: 14,
     fontWeight: '700',
-  },
-  credit: {
-    alignSelf: 'center',
-    marginTop: SPACING.md,
   },
 });
