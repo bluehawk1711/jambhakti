@@ -1,0 +1,366 @@
+name: Build Production App Bundle
+
+# Production AAB for Google Play.
+#
+# Ported from the proven production workflow in the promptSeen repo (3
+# successful runs) and adapted to this repo's layout:
+#   - app lives in mobile/ (not apps/mobile/)
+#   - npm, not pnpm (AGENTS.md locks npm)
+#   - Node 22, not 20 (Expo SDK 57 requires Node >= 22.13)
+#
+# Required secrets (set on the 'production' environment):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+#   ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#
+# versionCode is read from mobile/app.json — bump it there before each
+# release. It must never decrease: Android refuses to install an APK/AAB
+# whose versionCode is lower than the installed one.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-production-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+  JAVA_VERSION: "17"
+  PACKAGE_ID: "com.jambhakti.app"
+
+jobs:
+  build:
+    name: "Build Production AAB"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+
+    steps:
+      # GitHub runners ship ~20 GB free, not enough for Expo prebuild +
+      # Gradle caches + merged/stripped native libs. Reclaim what this job
+      # never uses; every setup step below reinstalls what it needs.
+      - name: Free disk space
+        run: |
+          echo "Disk before cleanup:"; df -h /
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /opt/ghc \
+            /usr/local/.ghcup \
+            /usr/share/swift \
+            /usr/local/share/powershell \
+            /opt/hostedtoolcache
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          # Keep the Android SDK/NDK/cmake this build compiles with — only
+          # drop emulator images and sources Gradle never reads.
+          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          sudo rm -rf "$ANDROID_SDK/system-images" "$ANDROID_SDK/emulator" "$ANDROID_SDK/sources"
+          echo "Disk after cleanup:"; df -h /
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "zulu"
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: npm ci
+
+      # EXPO_PUBLIC_* values are inlined into the JS bundle at build time.
+      # Empty/unset secrets are skipped rather than written as blanks, so
+      # each value still falls back to app.json `extra` where defined.
+      # Values are deliberately never echoed — this runs on a shared log.
+      - name: Write .env file
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          EXPO_PUBLIC_SALT_KEY: ${{ secrets.EXPO_PUBLIC_SALT_KEY }}
+          EXPO_PUBLIC_PACKAGE_NAME: ${{ secrets.EXPO_PUBLIC_PACKAGE_NAME }}
+          EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING: ${{ secrets.EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING }}
+          EXPO_PUBLIC_ADMOB_ANDROID_APP_ID: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID }}
+          EXPO_PUBLIC_ADMOB_ANDROID_BANNER: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_BANNER }}
+          EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL }}
+          EXPO_PUBLIC_ONESIGNAL_APP_ID: ${{ secrets.EXPO_PUBLIC_ONESIGNAL_APP_ID }}
+        run: |
+          set -euo pipefail
+          : > .env
+          add() {
+            local name="$1" value="${2:-}"
+            if [ -n "$value" ]; then
+              printf '%s=%s\n' "$name" "$value" >> .env
+            else
+              echo "  $name not set — using app.json extra fallback"
+            fi
+          }
+          echo "Writing mobile/.env (values withheld from the log):"
+          add EXPO_PUBLIC_API_URL "$EXPO_PUBLIC_API_URL"
+          add EXPO_PUBLIC_SALT_KEY "$EXPO_PUBLIC_SALT_KEY"
+          add EXPO_PUBLIC_PACKAGE_NAME "$EXPO_PUBLIC_PACKAGE_NAME"
+          add EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING "$EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING"
+          add EXPO_PUBLIC_ADMOB_ANDROID_APP_ID "$EXPO_PUBLIC_ADMOB_ANDROID_APP_ID"
+          add EXPO_PUBLIC_ADMOB_ANDROID_BANNER "$EXPO_PUBLIC_ADMOB_ANDROID_BANNER"
+          add EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL "$EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL"
+          add EXPO_PUBLIC_ONESIGNAL_APP_ID "$EXPO_PUBLIC_ONESIGNAL_APP_ID"
+          echo "Wrote $(grep -c '=' .env) keys."
+
+      # Read the intended versionCode from app.json BEFORE prebuild, so the
+      # guard below can prove the generated Gradle file actually matched it.
+      - name: Read versionCode from app.json
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION_CODE=$(node -p "require('./mobile/app.json').expo.android.versionCode ?? ''")
+          VERSION=$(node -p "require('./mobile/app.json').expo.version ?? ''")
+          if ! [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] || [ "$VERSION_CODE" -lt 1 ]; then
+            echo "::error::expo.android.versionCode in mobile/app.json must be a positive integer (got '$VERSION_CODE'). Play Store requires a monotonically increasing versionCode — set it before every release."
+            exit 1
+          fi
+          if [ -z "$VERSION" ]; then
+            echo "::error::expo.version in mobile/app.json is missing."
+            exit 1
+          fi
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building versionName=$VERSION / versionCode=$VERSION_CODE"
+
+      - name: Generate native Android project
+        working-directory: mobile
+        env:
+          NODE_OPTIONS: "--no-experimental-strip-types"
+        run: npx expo prebuild --platform android --clean
+
+      # The template writes applicationId "..." with double quotes (and older
+      # templates used single quotes), so parse the line instead of matching
+      # one particular quote style.
+      - name: Verify applicationId
+        run: |
+          set -euo pipefail
+          LINE=$(grep -m1 'applicationId' mobile/android/app/build.gradle || true)
+          if [ -z "$LINE" ]; then
+            echo "::error::No applicationId line in mobile/android/app/build.gradle — prebuild did not run."
+            exit 1
+          fi
+          # Keep only the characters an application id may contain — that
+          # drops either quote style plus indentation in one pass.
+          APP_ID=$(printf '%s' "${LINE#*applicationId}" | tr -cd 'A-Za-z0-9._')
+          echo "applicationId = $APP_ID"
+          if [ "$APP_ID" != "$PACKAGE_ID" ]; then
+            echo "::error::Wrong applicationId '$APP_ID' — expected $PACKAGE_ID (check mobile/app.json android.package)"
+            exit 1
+          fi
+
+      # expo prebuild copies app.json's versionCode into build.gradle. If
+      # those ever disagree the shipped binary carries the wrong number, so
+      # fail here rather than upload a misversioned bundle.
+      - name: Verify versionCode reached build.gradle
+        env:
+          EXPECTED_VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          GRADLE_VC=$(grep -oE 'versionCode [0-9]+' mobile/android/app/build.gradle | head -1 | awk '{print $2}' || true)
+          if [ "$GRADLE_VC" != "$EXPECTED_VERSION_CODE" ]; then
+            echo "::error::build.gradle has versionCode '${GRADLE_VC:-none}' but app.json says $EXPECTED_VERSION_CODE — prebuild did not sync. Do not upload this bundle."
+            exit 1
+          fi
+          echo "versionCode $EXPECTED_VERSION_CODE confirmed in build.gradle"
+
+      # android/ is regenerated by prebuild, so the signing config is
+      # injected here rather than committed. The keystore is decoded from
+      # the ANDROID_KEYSTORE_BASE64 secret and removed again at the end.
+      - name: Prepare release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KS=mobile/android/app/release.keystore
+
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set. Create an upload keystore (keytool -genkeypair -v -keystore release.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000), then set ANDROID_KEYSTORE_BASE64 (base64 -w0 release.keystore), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD on the 'production' environment. Keep the .jks offline — losing it means you can never update the app on Play."
+            exit 1
+          fi
+
+          echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+          echo "Keystore decoded from ANDROID_KEYSTORE_BASE64 secret"
+
+          # Fail fast: validate credentials BEFORE the ~40 minute build. An
+          # empty or mistyped secret otherwise burns a full Gradle build
+          # before failing at signReleaseBundle; keytool catches it in ~5s.
+          for VAR in STORE_PASS ALIAS KEY_PASS; do
+            if [ -z "${!VAR}" ]; then
+              echo "::error::$VAR is empty — set the ANDROID_* secrets on the repo's 'production' environment"
+              exit 1
+            fi
+          done
+          if ! keytool -list -keystore "$KS" \
+                 -storepass "$STORE_PASS" -alias "$ALIAS" >/dev/null 2>&1; then
+            echo "::error::Keystore credentials check failed — ANDROID_KEYSTORE_PASSWORD or ANDROID_KEY_ALIAS does not match this keystore"
+            exit 1
+          fi
+          echo "Signing credentials verified against keystore (alias: $ALIAS)"
+
+          cat >> mobile/android/app/build.gradle <<'EOF'
+
+          // ── Release signing (injected by CI from secrets) ──
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(findProperty('ANDROID_KEYSTORE_FILE') ?: 'release.keystore')
+                      storePassword findProperty('ANDROID_KEYSTORE_PASSWORD') ?: ''
+                      keyAlias findProperty('ANDROID_KEY_ALIAS') ?: ''
+                      keyPassword findProperty('ANDROID_KEY_PASSWORD') ?: ''
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          EOF
+          echo "Signing config injected into app/build.gradle"
+
+      # arm64-v8a only: Play serves every other ABI from the bundle anyway,
+      # and skipping armeabi-v7a/x86 roughly halves native build time.
+      # lintVitalRelease is disabled — it adds minutes and is redundant for
+      # a Play upload (the Console runs its own pre-launch checks).
+      #
+      # Signing properties arrive as ORG_GRADLE_PROJECT_* environment
+      # variables: Gradle turns them into project properties, so the secret
+      # values never appear on the command line.
+      - name: Build release App Bundle
+        working-directory: mobile/android
+        env:
+          ORG_GRADLE_PROJECT_ANDROID_KEYSTORE_FILE: ${{ github.workspace }}/mobile/android/app/release.keystore
+          ORG_GRADLE_PROJECT_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew bundleRelease \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+            -PreactNativeArchitectures=arm64-v8a \
+            -Pandroid.lint.enabled=false \
+            -x lintVitalRelease \
+            --no-daemon \
+            --parallel \
+            --build-cache
+
+      - name: Disk usage after build
+        if: always()
+        run: df -h /
+
+      # Prove the bundle is signed with the UPLOAD keystore, not merely that
+      # it carries some signature: jarsigner reports "verified" for a
+      # debug-signed bundle too, and the Gradle config falls back to the
+      # debug keystore whenever the signing properties do not resolve.
+      - name: Verify App Bundle signature
+        env:
+          KEYSTORE_PATH: mobile/android/app/release.keystore
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          AAB=$(find mobile/android/app/build/outputs/bundle/release -name "*.aab" | head -1)
+          if [ -z "$AAB" ]; then
+            echo "::error::No release .aab found"
+            exit 1
+          fi
+
+          VERIFY=$(jarsigner -verify "$AAB")
+          echo "$VERIFY"
+          if ! printf '%s' "$VERIFY" | grep -qi 'verified'; then
+            echo "::error::The App Bundle has no valid signature — do not upload it."
+            exit 1
+          fi
+
+          # keytool prints "SHA256: AA:BB:..." for both the jar's signer and
+          # the keystore alias, so compare the two fingerprints directly.
+          # Whitespace is stripped first: those lines are indented with a
+          # tab, and the prefixes must line up for the comparison.
+          AAB_SHA=$(keytool -printcert -jarfile "$AAB" | grep -i -m1 'SHA256:' | tr -d '[:space:]' | cut -d: -f2- | tr -d ':')
+          KS_SHA=$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$STORE_PASS" -alias "$ALIAS" \
+                    | grep -i -m1 'SHA256:' | tr -d '[:space:]' | cut -d: -f2- | tr -d ':')
+          echo "AAB signer SHA-256:     ${AAB_SHA:-missing}"
+          echo "Upload keystore SHA-256: ${KS_SHA:-missing}"
+          if [ -z "$AAB_SHA" ] || [ "$AAB_SHA" != "$KS_SHA" ]; then
+            echo "::error::The App Bundle is not signed with the upload keystore alias '$ALIAS'. Play Console will reject it. Check the ANDROID_* secrets and the injected signing config."
+            exit 1
+          fi
+          echo "AAB is signed with the upload keystore (alias: $ALIAS)"
+
+      # Never let the keystore reach caches or artifacts, even on failure.
+      - name: Remove decoded keystore
+        if: always()
+        run: rm -f mobile/android/app/release.keystore
+
+      - name: Find AAB file
+        id: find-aab
+        run: |
+          set -euo pipefail
+          AAB_PATH=$(find mobile/android/app/build/outputs/bundle/release -name "*.aab" | head -1)
+          if [ -z "$AAB_PATH" ]; then
+            echo "::error::No release .aab found"
+            exit 1
+          fi
+          echo "aab_path=$AAB_PATH" >> "$GITHUB_OUTPUT"
+          echo "Found App Bundle: $AAB_PATH"
+
+      - name: Upload App Bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jambhakti-aab-v${{ steps.version.outputs.version }}-${{ steps.version.outputs.code }}-${{ github.sha }}
+          path: ${{ steps.find-aab.outputs.aab_path }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Build summary
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          AAB_PATH: ${{ steps.find-aab.outputs.aab_path }}
+          GIT_SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "## Production Android App Bundle Complete"
+            echo ""
+            echo "| Property | Value |"
+            echo "|----------|-------|"
+            echo "| **versionName** | \`$VERSION_NAME\` |"
+            echo "| **versionCode** | \`$VERSION_CODE\` |"
+            echo "| **Package** | \`${PACKAGE_ID}\` |"
+            echo "| **Format** | signed .aab (upload keystore) |"
+            echo "| **ABIs** | arm64-v8a |"
+            echo "| **Bundle** | \`$AAB_PATH\` |"
+            echo "| **Commit** | \`$GIT_SHA\` |"
+            echo ""
+            echo "### Before uploading to Play Console"
+            echo "1. Confirm \`EXPO_PUBLIC_API_URL\` points at the **production** backend, not a local/ngrok tunnel — it is baked into this binary and cannot be changed after release."
+            echo "2. Confirm \`EXPO_PUBLIC_SALT_KEY\` is the production value."
+            echo "3. Bump \`expo.android.versionCode\` in \`mobile/app.json\` **before** building the next release."
+          } >> "$GITHUB_STEP_SUMMARY"
