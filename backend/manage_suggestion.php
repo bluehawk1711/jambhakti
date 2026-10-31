@@ -3,7 +3,7 @@
     $page_title="Songs Suggestion";
 
     include("includes/header.php");
-    require("includes/function.php");
+    require_once("includes/function.php");
     require("language/language.php");
 
     $sql_query="SELECT suggest.*, user.`name` FROM tbl_song_suggest suggest 
@@ -45,18 +45,18 @@
               ?>
               <tr>
                 <td width="50"><?=$i++?></td>
-                <td style="word-wrap: break-all;"><?php echo $row['name'];?></td>
-                <td style="word-wrap: break-all;"><?php echo $row['song_title'];?></td>
+                <td style="word-wrap: break-all;"><?php echo htmlspecialchars($row['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+                <td style="word-wrap: break-all;"><?php echo htmlspecialchars($row['song_title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
                 <td nowrap="">
                   <?php 
                   if(file_exists('images/'.$row['song_image'])){
                     ?>
                     <span class="mytooltip tooltip-effect-3">
                       <span class="tooltip-item">
-                        <img src="images/<?php echo $row['song_image'];?>" alt="no image" style="width: 100px;height: auto;max-height: 100px;border-radius: 5px">
+                        <img src="images/<?php echo htmlspecialchars($row['song_image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" alt="no image" style="width: 100px;height: auto;max-height: 100px;border-radius: 5px">
                       </span> 
                       <span class="tooltip-content clearfix">
-                        <a href="images/<?php echo $row['song_image'];?>" target="_blank"><img src="images/<?php echo $row['song_image'];?>" alt="no image" /></a>
+                        <a href="images/<?php echo htmlspecialchars($row['song_image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" target="_blank"><img src="images/<?php echo htmlspecialchars($row['song_image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" alt="no image" /></a>
                       </span>
                     </span>
                   <?php }else{
@@ -65,7 +65,7 @@
                     <?php
                   } ?>
                 </td>
-                <td style="word-wrap: break-all;"><?php echo $row['message'];?></td> 
+                <td style="word-wrap: break-all;"><?php echo htmlspecialchars($row['message'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td> 
 
                 <td>
                   <a href="" class="btn btn-danger btn_delete btn_delete_a" data-id="<?php echo $row['id'];?>"  data-toggle="tooltip" data-tooltip="Delete"><i class="fa fa-trash"></i></a>

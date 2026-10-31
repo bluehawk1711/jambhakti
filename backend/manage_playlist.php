@@ -3,7 +3,7 @@
     $page_title="Manage Playlist";
 
     include("includes/header.php");
-    require("includes/function.php");
+    require_once("includes/function.php");
     require("language/language.php");
 
 
@@ -62,7 +62,7 @@
           <div class="search_list">
             <div class="search_block">
               <form method="get" action="">
-                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if (isset($_GET['keyword'])) { echo $_GET['keyword']; } ?>" required="required">
+                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if (isset($_GET['keyword'])) { echo htmlspecialchars($_GET['keyword'], ENT_QUOTES, 'UTF-8'); } ?>" required="required">
                 <button type="submit" class="btn-search"><i class="fa fa-search"></i></button>
               </form>
             </div>
@@ -81,13 +81,11 @@
               <div class="block_wallpaper">
                 <div class="wall_image_title">
                   <h2>
-                    <a href="javascript:void(0)" title="<?=$row['playlist_name']?>">
+                    <a href="javascript:void(0)" title="<?= htmlspecialchars(stripslashes($row['playlist_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                       <?php 
-                        if(strlen($row['playlist_name']) > 20){
-                          echo substr(stripslashes($row['playlist_name']), 0, 20).'...';  
-                        }else{
-                          echo $row['playlist_name'];
-                        }
+                        $jb_t = stripslashes($row['playlist_name'] ?? '');
+                        if (mb_strlen($jb_t) > 20) { $jb_t = mb_substr($jb_t, 0, 20) . '...'; }
+                        echo htmlspecialchars($jb_t, ENT_QUOTES, 'UTF-8');
                       ?>
                     </a>
                   </h2>
@@ -111,7 +109,7 @@
 
                   </ul>
                 </div>
-                <span><img src="images/<?php echo $row['playlist_image']; ?>" /></span>
+                <span><img src="images/<?php echo htmlspecialchars($row['playlist_image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" /></span>
               </div>
             </div>
           <?php

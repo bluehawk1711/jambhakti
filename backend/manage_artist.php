@@ -3,7 +3,7 @@
   $page_title="Manage Artists";
 
   include("includes/header.php");
-  require("includes/function.php");
+  require_once("includes/function.php");
   require("language/language.php");
 
   $tableName="tbl_artist";   
@@ -63,7 +63,7 @@
           <div class="search_list">
             <div class="search_block">
               <form method="get" action="">
-                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if(isset($_GET['keyword'])){ echo $_GET['keyword'];} ?>" required="required">
+                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if(isset($_GET['keyword'])){ echo htmlspecialchars($_GET['keyword'], ENT_QUOTES, 'UTF-8');} ?>" required="required">
                 <button type="submit" class="btn-search"><i class="fa fa-search"></i></button>
               </form>
             </div>
@@ -83,7 +83,7 @@
                 <div class="block_wallpaper">           
                   <div class="wall_image_title">
                     <h2>
-                      <a href="javascript:void(0)"><?php echo $row['artist_name'];?></a>
+                      <a href="javascript:void(0)"><?php echo htmlspecialchars($row['artist_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?></a>
                     </h2>
                     <ul>                
                       <li>
@@ -95,7 +95,7 @@
 
                     </ul>
                   </div>
-                  <span><img src="images/<?php echo $row['artist_image'];?>" /></span>
+                  <span><img src="images/<?php echo htmlspecialchars($row['artist_image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" /></span>
                 </div>
               </div>
               <?php

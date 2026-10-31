@@ -33,7 +33,10 @@ require_once __DIR__ . '/includes/function.php';
 // CONFIGURATION
 // ===========================================
 
-$SECRET_KEY = 'jambhakti_stream_secret_2024'; // Change in production!
+// Secret comes from backend/.env (STREAM_SECRET) via stream_secret_key().
+// It used to be this literal, committed to the repo — every copy of the
+// source could mint valid, non-expiring-in-practice stream tokens.
+$SECRET_KEY = stream_secret_key();
 $URL_EXPIRY = 3600; // 1 hour in seconds
 $MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB max
 
@@ -93,35 +96,47 @@ function send_error($message, $code = 403) {
 // VALIDATE REQUEST
 // ===========================================
 
-// Get parameters
+// A signed token is the ONLY accepted credential.
+//
+// There used to be a "Method 2" fallback: pass user_id + song_id with no
+// token and the endpoint would serve the file after merely checking the user
+// row existed. Since user ids are small sequential integers, that let anyone
+// stream the entire catalogue by guessing `user_id=1` — and it made the
+// whole HMAC scheme decorative, because omitting the signature skipped it.
 $token = $_GET['token'] ?? '';
-$user_id = intval($_GET['user_id'] ?? 0);
-$song_id = intval($_GET['song_id'] ?? 0);
 
-// Method 1: Signed token (recommended)
-if (!empty($token)) {
-    $token_data = verify_stream_token($token);
-    if (!$token_data) {
-        send_error('Invalid or expired token', 403);
-    }
-    $user_id = $token_data['user_id'];
-    $song_id = $token_data['song_id'];
+if (empty($token)) {
+    send_error('Missing stream token', 401);
 }
-// Method 2: Direct params with auth check (fallback)
-elseif ($user_id > 0 && $song_id > 0) {
-    // Verify user exists and is active
+
+$token_data = verify_stream_token($token);
+if (!$token_data) {
+    send_error('Invalid or expired token', 403);
+}
+
+$user_id = $token_data['user_id'];
+$song_id = $token_data['song_id'];
+
+// The token proves the URL was minted by us. For a signed-in listener,
+// additionally confirm the account is still active so a deactivated user's
+// outstanding links stop working.
+//
+// user_id 0 means the URL was minted for an anonymous visitor — api.php
+// defaults to 0 whenever the request carries no user_id (see the
+// `$user_id = isset($get_method['user_id']) ? ... : 0` lines). Running the
+// tbl_users lookup for id 0 matches nothing and 403s every guest, which
+// killed all playback for signed-out visitors on the public site.
+if ($user_id > 0) {
     $stmt = $mysqli->prepare("SELECT id FROM tbl_users WHERE id = ? AND status = '1' LIMIT 1");
     if (!$stmt) send_error('Database error', 500);
     $stmt->bind_param("i", $user_id);
     $stmt->execute();
-    $result = $stmt->get_result();
+    $active = $stmt->get_result()->num_rows > 0;
     $stmt->close();
-    
-    if ($result->num_rows === 0) {
+
+    if (!$active) {
         send_error('Invalid user', 403);
     }
-} else {
-    send_error('Missing token or user_id/song_id', 400);
 }
 
 // ===========================================

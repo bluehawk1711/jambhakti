@@ -1,7 +1,7 @@
 <?php 
 	
 	$page_title="Privacy Policy";
-	include("includes/connection.php");
+	include_once("includes/connection.php");
 ?>
 
 <!DOCTYPE html>

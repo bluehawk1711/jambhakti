@@ -1,6 +1,11 @@
 <?php
-include("includes/connection.php");
-include("includes/function.php");
+include_once("includes/connection.php");
+include_once("includes/function.php");
+require_once __DIR__ . '/includes/admin_guard.php';
+
+// Bulk-inserts every mp3 in uploads/ into tbl_mp3 and rewrites import_log.txt.
+// A maintenance task, not a page — CLI only.
+admin_guard_cli();
 
 // Helper to log
 function logMsg($msg) {

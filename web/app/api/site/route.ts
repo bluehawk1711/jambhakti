@@ -11,12 +11,28 @@
 
 import { createHash, randomBytes } from "crypto";
 
+import { cookies, headers } from "next/headers";
+
 import {
   SITE_API_TIMEOUT_MS,
   SITE_API_URL,
   SITE_PACKAGE_NAME,
   SITE_SALT_KEY,
 } from "@/lib/site/config";
+
+/**
+ * Listener session token (api.php user_login/user_register).
+ *
+ * Kept in an HttpOnly cookie that only this route reads, so browser script
+ * can never see it — an XSS on the site cannot lift a listener's session.
+ * The token is injected server-side into any call that carries a user_id and
+ * is stripped from the JSON handed back to the page.
+ */
+const SITE_TOKEN_COOKIE = "jb_site_token";
+const SITE_TOKEN_MAX_AGE = 60 * 60 * 24 * 30; // 30d — matches USER_TOKEN_TTL
+
+/** Methods whose response carries a freshly minted token. */
+const AUTH_METHODS = new Set(["user_login", "user_register"]);
 
 /** Uniform response shape consumed by lib/site/api.ts. */
 export interface SiteProxyResponse {
@@ -52,13 +68,34 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const salt = randomBytes(8).toString("hex") + Date.now().toString(36);
+  const incoming = params && typeof params === "object" ? (params as Record<string, unknown>) : {};
+
+  // A page can ask for any user_id it likes; the token decides whether the
+  // backend honours it. Never let the browser supply the token itself.
+  delete incoming.token;
+  delete incoming.auth_id;
+
+  const jar = await cookies();
+  const sessionToken = jar.get(SITE_TOKEN_COOKIE)?.value ?? "";
+
   const payload: Record<string, unknown> = {
     method_name: method,
     sign: sign(salt),
     salt,
     package_name: SITE_PACKAGE_NAME,
-    ...(params && typeof params === "object" ? params : {}),
+    ...incoming,
   };
+
+  if (sessionToken && payload.user_id !== undefined && payload.user_id !== null) {
+    payload.token = sessionToken;
+  }
+
+  // Logout revokes server-side; send the token explicitly (there is no
+  // user_id on this call) and drop the cookie regardless of the outcome.
+  if (method === "user_logout") {
+    if (sessionToken) payload.token = sessionToken;
+    jar.delete(SITE_TOKEN_COOKIE);
+  }
 
   // Backend does urldecode(base64_decode($data)) — standard base64 passed
   // through encodeURIComponent keeps +/= intact through the form body.
@@ -71,9 +108,27 @@ export async function POST(request: Request): Promise<Response> {
 
   let upstream: Response;
   try {
+    // Forward the real visitor IP. Every call from this route reaches PHP
+    // from the Next server's single address, so without this header the
+    // backend's per-IP limits (60 req/min, 30 logins/15min, 10 password
+    // resets/hour) apply to the entire site collectively rather than per
+    // visitor — the 31st login site-wide in 15 minutes would 429.
+    //
+    // PHP only honours this when REMOTE_ADDR is in TRUSTED_PROXIES
+    // (backend/.env; defaults to loopback). If the web app runs on a
+    // different host from PHP, add that host's IP there.
+    const h = await headers();
+    const clientIp =
+      h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "";
+
+    const upstreamHeaders: Record<string, string> = {
+      "Content-Type": "application/x-www-form-urlencoded",
+    };
+    if (clientIp) upstreamHeaders["X-Forwarded-For"] = clientIp;
+
     upstream = await fetch(SITE_API_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: upstreamHeaders,
       body: `data=${encoded}`,
       signal: controller.signal,
       cache: "no-store",
@@ -89,15 +144,21 @@ export async function POST(request: Request): Promise<Response> {
     clearTimeout(timer);
   }
 
-  if (!upstream.ok) {
-    return failure(`Music API responded with HTTP ${upstream.status}`);
-  }
-
+  // Parse the body BEFORE checking upstream.ok.
+  //
+  // An expired session is HTTP 401 + {success: -3}, and rate limiting is
+  // HTTP 429 + a real message. Short-circuiting on !ok first would discard
+  // both — the cookie would never be cleared and the listener would replay a
+  // dead HttpOnly token (which page script cannot remove) forever.
   let payloadJson: { ONLINE_MP3?: unknown };
   try {
     payloadJson = (await upstream.json()) as { ONLINE_MP3?: unknown };
   } catch {
-    return failure("Music API returned a non-JSON response");
+    return failure(
+      upstream.ok
+        ? "Music API returned a non-JSON response"
+        : `Music API responded with HTTP ${upstream.status}`,
+    );
   }
 
   const inner = payloadJson.ONLINE_MP3;
@@ -110,10 +171,52 @@ export async function POST(request: Request): Promise<Response> {
     const first = inner[0] as Record<string, unknown>;
     const success = Number(first.success);
     if (first.success !== undefined && Number.isFinite(success) && success < 0) {
+      // -3 = token missing/expired. Clear the cookie so the next request is
+      // a clean anonymous one rather than replaying a dead session.
+      if (success === -3) {
+        jar.delete(SITE_TOKEN_COOKIE);
+      }
       return failure(String(first.msg ?? "Request rejected by the API"));
     }
   }
 
-  const body: SiteProxyResponse = { ok: true, data: inner };
+  // JSON envelope with no negative `success` but a non-2xx status (the 429
+  // rate-limit body). Surface its message, not the bare status code.
+  if (!upstream.ok) {
+    const first =
+      Array.isArray(inner) && typeof inner[0] === "object" && inner[0] !== null
+        ? (inner[0] as Record<string, unknown>)
+        : undefined;
+    return failure(
+      String(first?.msg ?? `Music API responded with HTTP ${upstream.status}`),
+    );
+  }
+
+  // On login/register, move the token out of the response body and into an
+  // HttpOnly cookie so it never becomes readable by page script.
+  let outbound: unknown = inner;
+  if (AUTH_METHODS.has(method) && Array.isArray(inner) && inner.length > 0) {
+    const first = inner[0];
+    if (typeof first === "object" && first !== null) {
+      const row = { ...(first as Record<string, unknown>) };
+      const token = typeof row.token === "string" ? row.token : "";
+
+      if (token) {
+        jar.set(SITE_TOKEN_COOKIE, token, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: SITE_TOKEN_MAX_AGE,
+        });
+      }
+
+      delete row.token;
+      delete row.auth_id;
+      outbound = [row, ...inner.slice(1)];
+    }
+  }
+
+  const body: SiteProxyResponse = { ok: true, data: outbound };
   return Response.json(body);
 }

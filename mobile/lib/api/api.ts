@@ -32,6 +32,43 @@ export class ApiRequestError extends Error {
 }
 
 /**
+ * Session token, issued by user_login / user_register.
+ *
+ * The `sign` field below proves nothing about identity — the salt key is
+ * compiled into this binary, so anyone who unzips the APK can produce a
+ * valid signature. The backend therefore requires this token to match any
+ * `user_id` a request claims (checkSignSalt in includes/function.php).
+ *
+ * Held in a module variable rather than read from the store on every call so
+ * this file stays free of store imports (useAuthStore already imports the
+ * API layer indirectly). useAuthStore keeps the two in sync.
+ */
+let authToken: string | null = null;
+
+export function setApiAuthToken(token: string | null): void {
+  authToken = token && token.length > 0 ? token : null;
+}
+
+export function getApiAuthToken(): string | null {
+  return authToken;
+}
+
+/** success = -3 from the backend: token missing/expired — sign in again. */
+export const AUTH_EXPIRED = -3;
+
+/**
+ * Called when the backend reports an expired/invalid session.
+ *
+ * A plain import of useAuthStore here would be circular (the store imports
+ * this module for setApiAuthToken), so the store registers itself instead.
+ */
+let onAuthExpired: (() => void) | null = null;
+
+export function setAuthExpiredHandler(fn: (() => void) | null): void {
+  onAuthExpired = fn;
+}
+
+/**
  * POST to api.php with Base64-encoded JSON in the `data` field.
  * Payload includes method_name, sign, salt, package_name (+ params).
  * Returns the decoded ONLINE_MP3 wrapper.
@@ -43,13 +80,19 @@ export async function apiRequest(
   const salt = generateSalt();
   const sign = await generateSignature(salt);
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     method_name: methodName,
     sign,
     salt,
     package_name: API_CONFIG.packageName,
     ...params,
   };
+
+  // Attach the session token whenever this call claims a user_id. The
+  // backend rejects a user_id that is not backed by a matching token.
+  if (authToken && payload.user_id !== undefined && payload.user_id !== null) {
+    payload.token = authToken;
+  }
 
   // Backend does urldecode(base64_decode($data)) — keep it URL-safe-free
   // by using standard base64 (Buffer default) without +/ issues via encodeURIComponent.
@@ -95,22 +138,26 @@ export async function apiRequest(
     clearTimeout(timeoutId);
   }
 
-  if (!response.ok) {
-    throw new ApiRequestError(
-      `API request failed: HTTP ${response.status} — ${getApiUrl()}`,
-      -1
-    );
-  }
-
-  // A 200 that isn't JSON means we hit the wrong thing entirely: the ngrok
-  // free-tier browser warning page (ERR_NGROK_6024), a XAMPP/PHP error page,
-  // or a URL that no longer points at api.php. Reading it as JSON would throw
-  // a bare SyntaxError and surface as an unreadable "Something went wrong".
+  // Read the body BEFORE deciding on response.ok.
+  //
+  // The backend answers an expired session with HTTP 401 + a real envelope
+  // ({success: -3}), and rate limiting with HTTP 429 + {msg: "Too many…"}.
+  // Short-circuiting on !response.ok first would discard both and surface a
+  // generic "HTTP 401", so the sign-out recovery below could never run and
+  // the app would retry a dead token forever.
   const raw = (await response.text()).trim();
-  if (!raw.startsWith("{") && !raw.startsWith("[")) {
+  const looksJson = raw.startsWith("{") || raw.startsWith("[");
+
+  if (!looksJson) {
+    // Not JSON: either a non-2xx with an HTML error page, or a 200 that hit
+    // the wrong thing entirely — the ngrok free-tier browser warning page
+    // (ERR_NGROK_6024), a XAMPP/PHP error page, or a URL that no longer
+    // points at api.php.
     throw new ApiRequestError(
-      `Expected JSON from ${getApiUrl()} but got HTML. ` +
-        "The URL may point at the ngrok browser-warning page or a PHP error page.",
+      response.ok
+        ? `Expected JSON from ${getApiUrl()} but got HTML. ` +
+            "The URL may point at the ngrok browser-warning page or a PHP error page."
+        : `API request failed: HTTP ${response.status} — ${getApiUrl()}`,
       -1
     );
   }
@@ -135,11 +182,29 @@ export async function apiRequest(
       typeof first.success !== "undefined" &&
       Number(first.success) < 0
     ) {
+      // Token rejected: drop the local session so the app returns to login
+      // instead of looping on failing authenticated calls.
+      if (Number(first.success) === AUTH_EXPIRED) {
+        setApiAuthToken(null);
+        onAuthExpired?.();
+      }
       throw new ApiRequestError(
         (first.msg as string) || "Request failed",
         Number(first.success)
       );
     }
+  }
+
+  // JSON envelope that carried no negative `success` but a non-2xx status
+  // (e.g. the 429 rate-limit body). Surface its message rather than the
+  // bare status code.
+  if (!response.ok) {
+    const first = Array.isArray(inner) ? (inner[0] as Record<string, unknown> | undefined) : undefined;
+    throw new ApiRequestError(
+      (first?.msg as string) ||
+        `API request failed: HTTP ${response.status} — ${getApiUrl()}`,
+      -1
+    );
   }
 
   return result;

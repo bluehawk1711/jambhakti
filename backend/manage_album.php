@@ -4,7 +4,7 @@
 
   include("includes/header.php");
 
-  require("includes/function.php");
+  require_once("includes/function.php");
   require("language/language.php");
 
 
@@ -95,7 +95,7 @@
           <div class="search_list">
             <div class="search_block">
               <form method="get" action="">
-                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if(isset($_GET['keyword'])){ echo $_GET['keyword'];} ?>" required="required">
+                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if(isset($_GET['keyword'])){ echo htmlspecialchars($_GET['keyword'], ENT_QUOTES, 'UTF-8');} ?>" required="required">
                 <button type="submit" class="btn-search"><i class="fa fa-search"></i></button>
               </form>  
             </div>
@@ -116,7 +116,7 @@
                   <div class="wall_image_title">
                     <h2>
                       <a href="javascript:void(0)">
-                        <?php echo $row['album_name'];?> <span>(<?php echo get_total_songs($row['aid']);?>)</span>
+                        <?php echo htmlspecialchars($row['album_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?> <span>(<?php echo get_total_songs($row['aid']);?>)</span>
                       </a>
                     </h2>
                     <ul>                
@@ -136,7 +136,7 @@
 
                     </ul>
                   </div>
-                  <span><img src="images/<?php echo $row['album_image'];?>" /></span>
+                  <span><img src="images/<?php echo htmlspecialchars($row['album_image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" /></span>
                 </div>
               </div>
               <?php

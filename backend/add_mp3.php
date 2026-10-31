@@ -3,8 +3,11 @@
     $page_title="Add Mp3";
 
     include("includes/header.php");
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
 
-    require("includes/function.php");
+    require_once("includes/function.php");
     require("language/language.php");
 
     $cat_qry="SELECT * FROM tbl_category ORDER BY category_name";
@@ -126,6 +129,7 @@
 
          <div class="card-body mrg_bottom"> 
           <form action="" name="add_form" method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
 
             <div class="section">
               <div class="section-body">
@@ -229,9 +233,9 @@
 
                 <script>
                   CKEDITOR.replace('mp3_description',{
-                    filebrowserBrowseUrl : 'filemanager/dialog.php?type=2&editor=ckeditor&fldr=&akey=jambhakti1212',
-                    filebrowserUploadUrl : 'filemanager/dialog.php?type=2&editor=ckeditor&fldr=&akey=jambhakti1212',
-                    filebrowserImageBrowseUrl : 'filemanager/dialog.php?type=1&editor=ckeditor&fldr=&akey=jambhakti1212'
+                    filebrowserBrowseUrl : 'filemanager/dialog.php?type=2&editor=ckeditor&fldr=&akey=<?php echo rawurlencode(app_env('FILE_MANAGER_ACCESS_KEY', '')); ?>',
+                    filebrowserUploadUrl : 'filemanager/dialog.php?type=2&editor=ckeditor&fldr=&akey=<?php echo rawurlencode(app_env('FILE_MANAGER_ACCESS_KEY', '')); ?>',
+                    filebrowserImageBrowseUrl : 'filemanager/dialog.php?type=1&editor=ckeditor&fldr=&akey=<?php echo rawurlencode(app_env('FILE_MANAGER_ACCESS_KEY', '')); ?>'
                   });
                 </script>
 

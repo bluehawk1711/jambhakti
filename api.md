@@ -1822,15 +1822,44 @@ All API responses follow this structure:
 
 ## Security Notes
 
-See `security.md` for complete security audit. Key issues:
+### Authentication model (read this before touching any endpoint)
 
-1. **SQL Injection:** All API endpoints are vulnerable to SQL injection
-2. **Weak Authentication:** MD5 password hashing, no rate limiting
-3. **Hardcoded Keys:** API signing key (`jambhakti1212`) exposed in source code
-4. **No CSRF Protection:** Admin forms lack CSRF tokens
-5. **Exposed File Manager:** `filemanager/` directory accessible with weak key
-6. **No Input Validation:** User input flows directly to SQL queries
-7. **Session Issues:** No session regeneration after login
+The `sign` field proves nothing about identity. `API_SALT_KEY` is compiled
+into the published APK (`EXPO_PUBLIC_*` is inlined at build time), so anyone
+can compute a valid signature. It is an app marker, not a credential.
+
+**Per-user authentication is the session token.** `user_login` and
+`user_register` return `token`; the client must send it back on every call
+that carries a `user_id`. `checkSignSalt()` rejects any `user_id` without a
+matching live token in `tbl_user_tokens` and answers:
+
+```json
+{ "ONLINE_MP3": [{ "success": -3, "msg": "Session expired. Please sign in again." }] }
+```
+
+Clients treat `success: -3` as "clear the stored session and show login".
+
+Never add an endpoint that trusts `user_id` from the request body alone.
+
+### Status of previously reported issues
+
+| Issue | Status |
+|---|---|
+| SQL injection in `user_login` / `song_rating` / song-suggest writes | Fixed — prepared statements |
+| `user_id` accepted as the credential (IDOR across all accounts) | Fixed — `tbl_user_tokens`, enforced in `checkSignSalt()` |
+| Google/Facebook login accepted an unverified identity claim | Fixed — branches removed (no client used them) |
+| MD5 password hashing | Fixed — bcrypt everywhere; legacy hashes upgraded on login |
+| No login rate limiting | Fixed — 10/email and 30/IP per 15 min; `forgot_pass` 3/email per hour |
+| Hardcoded API signing key in source | Documented as non-secret by design; real auth is the token |
+| Hardcoded stream HMAC key | Fixed — `STREAM_SECRET` from `.env`, no fallback |
+| `stream.php` token bypass via `user_id` fallback | Fixed — signed token is the only accepted credential |
+| No CSRF protection on admin forms | Fixed — `admin_csrf_*` in `includes/admin_guard.php` |
+| Unauthenticated `processData.php` (mass delete) | Fixed — admin session + CSRF required |
+| Stored XSS via song reports/suggestions | Fixed — stripped on write, escaped on output |
+| CORS wildcard matched attacker domains | Fixed — anchored regexes, opt-in via `CORS_ALLOW_LAN_DEV` |
+| Unvalidated image uploads (attacker-controlled extension) | Fixed — `legacy_store_image()` + `.htaccess` in upload dirs |
+| Exposed File Manager | `filemanager/` is not present in this repo; the CKEditor `akey` now reads `FILE_MANAGER_ACCESS_KEY` |
+| No session regeneration after login | Already fixed — `session_regenerate_id(true)` in `login_db.php` |
 
 ---
 

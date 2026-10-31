@@ -3,7 +3,10 @@
   $page_title="Admin Profile";
 
   include("includes/header.php");
-  require("includes/function.php");
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
+  require_once("includes/function.php");
   require("language/language.php");
    
   
@@ -82,6 +85,7 @@
           <div class="card-body mrg_bottom">
               
             <form action="" name="editprofile" method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
               <div class="section">
                 <div class="section-body">
                   <div class="form-group">
@@ -90,7 +94,7 @@
                       <div class="fileupload_block">
                         <input type="file" name="image" id="fileupload" accept=".png, .jpg, .PNG, .JPG" onchange="fileValidation()">
                           <?php if($row['image']!='') {?>
-                            <div class="fileupload_img" id="uploadPreview"><img type="image" src="images/<?php echo $row['image'];?>" alt="category image" style="width: 90px;height: 90px;"/></div>
+                            <div class="fileupload_img" id="uploadPreview"><img type="image" src="images/<?php echo htmlspecialchars($row['image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" alt="category image" style="width: 90px;height: 90px;"/></div>
                           <?php }else{?>
                             <div class="fileupload_img" id="uploadPreview"><img type="image" src="assets/images/add-image.png" alt="category image" /></div>
                             <?php } ?>
@@ -100,7 +104,7 @@
                   <div class="form-group">
                     <label class="col-md-3 control-label">Username :-</label>
                     <div class="col-md-6">
-                      <input type="text" name="username" id="username" value="<?php echo $row['username'];?>" class="form-control" required autocomplete="off">
+                      <input type="text" name="username" id="username" value="<?php echo htmlspecialchars($row['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" class="form-control" required autocomplete="off">
                     </div>
                   </div>
                   <div class="form-group">
@@ -112,7 +116,7 @@
                   <div class="form-group">
                     <label class="col-md-3 control-label">Email :-</label>
                     <div class="col-md-6">
-                      <input type="text" name="email" id="email" value="<?php echo $row['email'];?>" class="form-control" required autocomplete="off">
+                      <input type="text" name="email" id="email" value="<?php echo htmlspecialchars($row['email'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" class="form-control" required autocomplete="off">
                     </div>
                   </div>                 
                    

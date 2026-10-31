@@ -2,7 +2,7 @@
 
     $page_title="Dashboard";
     include("includes/header.php");
-    include("includes/function.php");
+    include_once("includes/function.php");
 
     $qry_cat = "SELECT COUNT(*) as num FROM tbl_category";
     $total_category = mysqli_fetch_array(mysqli_query($mysqli, $qry_cat));

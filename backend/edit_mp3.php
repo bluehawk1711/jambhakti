@@ -3,8 +3,11 @@
     $page_title="Edit Mp3"; 
 
     include("includes/header.php");
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
 
-    require("includes/function.php");
+    require_once("includes/function.php");
     require("language/language.php");
 
     require_once("thumbnail_images.class.php");
@@ -120,7 +123,7 @@
       $_SESSION['class']="success"; 
 
       if(isset($_GET['redirect'])){
-        header("Location:".$_GET['redirect']);
+        header("Location:" . safe_admin_redirect($_GET["redirect"] ?? ""));
       }
       else{
         header( "Location:edit_mp3.php?mp3_id=".$_POST['mp3_id']);
@@ -140,13 +143,14 @@
       <div class="clearfix"></div>
          <div class="card-body mrg_bottom"> 
           <form action=""  method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
             <input  type="hidden" name="mp3_id" value="<?php echo $mp3_id;?>" />
             <div class="section">
               <div class="section-body">
                <div class="form-group">
                 <label class="col-md-3 control-label">Title :-</label>
                 <div class="col-md-6">
-                  <input type="text" name="mp3_title" id="mp3_title" value="<?php echo $row['mp3_title']?>" class="form-control" required>
+                  <input type="text" name="mp3_title" id="mp3_title" value="<?php echo htmlspecialchars($row['mp3_title'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" class="form-control" required>
                 </div>
               </div>
               <div class="form-group">
@@ -244,7 +248,7 @@
                     {
                   ?>
                     <div class="fileupload_img" id="imagePreview">
-                      <img type="image" src="images/<?=$row['mp3_thumbnail']?>" style="width: 95px;height: 95px" alt="image" />
+                      <img type="image" src="images/<?= htmlspecialchars($row['mp3_thumbnail'] ?? '', ENT_QUOTES, 'UTF-8') ?>" style="width: 95px;height: 95px" alt="image" />
                     </div>
                   <?php }else{ ?>
                     <div class="fileupload_img" id="imagePreview">
@@ -258,13 +262,13 @@
               <label class="col-md-3 control-label">Song Description :-</label>
               <div class="col-md-6">                    
 
-                <textarea name="mp3_description" id="mp3_description" class="form-control"><?php echo $row['mp3_description']?></textarea>
+                <textarea name="mp3_description" id="mp3_description" class="form-control"><?php echo htmlspecialchars($row['mp3_description'] ?? '', ENT_QUOTES, 'UTF-8'); ?></textarea>
 
                 <script>
                   CKEDITOR.replace('mp3_description',{
-                    filebrowserBrowseUrl : 'filemanager/dialog.php?type=2&editor=ckeditor&fldr=&akey=jambhakti1212',
-                    filebrowserUploadUrl : 'filemanager/dialog.php?type=2&editor=ckeditor&fldr=&akey=jambhakti1212',
-                    filebrowserImageBrowseUrl : 'filemanager/dialog.php?type=1&editor=ckeditor&fldr=&akey=jambhakti1212'
+                    filebrowserBrowseUrl : 'filemanager/dialog.php?type=2&editor=ckeditor&fldr=&akey=<?php echo rawurlencode(app_env('FILE_MANAGER_ACCESS_KEY', '')); ?>',
+                    filebrowserUploadUrl : 'filemanager/dialog.php?type=2&editor=ckeditor&fldr=&akey=<?php echo rawurlencode(app_env('FILE_MANAGER_ACCESS_KEY', '')); ?>',
+                    filebrowserImageBrowseUrl : 'filemanager/dialog.php?type=1&editor=ckeditor&fldr=&akey=<?php echo rawurlencode(app_env('FILE_MANAGER_ACCESS_KEY', '')); ?>'
                   });
                 </script>
 

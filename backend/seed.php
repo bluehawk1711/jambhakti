@@ -17,6 +17,18 @@ ini_set('display_errors', '1');
  * - PHP 7.4+ with mysqli extension
  */
 
+// HARD GUARD: this script DELETEs every row in 14 tables. It is a local
+// development tool and must never be reachable over HTTP — a web-exposed
+// copy hands any anonymous visitor a full database wipe. Refuse unless
+// invoked from the command line. (It is also excluded from deployment in
+// .github/workflows/deploy-backend.yml; this is the belt to that braces.)
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo "Not found\n";
+    exit;
+}
+
 $usersOnly = in_array('--users-only', $argv ?? [], true);
 
 $host = '127.0.0.1';

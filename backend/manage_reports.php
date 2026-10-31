@@ -3,7 +3,7 @@
     $page_title="Songs Reports";
 
     include("includes/header.php");
-    require("includes/function.php");
+    require_once("includes/function.php");
     require("language/language.php");
 
 
@@ -45,10 +45,10 @@
               ?>
               <tr>
                 <td width="50"><?=$i++?></td>
-                <td style="word-wrap: break-all;"><?php echo $row['name'];?></td>
-                <td style="word-wrap: break-all;"><?php echo $row['email'];?></td>
-                <td style="word-wrap: break-all;"><?php echo $row['mp3_title'];?></td>
-                <td style="word-wrap: break-all;"><?php echo $row['report'];?></td>                  
+                <td style="word-wrap: break-all;"><?php echo htmlspecialchars($row['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+                <td style="word-wrap: break-all;"><?php echo htmlspecialchars($row['email'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+                <td style="word-wrap: break-all;"><?php echo htmlspecialchars($row['mp3_title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+                <td style="word-wrap: break-all;"><?php echo htmlspecialchars($row['report'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>                  
                 <td nowrap="">
                   <a href="javascript:void(0)" data-id="<?php echo $row['id'];?>" data-toggle="tooltip" data-tooltip="Delete" class="btn btn-danger btn_delete btn_delete_a">
                     <i class="fa fa-trash"></i>

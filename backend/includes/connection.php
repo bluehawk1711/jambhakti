@@ -35,19 +35,31 @@ if (!defined('DB_HOST')) {
     $mysqli = mysqli_connect(DB_HOST, DB_USER, DB_PASSWORD, DB_NAME);
 
     if ($mysqli === false) {
-        // Safe diagnostics: file presence, parsed key NAMES and error cause
-        // only - never passwords, usernames or the DB name.
+        // The diagnostics (db_host, parsed .env key names, error cause) are
+        // genuinely useful while wiring up a new host, but they hand an
+        // anonymous visitor the DB hostname and the shape of the config.
+        // Log them server-side; only return them when APP_DEBUG=true.
+        error_log(sprintf(
+            '[jambhakti] DB connect failed: host=%s env=%s keys=%s cause=%s',
+            DB_HOST,
+            file_exists(__DIR__ . '/../.env') ? 'found' : 'MISSING',
+            implode(',', array_keys($GLOBALS['APP_ENV'] ?? [])),
+            classifyDbError(mysqli_connect_error())
+        ));
+
         http_response_code(500);
-        echo json_encode(['ONLINE_MP3' => [[
-            'success' => -1,
-            'msg' => 'Database connection failed',
-            'debug' => [
+        $payload = ['success' => -1, 'msg' => 'Database connection failed'];
+
+        if (strtolower(trim(app_env('APP_DEBUG', 'false'))) === 'true') {
+            $payload['debug'] = [
                 'env_file' => file_exists(__DIR__ . '/../.env') ? 'htdocs/.env found' : 'htdocs/.env MISSING',
                 'env_keys' => array_keys($GLOBALS['APP_ENV'] ?? []),
                 'db_host' => DB_HOST,
                 'cause' => classifyDbError(mysqli_connect_error()),
-            ],
-        ]]]);
+            ];
+        }
+
+        echo json_encode(['ONLINE_MP3' => [$payload]]);
         exit;
     }
 

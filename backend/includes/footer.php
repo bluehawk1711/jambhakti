@@ -13,6 +13,27 @@
 
 <script src="assets/js/notify.min.js"></script>
 
+<?php require_once __DIR__ . '/admin_guard.php'; ?>
+<script type="text/javascript">
+  // CSRF: attach the session token to every same-origin AJAX mutation so the
+  // 18 existing $.ajax({url:'processData.php'}) call sites keep working
+  // without each one re-declaring it. Server side: admin_csrf_check() in
+  // includes/admin_guard.php accepts X-CSRF-Token or a csrf_token field.
+  (function () {
+    var token = <?php echo json_encode(admin_csrf_token()); ?>;
+    if (!window.jQuery) return;
+    jQuery.ajaxSetup({
+      beforeSend: function (xhr, settings) {
+        if (/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type || 'GET')) return;
+        if (settings.crossDomain) return;
+        xhr.setRequestHeader('X-CSRF-Token', token);
+      }
+    });
+    // Non-jQuery form posts read it from here.
+    window.JB_CSRF_TOKEN = token;
+  })();
+</script>
+
 <link rel="stylesheet" href="//code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
 <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
 

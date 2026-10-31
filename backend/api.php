@@ -3,9 +3,10 @@
 	// CORS must be handled BEFORE any output or session_start
 	require_once __DIR__ . '/includes/cors.php';
 
-	include("includes/connection.php");
-	include("includes/function.php");
-	include("includes/bcrypt.php");
+	include_once("includes/connection.php");
+	include_once("includes/function.php");
+	include_once("includes/bcrypt.php");
+	include_once("includes/user_auth.php");
 	include("language/app_language.php");
 	include("smtp_email.php");
 
@@ -15,7 +16,9 @@
 
 	date_default_timezone_set("Asia/Kolkata");
 
-	// Health check endpoint (no auth required, bypasses everything)
+	// Health check endpoint (no auth required, bypasses everything).
+	// Deliberately does NOT report php_version — that told an attacker which
+	// interpreter CVEs to try, and no client needs it.
 	if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['health'])) {
 		$db_status = 'disconnected';
 		if (isset($mysqli) && $mysqli) {
@@ -25,20 +28,60 @@
 		echo json_encode([
 			'status' => 'ok',
 			'timestamp' => time(),
-			'php_version' => phpversion(),
 			'database' => $db_status
 		]);
 		exit;
 	}
 
-	// Rate limiting: max 60 requests per minute per IP.
-	// Behind ngrok all traffic shares the proxy REMOTE_ADDR — use X-Forwarded-For
-	// (first hop = real client) when present so clients don't share one bucket.
-	$client_ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-	if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-		$xff_parts = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-		$client_ip = trim($xff_parts[0]);
+	/**
+	 * Resolve the client IP for rate limiting.
+	 *
+	 * X-Forwarded-For is attacker-controlled unless the request actually came
+	 * from a proxy we run — trusting its first hop unconditionally (as this
+	 * used to) let anyone reset their own bucket every request by sending a
+	 * fresh value, which made the rate limiter a no-op. Only honour XFF when
+	 * REMOTE_ADDR is a trusted proxy, and only take the LAST hop, which is the
+	 * one our own proxy appended.
+	 */
+	function api_client_ip(): string {
+		$remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+
+		// Comma-separated CIDRs/IPs of proxies in front of this app
+		// (ngrok agent, Cloudflare, a load balancer).
+		//
+		// Defaults to loopback: the documented setup runs the ngrok agent and
+		// the Next.js site proxy on the same host, so every request arrives
+		// from 127.0.0.1. With no default, REMOTE_ADDR was identical for the
+		// entire user base and all three limiters collapsed into ONE global
+		// bucket — 60 requests/minute for everybody, i.e. blanket 429s under
+		// any real traffic. Loopback is safe to trust: an external client
+		// cannot make REMOTE_ADDR be 127.0.0.1.
+		$trusted = array_filter(array_map('trim', explode(',', app_env('TRUSTED_PROXIES', '127.0.0.1,::1'))));
+		if (empty($trusted) || empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+			return $remote;
+		}
+
+		$is_trusted = false;
+		foreach ($trusted as $t) {
+			if ($t === $remote) { $is_trusted = true; break; }
+			if (strpos($t, '/') !== false) {
+				[$subnet, $bits] = explode('/', $t, 2);
+				$ipl = ip2long($remote); $sub = ip2long($subnet);
+				if ($ipl !== false && $sub !== false) {
+					$mask = -1 << (32 - intval($bits));
+					if (($ipl & $mask) === ($sub & $mask)) { $is_trusted = true; break; }
+				}
+			}
+		}
+		if (!$is_trusted) return $remote;
+
+		$hops = array_map('trim', explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']));
+		$last = end($hops);
+		return filter_var($last, FILTER_VALIDATE_IP) ? $last : $remote;
 	}
+
+	// Rate limiting: max 60 requests per minute per IP.
+	$client_ip = api_client_ip();
 	$rate_limit_file = sys_get_temp_dir() . '/api_rate_' . md5($client_ip);
 	$rate_limit = 60;
 	$rate_window = 60; // seconds
@@ -103,7 +146,10 @@
 	 * Prevents hotlinking and requires auth.
 	 */
 	function generate_stream_url($file_path, $song_id, $user_id) {
-		$secret_key = 'jambhakti_stream_secret_2024';
+		// Secret comes from backend/.env (STREAM_SECRET). It used to be a
+		// literal committed to git, so every published copy of the repo could
+		// mint valid stream tokens forever. stream.php reads the same key.
+		$secret_key = stream_secret_key();
 		$expiry = time() + 3600; // 1 hour
 		
 		$data = "$user_id|$song_id|$expiry";
@@ -1142,7 +1188,7 @@
 
 			$query_rec = "SELECT COUNT(*) as num FROM tbl_mp3
 			LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid`
-			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . addslashes($get_method['search_text']) . "%' 
+			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . like_escape($get_method['search_text']) . "%' ESCAPE '!' 
 			ORDER BY tbl_mp3.mp3_title";
 
 			$total_pages = mysqli_fetch_array(mysqli_query($mysqli, $query_rec));
@@ -1155,7 +1201,7 @@
 
 			$query0 = "SELECT * FROM tbl_mp3
 			LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid`
-			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . addslashes($get_method['search_text']) . "%' 
+			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . like_escape($get_method['search_text']) . "%' ESCAPE '!' 
 			ORDER BY tbl_mp3.mp3_title LIMIT $limit, $page_limit";
 
 			$sql0 = mysqli_query($mysqli, $query0) ; 
@@ -1203,7 +1249,7 @@
 		else if($get_method['search_type'] == "artist") {
 
 			$query_rec = "SELECT COUNT(*) as num FROM tbl_artist
-			WHERE tbl_artist.`artist_name` like '%" . addslashes($get_method['search_text']) . "%' 
+			WHERE tbl_artist.`artist_name` like '%" . like_escape($get_method['search_text']) . "%' ESCAPE '!' 
 			ORDER BY tbl_artist.artist_name";
 			$total_pages = mysqli_fetch_array(mysqli_query($mysqli, $query_rec));
 
@@ -1214,7 +1260,7 @@
 			$jsonObj2 = array();
 
 			$query2 = "SELECT * FROM tbl_artist
-			WHERE tbl_artist.`artist_name` like '%" . addslashes($get_method['search_text']) . "%' 
+			WHERE tbl_artist.`artist_name` like '%" . like_escape($get_method['search_text']) . "%' ESCAPE '!' 
 			ORDER BY tbl_artist.artist_name LIMIT $limit, $page_limit";
 
 			$sql2 = mysqli_query($mysqli, $query2) ; 
@@ -1235,7 +1281,7 @@
 		else if($get_method['search_type'] == "album") {
 
 			$query_rec = "SELECT COUNT(*) as num FROM tbl_album
-			WHERE tbl_album.`album_name` like '%" . addslashes($get_method['search_text']) . "%' AND tbl_album.`status`='1'
+			WHERE tbl_album.`album_name` like '%" . like_escape($get_method['search_text']) . "%' ESCAPE '!' AND tbl_album.`status`='1'
 			ORDER BY tbl_album.album_name";
 			$total_pages = mysqli_fetch_array(mysqli_query($mysqli, $query_rec));
 
@@ -1246,7 +1292,7 @@
 			$jsonObj1 = array();
 
 			$query1 = "SELECT * FROM tbl_album
-			WHERE tbl_album.`album_name` like '%" . addslashes($get_method['search_text']) . "%' AND tbl_album.`status`='1'
+			WHERE tbl_album.`album_name` like '%" . like_escape($get_method['search_text']) . "%' ESCAPE '!' AND tbl_album.`status`='1'
 			ORDER BY tbl_album.album_name LIMIT $limit, $page_limit";
 
 			$sql1 = mysqli_query($mysqli, $query1) ; 
@@ -1268,7 +1314,7 @@
 
 			$query_rec = "SELECT COUNT(*) as num FROM tbl_mp3
 			LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid`
-			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . addslashes($get_method['search_text']) . "%' 
+			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . like_escape($get_method['search_text']) . "%' ESCAPE '!' 
 			ORDER BY tbl_mp3.mp3_title";
 			$total_pages = mysqli_fetch_array(mysqli_query($mysqli, $query_rec));
 
@@ -1280,7 +1326,7 @@
 
 			$query0 = "SELECT * FROM tbl_mp3
 			LEFT JOIN tbl_category ON tbl_mp3.`cat_id`= tbl_category.`cid`
-			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . addslashes($get_method['search_text']) . "%' 
+			WHERE tbl_mp3.`status`='1' AND tbl_category.`status`='1' AND tbl_mp3.`mp3_title` like '%" . like_escape($get_method['search_text']) . "%' ESCAPE '!' 
 			ORDER BY tbl_mp3.mp3_title LIMIT $limit, $page_limit";
 
 			$sql0 = mysqli_query($mysqli, $query0) ; 
@@ -1329,7 +1375,7 @@
 			$jsonObj1 = array();
 
 			$query1 = "SELECT * FROM tbl_album
-			WHERE tbl_album.`status`='1' AND tbl_album.`album_name` like '%" . addslashes($get_method['search_text']) . "%' 
+			WHERE tbl_album.`status`='1' AND tbl_album.`album_name` like '%" . like_escape($get_method['search_text']) . "%' ESCAPE '!' 
 			ORDER BY tbl_album.album_name LIMIT 20";
 
 			$sql1 = mysqli_query($mysqli, $query1) ; 
@@ -1348,7 +1394,7 @@
 
 			$jsonObj2 = array();
 
-			$query2 = "SELECT * FROM tbl_artist WHERE tbl_artist.`artist_name` LIKE '%" . addslashes($get_method['search_text']) . "%' 
+			$query2 = "SELECT * FROM tbl_artist WHERE tbl_artist.`artist_name` LIKE '%" . like_escape($get_method['search_text']) . "%' ESCAPE '!' 
 			ORDER BY tbl_artist.artist_name LIMIT 20";
 
 			$sql2 = mysqli_query($mysqli, $query2) ; 
@@ -1373,29 +1419,41 @@
 	} 
 	else if($get_method['method_name'] == "song_rating") {
 
-		$user_id = trim($get_method['user_id']);
-		$post_id = trim($get_method['post_id']);
-		$therate = trim($get_method['rate']);
+		// All three were previously taken with only trim() and interpolated
+		// straight into the queries below — SQL injection on an endpoint any
+		// client can reach. They are integers; treat them as integers.
+		$user_id = intval($get_method['user_id'] ?? 0);
+		$post_id = intval($get_method['post_id'] ?? 0);
+		$therate = intval($get_method['rate'] ?? 0);
 
-		$query1 = mysqli_query($mysqli, "SELECT * FROM tbl_rating WHERE `post_id`  = '$post_id' AND `ip` = '$user_id'");
-		while ($data1 = mysqli_fetch_assoc($query1)) {
-			$rate_db1[] = $data1;
-		}
-		if (@count($rate_db1) == 0) {
+		// Clamp the rating to the 1–5 scale the average is computed against.
+		if ($therate < 1) $therate = 1;
+		if ($therate > 5) $therate = 5;
 
-			$data = array(
-				'post_id'  => $post_id,
-				'rate'  =>  $therate,
-				'ip'  => $user_id,
-			);
+		$rate_db1 = [];
+		$stmt = $mysqli->prepare("SELECT id FROM tbl_rating WHERE `post_id` = ? AND `ip` = ?");
+		$stmt->bind_param("ii", $post_id, $user_id);
+		$stmt->execute();
+		$rate_db1 = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+		$stmt->close();
 
-			$qry = Insert('tbl_rating', $data);
+		if (count($rate_db1) == 0) {
+
+			$ins = $mysqli->prepare("INSERT INTO tbl_rating (post_id, rate, ip) VALUES (?, ?, ?)");
+			$ins->bind_param("iii", $post_id, $therate, $user_id);
+			$ins->execute();
+			$ins->close();
 
 			//Total rate result
+			$rate_db = [];
+			$sum_rates = [];
+			$sel = $mysqli->prepare("SELECT rate FROM tbl_rating WHERE `post_id` = ?");
+			$sel->bind_param("i", $post_id);
+			$sel->execute();
+			$rows = $sel->get_result()->fetch_all(MYSQLI_ASSOC);
+			$sel->close();
 
-			$query = mysqli_query($mysqli, "SELECT * FROM tbl_rating WHERE `post_id` = '$post_id' ");
-
-			while ($data = mysqli_fetch_assoc($query)) {
+			foreach ($rows as $data) {
 				$rate_db[] = $data;
 				$sum_rates[] = $data['rate'];
 			}
@@ -1413,13 +1471,16 @@
 
 			$rate_avg = round($rate_value);
 
-			$sql = "UPDATE tbl_mp3 SET `total_rate`=`total_rate` + 1, `rate_avg`='$rate_avg' WHERE `id`='$post_id'";
+			$upd = $mysqli->prepare("UPDATE tbl_mp3 SET `total_rate` = `total_rate` + 1, `rate_avg` = ? WHERE `id` = ?");
+			$upd->bind_param("di", $rate_avg, $post_id);
+			$upd->execute();
+			$upd->close();
 
-			mysqli_query($mysqli, $sql);
-
-			$total_rat_sql = "SELECT * FROM tbl_mp3 WHERE id='" . $post_id . "'";
-			$total_rat_res = mysqli_query($mysqli, $total_rat_sql);
-			$total_rat_row = mysqli_fetch_assoc($total_rat_res);
+			$tot = $mysqli->prepare("SELECT total_rate, rate_avg FROM tbl_mp3 WHERE id = ?");
+			$tot->bind_param("i", $post_id);
+			$tot->execute();
+			$total_rat_row = $tot->get_result()->fetch_assoc();
+			$tot->close();
 
 			$set['ONLINE_MP3'][] = array('total_rate' => $total_rat_row['total_rate'], 'rate_avg' => $total_rat_row['rate_avg'], 'msg' => $app_lang['rate_success'], 'success' => '1');
 		} else {
@@ -1433,11 +1494,20 @@
 	} 
 	else if($get_method['method_name'] == "song_report") {
 
-		$report = addslashes(trim($get_method['report']));
+		// addslashes() only escapes SQL quotes — HTML tags passed straight
+		// through and manage_reports.php echoed them raw, so any user could
+		// run script in an admin's session. cleanInput() strips tags; the
+		// admin page also escapes on output (defence in depth).
+		$report   = cleanInput((string)($get_method['report'] ?? ''));
+		$r_user   = intval($get_method['user_id'] ?? 0);
+		$r_song   = intval($get_method['song_id'] ?? 0);
 
-		$qry1 = "INSERT INTO tbl_reports (`user_id`,`song_id`,`report`) VALUES ('" . intval($get_method['user_id']) . "','" . intval($get_method['song_id']) . "','" . $report . "')";
+		if (mb_strlen($report) > 2000) $report = mb_substr($report, 0, 2000);
 
-		$result1 = mysqli_query($mysqli, $qry1);
+		$stmt = $mysqli->prepare("INSERT INTO tbl_reports (`user_id`,`song_id`,`report`) VALUES (?, ?, ?)");
+		$stmt->bind_param("iis", $r_user, $r_song, $report);
+		$stmt->execute();
+		$stmt->close();
 
 
 		$set['ONLINE_MP3'][] = array('msg' => $app_lang['report_success'], 'success' => '1');
@@ -1448,8 +1518,12 @@
 	} 
 	else if($get_method['method_name'] == "song_suggest") {
 		$user_id = intval($get_method["user_id"]);
-		$song_title = addslashes(trim($get_method["song_title"]));
-		$message = addslashes(trim($get_method["message"]));
+		// cleanInput() strips tags — these land in manage_suggestion.php,
+		// which used to echo them unescaped into the admin page.
+		$song_title = cleanInput((string)($get_method["song_title"] ?? ''));
+		$message    = cleanInput((string)($get_method["message"] ?? ''));
+		if (mb_strlen($song_title) > 200)  $song_title = mb_substr($song_title, 0, 200);
+		if (mb_strlen($message) > 2000)    $message    = mb_substr($message, 0, 2000);
 
 		if ($_FILES['song_image']['name'] != "") {
 			$allowed_img_exts = ['png', 'jpg', 'jpeg'];
@@ -1468,15 +1542,19 @@
 					$tpath1 = 'images/' . $song_image;
 					compress_image($_FILES["song_image"]["tmp_name"], $tpath1, 80);
 
-					$qry1 = "INSERT INTO tbl_song_suggest (`user_id`,`song_title`,`song_image`,`message`) VALUES ('" . $user_id . "','" . $song_title . "','" . $song_image . "','" . $message . "')";
-					$result1 = mysqli_query($mysqli, $qry1);
+					$stmt = $mysqli->prepare("INSERT INTO tbl_song_suggest (`user_id`,`song_title`,`song_image`,`message`) VALUES (?, ?, ?, ?)");
+					$stmt->bind_param("isss", $user_id, $song_title, $song_image, $message);
+					$stmt->execute();
+					$stmt->close();
 
 					$set['ONLINE_MP3'][] = array('msg' => $app_lang['suggest_success'], 'success' => '1');
 				}
 			}
 		} else {
-			$qry1 = "INSERT INTO tbl_song_suggest (`user_id`,`song_title`,`message`) VALUES ('" . $user_id . "','" . $song_title . "','" . $message . "')";
-			$result1 = mysqli_query($mysqli, $qry1);
+			$stmt = $mysqli->prepare("INSERT INTO tbl_song_suggest (`user_id`,`song_title`,`message`) VALUES (?, ?, ?)");
+			$stmt->bind_param("iss", $user_id, $song_title, $message);
+			$stmt->execute();
+			$stmt->close();
 
 			$set['ONLINE_MP3'][] = array('msg' => $app_lang['suggest_success'], 'success' => '1');
 		}
@@ -1487,334 +1565,86 @@
 	} 
 	else if($get_method['method_name']=="user_register")
   	{
+		// NOTE: the Google/Facebook registration branches were removed.
+		//  - No client ever sent type=google/facebook (mobile and web both
+		//    hardcode type:"Normal"), so they were dead code.
+		//  - They never verified an OAuth/ID token with the provider, so
+		//    knowing a victim's email was enough to claim their account.
+		//  - They stored the client-supplied `password` value in PLAINTEXT.
+		// If social sign-in is added later, verify the provider ID token
+		// server-side before trusting any identity claim.
 
-  		$user_type=trim($get_method['type']); //Google, Normal, Facebook
+		$name     = trim((string)($get_method['name'] ?? ''));
+		$email    = trim((string)($get_method['email'] ?? ''));
+		$password = (string)($get_method['password'] ?? '');
+		$phone    = trim((string)($get_method['phone'] ?? ''));
 
-		$email=addslashes(trim($get_method['email']));
-		$auth_id=addslashes(trim($get_method['auth_id']));
+		$set = ['ONLINE_MP3' => []];
 
-		$to = $get_method['email'];
-		$recipient_name=$get_method['name'];
-		// subject
-
-		$subject = str_replace('###', APP_NAME, $app_lang['register_mail_lbl']);
-
-		if($user_type=='Google' || $user_type=='google'){
-			// register with google
-
-			$sql="SELECT * FROM tbl_users WHERE (`email` = '$email' OR `auth_id`='$auth_id') AND `user_type`='Google'";
-			$res=mysqli_query($mysqli,$sql);
-			$num_rows = mysqli_num_rows($res);
- 			$row = mysqli_fetch_assoc($res);
-		
-    		if($num_rows == 0)
-    		{
-    			// data is not available
-    			$data = array(
-					'user_type'=>'Google',
-					'name'  => addslashes(trim($get_method['name'])),				    
-					'email'  =>  addslashes(trim($get_method['email'])),
-					'password'  =>  trim($get_method['password']),
-					'phone'  =>  addslashes(trim($get_method['phone'])),
-					'registered_on'  =>  strtotime(date('d-m-Y h:i:s A')), 
-					'status'  =>  '1'
-				);		
-	 			 
-				$qry = Insert('tbl_users',$data);
-
-				$user_id=mysqli_insert_id($mysqli);
-
-				$sql_activity_log="SELECT * FROM tbl_active_log WHERE `user_id`='$user_id'";
-                $res_activity_log=mysqli_query($mysqli, $sql_activity_log);
-
-                if(mysqli_num_rows($res_activity_log) == 0){
-                    // insert active log
-
-                    $data_log = array(
-                        'user_id'  =>  $user_id,
-                        'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                    );
-
-                    $qry = Insert('tbl_active_log',$data_log);
-
-                }
-                else{
-                    // update active log
-                    $data_log = array(
-                        'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                    );
-
-                    $update=Update('tbl_active_log', $data_log, "WHERE user_id = '$user_id'");  
-                }
-
-                mysqli_free_result($res_activity_log);
-
-				$message='<div style="background-color: #eee;" align="center"><br />
-							  <table style="font-family: OpenSans,sans-serif; color: #666666;" border="0" width="600" cellspacing="0" cellpadding="0" align="center" bgcolor="#FFFFFF">
-							    <tbody>
-							      <tr>
-							        <td colspan="2" bgcolor="#FFFFFF" align="center" ><img src="'.$file_path.'images/'.APP_LOGO.'" alt="logo" style="width:100px;height:auto"/></td>
-							      </tr>
-							      <br>
-							      <br>
-							      <tr>
-							        <td colspan="2" bgcolor="#FFFFFF" align="center" style="padding-top:25px;">
-							          <img src="'.$file_path.'assets/images/thankyoudribble.gif" alt="header" auto-height="100" width="50%"/>
-							        </td>
-							      </tr>
-							      <tr>
-							        <td width="600" valign="top" bgcolor="#FFFFFF">
-							          <table style="font-family:OpenSans,sans-serif; color: #666666; font-size: 10px; padding: 15px;" border="0" width="100%" cellspacing="0" cellpadding="0" align="left">
-							            <tbody>
-							              <tr>
-							                <td valign="top">
-							                  <table border="0" align="left" cellpadding="0" cellspacing="0" style="font-family:OpenSans,sans-serif; color: #666666; font-size: 10px; width:100%;">
-							                    <tbody>
-							                      <tr>
-							                        <td>
-							                          <p style="color: #717171; font-size: 24px; margin-top:0px; margin:0 auto; text-align:center;"><strong>'.$app_lang['welcome_lbl'].', '.addslashes(trim($get_method['name'])).'</strong></p>
-							                          <br>
-							                          <p style="color:#15791c; font-size:18px; line-height:32px;font-weight:500;margin-bottom:30px; margin:0 auto; text-align:center;">'.$app_lang['google_register_msg'].'<br /></p>
-							                          <br/>
-							                          <p style="color:#999; font-size:17px; line-height:32px;font-weight:500;">'.$app_lang['thank_you_lbl'].' '.APP_NAME.'</p>
-							                            </td>
-							                      </tr>
-							                    </tbody>
-							                  </table>
-							                </td>
-							              </tr>
-							            </tbody>
-							          </table>
-							        </td>
-							      </tr>
-							      <tr>
-							        <td style="color: #262626; padding: 20px 0; font-size: 18px; border-top:5px solid #52bfd3;" colspan="2" align="center" bgcolor="#ffffff">'.$app_lang['email_copyright'].' '.APP_NAME.'.</td>
-							      </tr>
-							    </tbody>
-							  </table>
-							</div>';
-
-				$set['ONLINE_MP3'][]=array('user_id' => strval($user_id),'name'=>$get_method['name'],'email'=>$get_method['email'], 'success'=>'1', 'msg' =>'', 'auth_id' => $auth_id);
-    		}
-    		else{
-    			$data = array(
-		            'auth_id'  =>  $auth_id,
-		        ); 
-   
-		        $update=Update('tbl_users', $data, "WHERE id = '".$row['id']."'");
-
-		        $user_id=$row['id'];
-
-				$sql_activity_log="SELECT * FROM tbl_active_log WHERE `user_id`='$user_id'";
-                $res_activity_log=mysqli_query($mysqli, $sql_activity_log);
-
-                if(mysqli_num_rows($res_activity_log) == 0){
-                    // insert active log
-
-                    $data_log = array(
-                        'user_id'  =>  $user_id,
-                        'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                    );
-
-                    $qry = Insert('tbl_active_log',$data_log);
-
-                }
-                else{
-                    // update active log
-                    $data_log = array(
-                        'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                    );
-
-                    $update=Update('tbl_active_log', $data_log, "WHERE user_id = '$user_id'");  
-                }
-
-                mysqli_free_result($res_activity_log);
-
-
-				if($row['status']==0)
-				{
-					$set['ONLINE_MP3'][]=array('msg' =>$app_lang['account_deactive'],'success'=>'0');
-				}	
-				else
-				{
-
-					$set['ONLINE_MP3'][]=array('user_id' => $row['id'], 'name'=>$row['name'], 'email'=>$row['email'], 'msg' => $app_lang['login_success'], 'auth_id' => $auth_id, 'success'=>'1');
-				}
-    		}
-
+		// Limits mirror the tbl_users column widths in install/database.sql
+		// (name varchar(150), email varchar(100), phone varchar(50)) so the
+		// user gets a field-specific message instead of a generic
+		// "Registration is failed" when MySQL rejects an oversized value.
+		if ($name === '' || mb_strlen($name) > 150) {
+			$set['ONLINE_MP3'][] = array('msg' => 'Name is required (max 150 characters)', 'success' => '0');
 		}
-		else if($user_type=='Facebook' || $user_type=='facebook'){
-			// register with facebook
-
-			$sql="SELECT * FROM tbl_users WHERE (`email` = '$email' OR `auth_id`='$auth_id') AND `user_type`='Facebook'";
-			$res=mysqli_query($mysqli,$sql);
-			$num_rows = mysqli_num_rows($res);
- 			$row = mysqli_fetch_assoc($res);
-		
-    		if($num_rows == 0)
-    		{
-    			// data is not available
-    			$data = array(
-					'user_type'=>'Facebook',
-					'name'  => addslashes(trim($get_method['name'])),				    
-					'email'  =>  addslashes(trim($get_method['email'])),
-					'password'  =>  trim($get_method['password']),
-					'phone'  =>  addslashes(trim($get_method['phone'])),
-					'registered_on'  =>  strtotime(date('d-m-Y h:i:s A')), 
-					'status'  =>  '1'
-				);		
-	 			 
-				$qry = Insert('tbl_users',$data);
-
-				$user_id=mysqli_insert_id($mysqli);
-
-				$sql_activity_log="SELECT * FROM tbl_active_log WHERE `user_id`='$user_id'";
-                $res_activity_log=mysqli_query($mysqli, $sql_activity_log);
-
-                if(mysqli_num_rows($res_activity_log) == 0){
-                    // insert active log
-
-                    $data_log = array(
-                        'user_id'  =>  $user_id,
-                        'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                    );
-
-                    $qry = Insert('tbl_active_log',$data_log);
-
-                }
-                else{
-                    // update active log
-                    $data_log = array(
-                        'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                    );
-
-                    $update=Update('tbl_active_log', $data_log, "WHERE user_id = '$user_id'");  
-                }
-
-                mysqli_free_result($res_activity_log);
-
-				$message='<div style="background-color: #eee;" align="center"><br />
-							  <table style="font-family: OpenSans,sans-serif; color: #666666;" border="0" width="600" cellspacing="0" cellpadding="0" align="center" bgcolor="#FFFFFF">
-							    <tbody>
-							      <tr>
-							        <td colspan="2" bgcolor="#FFFFFF" align="center" ><img src="'.$file_path.'images/'.APP_LOGO.'" alt="logo" style="width:100px;height:auto"/></td>
-							      </tr>
-							      <br>
-							      <br>
-							      <tr>
-							        <td colspan="2" bgcolor="#FFFFFF" align="center" style="padding-top:25px;">
-							          <img src="'.$file_path.'assets/images/thankyoudribble.gif" alt="header" auto-height="100" width="50%"/>
-							        </td>
-							      </tr>
-							      <tr>
-							        <td width="600" valign="top" bgcolor="#FFFFFF">
-							          <table style="font-family:OpenSans,sans-serif; color: #666666; font-size: 10px; padding: 15px;" border="0" width="100%" cellspacing="0" cellpadding="0" align="left">
-							            <tbody>
-							              <tr>
-							                <td valign="top">
-							                  <table border="0" align="left" cellpadding="0" cellspacing="0" style="font-family:OpenSans,sans-serif; color: #666666; font-size: 10px; width:100%;">
-							                    <tbody>
-							                      <tr>
-							                        <td>
-							                          <p style="color: #717171; font-size: 24px; margin-top:0px; margin:0 auto; text-align:center;"><strong>'.$app_lang['welcome_lbl'].', '.addslashes(trim($get_method['name'])).'</strong></p>
-							                          <br>
-							                          <p style="color:#15791c; font-size:18px; line-height:32px;font-weight:500;margin-bottom:30px; margin:0 auto; text-align:center;">'.$app_lang['facebook_register_msg'].'<br /></p>
-							                          <br/>
-							                          <p style="color:#999; font-size:17px; line-height:32px;font-weight:500;">'.$app_lang['thank_you_lbl'].' '.APP_NAME.'</p>
-							                            </td>
-							                      </tr>
-							                    </tbody>
-							                  </table>
-							                </td>
-							              </tr>
-							            </tbody>
-							          </table>
-							        </td>
-							      </tr>
-							      <tr>
-							        <td style="color: #262626; padding: 20px 0; font-size: 18px; border-top:5px solid #52bfd3;" colspan="2" align="center" bgcolor="#ffffff">'.$app_lang['email_copyright'].' '.APP_NAME.'.</td>
-							      </tr>
-							    </tbody>
-							  </table>
-							</div>';
-
-				$set['ONLINE_MP3'][]=array('user_id' => strval($user_id),'name'=>$get_method['name'],'email'=>$get_method['email'], 'success'=>'1', 'msg' =>'', 'auth_id' => $auth_id);
-    		}
-    		else{
-    			$data = array(
-		            'auth_id'  =>  $auth_id,
-		        ); 
-   
-		        $update=Update('tbl_users', $data, "WHERE id = '".$row['id']."'");
-
-		        $user_id=$row['id'];
-
-				$sql_activity_log="SELECT * FROM tbl_active_log WHERE `user_id`='$user_id'";
-                $res_activity_log=mysqli_query($mysqli, $sql_activity_log);
-
-                if(mysqli_num_rows($res_activity_log) == 0){
-                    // insert active log
-
-                    $data_log = array(
-                        'user_id'  =>  $user_id,
-                        'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                    );
-
-                    $qry = Insert('tbl_active_log',$data_log);
-
-                }
-                else{
-                    // update active log
-                    $data_log = array(
-                        'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                    );
-
-                    $update=Update('tbl_active_log', $data_log, "WHERE user_id = '$user_id'");  
-                }
-
-                mysqli_free_result($res_activity_log);
-
-				if($row['status']==0)
-				{
-					$set['ONLINE_MP3'][]=array('msg' =>$app_lang['account_deactive'],'success'=>'0');
-				}	
-				else
-				{
-					$set['ONLINE_MP3'][]=array('user_id' => $row['id'], 'name'=>$row['name'], 'email'=>$row['email'], 'msg' => $app_lang['login_success'], 'auth_id' => $auth_id, 'success'=>'1');
-				}
-    		}
-
+		else if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
+			$set['ONLINE_MP3'][] = array('msg' => $app_lang['invalid_email_format'], 'success' => '0');
 		}
-		else{
-			// for normal registration
+		else if (strlen($phone) > 50) {
+			$set['ONLINE_MP3'][] = array('msg' => 'Phone number is too long (max 50 characters)', 'success' => '0');
+		}
+		else if (strlen($password) < 8 || strlen($password) > 200) {
+			$set['ONLINE_MP3'][] = array('msg' => 'Password must be at least 8 characters', 'success' => '0');
+		}
+		else {
+			// Duplicate check — prepared, no string interpolation.
+			$stmt = $mysqli->prepare("SELECT id FROM tbl_users WHERE email = ? LIMIT 1");
+			$stmt->bind_param("s", $email);
+			$stmt->execute();
+			$exists = $stmt->get_result()->num_rows > 0;
+			$stmt->close();
 
-			$sql = "SELECT * FROM tbl_users WHERE email = '$email'"; 
-			$result = mysqli_query($mysqli, $sql);
-			$row = mysqli_fetch_assoc($result);
-			
-			if (!filter_var($get_method['email'], FILTER_VALIDATE_EMAIL)) 
-			{
-				$set['ONLINE_MP3'][]=array('msg' => $app_lang['invalid_email_format'],'success'=>'0');
+			if ($exists) {
+				$set['ONLINE_MP3'][] = array('msg' => $app_lang['email_exist'], 'success' => '0');
 			}
-			else if($row['email']!="")
-			{
-				$set['ONLINE_MP3'][]=array('msg' => $app_lang['email_exist'],'success'=>'0');
-			}
-			else
-			{	
-				$data = array(
-					'user_type'=>'Normal',											 
-					'name'  => addslashes(trim($get_method['name'])),				    
-					'email'  =>  addslashes(trim($get_method['email'])),
-					'password'  =>  hash_password(trim($get_method['password'])),
-					'phone'  =>  addslashes(trim($get_method['phone'])),
-					'registered_on'  =>  strtotime(date('d-m-Y h:i:s A')),
-					'status'  =>  '1'
-				);		
-	 			 
-				$qry = Insert('tbl_users',$data);
+			else {
+				$hashed     = hash_password($password);
+				$registered = time();
+				$user_type  = 'Normal';
+				$status     = '1';
 
-				$message='<div style="background-color: #eee;" align="center"><br />
+				$ins = $mysqli->prepare(
+					"INSERT INTO tbl_users (user_type, name, email, password, phone, registered_on, status)
+					 VALUES (?, ?, ?, ?, ?, ?, ?)"
+				);
+				$ins->bind_param("sssssis", $user_type, $name, $email, $hashed, $phone, $registered, $status);
+				$ok = $ins->execute();
+				$user_id = $ok ? $mysqli->insert_id : 0;
+				$ins->close();
+
+				if (!$ok || $user_id <= 0) {
+					$set['ONLINE_MP3'][] = array('msg' => $app_lang['register_fail'], 'success' => '0');
+				}
+				else {
+					$token = user_auth_issue($mysqli, $user_id);
+
+					// Empty token => the account exists but no session can be
+					// created. See the matching note in user_login.
+					if ($token === '') {
+						error_log('[jambhakti] user_auth_issue failed for new user ' . $user_id
+							. ' — run migrations/004_create_tbl_user_tokens.sql');
+						header('Content-Type: application/json; charset=utf-8');
+						http_response_code(500);
+						echo json_encode(['ONLINE_MP3' => [[
+							'msg' => 'Account created, but sign-in failed. Please log in.',
+							'success' => '0',
+						]]], JSON_UNESCAPED_UNICODE);
+						die();
+					}
+
+					$subject = str_replace('###', APP_NAME, $app_lang['register_mail_lbl']);
+					$message='<div style="background-color: #eee;" align="center"><br />
 							  <table style="font-family: OpenSans,sans-serif; color: #666666;" border="0" width="600" cellspacing="0" cellpadding="0" align="center" bgcolor="#FFFFFF">
 							    <tbody>
 							      <tr>
@@ -1837,7 +1667,7 @@
 							                    <tbody>
 							                      <tr>
 							                        <td>
-							                        	<p style="color: #717171; font-size: 24px; margin-top:0px; margin:0 auto; text-align:center;"><strong>'.$app_lang['welcome_lbl'].', '.addslashes(trim($get_method['name'])).'</strong></p>
+							                        	<p style="color: #717171; font-size: 24px; margin-top:0px; margin:0 auto; text-align:center;"><strong>'.$app_lang['welcome_lbl'].', '.htmlspecialchars($name, ENT_QUOTES, 'UTF-8').'</strong></p>
 							                          	<br>
 							                          	<p style="color:#15791c; font-size:18px; line-height:32px;font-weight:500;margin-bottom:30px; margin:0 auto; text-align:center;">'.$app_lang['normal_register_msg'].'<br /></p>
 							                          	<br/>
@@ -1858,222 +1688,152 @@
 							    </tbody>
 							  </table>
 							</div>';
-					
-				// Return the new id like the Google/Facebook branches do — clients
-				// sign the user in right after a successful registration.
-				$user_id=mysqli_insert_id($mysqli);
 
-				$set['ONLINE_MP3'][]=array('user_id' => strval($user_id),'name'=>$get_method['name'],'email'=>$get_method['email'], 'msg' => $app_lang['register_success'],'success'=>'1');
+					// Only send on success — the old code called send_email()
+					// unconditionally, firing a mail with an undefined $message
+					// on every validation failure.
+					@send_email($email, $name, $subject, $message);
+
+					$set['ONLINE_MP3'][] = array(
+						'user_id' => strval($user_id),
+						'name'    => $name,
+						'email'   => $email,
+						'token'   => $token,
+						'auth_id' => $token, // legacy field name kept for older clients
+						'msg'     => $app_lang['register_success'],
+						'success' => '1'
+					);
+				}
 			}
-
 		}
 
-		send_email($to,$recipient_name,$subject,$message);
-
 		header( 'Content-Type: application/json; charset=utf-8' );
-	    echo $val= json_encode($set,JSON_UNESCAPED_UNICODE);
+		echo json_encode($set,JSON_UNESCAPED_UNICODE);
 		die();
-  	} 
+  	}
 	else if($get_method['method_name']=="user_login")
 	{
+		// Social login branches removed — see the note on user_register.
+		// `type` is accepted but ignored; only password login is supported.
+		$email    = trim((string)($get_method['email'] ?? ''));
+		$password = (string)($get_method['password'] ?? '');
 
-		// FIX: removed htmlentities() from email/password — it corrupted the
-		// MD5 hash for users with & < > " ' in their passwords.
-		$email= trim($get_method['email']);
-		$password = trim($get_method['password']);
+		$set = ['ONLINE_MP3' => []];
 
-		$auth_id = trim($get_method['auth_id']);
+		// Rate limit: 10 failures per email and 30 attempts per IP, 15 min
+		// windows. Stops credential stuffing against the song-app accounts.
+		$ip        = api_client_ip();
+		$email_key = 'login_email_' . strtolower($email);
+		$ip_key    = 'login_ip_' . $ip;
 
-		$user_type = trim($get_method['type']);
+		if (!user_auth_rate_ok($email_key, 10, 900) || !user_auth_rate_ok($ip_key, 30, 900)) {
+			header('Content-Type: application/json; charset=utf-8');
+			http_response_code(429);
+			echo json_encode(['ONLINE_MP3' => [['msg' => 'Too many login attempts. Please try again later.', 'success' => '0']]], JSON_UNESCAPED_UNICODE);
+			die();
+		}
+		user_auth_rate_hit($ip_key, 900);
 
-		if($user_type=='normal' OR $user_type=='Normal'){
+		// Prepared statement — $email used to be interpolated straight into
+		// the query, which allowed authentication bypass via SQL injection.
+		$stmt = $mysqli->prepare(
+			"SELECT id, name, email, password, status FROM tbl_users
+			 WHERE email = ? AND (`user_type`='Normal' OR `user_type`='normal') AND `id` <> 0
+			 LIMIT 1"
+		);
+		$stmt->bind_param("s", $email);
+		$stmt->execute();
+		$row = $stmt->get_result()->fetch_assoc();
+		$stmt->close();
 
-			// simple login
-			$qry = "SELECT * FROM tbl_users WHERE email = '$email' AND (`user_type`='Normal' OR `user_type`='normal') AND `id` <> 0"; 
-			$result = mysqli_query($mysqli,$qry);
-			$num_rows = mysqli_num_rows($result);
-			
-			if($num_rows > 0){
-				$row = mysqli_fetch_assoc($result);
+		if (!$row) {
+			user_auth_rate_hit($email_key, 900);
+			$set['ONLINE_MP3'][] = array('msg' => $app_lang['email_not_found'], 'success' => '0');
+		}
+		else if ($row['status'] != 1) {
+			$set['ONLINE_MP3'][] = array('msg' => $app_lang['account_deactive'], 'success' => '0');
+		}
+		else {
+			$pw_verify = verify_password($password, $row['password']);
 
-				if($row['status']==1){
-					$pw_verify = verify_password($password, $row['password']);
-		if($pw_verify['ok']){
-
-						$user_id=$row['id'];
-
-						$sql_activity_log="SELECT * FROM tbl_active_log WHERE `user_id`='$user_id'";
-	                    $res_activity_log=mysqli_query($mysqli, $sql_activity_log);
-
-	                    if(mysqli_num_rows($res_activity_log) == 0){
-	                        // insert active log
-
-	                        $data_log = array(
-	                            'user_id'  =>  $user_id,
-	                            'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-	                        );
-
-	                        $qry = Insert('tbl_active_log',$data_log);
-
-	                    }
-	                    else{
-	                        // update active log
-	                        $data_log = array(
-	                            'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-	                        );
-
-	                        $update=Update('tbl_active_log', $data_log, "WHERE user_id = '$user_id'");  
-	                    }
-
-	                    mysqli_free_result($res_activity_log);
-
-						// Upgrade legacy MD5 to bcrypt on first login
-					if($pw_verify['needs_upgrade'] && !empty($pw_verify['upgraded_hash'])){
-						mysqli_query($mysqli, "UPDATE tbl_users SET password = '".addslashes($pw_verify['upgraded_hash'])."' WHERE id = '".$user_id."'");
-					}
-
-					$set['ONLINE_MP3'][]=array('user_id' => $row['id'], 'name'=>$row['name'], 'email'=>$row['email'], 'msg' => $app_lang['login_success'], 'auth_id' => '', 'success'=>'1');
-					}
-					else{
-						// invalid password
-						$set['ONLINE_MP3'][]=array('msg' =>$app_lang['invalid_password'],'success'=>'0');
-					}
-				}
-				else{
-					// account is deactivated
-					$set['ONLINE_MP3'][]=array('msg' =>$app_lang['account_deactive'],'success'=>'0');
-				}
-
+			if (!$pw_verify['ok']) {
+				user_auth_rate_hit($email_key, 900);
+				$set['ONLINE_MP3'][] = array('msg' => $app_lang['invalid_password'], 'success' => '0');
 			}
-			else{
-				// email not found
-				$set['ONLINE_MP3'][]=array('msg' =>$app_lang['email_not_found'],'success'=>'0');	
+			else {
+				$user_id = intval($row['id']);
+
+				// Upgrade legacy MD5 to bcrypt on first successful login.
+				if ($pw_verify['needs_upgrade'] && !empty($pw_verify['upgraded_hash'])) {
+					$up = $mysqli->prepare("UPDATE tbl_users SET password = ? WHERE id = ?");
+					$up->bind_param("si", $pw_verify['upgraded_hash'], $user_id);
+					$up->execute();
+					$up->close();
+				}
+
+				// Active log (prepared; was string-interpolated).
+				$now = time();
+				$chk = $mysqli->prepare("SELECT id FROM tbl_active_log WHERE user_id = ? LIMIT 1");
+				$chk->bind_param("i", $user_id);
+				$chk->execute();
+				$has_log = $chk->get_result()->num_rows > 0;
+				$chk->close();
+
+				if ($has_log) {
+					$lg = $mysqli->prepare("UPDATE tbl_active_log SET date_time = ? WHERE user_id = ?");
+					$lg->bind_param("ii", $now, $user_id);
+				} else {
+					$lg = $mysqli->prepare("INSERT INTO tbl_active_log (user_id, date_time) VALUES (?, ?)");
+					$lg->bind_param("ii", $user_id, $now);
+				}
+				$lg->execute();
+				$lg->close();
+
+				$token = user_auth_issue($mysqli, $user_id);
+
+				// user_auth_issue() returns '' if tbl_user_tokens is missing
+				// or the insert failed (e.g. the DB user lacks CREATE on a
+				// shared host). Reporting success:1 with an empty token sends
+				// the client into a login -> 401 -> logout loop with no error
+				// shown anywhere, so fail loudly instead.
+				if ($token === '') {
+					error_log('[jambhakti] user_auth_issue failed for user ' . $user_id
+						. ' — run migrations/004_create_tbl_user_tokens.sql');
+					header('Content-Type: application/json; charset=utf-8');
+					http_response_code(500);
+					echo json_encode(['ONLINE_MP3' => [[
+						'msg' => 'Could not start a session. Please try again later.',
+						'success' => '0',
+					]]], JSON_UNESCAPED_UNICODE);
+					die();
+				}
+
+				$set['ONLINE_MP3'][] = array(
+					'user_id' => strval($user_id),
+					'name'    => $row['name'],
+					'email'   => $row['email'],
+					'token'   => $token,
+					'auth_id' => $token, // legacy field name kept for older clients
+					'msg'     => $app_lang['login_success'],
+					'success' => '1'
+				);
 			}
-		}
-		else if($user_type=='google' OR $user_type=='Google'){
-
-			// login with google
-
-			$sql = "SELECT * FROM tbl_users WHERE (`email` = '$email' OR `auth_id`='$auth_id') AND (`user_type`='Google' OR `user_type`='google')";
-
-			$res=mysqli_query($mysqli, $sql);
-
- 			if(mysqli_num_rows($res) > 0){
- 				$row = mysqli_fetch_assoc($res);
-
- 				if($row['status']==0){
-					$set['ONLINE_MP3'][]=array('msg' => $app_lang['account_deactive'],'success'=>'0');
-				}	
-				else
-				{
-					$user_id=$row['id'];
-
-					$sql_activity_log="SELECT * FROM tbl_active_log WHERE `user_id`='$user_id'";
-                    $res_activity_log=mysqli_query($mysqli, $sql_activity_log);
-
-                    if(mysqli_num_rows($res_activity_log) == 0){
-                        // insert active log
-
-                        $data_log = array(
-                            'user_id'  =>  $user_id,
-                            'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                        );
-
-                        $qry = Insert('tbl_active_log',$data_log);
-
-                    }
-                    else{
-                        // update active log
-                        $data_log = array(
-                            'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                        );
-
-                        $update=Update('tbl_active_log', $data_log, "WHERE user_id = '$user_id'");  
-                    }
-
-                    mysqli_free_result($res_activity_log);
-
-					$set['ONLINE_MP3'][]=array('user_id' => $row['id'], 'name'=>$row['name'], 'email'=>$row['email'], 'msg' => $app_lang['login_success'], 'auth_id' => $auth_id, 'success'=>'1');
-
-					$data = array(
-			            'auth_id'  =>  $auth_id
-			        );  
-
-			        $updatePlayerID=Update('tbl_users', $data, "WHERE `id` = '".$row['id']."'");
-				}
-
- 			}
- 			else{
- 				$set['ONLINE_MP3'][]=array('msg' => $app_lang['email_not_found'],'success'=>'0');
- 			}
-		}
-		else if($user_type=='facebook' OR $user_type=='Facebook'){
-			
-			// login with google
-
-			$sql = "SELECT * FROM tbl_users WHERE (`email` = '$email' OR `auth_id`='$auth_id') AND (`user_type`='Facebook' OR `user_type`='facebook')";
-
-			$res=mysqli_query($mysqli, $sql);
-
- 			if(mysqli_num_rows($res) > 0){
- 				$row = mysqli_fetch_assoc($res);
-
- 				if($row['status']==0){
-					$set['ONLINE_MP3'][]=array('msg' => $app_lang['account_deactive'],'success'=>'0');
-				}	
-				else
-				{
-
-					$user_id=$row['id'];
-
-					$sql_activity_log="SELECT * FROM tbl_active_log WHERE `user_id`='$user_id'";
-                    $res_activity_log=mysqli_query($mysqli, $sql_activity_log);
-
-                    if(mysqli_num_rows($res_activity_log) == 0){
-                        // insert active log
-
-                        $data_log = array(
-                            'user_id'  =>  $user_id,
-                            'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                        );
-
-                        $qry = Insert('tbl_active_log',$data_log);
-
-                    }
-                    else{
-                        // update active log
-                        $data_log = array(
-                            'date_time'  =>  strtotime(date('d-m-Y h:i:s A'))
-                        );
-
-                        $update=Update('tbl_active_log', $data_log, "WHERE user_id = '$user_id'");  
-                    }
-
-                    mysqli_free_result($res_activity_log);
-
-					$set['ONLINE_MP3'][]=array('user_id' => $row['id'], 'name'=>$row['name'], 'email'=>$row['email'], 'msg' => $app_lang['login_success'], 'auth_id' => $auth_id, 'success'=>'1');
-
-					$data = array(
-			            'auth_id'  =>  $auth_id
-			        );  
-
-			        $updatePlayerID=Update('tbl_users', $data, "WHERE `id` = '".$row['id']."'");
-				}
-
- 			}
- 			else{
- 				$set['ONLINE_MP3'][]=array('msg' => $app_lang['email_not_found'],'success'=>'0');
- 			}
-
-		}
-		else{
-			$set['ONLINE_MP3'][]=array('success'=>'0', 'msg' =>$app_lang['invalid_user_type']);
 		}
 
 		header( 'Content-Type: application/json; charset=utf-8' );
-		echo $val= json_encode($set,JSON_UNESCAPED_UNICODE);
+		echo json_encode($set,JSON_UNESCAPED_UNICODE);
 		die();
-	} 
+	}
+	else if($get_method['method_name']=="user_logout")
+	{
+		// Revoke the presented token so a stolen copy stops working.
+		$token = (string)($get_method['token'] ?? $get_method['auth_id'] ?? '');
+		$revoked = user_auth_revoke($mysqli, $token);
+
+		header( 'Content-Type: application/json; charset=utf-8' );
+		echo json_encode(['ONLINE_MP3' => [['msg' => 'Logged out', 'revoked' => $revoked ? '1' : '0', 'success' => '1']]], JSON_UNESCAPED_UNICODE);
+		die();
+	}
 	else if($get_method['method_name'] == "user_profile") 
 	{
 		$jsonObj= array();	
@@ -2129,11 +1889,31 @@
 				'phone'  =>  cleanInput($get_method['phone']),
 			);
 
+			$password_changed = false;
 			if($get_method['password']!=""){
 				$data = array_merge($data, array("password" => hash_password(trim($get_method['password']))));
+				$password_changed = true;
 			}
 
 			$user_edit=Update('tbl_users', $data, "WHERE id = '".$user_id_safe."'");
+
+			// A password change must invalidate every other session, or a
+			// stolen token keeps working for the full 30-day TTL — which is
+			// exactly why someone changes their password. forgot_pass already
+			// does this; this path did not.
+			if ($password_changed) {
+				user_auth_revoke_all($mysqli, $user_id_safe);
+				$fresh_token = user_auth_issue($mysqli, $user_id_safe);
+				$set['ONLINE_MP3'][] = array(
+					'msg'     => $app_lang['update_success'],
+					'token'   => $fresh_token,
+					'auth_id' => $fresh_token,
+					'success' => '1'
+				);
+				header('Content-Type: application/json; charset=utf-8');
+				echo json_encode($set, JSON_UNESCAPED_UNICODE);
+				die();
+			}
 
 			$set['ONLINE_MP3'][] = array('msg' => $app_lang['update_success'], 'success' => '1');
 		}
@@ -2145,7 +1925,21 @@
 	} 
 	else if($get_method['method_name']=="forgot_pass")
   	{
-  		$email=trim($get_method['user_email']);
+  		$email=trim((string)($get_method['user_email'] ?? ''));
+
+		// Unauthenticated endpoint that REPLACES a user's password. Without a
+		// limit anyone could lock any account out of the app repeatedly, or
+		// walk the user table to discover which emails are registered.
+		// 3 per email and 10 per IP per hour.
+		if (!user_auth_rate_ok('forgot_' . strtolower($email), 3, 3600)
+		    || !user_auth_rate_ok('forgot_ip_' . api_client_ip(), 10, 3600)) {
+			header('Content-Type: application/json; charset=utf-8');
+			http_response_code(429);
+			echo json_encode(['ONLINE_MP3' => [['msg' => 'Too many reset requests. Please try again later.', 'success' => '0']]], JSON_UNESCAPED_UNICODE);
+			die();
+		}
+		user_auth_rate_hit('forgot_' . strtolower($email), 3600);
+		user_auth_rate_hit('forgot_ip_' . api_client_ip(), 3600);
 
 		$stmt = $mysqli->prepare("SELECT * FROM tbl_users WHERE email = ? AND `user_type`='Normal' AND `id` <> 0");
 		$stmt->bind_param("s", $email);
@@ -2206,7 +2000,11 @@
 			$stmt->bind_param("si", $new_password, $row['id']);
 			$stmt->execute();
 			$stmt->close();
-			 	  
+
+			// The password just changed — invalidate every existing session
+			// so an attacker who already holds a token loses access too.
+			user_auth_revoke_all($mysqli, $row['id']);
+
 			$set['ONLINE_MP3'][]=array('msg' => $app_lang['password_sent_mail'],'success'=>'1');
 		}
 		else

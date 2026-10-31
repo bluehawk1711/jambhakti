@@ -108,6 +108,13 @@ export interface ApiUser {
   name: string;
   email: string;
   phone?: string;
+  /**
+   * Session token from user_login / user_register. Must be sent back on
+   * every call that carries a user_id — the backend rejects a user_id with
+   * no matching token (success = -3).
+   */
+  token?: string;
+  /** Legacy alias for `token`; the backend sends both. */
   auth_id?: string;
   msg?: string;
   success?: string | number;

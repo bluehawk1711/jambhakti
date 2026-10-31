@@ -105,15 +105,31 @@ Skills live in `.agents/skills/`. **Project AGENTS.md locks always override any 
 ### Base Config
 ```typescript
 // lib/api/apiConfig.ts
-API_CONFIG.baseUrl = "http://localhost:8000/api.php";
-API_CONFIG.saltKey = "jambhakti1212";
+API_CONFIG.baseUrl = process.env.EXPO_PUBLIC_API_URL;
+API_CONFIG.saltKey = process.env.EXPO_PUBLIC_SALT_KEY;
 API_CONFIG.packageName = "com.jambhakti.app";
 ```
 
 ### Request Format
 - POST with Base64-encoded JSON in `data` field
-- Signed with MD5: `md5("jambhakti" + salt)`
+- "Signed" with MD5: `md5(saltKey + salt)`
 - All responses wrapped in `ONLINE_MP3` key
+
+### Authentication — IMPORTANT
+`saltKey` is **not a secret**. `EXPO_PUBLIC_*` values are inlined into the
+JS bundle at build time, so anyone who unzips the APK can read it and sign
+requests. It only distinguishes "our app" from stray traffic.
+
+Real per-user auth is the **session token** from `user_login` /
+`user_register` (`tbl_user_tokens`):
+
+- Store it via `useAuthStore.login(user, token)` — pass `result.token`,
+  never `result.user_id`.
+- `lib/api/api.ts` attaches it automatically to any call carrying a `user_id`.
+- The backend rejects a `user_id` that has no matching token
+  (`success: -3` → clear the session and show login).
+
+Never reintroduce code that trusts `user_id` from the request body alone.
 
 ### Making API Calls
 ```typescript

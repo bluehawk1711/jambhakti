@@ -1,6 +1,6 @@
 <?php
-include("includes/connection.php");
-include("includes/bcrypt.php");
+include_once("includes/connection.php");
+include_once("includes/bcrypt.php");
 
 $username = isset($_POST['username']) ? trim($_POST['username']) : '';
 $password = isset($_POST['password']) ? trim($_POST['password']) : '';

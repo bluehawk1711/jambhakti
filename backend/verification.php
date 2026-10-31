@@ -6,9 +6,12 @@ legacy page no longer needed will be deleted after verification
 
     $page_title = "Verify Purchase";
 
-    include("includes/connection.php");
+    include_once("includes/connection.php");
     include("includes/header.php");
-    require("includes/function.php");
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
+    require_once("includes/function.php");
     require("language/language.php");
 
     $qry = "SELECT * FROM tbl_settings where id='1'";
@@ -43,6 +46,7 @@ legacy page no longer needed will be deleted after verification
             <div class="card-body mrg_bottom">
 
                 <form action="" name="verify_purchase" method="post" class="form form-horizontal" enctype="multipart/form-data" id="api_form">
+<?php echo admin_csrf_field(); ?>
                     <input type="hidden" class="current_tab" name="current_tab">
                     <div class="section">
                         <div class="section-body">

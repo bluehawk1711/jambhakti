@@ -3,7 +3,7 @@
     $page_title = "Manage Mp3";
 
     include("includes/header.php");
-    require("includes/function.php");
+    require_once("includes/function.php");
     require("language/language.php");
 
     $tableName = "tbl_mp3";
@@ -189,7 +189,7 @@
               }
               while ($row = mysqli_fetch_array($res)) {
               ?>
-                <option value="<?php echo $row['cid']; ?>" <?php if (isset($_GET['category']) && $_GET['category'] == $row['cid']) { echo 'selected'; } ?>><?php echo $row['category_name'], ' (' . get_total_songs($row['cid']) . ')'; ?></option>
+                <option value="<?php echo $row['cid']; ?>" <?php if (isset($_GET['category']) && $_GET['category'] == $row['cid']) { echo 'selected'; } ?>><?php echo htmlspecialchars($row['category_name'] ?? '', ENT_QUOTES, 'UTF-8'), ' (' . get_total_songs($row['cid']) . ')'; ?></option>
               <?php
               }
               mysqli_free_result($row);
@@ -265,7 +265,7 @@
                     if (strlen($row['category_name']) > 18) {
                       echo substr(stripslashes($row['category_name']), 0, 18) . '...';
                     } else {
-                      echo $row['category_name'];
+                      echo htmlspecialchars($row['category_name'] ?? '', ENT_QUOTES, 'UTF-8');
                     }
                     ?>
                   </h2>
@@ -282,7 +282,7 @@
                     if (strlen($row['mp3_title']) > 30) {
                       echo substr(stripslashes($row['mp3_title']), 0, 29) . '...';
                     } else {
-                      echo $row['mp3_title'];
+                      echo htmlspecialchars($row['mp3_title'] ?? '', ENT_QUOTES, 'UTF-8');
                     }
                     ?>
                   </p>
@@ -308,7 +308,7 @@
 
                   </ul>
                 </div>
-                <span><img src="images/<?php echo $row['mp3_thumbnail']; ?>" /></span>
+                <span><img src="images/<?php echo htmlspecialchars($row['mp3_thumbnail'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" /></span>
               </div>
             </div>
           <?php

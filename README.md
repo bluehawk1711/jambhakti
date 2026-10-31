@@ -178,11 +178,16 @@ File: `mobile/lib/api/apiConfig.ts` (reads from `mobile/app.json` `extra`)
 
 ```typescript
 export const API_CONFIG = {
-  baseUrl: 'http://localhost:8000/api.php',  // Local dev
-  saltKey: 'jambhakti1212',
+  baseUrl: process.env.EXPO_PUBLIC_API_URL,   // mobile/.env
+  saltKey: process.env.EXPO_PUBLIC_SALT_KEY,  // NOT a secret — see below
   packageName: 'com.jambhakti.app',
 };
 ```
+
+> **`saltKey` is not a secret.** `EXPO_PUBLIC_*` values are inlined into the
+> JS bundle at build time, so it ships inside the APK. It is an app marker,
+> not authentication. Per-user auth is the session token returned by
+> `user_login`/`user_register` and validated against `tbl_user_tokens`.
 
 ---
 

@@ -27,7 +27,28 @@ foreach (array_slice($argv, 1) as $arg) {
     }
 }
 
-$SALT_KEY = 'jambhakti1212';  // must match backend/.env API_SALT_KEY
+/** Read a key from backend/.env so the test never drifts from config. */
+function env_value($key, $default = '')
+{
+    $envPath = dirname(__DIR__) . '/.env';
+    if (file_exists($envPath)) {
+        foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+            if (strpos(ltrim($line), $key . '=') === 0) {
+                return trim(explode('=', $line, 2)[1], " \t\"'");
+            }
+        }
+    }
+    return $default;
+}
+
+// Must match backend/.env API_SALT_KEY. Read, not hardcoded — the literal
+// that used to live here drifted from config and is published anyway.
+$SALT_KEY = env_value('API_SALT_KEY', 'jambhakti1212');
+
+// Seeded test account (backend/seed.php). user_login mints the session token
+// that every user_id-bearing request now has to carry.
+$TEST_EMAIL    = getenv('SMOKE_EMAIL')    ?: 'test@example.com';
+$TEST_PASSWORD = getenv('SMOKE_PASSWORD') ?: 'password';
 
 /** PHP 7.4 has no array_is_list(); api.php targets 7.4. */
 function is_list_array(array $value)
@@ -132,13 +153,38 @@ curl_close($healthCh);
 $health = json_decode($healthRaw, true);
 $healthOk = $healthCode === 200 && is_array($health) && ($health['status'] ?? '') === 'ok';
 
-printf("%-26s %s  status=%s db=%s php=%s\n",
+// php_version is deliberately no longer returned by ?health — it told an
+// attacker which interpreter CVEs to try and no client consumed it.
+printf("%-26s %s  status=%s db=%s\n",
     'health',
     $healthOk ? 'PASS' : 'FAIL',
     $health['status'] ?? '?',
-    $health['database'] ?? '?',
-    $health['php_version'] ?? '?'
+    $health['database'] ?? '?'
 );
+
+// ---------------------------------------------------------------
+// 1b. Sign in — every request carrying a user_id needs a session token now.
+// ---------------------------------------------------------------
+$login = signed_request($baseUrl, 'user_login', [
+    'email'    => $TEST_EMAIL,
+    'password' => $TEST_PASSWORD,
+    'type'     => 'Normal',
+], $PACKAGE_NAME, $SALT_KEY);
+
+$SESSION_TOKEN = '';
+$SESSION_USER_ID = 0;
+if ($login['ok'] && isset($login['data']['ONLINE_MP3'][0])) {
+    $row = $login['data']['ONLINE_MP3'][0];
+    $SESSION_TOKEN   = (string) ($row['token'] ?? '');
+    $SESSION_USER_ID = (int) ($row['user_id'] ?? 0);
+}
+
+if ($SESSION_TOKEN === '') {
+    printf("%-26s %s\n", 'login', 'FAIL  <- could not obtain a session token for ' . $TEST_EMAIL);
+    echo "\nRun `php backend/seed.php --users-only` first, or set SMOKE_EMAIL / SMOKE_PASSWORD.\n";
+    exit(1);
+}
+printf("%-26s PASS  user_id=%d token=%s…\n", 'login', $SESSION_USER_ID, substr($SESSION_TOKEN, 0, 8));
 
 // ---------------------------------------------------------------
 // 2. Signed endpoints
@@ -177,6 +223,13 @@ $failures = [];
 
 foreach ($tests as $test) {
     list($method, $params, $expectRows) = $test;
+    // Point every user_id at the account we actually signed in as, and carry
+    // its token — checkSignSalt() rejects a user_id with no matching token.
+    if (isset($params['user_id'])) {
+        $params['user_id'] = $SESSION_USER_ID;
+        $params['token']   = $SESSION_TOKEN;
+    }
+
     $result = signed_request($baseUrl, $method, $params, $PACKAGE_NAME, $SALT_KEY);
     $rows = $result['ok'] ? count_rows($result['data']) : 0;
 
@@ -219,6 +272,23 @@ $badSign = signed_request($baseUrl, 'home', ['user_id' => 1], $PACKAGE_NAME, 'wr
 $badSignOk = !$badSign['ok'] && strpos((string) $badSign['error'], 'Invalid sign salt') !== false;
 printf("%-26s %s\n", 'reject bad sign', $badSignOk ? 'PASS' : 'FAIL');
 if ($badSignOk) { $pass++; } else { $fail++; $failures[] = 'bad sign was not rejected'; }
+
+// A correct signature with NO token must be refused. This is the regression
+// test for the old behaviour where `user_id` alone was the credential.
+$noToken = signed_request($baseUrl, 'get_favourite_post',
+    ['user_id' => $SESSION_USER_ID, 'page' => 1, 'type' => 'song'], $PACKAGE_NAME, $SALT_KEY);
+$noTokenOk = !$noToken['ok'];
+printf("%-26s %s\n", 'reject user_id w/o token', $noTokenOk ? 'PASS' : 'FAIL');
+if ($noTokenOk) { $pass++; } else { $fail++; $failures[] = 'user_id without a token was accepted (IDOR)'; }
+
+// A valid token must not grant access to a DIFFERENT user_id.
+$otherId = $SESSION_USER_ID + 1;
+$crossUser = signed_request($baseUrl, 'get_favourite_post',
+    ['user_id' => $otherId, 'token' => $SESSION_TOKEN, 'page' => 1, 'type' => 'song'],
+    $PACKAGE_NAME, $SALT_KEY);
+$crossUserOk = !$crossUser['ok'];
+printf("%-26s %s\n", 'reject token/user mismatch', $crossUserOk ? 'PASS' : 'FAIL');
+if ($crossUserOk) { $pass++; } else { $fail++; $failures[] = "token for user $SESSION_USER_ID accessed user $otherId"; }
 
 // ---------------------------------------------------------------
 // 4. Unknown method must return a JSON error, not an empty body (bug A18)
