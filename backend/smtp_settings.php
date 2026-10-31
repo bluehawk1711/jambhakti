@@ -3,7 +3,10 @@
     $page_title="SMTP Settings";
 
     include("includes/header.php");
-    require("includes/function.php");
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
+    require_once("includes/function.php");
     require("language/language.php");
 
     $qry = "SELECT * FROM tbl_smtp_settings where id='1'";
@@ -74,6 +77,7 @@
       <div class="clearfix"></div>
         <div class="card-body mrg_bottom">
           <form action="" method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
             <div class="section">
               <div class="section-body">
                 <div class="form-group">

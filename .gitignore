@@ -21,9 +21,17 @@ build/
 # Archives
 *.zip
 
-# Backend - media files (large, not tracked)
-backend/uploads/
-backend/images/
+# Backend - media files (large, not tracked).
+# Ignore the CONTENTS, not the directories themselves — git cannot re-include
+# a file whose parent directory is excluded, and the .htaccess in each one is
+# what stops an uploaded .php from executing. It must ship.
+backend/uploads/*
+!backend/uploads/.htaccess
+backend/images/*
+!backend/images/.htaccess
+!backend/images/thumbs/
+backend/images/thumbs/*
+!backend/images/thumbs/.htaccess
 backend/import.log
 backend/import_log.txt
 

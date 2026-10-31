@@ -3,8 +3,11 @@
     $page_title=(!isset($_GET['user_id'])) ? 'Add User' : 'Edit User';
 
     include('includes/header.php');
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
 
-    include('includes/function.php');
+    include_once('includes/function.php');
     include('language/language.php');
 
     if(isset($_POST['submit']) and isset($_GET['add']))
@@ -19,7 +22,9 @@
                 'user_type'=>'Normal',  
                 'name'  =>  cleanInput($_POST['name']),
                 'email'  =>  cleanInput($_POST['email']),
-                'password'  =>  md5(trim($_POST['password'])),
+                // Was md5(): new admin-created accounts were stored with an
+                // unsalted hash that bcrypt.php then had to treat as legacy.
+                'password'  =>  hash_password(trim($_POST['password'])),
                 'phone'  =>  cleanInput($_POST['phone']),
                 'registered_on'  =>  strtotime(date('d-m-Y h:i:s A')),
             );
@@ -73,12 +78,18 @@
                 if(isset($_POST['password']) && $_POST['password']!="")
                 {
 
-                    $password=md5(trim($_POST['password']));
+                    // Was md5() — editing a user downgraded their bcrypt hash.
+                    $password=hash_password(trim($_POST['password']));
 
                     $data = array_merge($data, array("password"=>$password));
+
+                    require_once __DIR__ . '/includes/user_auth.php';
+                    user_auth_revoke_all($mysqli, intval($_POST['user_id']));
                 }
 
-                $user_edit=Update('tbl_users', $data, "WHERE id = '".$_POST['user_id']."'");
+                // Update() interpolates the WHERE clause verbatim, so raw
+                // $_POST here was SQL injection. Cast it.
+                $user_edit=Update('tbl_users', $data, "WHERE id = '".intval($_POST['user_id'])."'");
 
                 $_SESSION['class']="success";
 
@@ -94,7 +105,7 @@
         }
 
         if(isset($_GET['redirect'])){
-          header("Location:".$_GET['redirect']);
+          header("Location:" . safe_admin_redirect($_GET["redirect"] ?? ""));
         }
         else{
           header("Location:add_user.php?user_id=".$_POST['user_id']);
@@ -115,19 +126,20 @@
       <div class="clearfix"></div>
       <div class="card-body mrg_bottom"> 
         <form action="" method="post" class="form form-horizontal" enctype="multipart/form-data" >
-          <input  type="hidden" name="user_id" value="<?php echo $_GET['user_id'];?>" />
+<?php echo admin_csrf_field(); ?>
+          <input  type="hidden" name="user_id" value="<?php echo htmlspecialchars($_GET['user_id'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" />
           <div class="section">
             <div class="section-body">
               <div class="form-group">
                 <label class="col-md-3 control-label">Name :-</label>
                 <div class="col-md-6">
-                  <input type="text" name="name" id="name" value="<?php if(isset($_GET['user_id'])){echo $user_row['name'];}?>" class="form-control" required>
+                  <input type="text" name="name" id="name" value="<?php if(isset($_GET['user_id'])){echo htmlspecialchars($user_row['name'] ?? '', ENT_QUOTES, 'UTF-8');}?>" class="form-control" required>
                 </div>
               </div>
               <div class="form-group">
                 <label class="col-md-3 control-label">Email :-</label>
                 <div class="col-md-6">
-                  <input type="email" name="email" id="email" value="<?php if(isset($_GET['user_id'])){echo $user_row['email'];}?>" class="form-control" <?=(isset($_GET['user_id']) AND $user_row['user_type']!='Normal') ? 'readonly' : ''?>>
+                  <input type="email" name="email" id="email" value="<?php if(isset($_GET['user_id'])){echo htmlspecialchars($user_row['email'] ?? '', ENT_QUOTES, 'UTF-8');}?>" class="form-control" <?=(isset($_GET['user_id']) AND $user_row['user_type']!='Normal') ? 'readonly' : ''?>>
                 </div>
               </div>
               <?php 
@@ -144,7 +156,7 @@
               <div class="form-group">
                 <label class="col-md-3 control-label">Phone :-</label>
                 <div class="col-md-6">
-                  <input type="text" name="phone" id="phone" value="<?php if(isset($_GET['user_id'])){echo $user_row['phone'];}?>" class="form-control">
+                  <input type="text" name="phone" id="phone" value="<?php if(isset($_GET['user_id'])){echo htmlspecialchars($user_row['phone'] ?? '', ENT_QUOTES, 'UTF-8');}?>" class="form-control">
                 </div>
               </div>
 

@@ -246,6 +246,18 @@ export const api = {
     return extractObject(data) as unknown as ApiUser;
   },
 
+  /**
+   * Revoke the session token server-side.
+   *
+   * Clearing the local store alone leaves the token valid for its full
+   * 30-day TTL, so a token lifted off the device after "Log out" still
+   * works — the exact case the revoke endpoint exists for.
+   */
+  logout: async (token: string): Promise<void> => {
+    if (!token) return;
+    await apiRequest("user_logout", { token });
+  },
+
   getProfile: async (userId: string): Promise<ApiUser> => {
     const data = await apiRequest("user_profile", { user_id: userId });
     return extractObject(data) as unknown as ApiUser;

@@ -3,27 +3,20 @@
     $page_title=(isset($_GET['cat_id'])) ? 'Edit Category' : 'Add Category';
 
     include("includes/header.php");
-    require("includes/function.php");
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
+    require_once("includes/function.php");
     require("language/language.php");
 
     require_once("thumbnail_images.class.php");
 
     if(isset($_POST['submit']) and isset($_GET['add']))
     {
-        $ext = pathinfo($_FILES['category_image']['name'], PATHINFO_EXTENSION);
-
-        $category_image=rand(0,99999)."_category.".$ext;
-
-        //Main Image
-        $tpath1='images/'.$category_image;   
-
-        if($ext!='png')  {
-          $pic1=compress_image($_FILES["category_image"]["tmp_name"], $tpath1, 80);
-        }
-        else{
-          $tmp = $_FILES['category_image']['tmp_name'];
-          move_uploaded_file($tmp, $tpath1);
-        }
+        // Extension/MIME validated and the stored name derived server-side.
+        // See legacy_store_image() in includes/function.php.
+        $category_image = legacy_store_image($_FILES["category_image"], "category");
+        $tpath1 = "images/" . $category_image;
 
         //Thumb Image 
         $thumbpath='images/thumbs/'.$category_image;   
@@ -60,20 +53,10 @@
                 unlink('images/'.$row['category_image']);
             }
 
-            $ext = pathinfo($_FILES['category_image']['name'], PATHINFO_EXTENSION);
-
-            $category_image=rand(0,99999)."_category.".$ext;
-
-            //Main Image
-            $tpath1='images/'.$category_image;   
-
-            if($ext!='png')  {
-              $pic1=compress_image($_FILES["category_image"]["tmp_name"], $tpath1, 80);
-            }
-            else{
-              $tmp = $_FILES['category_image']['tmp_name'];
-              move_uploaded_file($tmp, $tpath1);
-            }
+            // Extension/MIME validated and the stored name derived server-side.
+            // See legacy_store_image() in includes/function.php.
+            $category_image = legacy_store_image($_FILES["category_image"], "category");
+            $tpath1 = "images/" . $category_image;
 
             //Thumb Image 
             $thumbpath='images/thumbs/'.$category_image;   
@@ -89,13 +72,13 @@
             'category_image'  =>  $category_image
         );
 
-        $category_edit=Update('tbl_category', $data, "WHERE cid = '".$_POST['cat_id']."'");
+        $category_edit=Update('tbl_category', $data, "WHERE cid = '" . intval($_POST['cat_id']) . "'");
 
         $_SESSION['msg']="11";
         $_SESSION['class']='success'; 
         
         if(isset($_GET['redirect'])){
-          header("Location:".$_GET['redirect']);
+          header("Location:" . safe_admin_redirect($_GET["redirect"] ?? ""));
         }
         else{
           header( "Location:add_category.php?cat_id=".$_POST['cat_id']);
@@ -115,7 +98,8 @@
       <div class="clearfix"></div>
       <div class="card-body mrg_bottom"> 
         <form action="" name="addeditcategory" method="post" class="form form-horizontal" enctype="multipart/form-data">
-          <input  type="hidden" name="cat_id" value="<?php echo $_GET['cat_id'];?>" />
+<?php echo admin_csrf_field(); ?>
+          <input  type="hidden" name="cat_id" value="<?php echo htmlspecialchars($_GET['cat_id'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" />
 
           <div class="section">
             <div class="section-body">
@@ -124,7 +108,7 @@
                 
                 </label>
                 <div class="col-md-6">
-                  <input type="text" name="category_name" id="category_name" value="<?php if(isset($_GET['cat_id'])){echo $row['category_name'];}?>" class="form-control" required>
+                  <input type="text" name="category_name" id="category_name" value="<?php if(isset($_GET['cat_id'])){echo htmlspecialchars($row['category_name'] ?? '', ENT_QUOTES, 'UTF-8');}?>" class="form-control" required>
                 </div>
               </div>
               <div class="form-group">
@@ -135,7 +119,7 @@
                   <div class="fileupload_block">
                     <input type="file" name="category_image" value="fileupload" accept=".png, .jpg, .JPG .PNG" onchange="fileValidation()" id="fileupload">
                     <?php if(isset($_GET['cat_id'])) {?>
-                      <div class="fileupload_img" id="uploadPreview"><img type="image" src="images/<?php echo $row['category_image'];?>" alt="image" style="width: 120px;height: 120px;"/></div>
+                      <div class="fileupload_img" id="uploadPreview"><img type="image" src="images/<?php echo htmlspecialchars($row['category_image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" alt="image" style="width: 120px;height: 120px;"/></div>
                     <?php }else{?>
                       <div class="fileupload_img" id="uploadPreview"><img type="image" src="assets/images/square.jpg" alt="image" style="width: 120px;height: 120px" /></div>
                       <?php } ?>

@@ -135,14 +135,19 @@ export default function RegisterScreen() {
     setIsLoading(true);
     try {
       const result = await api.register(name.trim(), email, password);
-      if (String(result.success) === '1' && result.user_id) {
+      const sessionToken = String(result.token ?? result.auth_id ?? '');
+      // An empty token means the server could not create a session (see the
+      // user_auth_issue guard in api.php). Signing in without one produces a
+      // silent 401-on-everything loop, so treat it as a failure.
+      if (String(result.success) === '1' && result.user_id && sessionToken) {
         register(
           {
             id: String(result.user_id),
             name: result.name || name.trim(),
             email: result.email || email,
           },
-          String(result.user_id)
+          // The session token, not the user id (see login.tsx).
+          sessionToken
         );
         // Re-key the guest warm-up payload to this user + refresh per-user
         // fields in the background — must happen before navigating to home.

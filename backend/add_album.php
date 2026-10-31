@@ -3,7 +3,10 @@
 	$page_title=(isset($_GET['album_id'])) ? 'Edit Album' : 'Add Album';
 
 	include("includes/header.php");
-	require("includes/function.php");
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
+	require_once("includes/function.php");
 	require("language/language.php");
 
 	require_once("thumbnail_images.class.php");
@@ -16,20 +19,10 @@
 
 		try {
 
-			$ext = pathinfo($_FILES['album_image']['name'], PATHINFO_EXTENSION);
-
-	        $album_image=rand(0,99999)."_album.".$ext;
-
-	        //Main Image
-	        $tpath1='images/'.$album_image;   
-
-	        if($ext!='png')  {
-	          $pic1=compress_image($_FILES["album_image"]["tmp_name"], $tpath1, 80);
-	        }
-	        else{
-	          $tmp = $_FILES['album_image']['tmp_name'];
-	          move_uploaded_file($tmp, $tpath1);
-	        }
+			// Extension/MIME validated and the stored name derived server-side.
+			// See legacy_store_image() in includes/function.php.
+			$album_image = legacy_store_image($_FILES["album_image"], "album");
+			$tpath1 = "images/" . $album_image;
 
 	        //Thumb Image 
 	        $thumbpath='images/thumbs/'.$album_image;   
@@ -73,20 +66,10 @@
                 unlink('images/'.$row['album_image']);
             }
 
-            $ext = pathinfo($_FILES['album_image']['name'], PATHINFO_EXTENSION);
-
-            $album_image=rand(0,99999)."_album.".$ext;
-
-            //Main Image
-            $tpath1='images/'.$album_image;   
-
-            if($ext!='png')  {
-              $pic1=compress_image($_FILES["album_image"]["tmp_name"], $tpath1, 80);
-            }
-            else{
-              $tmp = $_FILES['album_image']['tmp_name'];
-              move_uploaded_file($tmp, $tpath1);
-            }
+            // Extension/MIME validated and the stored name derived server-side.
+            // See legacy_store_image() in includes/function.php.
+            $album_image = legacy_store_image($_FILES["album_image"], "album");
+            $tpath1 = "images/" . $album_image;
 
             //Thumb Image 
             $thumbpath='images/thumbs/'.$album_image;   
@@ -103,14 +86,14 @@
             'artist_ids'  => implode(',', $_POST['artist_ids'])
         );
 
-        $edit=Update('tbl_album', $data, "WHERE aid = '".$_POST['album_id']."'");
+        $edit=Update('tbl_album', $data, "WHERE aid = '" . intval($_POST['album_id']) . "'");
         echo mysqli_error($mysqli);
 
         $_SESSION['msg']="11";
         $_SESSION['class']='success'; 
         
         if(isset($_GET['redirect'])){
-          header("Location:".$_GET['redirect']);
+          header("Location:" . safe_admin_redirect($_GET["redirect"] ?? ""));
         }
         else{
           header( "Location:add_album.php?album_id=".$_POST['album_id']);
@@ -131,7 +114,8 @@
 
 			<div class="card-body mrg_bottom"> 
 				<form action="" method="post" class="form form-horizontal" enctype="multipart/form-data">
-					<input  type="hidden" name="album_id" value="<?php echo $_GET['album_id'];?>" />
+<?php echo admin_csrf_field(); ?>
+					<input  type="hidden" name="album_id" value="<?php echo htmlspecialchars($_GET['album_id'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" />
 
 					<div class="section">
 						<div class="section-body">
@@ -139,7 +123,7 @@
 							<div class="form-group">
 								<label class="col-md-3 control-label">Album Name :-</label>
 								<div class="col-md-6">
-									<input type="text" name="album_name" id="album_name" value="<?php if(isset($_GET['album_id'])){echo $row['album_name'];}?>" class="form-control" required>
+									<input type="text" name="album_name" id="album_name" value="<?php if(isset($_GET['album_id'])){echo htmlspecialchars($row['album_name'] ?? '', ENT_QUOTES, 'UTF-8');}?>" class="form-control" required>
 								</div>
 							</div>
 							<div class="form-group">
@@ -165,7 +149,7 @@
 				                  <div class="fileupload_block">
 				                    <input type="file" name="album_image" value="fileupload" accept=".png, .jpg, .JPG .PNG" onchange="fileValidation()" id="fileupload">
 				                    <?php if(isset($_GET['album_id'])) {?>
-				                      <div class="fileupload_img" id="uploadPreview"><img type="image" src="images/<?php echo $row['album_image'];?>" alt="image" style="width: 120px;height: 120px;"/></div>
+				                      <div class="fileupload_img" id="uploadPreview"><img type="image" src="images/<?php echo htmlspecialchars($row['album_image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" alt="image" style="width: 120px;height: 120px;"/></div>
 				                    <?php }else{?>
 				                      <div class="fileupload_img" id="uploadPreview"><img type="image" src="assets/images/square.jpg" alt="image" style="width: 120px;height: 120px" /></div>
 				                      <?php } ?>

@@ -3,8 +3,11 @@
     $page_title = "Send Notification";
 
     include("includes/header.php");
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
 
-    require("includes/function.php");
+    require_once("includes/function.php");
     require("language/language.php");
 
     //'filters' => array(array('Area' => '=', 'value' => 'ALL')),
@@ -205,6 +208,7 @@
               <div class="row">
                 <div class="col-md-12">
                   <form action="" name="settings_api" method="post" class="form form-horizontal" enctype="multipart/form-data" id="api_form">
+<?php echo admin_csrf_field(); ?>
                     <div class="section">
                       <div class="section-body">
                         <div class="form-group">
@@ -237,6 +241,7 @@
               <div class="row">
                 <div class="col-md-12">
                   <form action="" name="addeditcategory" method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
                     <div class="section">
                       <div class="section-body">
                         <div class="form-group">

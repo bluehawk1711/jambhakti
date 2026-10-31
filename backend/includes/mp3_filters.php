@@ -25,7 +25,7 @@
       }
       while ($row = mysqli_fetch_array($res)) {
       ?>
-        <option value="<?php echo $row['cid']; ?>" <?php if (isset($_GET['category']) && $_GET['category'] == $row['cid']) { echo 'selected'; } ?>><?php echo $row['category_name'], ' (' . get_total_songs($row['cid']) . ')'; ?></option>
+        <option value="<?php echo $row['cid']; ?>" <?php if (isset($_GET['category']) && $_GET['category'] == $row['cid']) { echo 'selected'; } ?>><?php echo htmlspecialchars($row['category_name'] ?? '', ENT_QUOTES, 'UTF-8'), ' (' . get_total_songs($row['cid']) . ')'; ?></option>
       <?php
       }
       mysqli_free_result($row);

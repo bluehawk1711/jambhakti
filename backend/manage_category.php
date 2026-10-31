@@ -4,7 +4,7 @@
 
     include("includes/header.php");
 
-    require("includes/function.php");
+    require_once("includes/function.php");
     require("language/language.php");
 
     $tableName="tbl_category";   
@@ -109,13 +109,15 @@
                 <div class="block_wallpaper">           
                   <div class="wall_image_title">
                     <h2>
-                      <a href="javascript:void(0)" title="<?=$row['category_name']?>">
+                      <a href="javascript:void(0)" title="<?= htmlspecialchars(stripslashes($row['category_name'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                         <?php 
-                          if(strlen($row['category_name']) > 18){
-                            echo substr(stripslashes($row['category_name']), 0, 17).'...';  
-                          }else{
-                            echo $row['category_name'];
-                          }
+                          // Both branches used to echo raw: a category named
+                          // <img src=x onerror=...> fired in the admin's
+                          // browser. Escape the final string, whichever
+                          // branch produced it.
+                          $jb_t = stripslashes($row['category_name'] ?? '');
+                          if (mb_strlen($jb_t) > 18) { $jb_t = mb_substr($jb_t, 0, 17) . '...'; }
+                          echo htmlspecialchars($jb_t, ENT_QUOTES, 'UTF-8');
                         ?><span>(<?php echo get_total_songs($row['cid']);?>)</span></a>
                     </h2>
                     <ul>                
@@ -133,7 +135,7 @@
 
                     </ul>
                   </div>
-                  <span><img src="images/<?php echo $row['category_image'];?>" /></span>
+                  <span><img src="images/<?php echo htmlspecialchars($row['category_image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" /></span>
                 </div>
               </div>
               <?php

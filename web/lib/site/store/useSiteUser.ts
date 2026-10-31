@@ -29,7 +29,18 @@ export const useSiteUser = create<SiteUserState>()(
       user: null,
       hydrated: false,
       signIn: (user) => set({ user }),
-      signOut: () => set({ user: null }),
+      // Tell the server to revoke the token and drop the HttpOnly session
+      // cookie; clearing only this store would leave a live session behind.
+      signOut: () => {
+        void fetch("/api/site", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ method: "user_logout", params: {} }),
+        }).catch(() => {
+          /* best effort — the cookie is cleared server-side either way */
+        });
+        set({ user: null });
+      },
       setHydrated: () => set({ hydrated: true }),
     }),
     {

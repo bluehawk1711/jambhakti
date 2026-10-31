@@ -3,7 +3,7 @@
 	$page_title = "Manage Users";
 
 	include('includes/header.php');
-	include('includes/function.php');
+	include_once('includes/function.php');
 	include('language/language.php');
 
 	$tableName="tbl_users";   
@@ -62,7 +62,7 @@
 					<div class="search_list">
 						<div class="search_block">
 							<form method="get" action="">
-				                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if(isset($_GET['keyword'])){ echo $_GET['keyword'];} ?>" required="required">
+				                <input class="form-control input-sm" placeholder="Search here..." aria-controls="DataTables_Table_0" type="search" name="keyword" value="<?php if(isset($_GET['keyword'])){ echo htmlspecialchars($_GET['keyword'], ENT_QUOTES, 'UTF-8');} ?>" required="required">
 				                <button type="submit" class="btn-search"><i class="fa fa-search"></i></button>
 				            </form>
 						</div>
@@ -120,11 +120,11 @@
 								<td style="word-break: break-all;"><?php echo $users_row['user_type']; ?></td>
 								<td style="word-break: break-all;">
 									<a href="user_profile.php?user_id=<?=$users_row['id']?>&redirect=<?=$redirectUrl?>">
-				               			<?php echo $users_row['name'];?>	
+				               			<?php echo htmlspecialchars($users_row['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>	
 				               		</a>
 								</td>
-								<td style="word-break: break-all;"><?php echo $users_row['email']; ?></td>
-								<td style="word-break: break-all;"><?php echo $users_row['phone']; ?></td>
+								<td style="word-break: break-all;"><?php echo htmlspecialchars($users_row['email'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+								<td style="word-break: break-all;"><?php echo htmlspecialchars($users_row['phone'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
 								<td>
 									<?php if ($users_row['status'] != "0") { ?>
 										<a title="Change Status" class="toggle_btn_a" href="javascript:void(0)" data-id="<?= $users_row['id'] ?>" data-action="deactive" data-column="status"><span class="badge badge-success badge-icon"><i class="fa fa-check" aria-hidden="true"></i><span>Enable</span></span></a>

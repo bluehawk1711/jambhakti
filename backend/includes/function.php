@@ -102,6 +102,11 @@ function Delete($table_name, $where_clause = '')
  */
 function compress_image($source_url, $destination_url, $quality)
 {
+    // GD is optional on some PHP builds/hosts. Without this the first
+    // imagecreatefrom*() call is a fatal "Call to undefined function",
+    // which takes the whole admin page down mid-render.
+    if (!function_exists('imagecreatetruecolor')) return false;
+
     $info = @getimagesize($source_url);
     if ($info === false) return false;
 
@@ -288,6 +293,124 @@ function validate_upload($tmp_name, $dest, $allowed_extensions, $allowed_mimes =
 }
 
 /**
+ * Escape a user search term for use inside a LIKE '%...%' literal.
+ *
+ * addslashes() alone stops quote breakout but leaves `%` and `_` as live
+ * wildcards: a search for "%" matched every row (a free full-table scan on
+ * every search endpoint) and "_" patterns allowed blind probing of titles.
+ * Escape the LIKE metacharacters first, then the SQL quoting.
+ *
+ * Pairs with `ESCAPE '!'` on the query — '!' is used as the escape character
+ * because backslash handling differs between MySQL modes.
+ */
+function like_escape($raw): string
+{
+    $s = (string)$raw;
+    $s = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $s);
+    return addslashes($s);
+}
+
+/**
+ * Constrain a ?redirect= value to a same-site admin page.
+ *
+ * The add_* pages fed $_GET['redirect'] straight into header('Location: …'),
+ * which let any link off-site (phishing: land on the real admin, bounce to a
+ * lookalike login) and put attacker bytes into a response header. Only a
+ * bare "page.php" or "page.php?query" is accepted; anything else falls back.
+ */
+function safe_admin_redirect(?string $raw, string $fallback = 'home.php'): string
+{
+    $raw = trim((string)$raw);
+    if ($raw === '') return $fallback;
+
+    // No scheme, no host, no protocol-relative "//evil", no control chars.
+    //
+    // The query-string class must admit everything a GET search form can
+    // produce: the manage_* keyword boxes submit spaces as '+', and an
+    // email-shaped keyword contains '@'. Omitting those silently dumped the
+    // admin on home.php after saving instead of back to their filtered list.
+    // Still excludes ':' and '/', so "http://evil" and "//evil" cannot match,
+    // and the leading segment stays [A-Za-z0-9_-]+\.php.
+    if (!preg_match('#^[A-Za-z0-9_\-]+\.php(\?[A-Za-z0-9_\-=&%.+,@~!$\'() ]*)?$#', $raw)) {
+        return $fallback;
+    }
+
+    // Defensive: a CR/LF would let this value split the Location header.
+    if (preg_match('/[\r\n\0]/', $raw)) {
+        return $fallback;
+    }
+
+    return $raw;
+}
+
+/**
+ * Validate + store an admin-uploaded image for the legacy add_* pages.
+ *
+ * Those pages used to take the extension straight from the uploaded
+ * filename and write it into images/ unchecked, so a file called
+ * "shell.php" landed at images/12345_category.php — inside a directory the
+ * web server happily executes (the root .htaccess only blocks
+ * .env/.log/.sql/.ini/.sh). This mirrors admin_store_image() in
+ * includes/admin_content.php: whitelist the extension, confirm the real MIME
+ * with finfo, and derive the stored name ourselves.
+ *
+ * Returns the stored filename. Prints an error and exits on rejection.
+ */
+function legacy_store_image(array $file, string $prefix): string
+{
+    $allowed_ext  = ['png', 'jpg', 'jpeg'];
+    $allowed_mime = ['image/png', 'image/jpeg'];
+
+    if (!isset($file['name']) || $file['name'] === '' || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        echo '<div class="alert alert-danger">Image upload failed.</div>';
+        exit;
+    }
+
+    $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, $allowed_ext, true)) {
+        echo '<div class="alert alert-danger">Invalid image type. Allowed: png, jpg, jpeg</div>';
+        exit;
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $real_mime = $finfo->file($file['tmp_name']);
+    if (!in_array($real_mime, $allowed_mime, true)) {
+        echo '<div class="alert alert-danger">Invalid image content. File does not match expected image format.</div>';
+        exit;
+    }
+
+    if (($file['size'] ?? 0) <= 0) {
+        echo '<div class="alert alert-danger">Empty image upload.</div>';
+        exit;
+    }
+
+    // Name is derived here, never taken from the client.
+    $name = rand(0, 99999) . '_' . $prefix . '.' . $ext;
+    $dest = 'images/' . $name;
+
+    // compress_image() calls imagecreatefromjpeg()/imagejpeg(), which only
+    // exist when the GD extension is loaded. Without that guard a JPEG upload
+    // fatals with "Call to undefined function" on any PHP build without GD
+    // (this dev machine is one). admin_store_image() in admin_content.php
+    // already guards the same way — match it: store the validated original.
+    $hasGd = function_exists('imagecreatetruecolor') && function_exists('imagecreatefromjpeg');
+
+    if ($ext === 'png' || !$hasGd) {
+        if (!move_uploaded_file($file['tmp_name'], $dest)) {
+            echo '<div class="alert alert-danger">Image upload failed.</div>';
+            exit;
+        }
+    } else {
+        if (!compress_image($file['tmp_name'], $dest, 80)) {
+            echo '<div class="alert alert-danger">Image processing failed.</div>';
+            exit;
+        }
+    }
+
+    return $name;
+}
+
+/**
  * Sanitize a filename: remove special chars, keep only alphanumeric + dash + dot.
  */
 function sanitize_filename($name) {
@@ -339,9 +462,35 @@ function checkSignSalt($data_info)
         exit();
     }
 
-    // Validate user if user_id is provided
+    // ------------------------------------------------------------------
+    // Bind the claimed user_id to a real session token.
+    //
+    // The `sign` check above proves nothing about WHO is calling: the key it
+    // uses ships inside the APK and the salt is chosen by the caller, so any
+    // attacker can produce a valid signature. Before tokens existed, the
+    // `user_id` field alone decided whose favourites, profile and playlists a
+    // request could read or change — a trivial IDOR across every account.
+    //
+    // Now: a request that claims a user_id must carry that user's token.
+    // Public/catalogue methods send no user_id and are unaffected.
+    // ------------------------------------------------------------------
     if (!empty($data_arr['user_id']) && intval($data_arr['user_id']) > 0) {
         $user_id = intval($data_arr['user_id']);
+
+        $token = (string)($data_arr['token'] ?? $data_arr['auth_id'] ?? '');
+        $token_user = function_exists('user_auth_verify') ? user_auth_verify($mysqli, $token) : 0;
+
+        if ($token_user <= 0 || $token_user !== $user_id) {
+            header('Content-Type: application/json; charset=utf-8');
+            http_response_code(401);
+            // success => -3 tells the client to clear its stored session and
+            // show the login screen (distinct from -2 "account disabled").
+            echo json_encode(['ONLINE_MP3' => [[
+                'success' => -3,
+                'msg' => 'Session expired. Please sign in again.',
+            ]]]);
+            exit();
+        }
 
         $stmt = $mysqli->prepare("SELECT id FROM tbl_users WHERE id = ? AND status = '1' LIMIT 1");
         if ($stmt) {
@@ -391,6 +540,56 @@ function checkSignSalt($data_info)
  * Sanitize user input: strip tags, trim, remove null bytes.
  * For API/admin input sanitization.
  */
+/**
+ * HMAC key for signed stream URLs — shared by api.php (minting) and
+ * stream.php (verification).
+ *
+ * Reads STREAM_SECRET from backend/.env. There is deliberately NO hardcoded
+ * fallback: the previous literal ('jambhakti_stream_secret_2024') was
+ * committed to the repository, so anyone with the source could forge tokens.
+ * A missing key is a configuration error and must fail loudly rather than
+ * silently reinstating a public secret.
+ */
+function stream_secret_key(): string
+{
+    static $key = null;
+    if ($key !== null) return $key;
+
+    $configured = app_env('STREAM_SECRET', '');
+    if (strlen($configured) >= 32) {
+        $key = $configured;
+        return $key;
+    }
+
+    // STREAM_SECRET is unset or too short.
+    //
+    // Hard-failing here is tempting but has an enormous blast radius:
+    // generate_stream_url() runs while building home, all_songs, latest,
+    // cat_songs, album_songs, playlist_songs, single_song and song_search,
+    // so one missing .env line would take the ENTIRE catalogue API down.
+    //
+    // Instead derive a stable per-install key from values that already exist
+    // and are already secret to this deployment. The security property that
+    // matters is "not a constant published in the repository" — which this
+    // satisfies — and the old hardcoded literal did not.
+    //
+    // Still set STREAM_SECRET explicitly: with the derived key, rotating the
+    // database password silently invalidates outstanding stream URLs (they
+    // last an hour, so the impact is small but real).
+    $material = app_env('DB_PASSWORD', '') . '|' . app_env('DB_NAME', '')
+              . '|' . app_env('DB_USER', '') . '|' . app_env('API_SALT_KEY', '')
+              . '|' . __DIR__;
+
+    error_log(
+        '[jambhakti] STREAM_SECRET is not set in backend/.env — falling back to a '
+        . 'key derived from the DB credentials. Set STREAM_SECRET explicitly: '
+        . 'php -r "echo bin2hex(random_bytes(32));"'
+    );
+
+    $key = hash('sha256', 'jambhakti-stream-v1|' . $material);
+    return $key;
+}
+
 function cleanInput($inputText)
 {
     if (!is_string($inputText)) return '';
@@ -406,6 +605,10 @@ function cleanInput($inputText)
  */
 function create_thumb_image($target_folder, $thumb_folder, $thumb_width, $thumb_height = 0)
 {
+    // See compress_image(): GD may not be loaded. Callers treat false as
+    // "no thumbnail", which degrades to serving the full-size image.
+    if (!function_exists('imagecreatetruecolor')) return false;
+
     if (!file_exists($target_folder)) return false;
 
     $info = @getimagesize($target_folder);

@@ -8,6 +8,9 @@ on:
     paths:
       - "backend/**"
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Deploy to InfinityFree
@@ -23,10 +26,27 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
+          # FTPS, not plain FTP: port 21 in cleartext put these credentials
+          # and the whole backend source on the wire for anyone on-path.
+          # Requires a host that supports explicit TLS (InfinityFree does).
+          protocol: ftps
           port: 21
           local-dir: ./backend/
           server-dir: /htdocs/
+          # What the exclude list below covers, and why. These notes live
+          # OUTSIDE the block scalar on purpose: inside `exclude: |` a '#' is
+          # not a comment, it is part of the literal text, so commented lines
+          # there become bogus glob patterns.
+          #
+          #   seed.php / import_songs.php / check_count.php
+          #     Destructive, CLI-only maintenance scripts. They carry their
+          #     own PHP_SAPI guards, but keeping them out of the webroot
+          #     means a future edit to those guards cannot expose a DB wipe.
+          #   install/
+          #     Schema dump. .htaccess blocks *.sql on Apache, nginx would not.
+          #   includes/app.default
+          #     Stale backup of an older api.php — '.default' is not a PHP
+          #     extension, so the server would hand it over as plaintext.
           exclude: |
             **/.git*
             **/.git*/**
@@ -36,3 +56,9 @@ jobs:
             **/tests/**
             **/TESTING.md
             **/SEED_README.md
+            **/seed.php
+            **/import_songs.php
+            **/check_count.php
+            **/install
+            **/install/**
+            **/includes/app.default

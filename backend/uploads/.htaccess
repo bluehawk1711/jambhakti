@@ -1,0 +1,27 @@
+# User-writable directory — never execute anything here.
+#
+# Uploads are extension- and MIME-validated before they land, but this file
+# is the backstop that does not depend on every handler getting that right.
+#
+# IMPORTANT: every php_flag below MUST stay inside an <IfModule>. php_flag is
+# supplied by mod_php; on PHP-FPM/CGI/FastCGI/LiteSpeed hosts (InfinityFree,
+# the deploy target, runs PHP as CGI) an unguarded php_flag aborts .htaccess
+# parsing with "Invalid command 'php_flag'" and returns 500 for every request
+# in this directory and below — i.e. no images and no audio, site-wide.
+
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+
+# The real backstop on non-mod_php hosts: deny any script extension outright,
+# whatever the handler config says. These directives are core Apache and are
+# always safe in .htaccess.
+<FilesMatch "\.(php|phtml|php[0-9]|phar|pl|py|cgi|asp|aspx|jsp|sh|htaccess)$">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes -ExecCGI
+AddType text/plain .php .phtml .phar .pl .py .cgi

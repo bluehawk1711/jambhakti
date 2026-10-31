@@ -3,8 +3,11 @@
   $page_title=(isset($_GET['playlist_id'])) ? 'Edit Playlist' : 'Add Playlist';
 
   include("includes/header.php");
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
 
-  require("includes/function.php");
+  require_once("includes/function.php");
   require("language/language.php");
 
   require_once("thumbnail_images.class.php");
@@ -101,7 +104,7 @@
     $_SESSION['class']='success'; 
     
     if(isset($_GET['redirect'])){
-      header("Location:".$_GET['redirect']);
+      header("Location:" . safe_admin_redirect($_GET["redirect"] ?? ""));
     }
     else{
       header( "Location:add_playlist.php?playlist_id=".$_POST['playlist_id']);
@@ -123,6 +126,7 @@
       <div class="clearfix"></div>
       <div class="card-body mrg_bottom"> 
         <form action="" name="" method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
           <input  type="hidden" name="playlist_id" value="<?php echo isset($_GET['playlist_id']) ? intval($_GET['playlist_id']) : '';?>" />
 
           <div class="section">
@@ -131,7 +135,7 @@
               <div class="form-group">
                 <label class="col-md-3 control-label">Playlist Name :-</label>
                 <div class="col-md-6">
-                  <input type="text" name="playlist_name" id="playlist_name" value="<?php if(isset($_GET['playlist_id'])){echo $row['playlist_name'];}?>" class="form-control" required>
+                  <input type="text" name="playlist_name" id="playlist_name" value="<?php if(isset($_GET['playlist_id'])){echo htmlspecialchars($row['playlist_name'] ?? '', ENT_QUOTES, 'UTF-8');}?>" class="form-control" required>
                 </div>
               </div>
               <div class="form-group">
@@ -142,7 +146,7 @@
                   <div class="fileupload_block">
                     <input type="file" name="playlist_image" value="fileupload" accept=".png, .jpg, .JPG .PNG" onchange="fileValidation()" id="fileupload">
                     <?php if(isset($_GET['playlist_id'])) {?>
-                      <div class="fileupload_img" id="uploadPreview"><img type="image" src="images/<?php echo $row['playlist_image'];?>" alt="image" style="width: 120px;height: 120px;"/></div>
+                      <div class="fileupload_img" id="uploadPreview"><img type="image" src="images/<?php echo htmlspecialchars($row['playlist_image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" alt="image" style="width: 120px;height: 120px;"/></div>
                     <?php }else{?>
                       <div class="fileupload_img" id="uploadPreview"><img type="image" src="assets/images/square.jpg" alt="image" style="width: 120px;height: 120px" /></div>
                       <?php } ?>

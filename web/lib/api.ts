@@ -30,12 +30,27 @@ export function getAuthToken(): string | null {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+/**
+ * `secure` keeps the admin token off the wire on plain HTTP. It is omitted
+ * on localhost because browsers refuse Secure cookies over http://localhost
+ * for non-TLS origins in some configurations, which would break local dev.
+ *
+ * NOTE: this cookie cannot be HttpOnly — the admin panel is a static SPA
+ * that reads the token in JS to build the Authorization header. That means
+ * any XSS in the admin panel yields the token, so the escaping in the PHP
+ * panel and the CSP below are load-bearing.
+ */
+function cookieFlags(): string {
+  const isSecure = typeof location !== "undefined" && location.protocol === "https:";
+  return `path=/; samesite=strict${isSecure ? "; secure" : ""}`;
+}
+
 export function setAuthToken(token: string): void {
-  document.cookie = `${TOKEN_COOKIE}=${encodeURIComponent(token)}; path=/; max-age=${TOKEN_MAX_AGE}; samesite=lax`;
+  document.cookie = `${TOKEN_COOKIE}=${encodeURIComponent(token)}; max-age=${TOKEN_MAX_AGE}; ${cookieFlags()}`;
 }
 
 export function clearAuthToken(): void {
-  document.cookie = `${TOKEN_COOKIE}=; path=/; max-age=0; samesite=lax`;
+  document.cookie = `${TOKEN_COOKIE}=; max-age=0; ${cookieFlags()}`;
 }
 
 function buildUrl(action: string, params?: Record<string, string | number | undefined>): string {

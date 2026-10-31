@@ -3,8 +3,11 @@
   $page_title=(isset($_GET['banner_id'])) ? 'Edit Banner' : 'Add Banner';
 
   include("includes/header.php");
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
 
-  require("includes/function.php");
+  require_once("includes/function.php");
   require("language/language.php");
 
   require_once("thumbnail_images.class.php");
@@ -104,7 +107,7 @@
       $_SESSION['class']='success'; 
       
       if(isset($_GET['redirect'])){
-        header("Location:".$_GET['redirect']);
+        header("Location:" . safe_admin_redirect($_GET["redirect"] ?? ""));
       }
       else{
         header( "Location:add_banner.php?banner_id=".$_POST['banner_id']);
@@ -126,6 +129,7 @@
       <div class="clearfix"></div>
       <div class="card-body mrg_bottom"> 
         <form action="" name="" method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
           <input  type="hidden" name="banner_id" value="<?php echo isset($_GET['banner_id']) ? intval($_GET['banner_id']) : '';?>" />
 
           <div class="section">
@@ -134,7 +138,7 @@
               <div class="form-group">
                 <label class="col-md-3 control-label">Banner Title :-</label>
                 <div class="col-md-6">
-                  <input type="text" name="banner_title" id="banner_title" value="<?php if(isset($_GET['banner_id'])){echo $row['banner_title'];}?>" class="form-control" required>
+                  <input type="text" name="banner_title" id="banner_title" value="<?php if(isset($_GET['banner_id'])){echo htmlspecialchars($row['banner_title'] ?? '', ENT_QUOTES, 'UTF-8');}?>" class="form-control" required>
                 </div>
               </div>
               <div class="form-group">
@@ -151,7 +155,7 @@
                   <div class="fileupload_block">
                     <input type="file" name="banner_image" value="fileupload" accept=".png, .jpg, .JPG .PNG" onchange="fileValidation()" id="fileupload">
                     <?php if(isset($_GET['banner_id'])) {?>
-                      <div class="fileupload_img" id="uploadPreview"><img type="image" src="images/<?php echo $row['banner_image'];?>" alt="image" style="width: 120px;height: 120px;"/></div>
+                      <div class="fileupload_img" id="uploadPreview"><img type="image" src="images/<?php echo htmlspecialchars($row['banner_image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" alt="image" style="width: 120px;height: 120px;"/></div>
                     <?php }else{?>
                       <div class="fileupload_img" id="uploadPreview"><img type="image" src="assets/images/square.jpg" alt="image" style="width: 120px;height: 120px" /></div>
                       <?php } ?>

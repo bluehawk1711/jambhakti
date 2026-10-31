@@ -1,7 +1,13 @@
 <?php 
-    require("includes/connection.php");
-    require("includes/function.php");
+    require_once("includes/connection.php");
+    require_once("includes/function.php");
+    require_once __DIR__ . '/includes/admin_guard.php';
     require("language/language.php");
+
+    // Select2 autocomplete for the admin forms only (add_banner, add_playlist,
+    // manage_mp3, send_notification). It is a read-only catalogue lookup, but
+    // there is no reason for it to answer anonymous callers.
+    admin_guard_json();
 
     $pageEnd = 10;
     $page = isset($_GET['page']) ? intval($_GET['page']) : 1;

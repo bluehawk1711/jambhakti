@@ -3,7 +3,7 @@
     $page_title="Api Urls";
 
     include("includes/header.php");
-    include("includes/function.php");
+    include_once("includes/function.php");
 
     $file_path = getBaseUrl().'api.php';
 ?>

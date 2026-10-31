@@ -59,8 +59,25 @@ CREATE TABLE `tbl_admin` (
 -- Dumping data for table `tbl_admin`
 --
 
-INSERT INTO `tbl_admin` (`id`, `username`, `password`, `email`, `image`) VALUES
-(1, 'admin', 'admin', 'jambhakti@gmail.com', 'profile.png');
+-- NO default admin row is created.
+--
+-- This used to seed (1, 'admin', 'admin', ...) with the password stored in
+-- PLAINTEXT. login_db.php uses password_verify(), so that row could never
+-- actually sign in — but it is exactly the kind of thing a later "fix" turns
+-- into working admin/admin credentials on a live site.
+--
+-- Create the first admin deliberately instead:
+--
+--   php -r "echo password_hash('your-strong-password', PASSWORD_BCRYPT) . chr(10)"
+--
+-- Keep these comment lines free of the statement-separator character.
+-- seed.php splits this file on that character without parsing comments, so
+-- one of them here would truncate the table definition that follows.
+--
+-- then insert it with the hash that prints:
+--
+--   INSERT INTO `tbl_admin` (`username`, `password`, `email`, `image`)
+--   VALUES ('your-admin-name', '<paste the $2y$... hash>', 'you@example.com', 'profile.png');
 
 -- --------------------------------------------------------
 

@@ -1,8 +1,12 @@
 <?php
 
 	date_default_timezone_set("Asia/Kolkata");
-	include("includes/connection.php");
+	include_once("includes/connection.php");
 	include("includes/session_check.php");
+	// Password helpers (hash_password/verify_password) — admin pages that
+	// create or edit users need these; previously some wrote raw md5().
+	require_once __DIR__ . "/bcrypt.php";
+	require_once __DIR__ . "/admin_guard.php";
 
 	//Get file name
 	$currentFile = $_SERVER["SCRIPT_NAME"];

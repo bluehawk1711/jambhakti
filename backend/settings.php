@@ -2,8 +2,11 @@
 
     $page_title = "Settings";
     include("includes/header.php");
+	require_once __DIR__ . '/includes/admin_guard.php';
+	// CSRF: every POST below mutates admin data.
+	if ($_SERVER['REQUEST_METHOD'] === 'POST') { admin_csrf_check(); }
 
-    require("includes/function.php");
+    require_once("includes/function.php");
     require("language/language.php");
 
 
@@ -205,6 +208,7 @@
             
               <div role="tabpanel" class="tab-pane active" id="app_settings">
                 <form action="" name="settings_from" method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
                   <div class="section">
                     <div class="section-body">
                       <div class="form-group">
@@ -292,6 +296,7 @@
                   <div class="row">
                     <div class="col-md-12">
                       <form action="" name="admob_settings" method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
                         <div class="section">
                           <div class="section-body">
                             <div class="form-group">
@@ -429,6 +434,7 @@
 
               <div role="tabpanel" class="tab-pane" id="download_settings">
                 <form action="" name="download_api" method="post" class="form form-horizontal" enctype="multipart/form-data" id="api_form">
+<?php echo admin_csrf_field(); ?>
                   <div class="section">
                     <div class="section-body">
                       <div class="form-group">
@@ -455,6 +461,7 @@
               
               <div role="tabpanel" class="tab-pane" id="api_settings">
                 <form action="" name="settings_api" method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
                   <div class="section">
                     <div class="section-body">
                       <div class="col-md-6">
@@ -511,6 +518,7 @@
 
               <div role="tabpanel" class="tab-pane" id="api_privacy_policy">
                 <form action="" name="api_privacy_policy" method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
                   <div class="section">
                     <div class="section-body">
                       <?php 
@@ -547,6 +555,7 @@
 
               <div role="tabpanel" class="tab-pane" id="app_update_popup">   
                   <form action="" name="app_update_popup" method="post" class="form form-horizontal" enctype="multipart/form-data">
+<?php echo admin_csrf_field(); ?>
                     
                     <div class="section">
                       <div class="section-body">
