@@ -41,9 +41,9 @@
 	if(isset($_GET['artist_id']))
 	{
 
-		$qry="SELECT * FROM tbl_artist where id='".$_GET['artist_id']."'";
-		$result=mysqli_query($mysqli,$qry);
-		$row=mysqli_fetch_assoc($result);
+		$artist_id = intval($_GET['artist_id'] ?? 0);
+		$stmt = $mysqli->prepare("SELECT * FROM tbl_artist WHERE id = ? LIMIT 1"); $stmt->bind_param("i", $artist_id); $stmt->execute(); $result = $stmt->get_result();
+		$row = $result ? $result->fetch_assoc() : null; if (isset($stmt) && $stmt) { $stmt->close(); }
 
 	}
 	if(isset($_POST['submit']) and isset($_POST['artist_id']))
@@ -84,7 +84,7 @@
           header("Location:" . safe_admin_redirect($_GET["redirect"] ?? ""));
         }
         else{
-          header( "Location:add_artist.php?artist_id=".$_POST['artist_id']);
+          header( "Location:add_artist.php?artist_id=".intval($_POST['artist_id']));
         }
         exit;
 	}

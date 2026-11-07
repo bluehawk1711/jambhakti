@@ -1,4 +1,8 @@
 <?php
+	// Defense in depth: callers build $targetpage from $_GET (search keyword,
+	// filters, ids). Escaping it here stops a crafted keyword from breaking out
+	// of the href attribute in the pagination links (reflected XSS, admin pages).
+	$targetpage = htmlspecialchars((string)($targetpage ?? ''), ENT_QUOTES, 'UTF-8');
 								// Initial page num setup
 	if ($page == 0){$page = 1;}
 	$prev = $page - 1;	

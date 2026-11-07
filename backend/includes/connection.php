@@ -4,7 +4,13 @@ ini_set('display_errors', '0');
 
 if (session_status() === PHP_SESSION_NONE) {
     ini_set('session.cookie_httponly', '1');
-    ini_set('session.cookie_secure', '1');
+    // Secure only when the request is actually HTTPS. Hardcoding 1 made the
+    // admin panel unusable over plain http (local XAMPP/PHP dev server): the
+    // browser stores the session cookie but never sends it back, so login
+    // appeared to succeed and the next page redirected to index.php.
+    $jb_is_https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+        || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
+    ini_set('session.cookie_secure', $jb_is_https ? '1' : '0');
     ini_set('session.cookie_samesite', 'Strict');
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
@@ -19,6 +25,13 @@ header("X-Content-Type-Options: nosniff");
 header("X-XSS-Protection: 1; mode=block");
 header("Referrer-Policy: no-referrer");
 header("Strict-Transport-Security: max-age=31536000; includeSubDomains");
+// Content-Security-Policy for the server-rendered admin panel (and harmless on
+// JSON responses). The panel ships its JS/CSS locally and uses inline handlers
+// from the legacy theme, so 'unsafe-inline' is required for scripts/styles;
+// everything else is locked to 'self', which blocks script injection from a
+// CDN/attacker origin, plugin content, and framing.
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+header("Permissions-Policy: camera=(), microphone=(), geolocation=()");
 
 require_once __DIR__ . '/env.php';
 

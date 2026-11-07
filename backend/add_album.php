@@ -50,9 +50,9 @@
 	if(isset($_GET['album_id']))
 	{
 			 
-		$qry="SELECT * FROM tbl_album where aid='".$_GET['album_id']."'";
-		$result=mysqli_query($mysqli,$qry);
-		$row=mysqli_fetch_assoc($result);
+		$album_id = intval($_GET['album_id'] ?? 0);
+		$stmt = $mysqli->prepare("SELECT * FROM tbl_album WHERE aid = ? LIMIT 1"); $stmt->bind_param("i", $album_id); $stmt->execute(); $result = $stmt->get_result();
+		$row = $result ? $result->fetch_assoc() : null; if (isset($stmt) && $stmt) { $stmt->close(); }
 
 	}
 	if(isset($_POST['submit']) and isset($_POST['album_id']))
@@ -96,7 +96,7 @@
           header("Location:" . safe_admin_redirect($_GET["redirect"] ?? ""));
         }
         else{
-          header( "Location:add_album.php?album_id=".$_POST['album_id']);
+          header( "Location:add_album.php?album_id=".intval($_POST['album_id']));
         }
         exit;
 	}
