@@ -1,5 +1,11 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Image } from 'expo-image';
 import {
   ListMusic,
@@ -37,6 +43,7 @@ export function QueueSheet() {
   const clearQueue = usePlayerStore((s) => s.clearQueue);
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
   const reorderQueue = usePlayerStore((s) => s.reorderQueue);
+  const moveTrack = usePlayerStore((s) => s.moveTrack);
   const playNextInQueue = usePlayerStore((s) => s.playNextInQueue);
   const clearDialog = useAlertDialog();
   const { t } = useTranslation();
@@ -79,6 +86,32 @@ export function QueueSheet() {
     ({ item, index }: { item: QueueItem; index: number }) => {
       const isCurrentTrack = index === queue.currentIndex;
 
+      // Drag reordering is invisible to screen readers, so each row exposes
+      // explicit "Move up"/"Move down" actions (VoiceOver rotor / TalkBack
+      // actions menu). Adjacent tracks only — no action at the ends.
+      const a11yActions: { name: string; label: string }[] = [];
+      if (index > 0) {
+        a11yActions.push({ name: 'moveUp', label: t('queue.moveUp', 'Move up') });
+      }
+      if (index < queue.tracks.length - 1) {
+        a11yActions.push({ name: 'moveDown', label: t('queue.moveDown', 'Move down') });
+      }
+
+      const moveBy = (direction: -1 | 1) => {
+        const to = index + direction;
+        if (to < 0 || to >= queue.tracks.length) return;
+        feedback('tick');
+        moveTrack(index, to);
+        // The list is virtualised and rows are absolutely positioned, so focus
+        // can land on a different row — say where the track went.
+        AccessibilityInfo.announceForAccessibility(
+          t('queue.movedTo', 'Moved to position {position} of {total}', {
+            position: to + 1,
+            total: queue.tracks.length,
+          })
+        );
+      };
+
       return (
         <Pressable
           style={[
@@ -98,6 +131,12 @@ export function QueueSheet() {
           accessibilityRole="button"
           accessibilityLabel={`${item.title} — ${item.artist}`}
           accessibilityState={{ selected: isCurrentTrack }}
+          accessibilityActions={a11yActions}
+          onAccessibilityAction={(event) => {
+            const { actionName } = event.nativeEvent;
+            if (actionName === 'moveUp') moveBy(-1);
+            else if (actionName === 'moveDown') moveBy(1);
+          }}
         >
           {item.coverArt ? (
             <Image
@@ -183,6 +222,8 @@ export function QueueSheet() {
       feedback,
       playNextInQueue,
       removeFromQueue,
+      moveTrack,
+      queue.tracks.length,
     ]
   );
 
