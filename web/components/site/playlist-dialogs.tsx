@@ -40,8 +40,7 @@ export function PlaylistUiHost() {
       router.push(`/playlist/${id}`);
     } catch (error) {
       toast.error(
-        "Couldn’t create playlist",
-        error instanceof Error ? error.message : undefined,
+        `Couldn’t create playlist${error instanceof Error ? ` — ${error.message}` : ""}`,
       );
     }
   };
@@ -60,8 +59,7 @@ export function PlaylistUiHost() {
       }
     } catch (error) {
       toast.error(
-        "Couldn’t add songs",
-        error instanceof Error ? error.message : undefined,
+        `Couldn’t add songs${error instanceof Error ? ` — ${error.message}` : ""}`,
       );
     }
   };
@@ -78,8 +76,7 @@ export function PlaylistUiHost() {
       router.push(`/playlist/${id}`);
     } catch (error) {
       toast.error(
-        "Couldn’t create playlist",
-        error instanceof Error ? error.message : undefined,
+        `Couldn’t create playlist${error instanceof Error ? ` — ${error.message}` : ""}`,
       );
     }
   };

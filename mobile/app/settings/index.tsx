@@ -152,7 +152,7 @@ export default function SettingsScreen() {
               email={user.email}
               favoriteCount={favorites.length}
               playlistCount={playlistCount}
-              onEdit={() => router.push('/(tabs)/profile/edit')}
+              onEdit={() => router.navigate('/(tabs)/profile/edit')}
             />
           </Animated.View>
         )}

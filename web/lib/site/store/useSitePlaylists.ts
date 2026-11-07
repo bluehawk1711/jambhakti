@@ -71,10 +71,10 @@ function currentUserId(): number {
  * Mutations answer with success: 0 inside a 200 response — surface those as
  * errors so callers can toast instead of silently "succeeding".
  */
-function unwrapMutation<T extends { success?: string | number; msg?: string }>(
-  data: unknown,
-): T {
-  const row = extractObject<T>(data);
+function unwrapMutation<T>(data: unknown): T {
+  const row = extractObject<T & { success?: string | number; msg?: string }>(
+    data,
+  );
   if (Number(row.success ?? 1) < 1) {
     throw new SiteApiError(row.msg || "Request failed");
   }

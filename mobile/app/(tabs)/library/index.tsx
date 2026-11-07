@@ -120,7 +120,7 @@ export default function LibraryScreen() {
   };
 
   const browseCta = (
-    <Button size="sm" onPress={() => router.push('/(tabs)/search')}>
+    <Button size="sm" onPress={() => router.navigate('/(tabs)/search')}>
       {t('library.browseSongs', 'Browse songs')}
     </Button>
   );
