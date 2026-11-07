@@ -1,7 +1,10 @@
 import { AnimatedTabBar } from '@/components/AnimatedTabBar';
+import { OfflineScreen } from '@/components/OfflineScreen';
+import { useColor } from '@/hooks/useColor';
+import { useOffline } from '@/hooks/useOffline';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { Redirect, Tabs } from 'expo-router';
-import { Easing, useWindowDimensions, type Animated } from 'react-native';
+import { Easing, StyleSheet, useWindowDimensions, View, type Animated } from 'react-native';
 
 /**
  * Horizontal page-slide for tab scenes: each scene travels exactly one
@@ -49,29 +52,61 @@ export default function TabsLayout() {
   const userId = useAuthStore((s) => s.userId);
   // Fresh width on rotate/fold — scenes slide by one viewport width.
   const { width } = useWindowDimensions();
+  const isOffline = useOffline();
+  const backgroundColor = useColor('background');
+
   if (!userId) {
     return <Redirect href="/auth" />;
   }
 
   return (
-    <Tabs
-      tabBar={(props) => <AnimatedTabBar {...props} />}
-      screenOptions={{
-        headerShown: false,
-        // `transitionSpec` is what arms the animation in the vendored
-        // navigator (hasAnimation checks it) — a sceneStyleInterpolator
-        // alone would run with duration 0 and never be seen.
-        transitionSpec: TAB_SLIDE_SPEC,
-        sceneStyleInterpolator: makeSlideInterpolator(width),
-      }}
-    >
-      <Tabs.Screen name="(home)" options={{ title: 'Home' }} />
-      <Tabs.Screen name="albums" options={{ title: 'Albums' }} />
-      <Tabs.Screen name="library" options={{ title: 'Library' }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
-      {/* Hidden from tab bar — opened from headers / profile */}
-      <Tabs.Screen name="favorites" options={{ href: null }} />
-      <Tabs.Screen name="search" options={{ href: null }} />
-    </Tabs>
+    <View style={styles.root}>
+      <Tabs
+        tabBar={(props) => <AnimatedTabBar {...props} />}
+        screenOptions={{
+          headerShown: false,
+          // `transitionSpec` is what arms the animation in the vendored
+          // navigator (hasAnimation checks it) — a sceneStyleInterpolator
+          // alone would run with duration 0 and never be seen.
+          transitionSpec: TAB_SLIDE_SPEC,
+          sceneStyleInterpolator: makeSlideInterpolator(width),
+        }}
+      >
+        <Tabs.Screen name="(home)" options={{ title: 'Home' }} />
+        <Tabs.Screen name="albums" options={{ title: 'Albums' }} />
+        <Tabs.Screen name="library" options={{ title: 'Library' }} />
+        <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+        {/* Hidden from tab bar — opened from headers / profile */}
+        <Tabs.Screen name="favorites" options={{ href: null }} />
+        <Tabs.Screen name="search" options={{ href: null }} />
+      </Tabs>
+
+      {/* Offline guard for the whole tab shell. Rendered as an overlay rather
+          than an early return so the navigator stays mounted: a NetInfo flap
+          (e.g. attaching a captive portal) no longer resets the active tab or
+          the scroll position, and audio keeps playing underneath. The mini
+          player lives in the root layout, so it stays usable above this. */}
+      {isOffline && (
+        <View
+          style={[styles.offlineOverlay, { backgroundColor }]}
+          accessibilityViewIsModal
+        >
+          <OfflineScreen />
+        </View>
+      )}
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  offlineOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 100,
+    elevation: 20,
+  },
+});
