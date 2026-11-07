@@ -3,16 +3,17 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * Next 16 proxy (the successor to middleware.ts) — admin-panel gate.
  *
- * The admin session lives in the `jb_admin_token` cookie (see lib/api.ts).
- * Any admin route without that cookie bounces to /login, remembering where
- * the visitor was headed; a signed-in visitor hitting /login goes straight
- * to the dashboard.
+ * The admin session lives in the HttpOnly `jb_admin_session` cookie, set by
+ * the /api/admin BFF (app/api/admin/route.ts). Any admin route without that
+ * cookie bounces to /login, remembering where the visitor was headed; a
+ * signed-in visitor hitting /login goes straight to the dashboard.
  *
  * This is a routing guard, not the security boundary: admin_api.php still
- * validates the bearer token on every request (401 → cookie cleared).
+ * validates the bearer token on every request, and the BFF clears the cookie
+ * on a 401.
  */
 
-const TOKEN_COOKIE = "jb_admin_token";
+const TOKEN_COOKIE = "jb_admin_session";
 
 /** Every route rendered by the (admin) group, plus the admin login. */
 const ADMIN_PREFIXES = [

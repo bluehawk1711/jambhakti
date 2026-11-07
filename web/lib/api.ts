@@ -1,17 +1,14 @@
 /**
- * Admin API client — cookie-based bearer auth.
+ * Admin API client — same-origin, cookie-auth through the BFF.
  *
- * The token lives in a first-party, client-set cookie (`jb_admin_token`);
- * the server never sees it outside the Authorization header. On a 401 the
- * cookie is cleared and the user is sent back to /login.
+ * The panel no longer talks to PHP directly and never sees the bearer token:
+ * `/api/admin` (app/api/admin/route.ts) keeps it in an HttpOnly,
+ * SameSite=Strict cookie and injects the Authorization header server-side.
+ *
+ * Every request carries `X-Admin-Request: 1`, which the BFF requires as a
+ * CSRF guard (a cross-site form cannot set custom headers). On a 401 the BFF
+ * clears the cookie and this client sends the user back to /login.
  */
-
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/admin_api.php";
-
-export const TOKEN_COOKIE = "jb_admin_token";
-/** 7 days — matches ADMIN_TOKEN_TTL in backend/includes/admin_auth.php. */
-export const TOKEN_MAX_AGE = 60 * 60 * 24 * 7;
 
 export class ApiError extends Error {
   status: number;
@@ -22,50 +19,20 @@ export class ApiError extends Error {
   }
 }
 
-export function getAuthToken(): string | null {
-  if (typeof document === "undefined") return null;
-  const match = document.cookie.match(
-    new RegExp(`(?:^|;\\s*)${TOKEN_COOKIE}=([^;]*)`),
-  );
-  return match ? decodeURIComponent(match[1]) : null;
-}
-
-/**
- * `secure` keeps the admin token off the wire on plain HTTP. It is omitted
- * on localhost because browsers refuse Secure cookies over http://localhost
- * for non-TLS origins in some configurations, which would break local dev.
- *
- * NOTE: this cookie cannot be HttpOnly — the admin panel is a static SPA
- * that reads the token in JS to build the Authorization header. That means
- * any XSS in the admin panel yields the token, so the escaping in the PHP
- * panel and the CSP below are load-bearing.
- */
-function cookieFlags(): string {
-  const isSecure = typeof location !== "undefined" && location.protocol === "https:";
-  return `path=/; samesite=strict${isSecure ? "; secure" : ""}`;
-}
-
-export function setAuthToken(token: string): void {
-  document.cookie = `${TOKEN_COOKIE}=${encodeURIComponent(token)}; max-age=${TOKEN_MAX_AGE}; ${cookieFlags()}`;
-}
-
-export function clearAuthToken(): void {
-  document.cookie = `${TOKEN_COOKIE}=; max-age=0; ${cookieFlags()}`;
-}
-
-function buildUrl(action: string, params?: Record<string, string | number | undefined>): string {
-  const url = new URL(API_BASE);
-  url.searchParams.set("action", action);
+function buildUrl(
+  action: string,
+  params?: Record<string, string | number | undefined>,
+): string {
+  const query = new URLSearchParams({ action });
   if (params) {
     for (const [key, value] of Object.entries(params)) {
-      if (value !== undefined && value !== "") url.searchParams.set(key, String(value));
+      if (value !== undefined && value !== "") query.set(key, String(value));
     }
   }
-  return url.toString();
+  return `/api/admin?${query.toString()}`;
 }
 
 function handleUnauthorized(): never {
-  clearAuthToken();
   if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
     window.location.href = "/login";
   }
@@ -74,11 +41,16 @@ function handleUnauthorized(): never {
 
 async function request<T>(
   action: string,
-  init: { method: "GET" | "POST"; params?: Record<string, string | number | undefined>; body?: BodyInit },
+  init: {
+    method: "GET" | "POST";
+    params?: Record<string, string | number | undefined>;
+    body?: BodyInit;
+  },
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
-  const token = getAuthToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "X-Admin-Request": "1",
+  };
   if (init.body && !(init.body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
   }
@@ -89,6 +61,7 @@ async function request<T>(
       method: init.method,
       headers,
       body: init.body,
+      credentials: "same-origin",
       cache: "no-store",
     });
   } catch {
@@ -97,7 +70,7 @@ async function request<T>(
 
   // A 401 from `login` means bad credentials, not a dead session — the
   // session-expiry path would mask the server's "Invalid username or
-  // password" as "Session expired" (and clear a cookie from a failed attempt).
+  // password" as "Session expired".
   if (res.status === 401 && action !== "login") handleUnauthorized();
 
   let payload: { success?: number; data?: T; msg?: string };
@@ -128,10 +101,21 @@ export function apiGet<T>(
 export function apiPost<T>(action: string, body?: BodyInit | Record<string, unknown>): Promise<T> {
   const isForm = body instanceof FormData;
   const payload =
-    body === undefined
-      ? undefined
-      : isForm
-        ? body
-        : JSON.stringify(body);
+    body === undefined ? undefined : isForm ? body : JSON.stringify(body);
   return request<T>(action, { method: "POST", body: payload });
+}
+
+/**
+ * Probe the session. Used by /login to skip the form for a signed-in visitor
+ * and by guards that need a server-validated answer (the cookie is HttpOnly,
+ * so JS cannot inspect it).
+ */
+export async function hasSession(): Promise<boolean> {
+  try {
+    await apiGet<{ admin: unknown }>("me");
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) return false;
+    throw error;
+  }
 }

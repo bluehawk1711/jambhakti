@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import LogoIcon from "@/assets/logo/logo-icon";
 import { LoginForm } from "@/components/login-form";
 import GlassCard from "@/components/ui/smoothui/glass-card";
-import { getAuthToken } from "@/lib/api";
+import { hasSession } from "@/lib/api";
 
 const HIGHLIGHTS = [
   { label: "Songs", value: "159" },
@@ -18,10 +18,20 @@ const HIGHLIGHTS = [
 export default function LoginPage() {
   const router = useRouter();
 
-  // Already holding a cookie → straight to the dashboard (post-hydration only,
-  // so SSR and the first client render stay identical).
+  // Already signed in → straight to the dashboard. The session cookie is
+  // HttpOnly, so ask the server (`action=me`) instead of reading it.
   useEffect(() => {
-    if (getAuthToken()) router.replace("/dashboard");
+    let active = true;
+    hasSession()
+      .then((signedIn) => {
+        if (active && signedIn) router.replace("/dashboard");
+      })
+      .catch(() => {
+        // Backend unreachable: stay on the form so the visitor can retry.
+      });
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   return (

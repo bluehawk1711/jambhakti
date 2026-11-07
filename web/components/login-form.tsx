@@ -32,7 +32,9 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"form">)
       { username: username.trim(), password },
       {
         onSuccess: (data) => {
-          signIn(data.token, data.admin);
+          // The BFF has already stored the token in an HttpOnly cookie; the
+          // client only keeps the profile for display.
+          signIn(data.admin);
           toast.success(`Welcome back, ${data.admin.username}`);
           router.replace("/dashboard");
         },

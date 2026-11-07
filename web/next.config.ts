@@ -3,43 +3,21 @@ import type { NextConfig } from "next";
 /**
  * Security headers.
  *
- * The admin token lives in a JS-readable cookie (the panel is a static SPA
- * that must read it to build the Authorization header), so the CSP is the
- * main thing standing between an injected script and a stolen admin session.
+ * The admin bearer token is kept in an HttpOnly cookie by the /api/admin BFF
+ * (app/api/admin/route.ts), so page script never holds it. There is therefore
+ * no need to allow the PHP origin in `connect-src`: every credentialed call
+ * the panel makes is same-origin. The CSP's job here is defence in depth —
+ * blocking injected/stray scripts after an XSS, not protecting the token.
  *
- * CAREFUL — this CSP governs three different kinds of traffic:
+ * This CSP still governs three other kinds of traffic:
  *
- *  1. The admin panel calls the PHP backend DIRECTLY from the browser
- *     (lib/api.ts → NEXT_PUBLIC_API_BASE), so that origin must be in
- *     `connect-src`. It is read at BUILD time: if NEXT_PUBLIC_API_BASE is
- *     unset when `next build` runs, the origin is missing and every admin
- *     fetch is blocked — login, dashboard, every mutation.
- *  2. The public site loads artwork and audio from that same backend over
- *     plain `<img src>` / `audio.src`, so it also needs `img-src`/`media-src`.
- *     Over http:// (local dev, or a backend without TLS) an https-only
- *     policy blocks all artwork and all playback.
- *  3. AdSense injects a third-party script and iframes.
+ *  1. The public site loads artwork and audio from the PHP backend over plain
+ *     `<img src>` / `audio.src`, so `img-src`/`media-src` admit https (and
+ *     http in dev) — otherwise artwork and playback are blocked.
+ *  2. AdSense injects a third-party script and iframes.
+ *  3. `frame-ancestors 'none'` keeps both panels out of hostile frames.
  */
-const apiOrigin = (() => {
-  const base = process.env.NEXT_PUBLIC_API_BASE;
-  if (!base) return "";
-  try {
-    return new URL(base).origin;
-  } catch {
-    return "";
-  }
-})();
-
 const isDev = process.env.NODE_ENV !== "production";
-
-if (!isDev && !apiOrigin) {
-  // Fail the build rather than ship a panel that cannot reach its API.
-  throw new Error(
-    "NEXT_PUBLIC_API_BASE must be set at build time: it is baked into the " +
-      "admin API client AND into the CSP connect-src. Without it the admin " +
-      "panel is blocked by its own Content-Security-Policy at runtime.",
-  );
-}
 
 /** AdSense (components/site/ad-slot.tsx). */
 const ADS_SCRIPT = [
@@ -54,7 +32,7 @@ const ADS_FRAME = [
 ].join(" ");
 
 // In dev the backend is typically http://localhost:8000 or a LAN IP, so the
-// media/connect sources have to admit http:. Production stays https-only.
+// media/connect sources have to admit http:/ws. Production stays https-only.
 const devMedia = isDev ? " http: ws: wss:" : "";
 
 const csp = [
@@ -66,7 +44,7 @@ const csp = [
   `img-src 'self' data: blob: https:${isDev ? " http:" : ""}`,
   `media-src 'self' blob: https:${isDev ? " http:" : ""}`,
   "font-src 'self' data:",
-  `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}${devMedia}`,
+  `connect-src 'self'${devMedia}`,
   `frame-src 'self' ${ADS_FRAME}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",

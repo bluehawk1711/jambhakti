@@ -1,0 +1,178 @@
+/**
+ * Server proxy for the admin API (admin_api.php) — the admin panel's only
+ * network path to PHP.
+ *
+ * Why this exists
+ * ---------------
+ * The panel used to call PHP directly and keep the bearer token in a
+ * JS-readable cookie (`jb_admin_token`), because the SPA needed to build the
+ * Authorization header itself. That made every XSS in the panel equivalent to
+ * session theft: the CSP was the only thing standing in the way.
+ *
+ * Now the token lives in an HttpOnly, SameSite=Strict cookie that only this
+ * route can read or write. Page script cannot see it, so injected script
+ * cannot exfiltrate it — the worst it can do is make requests as the current
+ * session, from inside the already-compromised page.
+ *
+ * CSRF
+ * ----
+ * Cookie auth re-introduces CSRF, which bearer headers did not have. Three
+ * layers close it:
+ *   1. the cookie is SameSite=Strict (never sent on a cross-site request);
+ *   2. this route requires the custom `X-Admin-Request` header, which a
+ *      cross-site form/img/script cannot set;
+ *   3. if an Origin header is present it must match this host exactly.
+ */
+import { cookies, headers } from "next/headers";
+
+/** Server-only: the PHP admin endpoint. Never exposed to the browser bundle. */
+const ADMIN_API_URL =
+  process.env.ADMIN_API_URL ??
+  process.env.NEXT_PUBLIC_API_BASE ??
+  "http://localhost:8000/admin_api.php";
+
+/** HttpOnly session cookie. The only place the token is stored. */
+const ADMIN_COOKIE = "jb_admin_session";
+/** 7 days — matches ADMIN_TOKEN_TTL in backend/includes/admin_auth.php. */
+const ADMIN_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
+const TIMEOUT_MS = 15_000;
+
+/** Actions whose response carries a freshly minted token. */
+const LOGIN_ACTIONS = new Set(["login"]);
+
+interface AdminEnvelope {
+  success?: number | string;
+  msg?: string;
+  data?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+function failure(msg: string, status = 200): Response {
+  return Response.json({ success: 0, msg } satisfies AdminEnvelope, { status });
+}
+
+async function forward(request: Request): Promise<Response> {
+  const h = await headers();
+
+  // (2) Custom header: cannot be set by a cross-site HTML form.
+  if (h.get("x-admin-request") !== "1") {
+    return failure("Missing X-Admin-Request header", 403);
+  }
+
+  // (3) Origin must match this host when the browser sends one.
+  const origin = h.get("origin");
+  if (origin) {
+    const host = h.get("host") ?? "";
+    const proto =
+      h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+    if (origin !== `${proto}://${host}`) {
+      return failure("Cross-origin request rejected", 403);
+    }
+  }
+
+  const url = new URL(request.url);
+  const action = url.searchParams.get("action") ?? "";
+  if (action.trim() === "") return failure("Missing action", 400);
+
+  // (1) SameSite=Strict cookie, injected server-side as a bearer token.
+  const jar = await cookies();
+  const token = jar.get(ADMIN_COOKIE)?.value ?? "";
+
+  const upstreamUrl = new URL(ADMIN_API_URL);
+  upstreamUrl.searchParams.set("action", action);
+  url.searchParams.forEach((value, key) => {
+    if (key !== "action") upstreamUrl.searchParams.set(key, value);
+  });
+
+  const outgoing: Record<string, string> = { Accept: "application/json" };
+  if (token) outgoing.Authorization = `Bearer ${token}`;
+
+  // Preserve per-visitor rate limiting: every call reaches PHP from the Next
+  // server's single address, so without this the login throttle would be
+  // shared by the whole site.
+  const clientIp =
+    h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "";
+  if (clientIp) outgoing["X-Forwarded-For"] = clientIp;
+
+  // Stream the body through unchanged (JSON or multipart uploads).
+  let body: ArrayBuffer | undefined;
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    body = await request.arrayBuffer();
+    const contentType = h.get("content-type");
+    if (contentType) outgoing["Content-Type"] = contentType;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(upstreamUrl.toString(), {
+      method: request.method,
+      headers: outgoing,
+      body,
+      signal: controller.signal,
+      cache: "no-store",
+    });
+  } catch (error) {
+    const aborted = error instanceof Error && error.name === "AbortError";
+    return failure(
+      aborted
+        ? "The admin API timed out — is the backend running?"
+        : "Cannot reach the admin API — is the backend running on :8000?",
+      502,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  let payload: AdminEnvelope;
+  try {
+    payload = (await upstream.json()) as AdminEnvelope;
+  } catch {
+    return failure(
+      `Admin API returned a non-JSON response (HTTP ${upstream.status})`,
+      upstream.status || 502,
+    );
+  }
+
+  // Dead/expired token: drop the cookie so the panel signs in cleanly instead
+  // of replaying an HttpOnly cookie page script cannot remove.
+  if (upstream.status === 401) {
+    jar.delete(ADMIN_COOKIE);
+    return Response.json(payload, { status: 401 });
+  }
+
+  // On login, move the token out of the response body into the HttpOnly
+  // cookie so it never becomes readable by page script.
+  if (LOGIN_ACTIONS.has(action) && payload.data && typeof payload.data === "object") {
+    const data = { ...payload.data };
+    const minted = typeof data.token === "string" ? data.token : "";
+    if (minted) {
+      jar.set(ADMIN_COOKIE, minted, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        path: "/",
+        maxAge: ADMIN_COOKIE_MAX_AGE,
+      });
+    }
+    delete data.token;
+    payload = { ...payload, data };
+  }
+
+  // Logout revokes server-side (the response above) and clears the cookie.
+  if (action === "logout") {
+    jar.delete(ADMIN_COOKIE);
+  }
+
+  return Response.json(payload, { status: upstream.status });
+}
+
+export async function GET(request: Request): Promise<Response> {
+  return forward(request);
+}
+
+export async function POST(request: Request): Promise<Response> {
+  return forward(request);
+}
