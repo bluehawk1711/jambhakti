@@ -5,6 +5,7 @@ import { ONESIGNAL_CONFIG } from '@/lib/api/apiConfig';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
 import { api } from '@/lib/api/apiMethods';
+import { useTranslation } from '@/lib/i18n';
 
 /** Platform value the backend's `save_push_token` accepts. */
 const PLATFORM: 'android' | 'ios' = Platform.OS === 'ios' ? 'ios' : 'android';
@@ -32,6 +33,7 @@ function isRegistered(subscriptionId: string | null | undefined): boolean {
 }
 
 export function OneSignalProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
   const userId = useAuthStore((s) => s.userId);
   const remoteAppId = useConfigStore((s) => s.oneSignalAppId);
 
@@ -56,31 +58,39 @@ export function OneSignalProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  /** Verification dialog — the ONE place push permission is requested. */
-  const showIntegrationCompleteDialog = useCallback(() => {
+  /**
+   * Permission rationale — the ONE place push permission is requested.
+   * Previously this showed OneSignal's developer copy ("Your SDK integration
+   * is complete!") to end users; it now explains the benefit and is
+   * localizable.
+   */
+  const showPermissionPrompt = useCallback(() => {
     Alert.alert(
-      'Your OneSignal SDK integration is complete!',
-      'You can now send Push Notifications & In-App Messages through OneSignal. Tap below to enable push notifications.',
+      t('push.enableTitle', 'Turn on notifications'),
+      t(
+        'push.enableBody',
+        'Get notified when new bhajans and playlists are added. You can change this any time in Settings.',
+      ),
       [
+        { text: t('common.notNow', 'Not now'), style: 'cancel' },
         {
-          text: 'Got it',
+          text: t('push.enableCta', 'Allow'),
           onPress: () => {
             OneSignal.Notifications.requestPermission(true);
           },
         },
       ],
-      { cancelable: false },
     );
-  }, []);
+  }, [t]);
 
-  const maybeShowIntegrationCompleteDialog = useCallback(
+  const maybeShowPermissionPrompt = useCallback(
     (subscriptionId: string | null | undefined) => {
       if (isRegistered(subscriptionId) && !integrationDialogShown) {
         integrationDialogShown = true;
-        showIntegrationCompleteDialog();
+        showPermissionPrompt();
       }
     },
-    [showIntegrationCompleteDialog],
+    [showPermissionPrompt],
   );
 
   // Initialise once, as soon as an app id is known (remote config wins).
@@ -99,13 +109,13 @@ export function OneSignalProvider({ children }: { children: React.ReactNode }) {
     const subscriptionListener = (event: {
       current: { id?: string | null };
     }) => {
-      maybeShowIntegrationCompleteDialog(event.current.id);
+      maybeShowPermissionPrompt(event.current.id);
       void syncToken();
     };
     OneSignal.User.pushSubscription.addEventListener('change', subscriptionListener);
     void OneSignal.User.pushSubscription
       .getIdAsync()
-      .then(maybeShowIntegrationCompleteDialog);
+      .then(maybeShowPermissionPrompt);
 
     // Notification taps: an absolute URL in `additionalData.url` is opened.
     const clickListener = (event: { notification: { additionalData?: unknown } }) => {
@@ -122,7 +132,7 @@ export function OneSignalProvider({ children }: { children: React.ReactNode }) {
       OneSignal.User.pushSubscription.removeEventListener('change', subscriptionListener);
       OneSignal.Notifications.removeEventListener('click', clickListener);
     };
-  }, [remoteAppId, syncToken, maybeShowIntegrationCompleteDialog]);
+  }, [remoteAppId, syncToken, maybeShowPermissionPrompt]);
 
   // Identify the user with OneSignal on sign-in, and clean up on sign-out.
   useEffect(() => {

@@ -15,11 +15,13 @@ import Animated, {
   FadeIn,
   FadeOut,
   cancelAnimation,
+  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useEffect, useRef, useState } from 'react';
 
 /**
@@ -56,7 +58,7 @@ export function PlayerBar() {
   const segments = useSegments();
   const insets = useSafeAreaInsets();
   const track = usePlayerStore((s) => s.queue.tracks[s.queue.currentIndex] || null);
-  const playback = usePlayerStore((s) => s.playback);
+  const playbackState = usePlayerStore((s) => s.playback.state);
   const card = useColor('card');
   const foreground = useColor('foreground');
   // `muted` is a translucent *surface* tint (#78788033); as text it is nearly
@@ -64,6 +66,23 @@ export function PlayerBar() {
   const muted = useColor('mutedForeground');
   const primary = useColor('primary');
   const border = useColor('border');
+
+  // Progress is a shared value, not React state: position ticks arrive ~4×/sec
+  // and this bar is mounted at the root, so state here re-rendered the mini
+  // player (and laid out a percentage-width fill) on every single tick.
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    const sync = () => {
+      const { position, duration } = usePlayerStore.getState().playback;
+      progress.value =
+        duration > 0 ? Math.min(1, Math.max(0, position / duration)) : 0;
+    };
+    sync();
+    return usePlayerStore.subscribe(sync);
+  }, [progress]);
+  const progressStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: progress.value }],
+  }));
 
   const [expanded, setExpanded] = useState(false);
   const [dismissedForSession, setDismissedForSession] = useState(false);
@@ -93,9 +112,9 @@ export function PlayerBar() {
     if (expanded) setExpanded(false);
   }
 
-  const prevLoading = useRef(playback.state === 'loading');
+  const prevLoading = useRef(playbackState === 'loading');
   useEffect(() => {
-    const isLoading = playback.state === 'loading';
+    const isLoading = playbackState === 'loading';
     // playSong() enters via 'loading': that transition is a new user-initiated
     // play, so bring the mini player back if it was dismissed this session.
     // Auto-advance never passes through 'loading' — it only bumps currentIndex.
@@ -103,14 +122,14 @@ export function PlayerBar() {
       setDismissedForSession(false);
     }
     prevLoading.current = isLoading;
-  }, [playback.state]);
+  }, [playbackState]);
 
   const expandProgress = useSharedValue(0);
   const rotate = useSharedValue(0);
 
-  const isPlaying = playback.state === 'playing';
+  const isPlaying = playbackState === 'playing';
   const isBuffering =
-    playback.state === 'buffering' || playback.state === 'loading';
+    playbackState === 'buffering' || playbackState === 'loading';
   const hiddenByRoute = shouldHideOnPath(pathname, segments);
   const onTabs = segments[0] === '(tabs)' && !hiddenByRoute;
   const bottom = Math.max(insets.bottom, 8) + (onTabs ? TAB_BAR_OFFSET : 8);
@@ -159,8 +178,6 @@ export function PlayerBar() {
 
   if (!track || dismissed || hiddenByRoute) return null;
 
-  const progress = playback.duration > 0 ? playback.position / playback.duration : 0;
-
   const openFullPlayer = () => {
     triggerHaptic('impact-light');
     setExpanded(false);
@@ -190,9 +207,20 @@ export function PlayerBar() {
     setDismissedForSession(true);
   };
 
+  // Expected gesture for a floating mini player: swipe the collapsed disc away.
+  // The long-press on the chevron stays as a secondary, discoverable path.
+  const dismissGesture = Gesture.Pan()
+    .activeOffsetY(14)
+    .onEnd((event) => {
+      if (event.translationY > 40 && Math.abs(event.translationX) < 90) {
+        runOnJS(dismiss)();
+      }
+    });
+
   return (
     <>
       {/* Collapsed: rotating cover-art icon */}
+      <GestureDetector gesture={dismissGesture}>
       <Animated.View
         entering={FadeIn.duration(220)}
         exiting={FadeOut.duration(160)}
@@ -233,6 +261,7 @@ export function PlayerBar() {
           </Pressable>
         </Animated.View>
       </Animated.View>
+      </GestureDetector>
 
       {/* Expanded: full mini bar */}
       <Animated.View
@@ -250,10 +279,11 @@ export function PlayerBar() {
           accessibilityLabel="Open full player"
         >
           <View style={[styles.progressBar, { backgroundColor: 'rgba(128,128,128,0.2)' }]}>
-            <View
+            <Animated.View
               style={[
                 styles.progressFill,
-                { width: `${progress * 100}%`, backgroundColor: primary },
+                { backgroundColor: primary },
+                progressStyle,
               ]}
             />
           </View>
@@ -417,6 +447,9 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
+    width: '100%',
+    // Scale from the left edge so the shared-value scaleX reads as a fill.
+    transformOrigin: 'left',
   },
   content: {
     flexDirection: 'row',

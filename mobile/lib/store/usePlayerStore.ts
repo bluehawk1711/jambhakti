@@ -75,6 +75,21 @@ const playerPersistStorage: PersistStorage<PersistedPlayerPartial> = (() => {
   };
 })();
 
+/**
+ * Queue items carry lyrics for the player sheet. Persisting lyrics for every
+ * track meant stringifying hundreds of KB on each store write (position ticks
+ * included), so only the current track keeps them in the snapshot — that is
+ * the only one whose lyrics can be shown before it is re-fetched.
+ */
+function queueForPersistence(queue: RootStore['queue']): RootStore['queue'] {
+  return {
+    ...queue,
+    tracks: queue.tracks.map((track, index) =>
+      index === queue.currentIndex ? track : { ...track, lyrics: undefined }
+    ),
+  };
+}
+
 export const usePlayerStore = create<RootStore>()(
   persist(
     devtools(
@@ -92,7 +107,7 @@ export const usePlayerStore = create<RootStore>()(
       // JSON.stringify + AsyncStorage.setItem round-trip (battery + jank fix).
       storage: playerPersistStorage,
       partialize: (state) => ({
-        queue: state.queue,
+        queue: queueForPersistence(state.queue),
         settings: state.settings,
         playback: {
           // Never persist 'playing' — nothing is playing after a relaunch.

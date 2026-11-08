@@ -39,7 +39,7 @@ const SLOT_HEIGHT = 76;
 
 export function QueueSheet() {
   const queue = usePlayerStore((s) => s.queue);
-  const playback = usePlayerStore((s) => s.playback);
+  const playbackState = usePlayerStore((s) => s.playback.state);
   const clearQueue = usePlayerStore((s) => s.clearQueue);
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
   const reorderQueue = usePlayerStore((s) => s.reorderQueue);
@@ -173,7 +173,7 @@ export function QueueSheet() {
             </Text>
           </View>
 
-          {isCurrentTrack && playback.state === 'playing' && (
+          {isCurrentTrack && playbackState === 'playing' && (
             <Badge variant="outline" style={styles.nowBadge}>
               <Volume2 size={12} color={primary} />
             </Badge>
@@ -212,7 +212,7 @@ export function QueueSheet() {
     },
     [
       queue.currentIndex,
-      playback.state,
+      playbackState,
       primary,
       card,
       border,
@@ -329,15 +329,15 @@ export function QueueSheet() {
             style={[styles.footerPlay, { backgroundColor: primary }]}
             accessibilityRole="button"
             accessibilityLabel={
-              playback.state === 'playing' ? t('player.pause') : t('player.play')
+              playbackState === 'playing' ? t('player.pause') : t('player.play')
             }
             accessibilityState={{
-              busy: playback.state === 'buffering' || playback.state === 'loading',
+              busy: playbackState === 'buffering' || playbackState === 'loading',
             }}
           >
-            {playback.state === 'buffering' || playback.state === 'loading' ? (
+            {playbackState === 'buffering' || playbackState === 'loading' ? (
               <ActivityIndicator size="small" color={primaryForeground} />
-            ) : playback.state === 'playing' ? (
+            ) : playbackState === 'playing' ? (
               <Pause size={20} color={primaryForeground} fill={primaryForeground} />
             ) : (
               <Play size={20} color={primaryForeground} fill={primaryForeground} />

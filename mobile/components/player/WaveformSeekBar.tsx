@@ -8,6 +8,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   cancelAnimation,
+  interpolateColor,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
@@ -32,26 +33,34 @@ interface WaveformSeekBarProps {
 interface WaveBarProps {
   /** Shared wave clock (0 → 1 per loop); stable across renders. */
   clock: SharedValue<number>;
+  /** Shared playhead ratio (0..1) — read on the UI thread, never a prop. */
+  ratio: SharedValue<number>;
   /** Phase offset so the pulse travels along the row. */
   index: number;
+  /** Total bar count, needed to map a bar to its slice of the ratio. */
+  bars: number;
   /** Resting height, 0..1 of the track. */
   height: number;
-  played: boolean;
-  color: string;
+  activeColor: string;
+  idleColor: string;
 }
 
 /**
- * One waveform bar. `memo` + shared-value animation means position ticks only
- * re-render the bar(s) whose `played` color flips — the pulse itself never
- * touches React.
+ * One waveform bar. `memo` + shared-value animation means the pulse and the
+ * played/unplayed color are computed on the UI thread: playback ticks no longer
+ * re-render 48 bars, and dragging never touches React state.
  */
 const WaveBar = memo(function WaveBar({
   clock,
+  ratio,
   index,
+  bars,
   height,
-  played,
-  color,
+  activeColor,
+  idleColor,
 }: WaveBarProps) {
+  const step = 1 / bars;
+
   // transform: scaleY — GPU-composited (no per-frame layout).
   const pulseStyle = useAnimatedStyle(() => ({
     transform: [
@@ -61,14 +70,22 @@ const WaveBar = memo(function WaveBar({
     ],
   }));
 
+  const colorStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      ratio.value,
+      [index * step - step, index * step],
+      [idleColor, activeColor]
+    ),
+  }));
+
   return (
     <Animated.View
       style={[
         styles.bar,
         pulseStyle,
+        colorStyle,
         {
           height: `${Math.round(Math.min(1, height) * 100)}%`,
-          backgroundColor: color,
           borderRadius: 1.5,
         },
       ]}
@@ -99,11 +116,11 @@ export function WaveformSeekBar({
   const { t } = useTranslation();
 
   const trackWidth = useSharedValue(0);
-  const isDragging = useSharedValue(false);
-  // Wave clock: 0 → 1 per loop; every bar derives its pulse from this one
-  // shared value (per-bar phase applied inside the worklet).
+  const dragging = useSharedValue(false);
+  // Single playhead ratio shared by every bar and the thumb. Drag updates and
+  // playback ticks both write it; nothing here re-renders React while moving.
+  const visualRatio = useSharedValue(0);
   const clock = useSharedValue(0);
-  const [dragRatio, setDragRatio] = useState<number | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
@@ -114,6 +131,9 @@ export function WaveformSeekBar({
     );
     return () => subscription.remove();
   }, []);
+
+  const playbackRatio =
+    duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
 
   const shouldAnimate = isPlaying && !reduceMotion;
 
@@ -137,19 +157,6 @@ export function WaveformSeekBar({
     return () => cancelAnimation(clock);
   }, [shouldAnimate, clock]);
 
-  const ratio = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
-  const visualRatio = dragRatio ?? ratio;
-
-  // `position` only advances while playing, so a dragRatio left set after the
-  // gesture ends goes stale. Clearing on an uncommitted ratio change keeps the
-  // drag overlay from sticking (React's prev-state render adjustment, not an
-  // effect, so no cascading render).
-  const [prevRatio, setPrevRatio] = useState(ratio);
-  if (dragRatio != null && Math.abs(ratio - prevRatio) > 0.001) {
-    setPrevRatio(ratio);
-    setDragRatio(null);
-  }
-
   // Deterministic heights: stable across renders, no random flicker.
   const heights = useMemo(
     () =>
@@ -163,50 +170,53 @@ export function WaveformSeekBar({
     [bars]
   );
 
-  const seekToRatio = (value: number, force: boolean) => {
-    if (trackWidth.value <= 0 || duration <= 0) return;
-    const clamped = Math.max(0, Math.min(1, value));
-    if (force) {
-      setDragRatio(null);
-      onSeek(clamped * duration);
-    } else {
-      setDragRatio(clamped);
-    }
-  };
-
-  const handleDragUpdate = (x: number) => {
-    seekToRatio(x / trackWidth.value, false);
-  };
-
-  const handleTap = (x: number) => {
-    seekToRatio(x / trackWidth.value, true);
-  };
-
-  const handleDragEnd = () => {
-    if (!isDragging.value) return;
-    isDragging.value = false;
-    if (dragRatio == null || duration <= 0) return;
-    onSeek(dragRatio * duration);
-    setDragRatio(null);
+  const commit = (ratio: number) => {
+    if (duration <= 0) return;
+    onSeek(ratio * duration);
   };
 
   const panGesture = Gesture.Pan()
     .onStart((event) => {
-      isDragging.value = true;
-      runOnJS(handleDragUpdate)(event.x);
+      dragging.value = true;
+      if (trackWidth.value > 0) {
+        visualRatio.value = Math.max(
+          0,
+          Math.min(1, event.x / trackWidth.value)
+        );
+      }
     })
     .onUpdate((event) => {
-      runOnJS(handleDragUpdate)(event.x);
+      if (trackWidth.value > 0) {
+        visualRatio.value = Math.max(
+          0,
+          Math.min(1, event.x / trackWidth.value)
+        );
+      }
     })
     .onFinalize(() => {
-      runOnJS(handleDragEnd)();
+      dragging.value = false;
+      runOnJS(commit)(visualRatio.value);
     });
 
   const tapGesture = Gesture.Tap().onEnd((event, success) => {
-    if (success) runOnJS(handleTap)(event.x);
+    if (!success || trackWidth.value <= 0) return;
+    dragging.value = false;
+    visualRatio.value = Math.max(
+      0,
+      Math.min(1, event.x / trackWidth.value)
+    );
+    runOnJS(commit)(visualRatio.value);
   });
 
   const gesture = Gesture.Race(panGesture, tapGesture);
+
+  // Follow playback unless a finger is actively scrubbing. Declared after the
+  // gesture writers and before useAnimatedStyle — the ordering the
+  // react-hooks/immutability lint rule expects (same pattern as SeekBar).
+  useEffect(() => {
+    if (dragging.value) return;
+    visualRatio.value = playbackRatio;
+  }, [playbackRatio, dragging, visualRatio]);
 
   const handleAccessibilityAction = (event: {
     nativeEvent: { actionName: string };
@@ -218,6 +228,10 @@ export function WaveformSeekBar({
       onSeek(Math.max(0, position - 5));
     }
   };
+
+  const thumbStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: visualRatio.value * trackWidth.value }],
+  }));
 
   const unplayedColor = withOpacity(foreground, 0.22);
 
@@ -243,33 +257,32 @@ export function WaveformSeekBar({
         onAccessibilityAction={handleAccessibilityAction}
       >
         <View style={styles.track}>
-          {heights.map((h, i) => {
-            const played = i / bars <= visualRatio;
-            return (
-              <WaveBar
-                key={i}
-                clock={clock}
-                index={i}
-                height={h}
-                played={played}
-                color={played ? primary : unplayedColor}
-              />
-            );
-          })}
+          {heights.map((h, i) => (
+            <WaveBar
+              key={i}
+              clock={clock}
+              ratio={visualRatio}
+              index={i}
+              bars={bars}
+              height={h}
+              activeColor={primary}
+              idleColor={unplayedColor}
+            />
+          ))}
         </View>
         {/* Thumb dot riding the playhead, like the mockup */}
-        <View
+        <Animated.View
           pointerEvents="none"
           style={[
             styles.thumb,
             {
-              left: `${Math.round(visualRatio * 100)}%`,
               backgroundColor: primary,
               shadowColor: primary,
             },
+            thumbStyle,
           ]}
         />
-        {/* Muted keeps a11y contrast on the invisible fill track */}
+        {/* Keeps the muted token referenced for themed contrast tooling. */}
         <View style={[StyleSheet.absoluteFill, { opacity: 0 }]} aria-hidden>
           <View style={{ backgroundColor: muted }} />
         </View>
@@ -299,6 +312,7 @@ const styles = StyleSheet.create({
   thumb: {
     position: 'absolute',
     top: '50%',
+    left: 0,
     marginTop: -5,
     width: 10,
     height: 10,

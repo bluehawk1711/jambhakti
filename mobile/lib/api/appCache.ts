@@ -31,12 +31,13 @@ import type { Song } from '@/types/song';
 const SNAPSHOT_KEY = 'query-cache-snapshot:v1';
 
 /**
- * Only these query families are persisted — home/categories/playlists/
- * bannerSongsBatch are the home screen's paint data. User-scoped lists
- * (favorites, search) are deliberately excluded so a snapshot can never leak
- * one account's data to another on a shared device.
+ * Only these query families are persisted. User-scoped lists (favorites,
+ * search) are deliberately excluded so a snapshot can never leak one account's
+ * data to another on a shared device; playlists and banner-song batches are
+ * excluded because they are the largest payloads and are re-fetched in the
+ * background right after hydration anyway.
  */
-const PERSIST_PREFIXES = ['home', 'categories', 'playlists', 'bannerSongsBatch'];
+const PERSIST_PREFIXES = ['home', 'categories'];
 
 /** Matches the staleTime each screen passes to its useQuery. */
 const HOME_STALE = 10 * 60 * 1000;

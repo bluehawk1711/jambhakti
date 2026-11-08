@@ -9,7 +9,7 @@ import { triggerHaptic } from '@/hooks/useHaptics';
 import { useOffline } from '@/hooks/useOffline';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
 import { useFavorites, usePlaylists } from '@/lib/api/queries';
-import { getDownloadedSongs, getRecentPlays } from '@/lib/db/database';
+import { getRecentPlays } from '@/lib/db/database';
 import { useTranslation } from '@/lib/i18n';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { Song } from '@/types/song';
@@ -17,9 +17,9 @@ import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
-import { Download, Heart, ListMusic, Music } from 'lucide-react-native';
+import { Heart, ListMusic, Music } from 'lucide-react-native';
 
-const LIBRARY_TABS = ['All', 'Playlists', 'Liked Songs', 'Downloads'] as const;
+const LIBRARY_TABS = ['All', 'Playlists', 'Liked Songs'] as const;
 
 type LibraryTab = (typeof LIBRARY_TABS)[number];
 
@@ -42,7 +42,6 @@ export default function LibraryScreen() {
   const playlistsQuery = usePlaylists();
   const favorites = favoritesQuery.data ?? [];
   const playlists = playlistsQuery.data ?? [];
-  const [downloaded, setDownloaded] = useState<Song[]>([]);
   const [recentSongs, setRecentSongs] = useState<Song[]>([]);
 
   const background = useColor('background');
@@ -53,14 +52,12 @@ export default function LibraryScreen() {
   const primaryForeground = useColor('primaryForeground');
 
   useEffect(() => {
-    getDownloadedSongs().then(setDownloaded).catch(() => {});
     getRecentPlays(20).then(setRecentSongs).catch(() => {});
   }, []);
 
   const retry = useCallback(() => {
     favoritesQuery.refetch();
     playlistsQuery.refetch();
-    getDownloadedSongs().then(setDownloaded).catch(() => {});
     getRecentPlays(20).then(setRecentSongs).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [favoritesQuery.refetch, playlistsQuery.refetch]);
@@ -80,11 +77,7 @@ export default function LibraryScreen() {
   const favError = favoritesQuery.error?.message ?? null;
   const plError = playlistsQuery.error?.message ?? null;
   const queryError =
-    selectedTab === 'Downloads'
-      ? null
-      : selectedTab === 'Playlists'
-        ? plError
-        : favError;
+    selectedTab === 'Playlists' ? plError : favError;
 
   const subtitle = isLoading
     ? undefined
@@ -92,9 +85,7 @@ export default function LibraryScreen() {
       ? `${playlists.length} ${t('library.playlists')}`
       : selectedTab === 'Liked Songs'
         ? `${favorites.length} ${t('library.songs')}`
-        : selectedTab === 'Downloads'
-          ? `${downloaded.length} ${t('library.songs')}`
-          : `${favorites.length} ${t('library.likedStat')} · ${recentSongs.length} ${t('library.recentStat')}`;
+        : `${favorites.length} ${t('library.likedStat')} · ${recentSongs.length} ${t('library.recentStat')}`;
 
   const tabLabel = (tab: LibraryTab): string => {
     switch (tab) {
@@ -104,8 +95,6 @@ export default function LibraryScreen() {
         return t('library.playlists');
       case 'Liked Songs':
         return t('library.liked');
-      case 'Downloads':
-        return t('library.downloads', 'Downloads');
       default:
         return tab;
     }
@@ -276,18 +265,6 @@ export default function LibraryScreen() {
             />
           ) : (
             renderList(favorites)
-          )
-        ) : selectedTab === 'Downloads' ? (
-          downloaded.length === 0 ? (
-            <EmptyState
-              icon={<Download size={32} color={primary} />}
-              title={t('library.emptyDownloads')}
-              subtitle={t('library.emptyDownloadsSub')}
-              action={browseCta}
-              style={styles.stateFill}
-            />
-          ) : (
-            renderList(downloaded)
           )
         ) : isLoading ? (
           skeleton

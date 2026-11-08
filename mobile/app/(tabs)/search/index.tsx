@@ -26,7 +26,7 @@ import {
 } from "react-native";
 import Animated, { useAnimatedScrollHandler } from "react-native-reanimated";
 import { Image } from "expo-image";
-import { Search, Music, Play, Mic, Disc, ChevronRight } from "lucide-react-native";
+import { Search, Music, Play, Mic, Disc, ChevronRight, X } from "lucide-react-native";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTranslation } from "@/lib/i18n";
 import { useTabBarScrollSync } from "@/hooks/useTabBarScrollSync";
@@ -279,6 +279,21 @@ export default function SearchScreen() {
           returnKeyType="search"
           containerStyle={styles.searchInput}
         />
+        {searchText.length > 0 && (
+          <Button
+            size="icon"
+            variant="ghost"
+            onPress={() => {
+              setSearchText("");
+              setDebouncedQuery("");
+              inputRef.current?.focus();
+            }}
+            style={styles.clearButton}
+            accessibilityLabel={t("common.clear", "Clear")}
+          >
+            <X size={18} color={muted} />
+          </Button>
+        )}
         <Button
           onPress={() => setDebouncedQuery(searchText.trim())}
           size="icon"
@@ -372,6 +387,11 @@ const styles = StyleSheet.create({
   },
   searchButton: {
     width: 48,
+    height: 48,
+    paddingHorizontal: 0,
+  },
+  clearButton: {
+    width: 40,
     height: 48,
     paddingHorizontal: 0,
   },

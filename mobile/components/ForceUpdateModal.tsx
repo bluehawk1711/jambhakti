@@ -2,10 +2,29 @@ import React, { useState } from 'react';
 import { Linking, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CircleArrowUp } from 'lucide-react-native';
 import { useColor } from '@/hooks/useColor';
+import { useTranslation } from '@/lib/i18n';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
 import Constants from 'expo-constants';
 
+/**
+ * True only when `remote` is strictly newer than `current` (semver-ish:
+ * numeric segments compared left to right). The old `!==` check also blocked
+ * the app when the backend listed an older or non-matching version string.
+ */
+function isNewerVersion(remote: string, current: string): boolean {
+  const a = remote.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const b = current.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    const next = a[i] ?? 0;
+    const prev = b[i] ?? 0;
+    if (next !== prev) return next > prev;
+  }
+  return false;
+}
+
 export function ForceUpdateModal() {
+  const { t } = useTranslation();
   const foreground = useColor('foreground');
   const card = useColor('card');
   const primary = useColor('primary');
@@ -24,7 +43,10 @@ export function ForceUpdateModal() {
   if (!isLoaded) return null;
 
   const currentVersion = Constants.expoConfig?.version || '1.0.0';
-  const needsUpdate = forceUpdateEnabled && forceUpdateVersion && forceUpdateVersion !== currentVersion;
+  const needsUpdate =
+    forceUpdateEnabled &&
+    !!forceUpdateVersion &&
+    isNewerVersion(forceUpdateVersion, currentVersion);
 
   if (!needsUpdate || dismissed) return null;
 
@@ -41,9 +63,11 @@ export function ForceUpdateModal() {
           <View style={[styles.iconContainer, { backgroundColor: primary + '20' }]}>
             <CircleArrowUp size={48} color={primary} />
           </View>
-          <Text style={[styles.title, { color: foreground }]}>Update Available</Text>
+          <Text style={[styles.title, { color: foreground }]}>
+            {t('update.available', 'Update available')}
+          </Text>
           <Text style={[styles.version, { color: primary }]}>
-            Version {forceUpdateVersion}
+            {t('update.version', 'Version')} {forceUpdateVersion}
           </Text>
           {forceUpdateDesc ? (
             <Text style={[styles.description, { color: muted }]}>{forceUpdateDesc}</Text>
@@ -54,7 +78,7 @@ export function ForceUpdateModal() {
             activeOpacity={0.8}
           >
             <Text style={[styles.updateButtonText, { color: primaryForeground }]}>
-              Update Now
+              {t('update.now', 'Update now')}
             </Text>
           </TouchableOpacity>
           {cancelUpdateAllowed && (
@@ -63,9 +87,11 @@ export function ForceUpdateModal() {
               onPress={() => setDismissed(true)}
               activeOpacity={0.7}
               accessibilityRole="button"
-              accessibilityLabel="Later"
+              accessibilityLabel={t('common.notNow', 'Not now')}
             >
-              <Text style={[styles.cancelText, { color: muted }]}>Later</Text>
+              <Text style={[styles.cancelText, { color: muted }]}>
+                {t('common.notNow', 'Not now')}
+              </Text>
             </TouchableOpacity>
           )}
         </View>

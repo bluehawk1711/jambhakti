@@ -91,6 +91,7 @@ function TabItem({
         <Icon size={21} strokeWidth={focused ? 2.4 : 1.9} color={tint} />
         <Animated.Text
           numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
           style={[
             styles.label,
             { color: tint, fontWeight: focused ? '700' : '500' },
@@ -296,7 +297,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   label: {
-    fontSize: 10,
+    // 10px clipped at large accessibility sizes; 11 is the legibility floor.
+    fontSize: 11,
     letterSpacing: 0.1,
   },
 });

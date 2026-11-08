@@ -6,12 +6,13 @@ import { Song } from '@/types/song';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   RefreshControl,
   StyleSheet,
   TouchableOpacity,
   View,
 } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
 import { Image as ExpoImage } from 'expo-image';
 import { Heart, Music, Play, Shuffle } from 'lucide-react-native';
 import { useToast } from '@/components/ui/toast';
@@ -21,7 +22,6 @@ import { triggerHaptic } from '@/hooks/useHaptics';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
 import { router } from 'expo-router';
 import { FavoritesHeader } from '@/components/FavoritesHeader';
-import { ParallaxScrollView } from '@/components/ui/parallax-scrollview';
 import { Text } from '@/components/ui/text';
 import { EmptyState, ErrorState } from '@/components/ui/skeleton';
 import { useTranslation } from '@/lib/i18n';
@@ -72,10 +72,12 @@ export default function FavoritesScreen() {
   }, [favoritesQuery]);
 
   // Scrolling down hides the tab bar; scrolling up (or reaching the top)
-  // brings it back — all on the UI thread. The same worklet calls `loadMore`
-  // near the bottom: automatic infinite loading (a FlatList's onEndReached
-  // never fires inside this ParallaxScrollView).
-  const { onScrollWorklet } = useTabBarScrollSync({ onEndReached: loadMore });
+  // brings it back — all on the UI thread. Pagination now comes from the
+  // FlatList itself, so the list is virtualized instead of mapping every row.
+  const { onScrollWorklet } = useTabBarScrollSync();
+  const scrollHandler = useAnimatedScrollHandler((event) => {
+    onScrollWorklet(event);
+  });
 
   const onRefresh = useCallback(async () => {
     if (!userId) return;
@@ -107,17 +109,20 @@ export default function FavoritesScreen() {
       triggerHaptic(wasFavorite ? 'toggle-off' : 'toggle-on');
       try {
         await toggleFavoriteMutation.mutateAsync(song);
-        toast.info(
-          wasFavorite ? 'Removed' : 'Added',
-          wasFavorite
-            ? `"${song.title}" removed from favorites`
-            : `"${song.title}" added to favorites`
+        const title = wasFavorite
+          ? t('favorites.removed', 'Removed')
+          : t('favorites.added', 'Added');
+        const body = t(
+          wasFavorite ? 'favorites.removedBody' : 'favorites.addedBody',
+          '"{title}" updated in favorites',
+          { title: song.title }
         );
+        toast.info(title, body);
       } catch {
-        toast.error('Error', 'Could not update favorite. Try again.');
+        toast.error(t('common.error'), t('favorites.toggleError', 'Could not update favorite. Try again.'));
       }
     },
-    [userId, toggleFavoriteMutation, toast]
+    [userId, toggleFavoriteMutation, toast, t]
   );
 
   const handlePlayAll = useCallback(() => {
@@ -135,15 +140,114 @@ export default function FavoritesScreen() {
     }
   }, [favorites, playSong, handlePlayAll]);
 
+  const renderItem = useCallback(
+    ({ item }: { item: Song }) => (
+      <FavoriteItem
+        song={item}
+        onPress={handlePlaySong}
+        onToggleFavorite={handleToggleFavorite}
+      />
+    ),
+    [handlePlaySong, handleToggleFavorite]
+  );
+
+  const keyExtractor = useCallback(
+    (song: Song) => `fav_${song.apiId ?? song.id ?? song.uri ?? song.title}`,
+    []
+  );
+
   const totalSongs = favorites.length;
+
+  const header = (
+    <View>
+      <View style={{ height: HEADER_HEIGHT }}>
+        <FavoritesHeader
+          count={totalSongs}
+          showBack
+          onBack={() => router.back()}
+        />
+      </View>
+
+      {/* Actions — sit right under the parallax hero */}
+      {favorites.length > 0 && (
+        <View style={styles.actionsRow}>
+          <TouchableOpacity
+            style={[styles.playAllButton, { backgroundColor: primary }]}
+            onPress={handlePlayAll}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.playAll')}
+          >
+            <Play size={18} color={primaryForeground} fill={primaryForeground} />
+            <Text variant="body" style={[styles.playAllText, { color: primaryForeground }]}>
+              {t('common.playAll')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.shuffleButton, { backgroundColor: card, borderColor: `${primary}40` }]}
+            onPress={handleShuffle}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.shuffle')}
+          >
+            <Shuffle size={18} color={primary} />
+            <Text variant="body" style={[styles.shuffleText, { color: primary }]}>
+              {t('common.shuffle')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+
+  const emptyState =
+    isLoading && favorites.length === 0 ? (
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color={primary} />
+        <Text variant="caption" style={{ color: muted }}>
+          {t('common.loading')}
+        </Text>
+      </View>
+    ) : error ? (
+      <ErrorState
+        title={isOffline ? t('favorites.offline') : t('common.error')}
+        message={isOffline ? t('favorites.offlineSub') : error}
+        onRetry={onRefresh}
+        retryLabel={t('common.retry')}
+        style={styles.stateFill}
+      />
+    ) : (
+      <EmptyState
+        icon={<Heart size={32} color={primary} />}
+        title={isOffline ? t('favorites.offline') : t('favorites.empty')}
+        subtitle={isOffline ? t('favorites.offlineSub') : t('favorites.emptySub')}
+        style={styles.stateFill}
+      />
+    );
 
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
-      <ParallaxScrollView
-        headerHeight={HEADER_HEIGHT}
-        contentStyle={{ padding: 0, gap: 0 }}
-        contentContainerStyle={{ paddingBottom: 20 }}
-        onScrollHandler={onScrollWorklet}
+      <Animated.FlatList
+        data={favorites}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        ListHeaderComponent={header}
+        ListEmptyComponent={emptyState}
+        ListFooterComponent={
+          favoritesQuery.isFetchingNextPage ? (
+            <ActivityIndicator style={styles.footer} color={primary} />
+          ) : (
+            <View style={styles.footerSpacer} />
+          )
+        }
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -153,108 +257,20 @@ export default function FavoritesScreen() {
             progressBackgroundColor={card}
           />
         }
-        headerImage={
-          <FavoritesHeader
-            count={totalSongs}
-            showBack
-            onBack={() => router.back()}
-          />
-        }
-      >
-        {/* Actions — sit right under the parallax hero */}
-        {favorites.length > 0 && (
-          <Animated.View
-            entering={FadeInDown.duration(400)}
-            style={styles.actionsRow}
-          >
-            <TouchableOpacity
-              style={[styles.playAllButton, { backgroundColor: primary }]}
-              onPress={handlePlayAll}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.playAll')}
-            >
-              <Play size={18} color={primaryForeground} fill={primaryForeground} />
-              <Text variant="body" style={[styles.playAllText, { color: primaryForeground }]}>
-                {t('common.playAll')}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.shuffleButton, { backgroundColor: card, borderColor: `${primary}40` }]}
-              onPress={handleShuffle}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.shuffle')}
-            >
-              <Shuffle size={18} color={primary} />
-              <Text variant="body" style={[styles.shuffleText, { color: primary }]}>
-                {t('common.shuffle')}
-              </Text>
-            </TouchableOpacity>
-          </Animated.View>
-        )}
-
-        {/* Content */}
-        {isLoading && favorites.length === 0 ? (
-          <View style={styles.loading}>
-            <ActivityIndicator size="large" color={primary} />
-            <Text variant="caption" style={{ color: muted }}>
-              {t('common.loading')}
-            </Text>
-          </View>
-        ) : error ? (
-          <ErrorState
-            title={isOffline ? t('favorites.offline') : t('common.error')}
-            message={isOffline ? t('favorites.offlineSub') : error}
-            onRetry={onRefresh}
-            retryLabel={t('common.retry')}
-            style={styles.stateFill}
-          />
-        ) : favorites.length === 0 ? (
-          <EmptyState
-            icon={<Heart size={32} color={primary} />}
-            title={isOffline ? t('favorites.offline') : t('favorites.empty')}
-            subtitle={isOffline ? t('favorites.offlineSub') : t('favorites.emptySub')}
-            style={styles.stateFill}
-          />
-        ) : (
-          <Animated.View entering={FadeIn.duration(350)} style={styles.list}>
-            {favorites.map((song, index) => (
-              <FavoriteItem
-                key={
-                  song.apiId != null
-                    ? `fav_${song.apiId}`
-                    : song.id || song.uri || `fav_${index}`
-                }
-                song={song}
-                index={index}
-                onPress={handlePlaySong}
-                onToggleFavorite={handleToggleFavorite}
-              />
-            ))}
-          </Animated.View>
-        )}
-
-        {/* Auto-pager footer — `onEndReached` fires from the scroll worklet
-            when the list nears the bottom; only the spinner remains here. */}
-        {favoritesQuery.isFetchingNextPage ? (
-          <ActivityIndicator style={styles.footer} color={primary} />
-        ) : null}
-
-        <View style={{ height: 80 }} />
-      </ParallaxScrollView>
+      />
     </View>
   );
 }
 
-// Memoized so a like-tap only re-renders the row whose song changed instead
-// of the whole (multi-thousand-pixel) list.
+// Memoized so a like-tap only re-renders the row whose song changed instead of
+// the whole list. No per-row entering animation: it re-ran whenever virtualized
+// rows were recycled, which cost frames without adding information.
 const FavoriteItem = React.memo(function FavoriteItem({
   song,
-  index,
   onPress,
   onToggleFavorite,
 }: {
   song: Song;
-  index: number;
   onPress: (song: Song) => void;
   onToggleFavorite: (song: Song) => void;
 }) {
@@ -264,68 +280,77 @@ const FavoriteItem = React.memo(function FavoriteItem({
   const { t } = useTranslation();
 
   return (
-    <Animated.View
-      entering={FadeInDown.delay(Math.min(index, 8) * 50).duration(300)}
+    <TouchableOpacity
+      style={styles.songItem}
+      onPress={() => onPress(song)}
+      activeOpacity={0.85}
+      accessibilityRole="button"
     >
-      <TouchableOpacity
-        style={styles.songItem}
-        onPress={() => onPress(song)}
-        activeOpacity={0.85}
-        accessibilityRole="button"
-      >
-        {/* Cover */}
-        {song.coverArt ? (
-          <ExpoImage
-            source={{ uri: song.coverArt }}
-            style={styles.cover}
-            cachePolicy="memory-disk"
-            recyclingKey={`fav_${song.id ?? song.uri}`}
-          />
-        ) : (
-          <View style={[styles.cover, { backgroundColor: `${primary}1A` }]}>
-            <Music size={22} color={primary} />
-          </View>
-        )}
-
-        {/* Info */}
-        <View style={styles.songInfo}>
-          <Text variant="body" style={[styles.songTitle, { color: foreground }]} numberOfLines={1}>
-            {song.title}
-          </Text>
-          <Text variant="caption" style={[styles.songArtist, { color: muted }]} numberOfLines={1}>
-            {song.artist}
-          </Text>
+      {/* Cover */}
+      {song.coverArt ? (
+        <ExpoImage
+          source={{ uri: song.coverArt }}
+          style={styles.cover}
+          cachePolicy="memory-disk"
+          recyclingKey={`fav_${song.id ?? song.uri}`}
+        />
+      ) : (
+        <View style={[styles.cover, { backgroundColor: `${primary}1A` }]}>
+          <Music size={22} color={primary} />
         </View>
+      )}
 
-        {/* Heart toggle */}
-        <TouchableOpacity
-          onPress={() => {
-            onToggleFavorite(song);
-          }}
-          style={styles.heartButton}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          accessibilityRole="button"
-          accessibilityLabel={
-            song.isFavorite
-              ? t('contextMenu.removeFromFavorites')
-              : t('contextMenu.addToFavorites')
-          }
-          accessibilityState={{ selected: song.isFavorite }}
+      {/* Info */}
+      <View style={styles.songInfo}>
+        <Text
+          variant="body"
+          style={[styles.songTitle, { color: foreground }]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.4}
         >
-          <Heart
-            size={22}
-            color={song.isFavorite ? primary : muted}
-            fill={song.isFavorite ? primary : 'none'}
-          />
-        </TouchableOpacity>
+          {song.title}
+        </Text>
+        <Text
+          variant="caption"
+          style={[styles.songArtist, { color: muted }]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.4}
+        >
+          {song.artist}
+        </Text>
+      </View>
+
+      {/* Heart toggle */}
+      <TouchableOpacity
+        onPress={() => {
+          onToggleFavorite(song);
+        }}
+        style={styles.heartButton}
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        accessibilityRole="button"
+        accessibilityLabel={
+          song.isFavorite
+            ? t('contextMenu.removeFromFavorites')
+            : t('contextMenu.addToFavorites')
+        }
+        accessibilityState={{ selected: song.isFavorite }}
+      >
+        <Heart
+          size={22}
+          color={song.isFavorite ? primary : muted}
+          fill={song.isFavorite ? primary : 'none'}
+        />
       </TouchableOpacity>
-    </Animated.View>
+    </TouchableOpacity>
   );
 });
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  listContent: {
+    paddingBottom: 20,
   },
   actionsRow: {
     flexDirection: 'row',
@@ -376,10 +401,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingBottom: 60,
   },
-  list: {
-    paddingTop: 4,
-  },
   footer: { paddingVertical: 20 },
+  footerSpacer: { height: 80 },
   songItem: {
     flexDirection: 'row',
     alignItems: 'center',

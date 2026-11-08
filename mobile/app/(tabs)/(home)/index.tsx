@@ -53,6 +53,13 @@ const EMPTY_BANNER_SONGS: Record<number, Song[]> = {};
 const HEADER_HEIGHT = 220;
 
 /**
+ * Home's song list is nested in a ScrollView (so it cannot virtualize), and
+ * every loaded page stays mounted. Cap the pagination chain instead of letting
+ * a long category browse grow the view count without bound.
+ */
+const MAX_CATEGORY_PAGES = 6;
+
+/**
  * Section order (visual hierarchy):
  *  1. Header (avatar / greeting / actions) — inside the parallax hero
  *  2. Banner slider — auto-playing curated collections
@@ -152,6 +159,8 @@ export default function HomeScreen() {
   // virtualized — a FlatList's `onEndReached` would never fire. The scroll
   // worklet calls this near the bottom instead (automatic infinite loading).
   const loadMoreSongs = useCallback(() => {
+    const loadedPages = categorySongsQuery.data?.pages.length ?? 0;
+    if (loadedPages >= MAX_CATEGORY_PAGES) return;
     if (categorySongsQuery.hasNextPage && !categorySongsQuery.isFetchingNextPage) {
       void categorySongsQuery.fetchNextPage();
     }
@@ -184,14 +193,7 @@ export default function HomeScreen() {
           />
         }
         headerImage={
-          <HomeHeader
-            userName={user?.name || 'Guest'}
-            avatarUrl={
-              user?.name
-                ? `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=${primary.replace('#', '')}&color=${primaryFg.replace('#', '')}`
-                : undefined
-            }
-          />
+          <HomeHeader userName={user?.name ?? t('home.friend', 'friend')} />
         }
       >
         {error && (
@@ -386,8 +388,6 @@ export default function HomeScreen() {
             </ScrollView>
           </View>
         )}
-
-        <AdBanner style={styles.adBanner} />
 
         <View style={{ height: 80 }} />
       </ParallaxScrollView>
