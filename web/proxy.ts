@@ -1,16 +1,44 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Next 16 proxy (the successor to middleware.ts) — admin-panel gate.
+ * Next 16 proxy (the successor to middleware.ts). Two jobs:
  *
- * The admin session lives in the HttpOnly `jb_admin_session` cookie, set by
- * the /api/admin BFF (app/api/admin/route.ts). Any admin route without that
- * cookie bounces to /login, remembering where the visitor was headed; a
- * signed-in visitor hitting /login goes straight to the dashboard.
+ *  1. Admin-panel gate. The session lives in the HttpOnly `jb_admin_session`
+ *     cookie set by the /api/admin BFF; admin routes without it bounce to
+ *     /login, and a signed-in visitor hitting /login goes to the dashboard.
+ *     This is a routing guard, not the security boundary — admin_api.php still
+ *     validates the bearer token on every request.
  *
- * This is a routing guard, not the security boundary: admin_api.php still
- * validates the bearer token on every request, and the BFF clears the cookie
- * on a 401.
+ *  2. Content-Security-Policy for every page response.
+ *
+ * Why there is no nonce
+ * ---------------------
+ * `next.config.ts` enables `cacheComponents`, i.e. Partial Prerendering: the
+ * HTML shell is prerendered once at build time and reused for every request.
+ * A per-request nonce therefore cannot work — the shell's <script> tags are
+ * emitted when no request exists, so they can never carry the current
+ * request's nonce, and the policy would block the app's own bootstrap. The
+ * two are documented as incompatible: nonce CSP needs fully dynamic HTML,
+ * PPR needs a cached shell. This app keeps PPR.
+ *
+ * What the policy does instead
+ * ----------------------------
+ * Scripts come from an explicit host allow-list, and script execution is
+ * constrained with directives that survive PPR:
+ *
+ *   • script-src-attr 'none' — no inline event handlers (onclick=, onerror=)
+ *     and no `javascript:` URLs. React never emits either, so nothing
+ *     legitimate breaks, and they are the cheapest XSS payload venue after
+ *     <script> itself.
+ *   • object-src 'none', base-uri 'self' — no plugin or <base> gadgets.
+ *   • frame-ancestors 'none' (plus X-Frame-Options / nosniff in
+ *     next.config.ts) — no clickjacking.
+ *   • No wildcard hosts: only Next's own chunks and the AdSense hosts.
+ *
+ * If PPR is ever turned off, switching to a per-request nonce is a small
+ * change: mint `btoa(crypto.randomUUID())` here, forward it on the request's
+ * Content-Security-Policy header, and add `await connection()` to the admin
+ * layouts so their HTML renders per request.
  */
 
 const TOKEN_COOKIE = "jb_admin_session";
@@ -31,29 +59,75 @@ const ADMIN_PREFIXES = [
   "/login",
 ] as const;
 
+const IS_DEV = process.env.NODE_ENV !== "production";
+
+/** AdSense (components/site/ad-slot.tsx). */
+const ADS_SCRIPT = [
+  "https://pagead2.googlesyndication.com",
+  "https://googleads.g.doubleclick.net",
+  "https://tpc.googlesyndication.com",
+].join(" ");
+const ADS_FRAME = [
+  "https://googleads.g.doubleclick.net",
+  "https://tpc.googlesyndication.com",
+  "https://www.google.com",
+].join(" ");
+
 function isAdminPath(pathname: string): boolean {
   return ADMIN_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
 
+function buildCsp(): string {
+  return [
+    "default-src 'self'",
+    // 'unsafe-inline' is required by the prerendered shell (see the header
+    // comment); script-src-attr below still refuses inline handlers.
+    `script-src 'self' 'unsafe-inline'${IS_DEV ? " 'unsafe-eval'" : ""} ${ADS_SCRIPT}`,
+    "script-src-attr 'none'",
+    // Next/Tailwind inject inline <style>; inline CSS cannot execute script.
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: https:${IS_DEV ? " http:" : ""}`,
+    `media-src 'self' blob: https:${IS_DEV ? " http:" : ""}`,
+    "font-src 'self' data:",
+    `connect-src 'self'${IS_DEV ? " http: ws: wss:" : ""}`,
+    `frame-src 'self' ${ADS_FRAME}`,
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+  ].join("; ");
+}
+
+/** Static for the life of the process — the policy has no per-request state. */
+const CSP = buildCsp();
+
+function seal(response: NextResponse): NextResponse {
+  response.headers.set("Content-Security-Policy", CSP);
+  return response;
+}
+
 export default function proxy(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
 
+  // Public site — no session gate, same hardened policy.
   if (!isAdminPath(pathname)) {
-    return NextResponse.next();
+    return seal(NextResponse.next());
   }
 
   const signedIn = request.cookies.has(TOKEN_COOKIE);
 
   // Signed out → login (remember the destination for after sign-in).
   if (!signedIn) {
-    if (pathname === "/login") return NextResponse.next();
+    if (pathname === "/login") {
+      return seal(NextResponse.next());
+    }
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
     url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+    return seal(NextResponse.redirect(url));
   }
 
   // Signed in → skip the login screen.
@@ -65,13 +139,15 @@ export default function proxy(request: NextRequest): NextResponse {
         ? nextParam
         : "/dashboard";
     url.search = "";
-    return NextResponse.redirect(url);
+    return seal(NextResponse.redirect(url));
   }
 
-  return NextResponse.next();
+  return seal(NextResponse.next());
 }
 
 export const config = {
   // Run on page routes only — never on static assets or data fetches.
-  matcher: ["/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?)$).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?)$).*)",
+  ],
 };
