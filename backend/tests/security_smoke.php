@@ -251,6 +251,22 @@ check('keyword is escaped in the page', strpos($r['body'], '<script>alert(1)</sc
 $r = http_req($baseUrl . '/manage_mp3.php?keyword=' . urlencode('" onmouseover="alert(1)'), 'GET', null, $cookie);
 check('keyword cannot break out of an attribute', strpos($r['body'], '" onmouseover="alert(1)') === false);
 
+// -------------------------------------------------- logout (POST + CSRF)
+$r = http_req($baseUrl . '/logout.php', 'GET', null, $cookie);
+check('logout.php GET -> 405', $r['http'] === 405, 'http=' . $r['http']);
+
+$r = http_req($baseUrl . '/logout.php', 'POST', array(), $cookie);
+check('logout.php POST without CSRF -> 403', $r['http'] === 403, 'http=' . $r['http']);
+
+$r = http_req($baseUrl . '/add_album.php', 'GET', null, $cookie);
+check('rejected logout keeps the session', $r['http'] === 200, 'http=' . $r['http']);
+
+$r = http_req($baseUrl . '/logout.php', 'POST', array('csrf_token' => $csrf), $cookie);
+check('logout.php POST with CSRF -> 302', $r['http'] === 302, 'http=' . $r['http']);
+
+$r = http_req($baseUrl . '/add_album.php', 'GET', null, $cookie);
+check('session destroyed after logout', $r['http'] === 302, 'http=' . $r['http']);
+
 // --------------------------------------------------------- admin_api.php
 $r = http_req($baseUrl . '/admin_api.php?action=health');
 check('admin_api health is public', $r['http'] === 200, 'http=' . $r['http']);
