@@ -106,9 +106,11 @@ const darkColors = {
   popover: '#1A1A1A',
   popoverForeground: '#FFFFFF',
 
-  // Primary colors - Saffron/Orange theme
+  // Primary colors - Saffron/Orange theme.
+  // Ink on saffron: #FF6B00 against white is only ~2.9:1 (fails WCAG AA for
+  // text), while near-black ink clears ~7:1 and keeps the brand color intact.
   primary: '#FF6B00',
-  primaryForeground: '#FFFFFF',
+  primaryForeground: '#1A1206',
 
   // Secondary colors
   secondary: '#1A1A1A',

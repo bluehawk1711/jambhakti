@@ -22,6 +22,12 @@ export function getDatabase(): Promise<SQLite.SQLiteDatabase> {
 async function initDatabase(database: SQLite.SQLiteDatabase) {
   await database.execAsync(`
     PRAGMA journal_mode = WAL;
+    -- WAL + NORMAL: one fsync per checkpoint instead of one per commit.
+    PRAGMA synchronous = NORMAL;
+    -- SQLite ignores ON DELETE CASCADE unless this is enabled per connection.
+    -- Without it, deleting a song left orphan rows in favorites,
+    -- playlist_songs and recent_plays.
+    PRAGMA foreign_keys = ON;
 
     CREATE TABLE IF NOT EXISTS songs (
       id TEXT PRIMARY KEY,

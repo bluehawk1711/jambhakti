@@ -86,6 +86,9 @@ export const Text = React.memo(
           ref={ref}
           style={[getTextStyle(), style]}
           accessibilityRole={defaultAccessibilityRole}
+          // Cap dynamic type instead of letting single-line labels clip.
+          // Callers can still override it through `props`.
+          maxFontSizeMultiplier={1.5}
           {...props}
         >
           {children}

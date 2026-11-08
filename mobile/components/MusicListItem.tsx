@@ -123,7 +123,14 @@ export const MusicListItem = memo(function MusicListItem({
         <View style={styles.albumArtContainer}>
           {song.coverArt ? (
             <View style={styles.albumArt}>
-              <Image source={{ uri: song.coverArt }} style={styles.albumArtImage} contentFit="cover" />
+              <Image
+                source={{ uri: song.coverArt }}
+                style={styles.albumArtImage}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                recyclingKey={song.id ?? song.uri}
+                transition={120}
+              />
             </View>
           ) : (
             <View style={[styles.albumArt, { backgroundColor: card, alignItems: 'center', justifyContent: 'center' }]}>
@@ -136,12 +143,17 @@ export const MusicListItem = memo(function MusicListItem({
           <Text
             style={[styles.songTitle, { color: isCurrent ? primary : foreground }]}
             numberOfLines={1}
+            maxFontSizeMultiplier={1.4}
           >
             {song.title}
           </Text>
           <View style={styles.songMeta}>
             {showArtist && (
-              <Text style={[styles.songArtist, { color: mutedForeground }]} numberOfLines={1}>
+              <Text
+                style={[styles.songArtist, { color: mutedForeground }]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.4}
+              >
                 {song.artist}
               </Text>
             )}

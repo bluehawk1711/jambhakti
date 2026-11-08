@@ -13,8 +13,8 @@
     if(isset($_POST['submit']) and isset($_GET['add']))
     {
 
-        $sql="SELECT * FROM tbl_users WHERE `email` = '".trim($_POST['email'])."'";
-        $res=mysqli_query($mysqli, $sql);
+        $email_new = cleanInput($_POST['email']); $stmt = $mysqli->prepare("SELECT id FROM tbl_users WHERE email = ? LIMIT 1"); $stmt->bind_param("s", $email_new); $stmt->execute();
+        $res = $stmt->get_result();
 
         if(mysqli_num_rows($res) == 0){
 
@@ -45,9 +45,9 @@
 
     if(isset($_GET['user_id']))
     {
-        $user_qry="SELECT * FROM tbl_users where id='".$_GET['user_id']."'";
-        $user_result=mysqli_query($mysqli,$user_qry);
-        $user_row=mysqli_fetch_assoc($user_result);
+        $edit_user_id = intval($_GET['user_id'] ?? 0);
+        $stmt = $mysqli->prepare("SELECT * FROM tbl_users WHERE id = ? LIMIT 1"); $stmt->bind_param("i", $edit_user_id); $stmt->execute(); $user_result = $stmt->get_result();
+        $user_row = $user_result ? $user_result->fetch_assoc() : null; if (isset($stmt) && $stmt) { $stmt->close(); }
     }
 
     if(isset($_POST['submit']) and isset($_POST['user_id']))
@@ -57,16 +57,16 @@
         {
             $_SESSION['class']="warn";
             $_SESSION['msg']="invalid_email_format";
-            header("Location:add_user.php?user_id=".$_POST['user_id']);
+            header("Location:add_user.php?user_id=".intval($_POST['user_id']));
             exit;
         }
         else{
 
             $email=cleanInput($_POST['email']);
 
-            $sql="SELECT * FROM tbl_users WHERE `email` = '$email' AND `id` <> '".$_POST['user_id']."'";
+            $edit_user_id = intval($_POST['user_id'] ?? $_GET['user_id'] ?? 0); $stmt = $mysqli->prepare("SELECT id FROM tbl_users WHERE email = ? AND id <> ? LIMIT 1"); $stmt->bind_param("si", $email, $edit_user_id); $stmt->execute();
 
-            $res=mysqli_query($mysqli, $sql);
+            $res = $stmt->get_result();
 
             if(mysqli_num_rows($res) == 0){
                 $data = array(
@@ -99,7 +99,7 @@
                 $_SESSION['class']="warn";
                 $_SESSION['msg']="email_exist";
                 
-                header("Location:add_user.php?user_id=".$_POST['user_id']);
+                header("Location:add_user.php?user_id=".intval($_POST['user_id']));
                 exit;
             }
         }
@@ -108,7 +108,7 @@
           header("Location:" . safe_admin_redirect($_GET["redirect"] ?? ""));
         }
         else{
-          header("Location:add_user.php?user_id=".$_POST['user_id']);
+          header("Location:add_user.php?user_id=".intval($_POST['user_id']));
         }
         exit;
     }

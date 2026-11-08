@@ -238,7 +238,13 @@
 									</div>
 									<ul class="action">
 										<li><a href="profile.php">Profile</a></li>
-										<li><a href="logout.php">Logout</a></li>
+										<li>
+											<!-- Logout is POST+CSRF (logout.php); a link would let any site sign the admin out. -->
+											<form method="post" action="logout.php" class="logout-form">
+												<?php echo admin_csrf_field(); ?>
+												<button type="submit" class="logout-link" style="background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;text-align:left;width:100%;">Logout</button>
+											</form>
+										</li>
 									</ul>
 								</div>
 							</li>

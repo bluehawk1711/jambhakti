@@ -3,6 +3,7 @@ import { Song } from '@/types/song';
 import { Music } from 'lucide-react-native';
 import React, { useState, useCallback } from 'react';
 import {
+  Platform,
   StyleProp,
   StyleSheet,
   Text,
@@ -20,6 +21,9 @@ import { MusicListItem } from '@/components/MusicListItem';
 import { SongSelectionBar, SELECTION_BAR_HEIGHT } from '@/components/SongSelectionBar';
 import { AddToPlaylistSheet } from '@/components/AddToPlaylistSheet';
 import { useToggleFavorite } from '@/lib/api/queries';
+
+/** Row pitch: 48px artwork + 12px vertical padding ×2 + 4px margin ×2. */
+const ROW_HEIGHT = 80;
 
 interface MusicListProps {
   songs: Song[];
@@ -248,6 +252,16 @@ export function MusicList({
           data={songs}
           renderItem={renderItem}
           keyExtractor={keyExtractor}
+          // Fixed-height rows: lets the list jump/scroll without measuring.
+          getItemLayout={(_, index) => ({
+            length: ROW_HEIGHT,
+            offset: ROW_HEIGHT * index,
+            index,
+          })}
+          initialNumToRender={10}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
           contentContainerStyle={[
             styles.listContent,
             contentContainerStyle,

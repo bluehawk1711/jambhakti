@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 import { apiRequest, setApiAuthToken, setAuthExpiredHandler } from "@/lib/api/api";
 
 /**
@@ -33,6 +35,66 @@ interface AuthState {
   setUserEmail: (email: string) => void;
   setLoading: (loading: boolean) => void;
 }
+
+/**
+ * Persistence for the auth blob (user profile + 30-day session token).
+ *
+ * The token used to live in AsyncStorage, which is plaintext on disk: anything
+ * that can read the app's data directory (root, adb backup, a debug build)
+ * walked away with a live Redis-era-equivalent session. SecureStore puts it in
+ * the Android Keystore / iOS Keychain, encrypted at rest and gated by the
+ * device unlock.
+ *
+ * Web has no SecureStore, so there it falls back to AsyncStorage (the site
+ * itself keeps its session in an HttpOnly cookie and never persists a token
+ * in page storage).
+ *
+ * Existing installs migrate transparently: the first read moves the legacy
+ * AsyncStorage blob into the keystore and deletes the plaintext copy.
+ */
+const authStorage = {
+  async getItem(name: string): Promise<string | null> {
+    if (Platform.OS === "web") return AsyncStorage.getItem(name);
+    try {
+      const secure = await SecureStore.getItemAsync(name);
+      if (secure !== null) return secure;
+
+      const legacy = await AsyncStorage.getItem(name);
+      if (legacy !== null) {
+        await SecureStore.setItemAsync(name, legacy);
+        await AsyncStorage.removeItem(name);
+      }
+      return legacy;
+    } catch {
+      // Keystore unavailable (simulator quirk, device without lockscreen
+      // support) — never make sign-in impossible over storage hardening.
+      return AsyncStorage.getItem(name);
+    }
+  },
+
+  async setItem(name: string, value: string): Promise<void> {
+    if (Platform.OS === "web") {
+      await AsyncStorage.setItem(name, value);
+      return;
+    }
+    try {
+      await SecureStore.setItemAsync(name, value);
+      // Do not leave a stale plaintext copy behind after an upgrade.
+      await AsyncStorage.removeItem(name);
+    } catch {
+      await AsyncStorage.setItem(name, value);
+    }
+  },
+
+  async removeItem(name: string): Promise<void> {
+    try {
+      if (Platform.OS !== "web") await SecureStore.deleteItemAsync(name);
+    } catch {
+      // Ignore — the AsyncStorage delete below is the fallback path.
+    }
+    await AsyncStorage.removeItem(name);
+  },
+};
 
 export const useAuthStore = create<AuthState>()(
   persist(
@@ -73,7 +135,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: "auth-storage",
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => authStorage),
 
       // v1 -> v2: before session tokens existed, login.tsx stored
       // String(user_id) in `token`. Feeding that to the API layer makes every

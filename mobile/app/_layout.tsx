@@ -8,7 +8,7 @@ import { osName } from 'expo-device';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as NavigationBar from 'expo-navigation-bar';
 import { Stack } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { setBackgroundColorAsync } from 'expo-system-ui';
@@ -38,7 +38,9 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ErrorBoundary fallbackTitle="App Error" fallbackMessage="The app encountered an unexpected error.">
         <I18nProvider>
-          <ThemeProvider storage={SecureStore}>
+          {/* Theme is a non-secret preference: AsyncStorage avoids a keystore
+              read on every cold start (SecureStore was used here before). */}
+          <ThemeProvider storage={AsyncStorage}>
             <QueryProvider>
               <OneSignalProvider>
                 <AdMobProvider>

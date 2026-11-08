@@ -43,7 +43,10 @@ export default function PlayerScreen() {
   const { t } = useTranslation();
 
   const track = usePlayerStore((s) => s.queue.tracks[s.queue.currentIndex] || null);
-  const playback = usePlayerStore((s) => s.playback);
+  const playbackState = usePlayerStore((s) => s.playback.state);
+  const position = usePlayerStore((s) => s.playback.position);
+  const duration = usePlayerStore((s) => s.playback.duration);
+  const rate = usePlayerStore((s) => s.playback.rate);
   const toggleFavorite = useToggleFavorite();
   const userId = useAuthStore((s) => s.userId);
 
@@ -95,8 +98,8 @@ export default function PlayerScreen() {
     );
   }
 
-  const isPlaying = playback.state === 'playing';
-  const isBuffering = playback.state === 'buffering' || playback.state === 'loading';
+  const isPlaying = playbackState === 'playing';
+  const isBuffering = playbackState === 'buffering' || playbackState === 'loading';
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: background }]}>
@@ -153,18 +156,18 @@ export default function PlayerScreen() {
 
         <View style={styles.progressContainer}>
           <WaveformSeekBar
-            position={playback.position}
-            duration={playback.duration}
+            position={position}
+            duration={duration}
             onSeek={handleSeek}
             isPlaying={isPlaying}
           />
           <View style={styles.timeContainer}>
             <Text variant="caption" style={[styles.timeText, { color: muted }]}>
-              {formatTime(playback.position)}
+              {formatTime(position)}
             </Text>
             <Text variant="caption" style={[styles.timeText, { color: muted }]}>
-              {playback.duration > 0
-                ? `-${formatTime(Math.max(0, playback.duration - playback.position))}`
+              {duration > 0
+                ? `-${formatTime(Math.max(0, duration - position))}`
                 : ''}
             </Text>
           </View>
@@ -179,7 +182,7 @@ export default function PlayerScreen() {
         />
 
         <BottomActions
-          rate={playback.rate}
+          rate={rate}
           hasLyrics={hasLyrics}
           trackTitle={track.title}
           trackArtist={track.artist}

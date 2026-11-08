@@ -30,24 +30,27 @@ export function AudioProvider({ children }: AudioProviderProps) {
       restoreSleepTimer();
       clearExpiredCache().catch(() => {});
 
-      // Refresh expired signed URLs in the persisted queue (background, parallel).
-      const { tracks } = usePlayerStore.getState().queue;
-      tracks.forEach((track, i) => {
-        if (track.apiId && isSignedUrl(track.uri)) {
-          getFreshTrackUrl(track.apiId)
-            .then((newUrl) => {
-              if (!newUrl || newUrl === track.uri) return;
-              const currentTracks = [...usePlayerStore.getState().queue.tracks];
-              if (currentTracks[i] && currentTracks[i].uri === track.uri) {
-                currentTracks[i] = { ...currentTracks[i], uri: newUrl };
-                usePlayerStore.setState((state) => ({
-                  queue: { ...state.queue, tracks: currentTracks },
-                }));
+      // Refresh the restored track's signed URL only. Refreshing the whole
+      // queue fired one request per song at launch (a 100-track queue meant 100
+      // calls against a 60 req/min backend), all competing with first playback.
+      // Any later track that turns out to be expired is recovered lazily by
+      // playbackController's existing retry path.
+      const current = usePlayerStore.getState().getCurrentTrack();
+      if (current?.apiId && isSignedUrl(current.uri)) {
+        getFreshTrackUrl(current.apiId)
+          .then((newUrl) => {
+            if (!newUrl || newUrl === current.uri) return;
+            usePlayerStore.setState((state) => {
+              const tracks = [...state.queue.tracks];
+              const index = state.queue.currentIndex;
+              if (tracks[index] && tracks[index].uri === current.uri) {
+                tracks[index] = { ...tracks[index], uri: newUrl };
               }
-            })
-            .catch(() => {});
-        }
-      });
+              return { queue: { ...state.queue, tracks } };
+            });
+          })
+          .catch(() => {});
+      }
     })();
 
     // Owns load/play/pause/next/prev — fixes tap-to-play and removes the

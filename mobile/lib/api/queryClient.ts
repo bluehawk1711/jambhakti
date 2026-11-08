@@ -12,7 +12,13 @@ export const queryClient = new QueryClient({
     queries: {
       staleTime: 5 * 60 * 1000,
       gcTime: 30 * 60 * 1000,
-      retry: 2,
+      // Retrying an expired session just repeats the same 401 — the app signs
+      // out on that error instead, so it must not burn two 15s attempts first.
+      retry: (failureCount, error) => {
+        const status = (error as { success?: number } | null)?.success;
+        if (status === -3) return false;
+        return failureCount < 2;
+      },
       refetchOnWindowFocus: false,
       networkMode: 'offlineFirst',
     },

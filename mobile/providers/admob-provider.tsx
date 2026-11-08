@@ -284,7 +284,9 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
     trackCountRef.current += 1;
 
     if (!interstitialEnabled) return;
-    const interval = Math.max(2, interstitialClickInterval);
+    // Never before the 5th track change: lower intervals put an interstitial
+    // between nearly every song and read as ad spam on a music app.
+    const interval = Math.max(5, interstitialClickInterval);
     if (trackCountRef.current % interval !== 0) return;
     if (pendingRef.current) return;
 

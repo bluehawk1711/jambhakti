@@ -18,7 +18,6 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { clearAuthToken } from "@/lib/api"
 import { NAV_ITEMS } from "@/lib/nav"
 import { useLogout } from "@/lib/queries"
 import { useAuthStore } from "@/lib/store/useAuthStore"
@@ -33,9 +32,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const handleLogout = () => {
     logoutMutation.mutate(undefined, {
+      // Logout revokes the token and clears the HttpOnly cookie server-side;
+      // this only drops the cached profile.
       onSettled: () => {
         signOut()
-        clearAuthToken()
         router.replace("/login")
       },
     })

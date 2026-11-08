@@ -52,6 +52,9 @@ export const hi = {
   'queue.deleteMsg': 'यह प्लेलिस्ट स्थायी रूप से हटा दी जाएगी।',
   'queue.deleteConfirm': 'हटाएँ',
   'queue.added': 'कतार में जोड़ा गया',
+  'queue.moveUp': 'ऊपर ले जाएँ',
+  'queue.moveDown': 'नीचे ले जाएँ',
+  'queue.movedTo': 'स्थान {position} पर ले जाया गया, कुल {total} में',
 
   // Home
   'home.hey': 'नमस्ते,',

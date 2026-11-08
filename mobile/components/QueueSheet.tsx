@@ -1,5 +1,11 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { Image } from 'expo-image';
 import {
   ListMusic,
@@ -33,10 +39,11 @@ const SLOT_HEIGHT = 76;
 
 export function QueueSheet() {
   const queue = usePlayerStore((s) => s.queue);
-  const playback = usePlayerStore((s) => s.playback);
+  const playbackState = usePlayerStore((s) => s.playback.state);
   const clearQueue = usePlayerStore((s) => s.clearQueue);
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
   const reorderQueue = usePlayerStore((s) => s.reorderQueue);
+  const moveTrack = usePlayerStore((s) => s.moveTrack);
   const playNextInQueue = usePlayerStore((s) => s.playNextInQueue);
   const clearDialog = useAlertDialog();
   const { t } = useTranslation();
@@ -79,6 +86,32 @@ export function QueueSheet() {
     ({ item, index }: { item: QueueItem; index: number }) => {
       const isCurrentTrack = index === queue.currentIndex;
 
+      // Drag reordering is invisible to screen readers, so each row exposes
+      // explicit "Move up"/"Move down" actions (VoiceOver rotor / TalkBack
+      // actions menu). Adjacent tracks only — no action at the ends.
+      const a11yActions: { name: string; label: string }[] = [];
+      if (index > 0) {
+        a11yActions.push({ name: 'moveUp', label: t('queue.moveUp', 'Move up') });
+      }
+      if (index < queue.tracks.length - 1) {
+        a11yActions.push({ name: 'moveDown', label: t('queue.moveDown', 'Move down') });
+      }
+
+      const moveBy = (direction: -1 | 1) => {
+        const to = index + direction;
+        if (to < 0 || to >= queue.tracks.length) return;
+        feedback('tick');
+        moveTrack(index, to);
+        // The list is virtualised and rows are absolutely positioned, so focus
+        // can land on a different row — say where the track went.
+        AccessibilityInfo.announceForAccessibility(
+          t('queue.movedTo', 'Moved to position {position} of {total}', {
+            position: to + 1,
+            total: queue.tracks.length,
+          })
+        );
+      };
+
       return (
         <Pressable
           style={[
@@ -98,6 +131,12 @@ export function QueueSheet() {
           accessibilityRole="button"
           accessibilityLabel={`${item.title} — ${item.artist}`}
           accessibilityState={{ selected: isCurrentTrack }}
+          accessibilityActions={a11yActions}
+          onAccessibilityAction={(event) => {
+            const { actionName } = event.nativeEvent;
+            if (actionName === 'moveUp') moveBy(-1);
+            else if (actionName === 'moveDown') moveBy(1);
+          }}
         >
           {item.coverArt ? (
             <Image
@@ -134,7 +173,7 @@ export function QueueSheet() {
             </Text>
           </View>
 
-          {isCurrentTrack && playback.state === 'playing' && (
+          {isCurrentTrack && playbackState === 'playing' && (
             <Badge variant="outline" style={styles.nowBadge}>
               <Volume2 size={12} color={primary} />
             </Badge>
@@ -173,7 +212,7 @@ export function QueueSheet() {
     },
     [
       queue.currentIndex,
-      playback.state,
+      playbackState,
       primary,
       card,
       border,
@@ -183,6 +222,8 @@ export function QueueSheet() {
       feedback,
       playNextInQueue,
       removeFromQueue,
+      moveTrack,
+      queue.tracks.length,
     ]
   );
 
@@ -288,15 +329,15 @@ export function QueueSheet() {
             style={[styles.footerPlay, { backgroundColor: primary }]}
             accessibilityRole="button"
             accessibilityLabel={
-              playback.state === 'playing' ? t('player.pause') : t('player.play')
+              playbackState === 'playing' ? t('player.pause') : t('player.play')
             }
             accessibilityState={{
-              busy: playback.state === 'buffering' || playback.state === 'loading',
+              busy: playbackState === 'buffering' || playbackState === 'loading',
             }}
           >
-            {playback.state === 'buffering' || playback.state === 'loading' ? (
+            {playbackState === 'buffering' || playbackState === 'loading' ? (
               <ActivityIndicator size="small" color={primaryForeground} />
-            ) : playback.state === 'playing' ? (
+            ) : playbackState === 'playing' ? (
               <Pause size={20} color={primaryForeground} fill={primaryForeground} />
             ) : (
               <Play size={20} color={primaryForeground} fill={primaryForeground} />

@@ -52,6 +52,9 @@ export const en = {
   'queue.deleteMsg': 'This playlist will be permanently removed.',
   'queue.deleteConfirm': 'Delete',
   'queue.added': 'Added to queue',
+  'queue.moveUp': 'Move up',
+  'queue.moveDown': 'Move down',
+  'queue.movedTo': 'Moved to position {position} of {total}',
 
   // Home
   'home.hey': 'Hey,',
