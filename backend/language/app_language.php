@@ -53,7 +53,8 @@
 	$app_lang['search_result']="Keyword is not found ! Try different keyword";
 
 	// for password send in mail
-	$app_lang['password_sent_mail']="Password has been sent on your mail...";	
+	$app_lang['password_sent_mail']="Password has been sent on your mail...";
+	$app_lang['password_mail_failed']="We couldn't send the email right now, so your password has not been changed. Please try again later.";	
 
 	// for added success
 	$app_lang['add_success']="Added successfully...";

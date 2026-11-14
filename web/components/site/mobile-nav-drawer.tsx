@@ -12,13 +12,15 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 
-import LogoIcon from "@/assets/logo/logo-icon";
+import { BrandMark } from "@/components/brand-mark";
 import { SidebarNav } from "@/components/site/sidebar";
+import { useAppDetails } from "@/lib/site/queries";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
 
 export function MobileNavDrawer() {
   const open = useSiteUi((s) => s.navOpen);
   const closeNav = useSiteUi((s) => s.closeNav);
+  const app = useAppDetails();
 
   return (
     <AnimatePresence>
@@ -46,7 +48,11 @@ export function MobileNavDrawer() {
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2.5">
                 <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(140deg,#ff8c33,#ff6b00_55%,#c2410c)] text-white shadow-[0_6px_16px_-8px_rgba(255,107,0,0.6)]">
-                  <LogoIcon className="size-5.5" />
+                  <BrandMark
+                    logoUrl={app.data?.app_logo_url}
+                    imgClassName="size-7 rounded-md object-contain"
+                    fallbackClassName="size-5.5"
+                  />
                   <span aria-hidden className="absolute inset-0 rounded-xl ring-1 ring-white/20" />
                 </span>
                 <span className="text-[15px] font-bold tracking-tight">

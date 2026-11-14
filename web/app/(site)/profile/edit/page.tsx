@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { EmptyState } from "@/components/site/ab/states";
 import { Button } from "@/components/ui/button";
 import {
   Field,
@@ -34,15 +35,15 @@ export default function EditProfilePage() {
 
   if (hydrated && !user) {
     return (
-      <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-dashed border-hairline bg-elevated p-10 text-center">
-        <h1 className="text-xl font-bold tracking-tight">Sign in first</h1>
-        <p className="text-sm text-subtle">
-          Your profile is tied to your account — sign in to edit it.
-        </p>
-        <Button className="mx-auto" onClick={() => openAuth()}>
-          Sign in
-        </Button>
-      </div>
+      <EmptyState
+        title="Sign in first"
+        hint="Your profile is tied to your account — sign in to edit it."
+        action={
+          <Button className="mt-1" onClick={() => openAuth()}>
+            Sign in
+          </Button>
+        }
+      />
     );
   }
 

@@ -9,6 +9,7 @@
  *   up a new one with them inline (the "New playlist" row at the top).
  */
 
+import Image from "next/image";
 import { useState } from "react";
 import { ListMusic, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -177,10 +178,11 @@ function AddToPlaylistDialog({
             className="focus-ring flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-foreground/5"
           >
             {playlistCover(playlist) ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={playlistCover(playlist)}
+              <Image
+                src={playlistCover(playlist)!}
                 alt=""
+                width={32}
+                height={32}
                 className="size-8 shrink-0 rounded-lg object-cover"
               />
             ) : (

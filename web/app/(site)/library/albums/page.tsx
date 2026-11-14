@@ -24,8 +24,11 @@ export default function AlbumsPage() {
       totalPages={Math.max(1, Math.ceil(total / 10))}
       onPageChange={setPage}
       loading={albums.isLoading}
+      error={albums.isError}
+      onRetry={() => void albums.refetch()}
+      errorTitle="Albums didn't load"
       emptyTitle="No albums yet"
-      emptyHint="Albums created in the admin panel appear here."
+      emptyHint="New album collections appear here as they're published."
     >
       <CardGrid>
         {items.map((album) => (

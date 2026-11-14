@@ -102,6 +102,18 @@ function admin_api_require_auth($mysqli): array
     return $admin;
 }
 
+/** Readable one-time password for the reset email (no lookalike glyphs). */
+function admin_api_temp_password(int $length = 14): string
+{
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    $max = strlen($alphabet) - 1;
+    $out = '';
+    for ($i = 0; $i < $length; $i++) {
+        $out .= $alphabet[random_int(0, $max)];
+    }
+    return $out;
+}
+
 /** COUNT(*) helper — returns int. */
 function admin_api_count($mysqli, string $table): int
 {
@@ -223,9 +235,133 @@ if ($action === 'logout') {
     admin_api_ok(['revoked' => $revoked]);
 }
 
+// ---- Forgot password (unauthenticated, rate limited) ----
+// Emails a temporary password and signs out every existing admin session.
+// The password is only written after the mail actually leaves the server, so
+// a broken SMTP configuration cannot lock anyone out of the panel.
+if ($action === 'forgot_password') {
+    if ($method !== 'POST') admin_api_err('Method not allowed', 405);
+
+    $body = admin_api_body();
+    $identifier = trim((string)($body['identifier'] ?? ''));
+    if ($identifier === '') admin_api_err('Enter your username or email', 422);
+
+    // 5 per account+IP and 10 per IP per hour, same style as login.
+    $ip = admin_api_client_ip();
+    $idKey = 'admin_reset:' . md5(strtolower($identifier) . '|' . $ip);
+    if (!admin_auth_rate_check($idKey, 5, 3600) || !admin_auth_rate_check('admin_reset_ip:' . $ip, 10, 3600)) {
+        admin_api_err('Too many reset requests. Try again later.', 429);
+    }
+    admin_auth_rate_hit($idKey, 3600);
+    admin_auth_rate_hit('admin_reset_ip:' . $ip, 3600);
+
+    $stmt = $mysqli->prepare(
+        "SELECT id, username, email FROM tbl_admin WHERE username = ? OR email = ? LIMIT 1"
+    );
+    if (!$stmt) admin_api_err('Internal server error', 500);
+    $stmt->bind_param('ss', $identifier, $identifier);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    // Admin usernames are not secret — the login endpoint already reports bad
+    // credentials — so a clear answer beats an enumeration-proof generic one
+    // that would leave a locked-out admin guessing.
+    if (!$row) admin_api_err('No admin account matches that username or email', 404);
+    if (trim((string)$row['email']) === '') {
+        admin_api_err('That admin has no email on file. Reset it on the server instead.', 422);
+    }
+
+    require_once __DIR__ . '/smtp_email.php';
+
+    $temp = admin_api_temp_password(14);
+    $appName = defined('APP_NAME') && APP_NAME !== '' ? APP_NAME : 'Jambhakti';
+    $subject = $appName . ' — admin password reset';
+    $message = '<div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px">'
+        . '<h2 style="margin:0 0 12px">Password reset</h2>'
+        . '<p>A password reset was requested for the <strong>' . htmlspecialchars($appName, ENT_QUOTES, 'UTF-8')
+        . '</strong> admin account <strong>' . htmlspecialchars($row['username'], ENT_QUOTES, 'UTF-8') . '</strong>.</p>'
+        . '<p>Your temporary password is:</p>'
+        . '<p style="font-size:22px;font-weight:700;letter-spacing:1px;background:#f4f4f5;padding:12px 16px;border-radius:8px">'
+        . htmlspecialchars($temp, ENT_QUOTES, 'UTF-8') . '</p>'
+        . '<p>Sign in and change it right away. Every open admin session has been signed out.</p>'
+        . '<p style="color:#71717a;font-size:12px">If you did not request this, change the password again after signing in.</p>'
+        . '</div>';
+
+    if (!send_email($row['email'], $row['username'], $subject, $message)) {
+        admin_api_err('Could not send the reset email. Check Settings → SMTP and try again.', 502);
+    }
+
+    $hash = hash_password($temp);
+    $upd = $mysqli->prepare("UPDATE tbl_admin SET password = ? WHERE id = ?");
+    if (!$upd) admin_api_err('Internal server error', 500);
+    $aid = intval($row['id']);
+    $upd->bind_param('si', $hash, $aid);
+    $upd->execute();
+    $upd->close();
+
+    // A reset means the old sessions are no longer trusted.
+    admin_auth_ensure_table($mysqli);
+    $rev = $mysqli->prepare("UPDATE tbl_admin_tokens SET revoked = 1 WHERE admin_id = ? AND revoked = 0");
+    if ($rev) {
+        $rev->bind_param('i', $aid);
+        $rev->execute();
+        $rev->close();
+    }
+
+    admin_api_ok(['sent' => true, 'email' => $row['email']]);
+}
+
 // ---- Authenticated endpoints below ----
 $admin = admin_api_require_auth($mysqli);
 $GLOBALS['admin_api_admin_id'] = intval($admin['id'] ?? 0); // used by push send log
+
+// ---- Change own password ----
+// Available to any signed-in admin; keeps the caller's token and revokes
+// every other session, so a leaked cookie dies with the old password.
+if ($action === 'change_password') {
+    if ($method !== 'POST') admin_api_err('Method not allowed', 405);
+
+    $body = admin_api_body();
+    $current = (string)($body['current_password'] ?? '');
+    $next = (string)($body['new_password'] ?? '');
+
+    if ($current === '') admin_api_err('Enter your current password', 422);
+    if (strlen($next) < 10) admin_api_err('The new password must be at least 10 characters', 422);
+    if ($next === $current) admin_api_err('Choose a password different from the current one', 422);
+
+    $adminId = intval($admin['id']);
+    $stmt = $mysqli->prepare("SELECT password FROM tbl_admin WHERE id = ? LIMIT 1");
+    if (!$stmt) admin_api_err('Internal server error', 500);
+    $stmt->bind_param('i', $adminId);
+    $stmt->execute();
+    $stored = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$stored) admin_api_err('Account not found', 404);
+
+    $check = verify_password($current, (string)$stored['password']);
+    if (!$check['ok']) admin_api_err('Your current password is incorrect', 422);
+
+    $hash = hash_password($next);
+    $upd = $mysqli->prepare("UPDATE tbl_admin SET password = ? WHERE id = ?");
+    if (!$upd) admin_api_err('Internal server error', 500);
+    $upd->bind_param('si', $hash, $adminId);
+    $upd->execute();
+    $upd->close();
+
+    $keep = hash('sha256', admin_auth_extract_token());
+    admin_auth_ensure_table($mysqli);
+    $rev = $mysqli->prepare(
+        "UPDATE tbl_admin_tokens SET revoked = 1 WHERE admin_id = ? AND token_hash <> ? AND revoked = 0"
+    );
+    if ($rev) {
+        $rev->bind_param('is', $adminId, $keep);
+        $rev->execute();
+        $rev->close();
+    }
+
+    admin_api_ok(['changed' => true, 'other_sessions_revoked' => true]);
+}
 
 // ---- Push composer (Phase F — settings, history, manual send) ----
 if (admin_api_push_action($mysqli, $action, $method)) {

@@ -177,7 +177,7 @@ export function ArtistPreview({ artists }: { artists: ApiArtist[] }) {
     return (
       <EmptyState
         title="No artists yet"
-        hint="Artists published in the admin panel show up here."
+        hint="Your favourite voices will show up here."
       />
     );
   }
@@ -201,7 +201,7 @@ export function AlbumPreview({ albums }: { albums: ApiAlbum[] }) {
     return (
       <EmptyState
         title="No albums yet"
-        hint="Albums published in the admin panel show up here."
+        hint="New album collections will show up here."
       />
     );
   }
@@ -240,7 +240,7 @@ export function StreamsPreview({
     return (
       <EmptyState
         title="Nothing streaming yet"
-        hint="Publish songs in the admin panel and they show up here."
+        hint="New bhajans show up here as they're published."
       />
     );
   }

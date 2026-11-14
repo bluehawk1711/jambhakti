@@ -16,6 +16,7 @@ import { ArtistCircle } from '@/components/ArtistCircle';
 import { MusicList } from '@/components/MusicList';
 import { AdBanner } from '@/components/AdBanner';
 import { ParallaxScrollView } from '@/components/ui/parallax-scrollview';
+import { SnapShelf } from '@/components/ui/snap-shelf';
 import {
   ParallaxCarousel,
   ParallaxCarouselImage,
@@ -30,7 +31,6 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -213,7 +213,10 @@ export default function HomeScreen() {
               data={playlistCards}
               keyExtractor={(item) => item.id}
               height={220}
-              showIndicators={false}
+              showIndicators
+              indicatorLabel={(i) =>
+                t('a11y.goToSlide').replace('{n}', String(i + 1))
+              }
               inactiveScale={0.94}
               autoPlay
               autoPlayInterval={4500}
@@ -323,11 +326,7 @@ export default function HomeScreen() {
                 </Text>
               </TouchableOpacity>
             </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.playlistSlider}
-            >
+            <SnapShelf itemWidth={150} label={t('home.topDaily')}>
               {latestAlbums.slice(0, 10).map((album, index) => (
                 <View key={`album_${album.aid}`} style={styles.playlistSlide}>
                   <PlaylistCard
@@ -345,7 +344,7 @@ export default function HomeScreen() {
                   />
                 </View>
               ))}
-            </ScrollView>
+            </SnapShelf>
           </View>
         )}
 
@@ -366,11 +365,7 @@ export default function HomeScreen() {
                 </Text>
               </TouchableOpacity>
             </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.playlistSlider}
-            >
+            <SnapShelf itemWidth={90} label={t('home.artists')}>
               {artists.slice(0, 10).map((artist) => (
                 <View key={`artist_${artist.id}`} style={styles.artistSlide}>
                   <ArtistCircle
@@ -385,7 +380,7 @@ export default function HomeScreen() {
                   />
                 </View>
               ))}
-            </ScrollView>
+            </SnapShelf>
           </View>
         )}
 
@@ -443,10 +438,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     paddingHorizontal: 20,
     marginBottom: 14,
-  },
-  playlistSlider: {
-    paddingHorizontal: 20,
-    gap: 16,
   },
   playlistSlide: {
     width: 150,

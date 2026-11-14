@@ -1994,18 +1994,27 @@
 					  </table>
 					</div>';
 
-			send_email($to,$recipient_name,$subject,$message);
+			// Deliver first, persist second. send_email() used to be fire and
+			// forget, so with SMTP down this branch still replaced the password
+			// and answered success — locking the listener out of an account
+			// whose new password never arrived.
+			if (!send_email($to, $recipient_name, $subject, $message)) {
+				$set['ONLINE_MP3'][] = array(
+					'msg' => $app_lang['password_mail_failed'],
+					'success' => '0'
+				);
+			} else {
+				$stmt = $mysqli->prepare("UPDATE tbl_users SET `password` = ? WHERE `id` = ?");
+				$stmt->bind_param("si", $new_password, $row['id']);
+				$stmt->execute();
+				$stmt->close();
 
-			$stmt = $mysqli->prepare("UPDATE tbl_users SET `password` = ? WHERE `id` = ?");
-			$stmt->bind_param("si", $new_password, $row['id']);
-			$stmt->execute();
-			$stmt->close();
+				// The password just changed — invalidate every existing session
+				// so an attacker who already holds a token loses access too.
+				user_auth_revoke_all($mysqli, $row['id']);
 
-			// The password just changed — invalidate every existing session
-			// so an attacker who already holds a token loses access too.
-			user_auth_revoke_all($mysqli, $row['id']);
-
-			$set['ONLINE_MP3'][]=array('msg' => $app_lang['password_sent_mail'],'success'=>'1');
+				$set['ONLINE_MP3'][]=array('msg' => $app_lang['password_sent_mail'],'success'=>'1');
+			}
 		}
 		else
 		{  	 

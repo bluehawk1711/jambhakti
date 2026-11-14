@@ -24,8 +24,11 @@ export default function ArtistsPage() {
       totalPages={Math.max(1, Math.ceil(total / 10))}
       onPageChange={setPage}
       loading={artists.isLoading}
+      error={artists.isError}
+      onRetry={() => void artists.refetch()}
+      errorTitle="Artists didn't load"
       emptyTitle="No artists yet"
-      emptyHint="Artists added in the admin panel appear here."
+      emptyHint="Artists appear here as the catalogue grows."
     >
       <CardGrid>
         {items.map((artist) => (

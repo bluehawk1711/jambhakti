@@ -35,6 +35,13 @@ else{
 
 function send_email($recipient_email,$recipient_name,$subject,$message)
 {
+	// Unconfigured SMTP used to reach PHPMailer with an empty host, fail
+	// silently, and let the caller report success anyway. Fail loudly here.
+	if (!defined('SMTP_HOST') || trim((string)SMTP_HOST) === ''
+		|| !defined('SMTP_EMAIL') || trim((string)SMTP_EMAIL) === '') {
+		error_log('[jambhakti] mail skipped: SMTP host/email is not configured');
+		return false;
+	}
 
     $mail = new PHPMailer(false);                              // Passing `true` enables exceptions
  
@@ -60,7 +67,12 @@ function send_email($recipient_email,$recipient_name,$subject,$message)
     $mail->Body    = $message;
     //$mail->AltBody = 'This is the body in plain text for non-HTML mail clients';
 
-    $mail->send();
-    //echo 'Message has been sent';
-  
+    // PHPMailer is built with exceptions disabled, so send() returns false
+    // instead of throwing. Callers MUST check the return value: a reset flow
+    // that ignores it can change a password whose email never left the box.
+    $sent = $mail->send();
+    if (!$sent) {
+        error_log('[jambhakti] mail to ' . $recipient_email . ' failed: ' . $mail->ErrorInfo);
+    }
+    return (bool)$sent;
 }

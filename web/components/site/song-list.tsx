@@ -21,7 +21,7 @@ export function SongList({ songs, emptyTitle, emptyHint }: SongListProps) {
     return (
       <EmptyState
         title={emptyTitle ?? "No songs yet"}
-        hint={emptyHint ?? "Songs published by the admin panel will appear here."}
+        hint={emptyHint ?? "Songs will appear here as they're published."}
       />
     );
   }

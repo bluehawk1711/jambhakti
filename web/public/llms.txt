@@ -1,0 +1,23 @@
+# Jambhakti
+
+> Jambhakti is a free devotional music streaming service for bhajans, aartis, stotras and mantras, available on the web at jambhakti.com and as an Android app. The catalogue is organised into albums, artists, editorial playlists and a full song index; favourites and playlists sync to the listener's account.
+
+## Main pages
+
+- [Home](https://jambhakti.com/): the daily mix, featured playlists and quick access to the catalogue.
+- [Popular](https://jambhakti.com/popular): the most-played bhajans this week.
+- [All songs](https://jambhakti.com/library/songs): the complete song index.
+- [Albums](https://jambhakti.com/library/albums): devotional albums to stream in full.
+- [Artists](https://jambhakti.com/library/artists): bhajan and devotional singers.
+- [Playlists](https://jambhakti.com/library/playlists): curated playlists by mood, deity and occasion.
+
+## Company
+
+- [About](https://jambhakti.com/about): what Jambhakti is and how the library is organised.
+- [Contact](https://jambhakti.com/contact): support email and phone.
+- [Privacy](https://jambhakti.com/privacy): what data is collected and how it is used.
+- [Terms](https://jambhakti.com/terms): the terms of use.
+
+## Optional
+
+- [Search](https://jambhakti.com/search): search the catalogue by song, artist or album.

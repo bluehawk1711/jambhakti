@@ -12,14 +12,15 @@
  * usePlaylistSongs hook unwraps it. Play-all queues everything.
  */
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ListMusic, Pencil, Play, Trash2 } from "lucide-react";
 import { Suspense, use, useState } from "react";
 import { toast } from "sonner";
 
+import { EmptyState, ErrorState } from "@/components/site/ab/states";
 import { AdSlot } from "@/components/site/ad-slot";
-import { EmptyState } from "@/components/site/media-strip";
 import { PlaylistNameDialog } from "@/components/site/playlist-name-dialog";
 import { SongList } from "@/components/site/song-list";
 import { UserPlaylistTracks } from "@/components/site/user-playlist-tracks";
@@ -52,21 +53,32 @@ function PlaylistArt({
     return (
       <div className="grid h-full w-full grid-cols-2 grid-rows-2 overflow-hidden">
         {shown.map((src, index) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={`${src}-${index}`}
-            src={src}
-            alt=""
-            className="h-full w-full object-cover"
-          />
+          <span key={`${src}-${index}`} className="relative block overflow-hidden">
+            <Image
+              src={src}
+              alt=""
+              fill
+              sizes="(max-width: 640px) 80px, 88px"
+              className="object-cover"
+            />
+          </span>
         ))}
       </div>
     );
   }
   if (single) {
+    // The collage container is a plain sized div, so give the image a
+    // positioned cell of its own before using fill.
     return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={single} alt={name} className="h-full w-full object-cover" />
+      <span className="relative block h-full w-full">
+        <Image
+          src={single}
+          alt={name}
+          fill
+          sizes="(max-width: 640px) 160px, 176px"
+          className="object-cover"
+        />
+      </span>
     );
   }
   return (
@@ -180,7 +192,13 @@ function EditorialPlaylistContent({ pid }: { pid: number }) {
       </header>
 
       {/* Glass track-list panel. */}
-      {playlist.isLoading ? (
+      {playlist.isError ? (
+        <ErrorState
+          title="This playlist didn't load"
+          message="Check your connection and try again."
+          onRetry={() => void playlist.refetch()}
+        />
+      ) : playlist.isLoading ? (
         <div className="blur-panel space-y-3 p-4" aria-busy>
           {Array.from({ length: 6 }, (_, index) => (
             <div key={index} className="flex items-center gap-3">
@@ -199,7 +217,7 @@ function EditorialPlaylistContent({ pid }: { pid: number }) {
       ) : (
         <EmptyState
           title="This playlist is empty"
-          hint="Songs added to it in the admin panel will appear here."
+          hint="Songs for this playlist are on their way."
         />
       )}
 

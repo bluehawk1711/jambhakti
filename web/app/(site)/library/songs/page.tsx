@@ -25,8 +25,11 @@ export default function SongsPage() {
       totalPages={Math.max(1, Math.ceil(total / 10))}
       onPageChange={setPage}
       loading={songs.isLoading}
+      error={songs.isError}
+      onRetry={() => void songs.refetch()}
+      errorTitle="Songs didn't load"
       emptyTitle="No songs yet"
-      emptyHint="Tracks uploaded in the admin panel appear here."
+      emptyHint="Songs appear here as they're published."
     >
       <SongList songs={items} />
     </ListPage>

@@ -11,6 +11,7 @@
  * via `bottom-12` so it works at any card width.
  */
 
+import Image from "next/image";
 import Link from "next/link";
 import { Play } from "lucide-react";
 
@@ -38,11 +39,12 @@ export function MediaCard({ card, href, onPlay, fluid = false }: MediaCardProps)
       <Link href={href} className="block space-y-2">
         <span className="relative block aspect-square overflow-hidden rounded-xl bg-elev ring-1 ring-line">
           {card.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <Image
               src={card.image}
               alt={card.title}
-              className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+              fill
+              sizes="(max-width: 640px) 45vw, (max-width: 1024px) 30vw, 200px"
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
             <span className="flex size-full items-center justify-center text-3xl text-ink3">

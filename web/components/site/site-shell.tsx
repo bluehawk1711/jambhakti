@@ -60,11 +60,19 @@ function ShellBody({
   children,
   mode,
   pathname,
+  footer,
 }: {
   children: React.ReactNode;
   mode: ChromeMode;
   /** Active path from ShellRouter (a plain prop so the fallback stays static). */
   pathname?: string;
+  /**
+   * Footer slot from the (server) site layout. It must arrive as a slot, not
+   * as an import here: importing a server component into this client module
+   * made the whole shell resolve client-side only, which removed the page
+   * (and its H1) from the server HTML.
+   */
+  footer?: React.ReactNode;
 }) {
   // Keeps the favourite index warm so every heart renders filled — the
   // player bar and full player are outside any favourites page.
@@ -91,15 +99,26 @@ function ShellBody({
       {/* Create / add-to-playlist dialogs — one host for the whole site. */}
       <PlaylistUiHost />
 
+      {/* Bypass block for keyboard users — the sidebar repeats on every page. */}
+      <a
+        href="#site-scroll"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to content
+      </a>
+
       {mode === "fullscreen" && (
         <div className="min-h-svh bg-background">
-          <main>{children}</main>
+          <main id="site-scroll">{children}</main>
         </div>
       )}
 
       {mode === "standalone" && (
         <div className="min-h-svh bg-background">
-          <main className="pb-28">{children}</main>
+          <main id="site-scroll" className="pb-28">
+            {children}
+            {footer ? <div className="px-5 sm:px-8">{footer}</div> : null}
+          </main>
           {/* Player pill without the tab-bar offset (tabs are hidden here). */}
           <PlayerBar aboveTabBar={false} />
         </div>
@@ -133,6 +152,7 @@ function ShellBody({
               >
                 {children}
               </motion.div>
+              {footer}
             </main>
           </div>
 
@@ -147,19 +167,37 @@ function ShellBody({
 }
 
 /** Active-path reader — suspended so dynamic routes can prerender. */
-function ShellRouter({ children }: { children: React.ReactNode }) {
+function ShellRouter({
+  children,
+  footer,
+}: {
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
   const pathname = usePathname();
   return (
-    <ShellBody mode={chromeMode(pathname)} pathname={pathname}>
+    <ShellBody mode={chromeMode(pathname)} pathname={pathname} footer={footer}>
       {children}
     </ShellBody>
   );
 }
 
-export function SiteShell({ children }: { children: React.ReactNode }) {
+export function SiteShell({
+  children,
+  footer,
+}: {
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
+  // The fallback must stay EMPTY. Rendering the chrome (or the page) here put a
+  // second copy of the whole layout in the streamed HTML — two <main>
+  // landmarks, two <h1> per page and every link twice — because React keeps
+  // the fallback markup next to the resolved tree. A blank placeholder keeps
+  // exactly one copy of the page in the document; the resolved shell streams
+  // in with the request.
   return (
-    <Suspense fallback={<ShellBody mode="app">{children}</ShellBody>}>
-      <ShellRouter>{children}</ShellRouter>
+    <Suspense fallback={<div className="h-dvh bg-background" aria-hidden />}>
+      <ShellRouter footer={footer}>{children}</ShellRouter>
     </Suspense>
   );
 }

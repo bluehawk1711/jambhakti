@@ -10,7 +10,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState } from "@/components/site/media-strip";
+import { EmptyState, ErrorState } from "@/components/site/ab/states";
 
 interface ListPageProps {
   title: string;
@@ -20,6 +20,10 @@ interface ListPageProps {
   totalPages: number;
   onPageChange: (page: number) => void;
   loading?: boolean;
+  /** The page's query failed — show the shared retry panel instead of an empty list. */
+  error?: boolean;
+  onRetry?: () => void;
+  errorTitle?: string;
   emptyTitle?: string;
   emptyHint?: string;
   /** AuraBeats hero tile — gradient square + icon (favourites parity). */
@@ -37,6 +41,9 @@ export function ListPage({
   totalPages,
   onPageChange,
   loading = false,
+  error = false,
+  onRetry,
+  errorTitle,
   emptyTitle = "Nothing here yet",
   emptyHint,
   hero,
@@ -76,7 +83,13 @@ export function ListPage({
         {action && <div className="flex items-center gap-2">{action}</div>}
       </header>
 
-      {loading ? (
+      {error ? (
+        <ErrorState
+          title={errorTitle ?? "This page didn't load"}
+          message="Check your connection and try again."
+          onRetry={onRetry}
+        />
+      ) : loading ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
           {Array.from({ length: 12 }, (_, index) => (
             <div key={index} className="space-y-2">
@@ -90,7 +103,7 @@ export function ListPage({
         children
       )}
 
-      {!loading && totalPages <= 1 && (
+      {!error && !loading && totalPages <= 1 && (
         <>{total === 0 && <EmptyState title={emptyTitle} hint={emptyHint} />}</>
       )}
 

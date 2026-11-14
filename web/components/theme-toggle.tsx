@@ -13,7 +13,18 @@ export function ThemeToggle({ className }: { className?: string }) {
 
   useEffect(() => setMounted(true), []);
   if (!mounted) {
-    return <Button variant="ghost" size="icon" className={className ?? "size-9"} aria-hidden />;
+    // Placeholder until the theme resolves. aria-hidden alone still leaves a
+    // tabbable button in the tree, so it must be taken out of the tab order
+    // too (a11y/aria-hidden-focus).
+    return (
+      <Button
+        variant="ghost"
+        size="icon"
+        className={className ?? "size-9"}
+        aria-hidden
+        tabIndex={-1}
+      />
+    );
   }
 
   const isDark = resolvedTheme === "dark";

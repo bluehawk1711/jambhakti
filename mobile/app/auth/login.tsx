@@ -136,7 +136,14 @@ export default function LoginScreen() {
         adoptCacheForUser(String(result.user_id));
         router.replace('/(tabs)/(home)');
       } else {
-        toast.error(t('auth.login'), result.msg || 'Invalid credentials');
+        // Show the backend's specific error message (e.g. "email already exists")
+        // instead of a generic fallback so the user knows what to fix.
+        const backendMsg = result.msg ?? '';
+        if (backendMsg) {
+          toast.error(t('auth.login'), backendMsg);
+        } else {
+          toast.error(t('auth.login'), 'Invalid credentials');
+        }
       }
     } catch (error) {
       toast.error(

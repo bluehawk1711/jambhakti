@@ -5,10 +5,11 @@
  * name, so we resolve the id → name through artist_list when needed).
  */
 
+import Image from "next/image";
 import { Play } from "lucide-react";
 import { Suspense, use } from "react";
 
-import { EmptyState } from "@/components/site/media-strip";
+import { EmptyState, ErrorState } from "@/components/site/ab/states";
 import { SongList } from "@/components/site/song-list";
 import { toPlayableTrack } from "@/lib/site/mappers";
 import { useArtistSongs, useArtists } from "@/lib/site/queries";
@@ -64,11 +65,13 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
       <header className="blur-panel flex flex-col gap-5 p-5 sm:flex-row sm:items-end">
         <span className="mx-auto size-36 shrink-0 overflow-hidden rounded-full bg-elev shadow-xl ring-1 ring-black/10 sm:mx-0 sm:size-40">
           {artist?.artist_image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <Image
               src={artist.artist_image}
               alt={artist.artist_name}
-              className="size-full object-cover"
+              fill
+              sizes="(max-width: 640px) 144px, 160px"
+              className="object-cover"
+              priority
             />
           ) : (
             <span className="flex size-full items-center justify-center text-5xl text-ink3">
@@ -102,7 +105,16 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </header>
 
-      {loading ? (
+      {artists.isError || songs.isError ? (
+        <ErrorState
+          title="This artist didn't load"
+          message="Check your connection and try again."
+          onRetry={() => {
+            void artists.refetch();
+            void songs.refetch();
+          }}
+        />
+      ) : loading ? (
         <div className="blur-panel space-y-3 p-4" aria-busy>
           {Array.from({ length: 6 }, (_, index) => (
             <div key={index} className="flex items-center gap-3">
@@ -121,7 +133,7 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
       ) : (
         <EmptyState
           title="No songs from this artist"
-          hint="Add tracks for them in the admin panel."
+          hint="New songs from this artist are on their way."
         />
       )}
     </div>

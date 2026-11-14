@@ -8,6 +8,7 @@
 import { Heart, Play } from "lucide-react";
 import { useState } from "react";
 
+import { EmptyState } from "@/components/site/ab/states";
 import { ListPage } from "@/components/site/list-page";
 import { SongList } from "@/components/site/song-list";
 import { Button } from "@/components/ui/button";
@@ -35,20 +36,19 @@ export default function FavouritesPage() {
 
   if (!user) {
     return (
-      <div className="blur-panel mx-auto flex max-w-md flex-col items-center gap-3 p-10 text-center">
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
-          <Heart className="size-6" />
-        </span>
-        <div>
-          <p className="text-sm font-bold text-ink">Favourites are personal</p>
-          <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-ink3">
-            Sign in to save the songs you love — they sync with the mobile app.
-          </p>
-        </div>
-        <Button className="mt-1" onClick={() => openAuth()}>
-          Sign in
-        </Button>
-      </div>
+      <>
+        <h1 className="sr-only">Your favourite bhajans</h1>
+        <EmptyState
+        icon={<Heart className="size-6" />}
+        title="Favourites are personal"
+        hint="Sign in to save the songs you love — they sync with the mobile app."
+        action={
+          <Button className="mt-1" onClick={() => openAuth()}>
+            Sign in
+          </Button>
+        }
+        />
+      </>
     );
   }
 
@@ -65,6 +65,9 @@ export default function FavouritesPage() {
       totalPages={Math.max(1, Math.ceil(total / 10))}
       onPageChange={setPage}
       loading={favourites.isLoading}
+      error={favourites.isError}
+      onRetry={() => void favourites.refetch()}
+      errorTitle="Favourites didn't load"
       emptyTitle="No favourites yet"
       emptyHint="Tap the heart on any song to save it here."
       hero={{

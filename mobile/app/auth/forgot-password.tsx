@@ -60,7 +60,7 @@ export default function ForgotPasswordScreen() {
       const result = await api.forgotPassword(email);
       if (String(result.success) === '1') {
         setSent(true);
-        toast.success('Email sent', 'Check your inbox for the reset link.');
+        toast.success('Email sent', 'Check your inbox for your new password.');
       } else {
         toast.error('Error', result.msg || 'Could not send reset email');
       }
@@ -92,7 +92,7 @@ export default function ForgotPasswordScreen() {
           </View>
           <Text style={[styles.successTitle, { color: foreground }]}>Check your email</Text>
           <Text style={[styles.successText, { color: mutedForeground }]}>
-            We&apos;ve sent a password reset link to{'\n'}
+            We&apos;ve emailed a new password to{'\n'}
             <Text style={{ fontWeight: '600', color: foreground }}>{email}</Text>
           </Text>
           <Button size="lg" onPress={() => router.back()} style={{ marginTop: 16 }}>
@@ -139,7 +139,7 @@ export default function ForgotPasswordScreen() {
           </View>
           <Text style={styles.heroTitle}>Forgot password?</Text>
           <Text style={styles.heroSub}>
-            Enter your email and we&apos;ll send you a reset link.
+            Enter your email and we&apos;ll email you a new password.
           </Text>
         </LinearGradient>
 
@@ -164,7 +164,7 @@ export default function ForgotPasswordScreen() {
           />
 
           <Button size="lg" onPress={handleResetPassword} disabled={isLoading} loading={isLoading}>
-            {isLoading ? 'Sending...' : 'Send Reset Link'}
+            {isLoading ? 'Sending...' : 'Send New Password'}
           </Button>
         </View>
 

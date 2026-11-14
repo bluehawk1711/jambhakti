@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { PushSettingsCard } from "@/components/admin/push/settings-card"
+import { SecurityCard } from "@/components/admin/settings/security-card"
 import { SettingsCard } from "@/components/admin/settings/settings-card"
 import { SETTINGS_SECTIONS } from "@/components/admin/settings/sections"
 import { SmtpCard } from "@/components/admin/settings/smtp-card"
@@ -182,6 +183,8 @@ export default function SettingsPage() {
           }
         />
       ))}
+
+      <SecurityCard />
 
       <PushSettingsCard />
 

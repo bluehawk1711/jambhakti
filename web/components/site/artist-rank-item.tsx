@@ -5,6 +5,7 @@
  * photo, name + follower/meta line and a chevron.
  */
 
+import Image from "next/image";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
@@ -46,8 +47,7 @@ export function ArtistRankItem({
 
       <span className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-elevated ring-1 ring-hairline">
         {image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt="" className="size-full object-cover" />
+          <Image src={image} alt="" fill sizes="44px" className="object-cover" />
         ) : (
           <span className="text-muted-foreground">♪</span>
         )}

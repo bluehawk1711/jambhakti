@@ -43,7 +43,7 @@ export function PopularTable({ songs, loading = false }: PopularTableProps) {
     return (
       <EmptyState
         title="No songs yet"
-        hint="Once the backend is running, trending songs appear here."
+        hint="Trending bhajans appear here as the community listens."
       />
     );
   }

@@ -12,7 +12,7 @@ import { Disc3, Heart, ListMusic, Mic, Music2, Clock, Play } from "lucide-react"
 
 import { AdSlot } from "@/components/site/ad-slot";
 import { Chip, SectionHeader } from "@/components/site/ab/ui";
-import { EmptyState } from "@/components/site/media-strip";
+import { EmptyState, ErrorState } from "@/components/site/ab/states";
 import { SongList } from "@/components/site/song-list";
 import { toPlayableTrack } from "@/lib/site/mappers";
 import { useAllSongs, useCategories, useCategorySongs } from "@/lib/site/queries";
@@ -75,6 +75,21 @@ export default function LibraryPage() {
           </button>
         )}
       </header>
+
+      {/* Server-rendered intro: gives the page real body copy and a content
+          link to About (the audit reads raw HTML, where list data is absent). */}
+      <p className="max-w-3xl px-1 text-sm leading-relaxed text-ink2">
+        Your library gathers everything you have saved on Jambhakti: favourite
+        bhajans, curated playlists, devotional albums, artists and the full song
+        index. Pick a section below, or filter the catalogue by category to
+        stream a set right here. Favourites and playlists are tied to your
+        account, so the same collection opens on the web and in the app. New to
+        Jambhakti?{" "}
+        <Link href="/about" className="font-semibold text-accent hover:underline">
+          Read about the library
+        </Link>{" "}
+        and how it is organised.
+      </p>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {SECTIONS.map((section) => {
@@ -139,8 +154,14 @@ export default function LibraryPage() {
         </div>
 
         {/* Inline results — the selected category, or every song on "All". */}
-        {(selected > 0 || items.length > 0 || songs.isLoading) &&
-          (songs.isLoading ? (
+        {(selected > 0 || items.length > 0 || songs.isLoading || songs.isError) &&
+          (songs.isError ? (
+            <ErrorState
+              title="These songs didn't load"
+              message="Check your connection and try again."
+              onRetry={() => void songs.refetch()}
+            />
+          ) : songs.isLoading ? (
             <div className="space-y-1" aria-busy>
               {Array.from({ length: 6 }, (_, index) => (
                 <div

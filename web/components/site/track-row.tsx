@@ -9,6 +9,7 @@
  * Duration comes from the catalog `mp3_duration` exposed by api.php.
  */
 
+import Image from "next/image";
 import { Pause, Play } from "lucide-react";
 
 import { FavButton } from "@/components/site/fav-button";
@@ -101,8 +102,7 @@ export function TrackRow({
         )}
       >
         {artwork ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={artwork} alt="" className="size-full object-cover" />
+          <Image src={artwork} alt="" fill sizes="40px" className="object-cover" />
         ) : (
           <span className="flex size-full items-center justify-center text-muted-foreground">
             ♪

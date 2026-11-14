@@ -14,6 +14,7 @@
  * (locked), queue rail + phone drawer, toasts on every control.
  */
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -156,11 +157,12 @@ export default function PlayerPage() {
       {/* backdrop — artwork glow fills the entire screen */}
       <div className="absolute inset-0 overflow-hidden bg-black">
         {track.artwork ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
             src={track.artwork}
             alt=""
-            className="absolute inset-0 h-full w-full scale-[1.8] object-cover opacity-50 blur-[120px] saturate-150"
+            fill
+            sizes="100vw"
+            className="scale-[1.8] object-cover opacity-50 blur-[120px] saturate-150"
           />
         ) : (
           <div

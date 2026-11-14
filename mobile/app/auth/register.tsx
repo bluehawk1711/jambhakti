@@ -154,7 +154,14 @@ export default function RegisterScreen() {
         adoptCacheForUser(String(result.user_id));
         router.replace('/(tabs)/(home)');
       } else {
-        toast.error(t('auth.register'), result.msg || 'Registration failed');
+        // Show the backend's specific error message (e.g. "email already exists")
+        // instead of a generic fallback so the user knows what to fix.
+        const backendMsg = result.msg ?? '';
+        if (backendMsg) {
+          toast.error(t('auth.register'), backendMsg);
+        } else {
+          toast.error(t('auth.register'), 'Registration failed');
+        }
       }
     } catch (error) {
       toast.error(

@@ -228,7 +228,7 @@ function SearchContent() {
 
           {results.isError && !items.length ? (
             <ErrorState
-              message="The music API is not responding right now."
+              message="Search could not load just now. Check your connection and try again."
               onRetry={() => void results.refetch()}
             />
           ) : results.isLoading && !items.length ? (
@@ -255,13 +255,18 @@ function SearchContent() {
 }
 
 export default function SearchPage() {
+  // H1 outside Suspense: useSearchParams makes the results tree client-only,
+  // so a heading inside it would be missing from the server HTML (core/h1).
   return (
-    <Suspense
-      fallback={
-        <div className="blur-panel h-14 w-full max-w-2xl rounded-full" />
-      }
-    >
-      <SearchContent />
-    </Suspense>
+    <>
+      <h1 className="sr-only">Search bhajans, artists and albums</h1>
+      <Suspense
+        fallback={
+          <div className="blur-panel h-14 w-full max-w-2xl rounded-full" />
+        }
+      >
+        <SearchContent />
+      </Suspense>
+    </>
   );
 }

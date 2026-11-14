@@ -40,6 +40,34 @@ Options -Indexes
     Require all denied
 </FilesMatch>
 
+# Static media caching
+# --------------------
+# Artwork and audio never change in place (uploads carry unique names), so a
+# month of client caching is safe and cuts repeat-visit bytes dramatically.
+# Wrapped in IfModule because these modules are optional on shared hosts.
+#
+# NOTE: PHP's built-in dev server (php -S) serves static files itself and
+# ignores .htaccess — the website covers that path with next/image, which
+# resizes and caches the same files from /_next/image.
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType image/avif "access plus 30 days"
+    ExpiresByType image/gif "access plus 30 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
+    ExpiresByType audio/mpeg "access plus 30 days"
+    ExpiresByType audio/mp4 "access plus 30 days"
+    ExpiresByType audio/aac "access plus 30 days"
+    ExpiresByType audio/wav "access plus 30 days"
+</IfModule>
+<IfModule mod_headers.c>
+    <FilesMatch "\.(jpe?g|png|webp|avif|gif|svg|mp3|m4a|aac|wav)$">
+        Header set Cache-Control "public, max-age=2592000, stale-while-revalidate=86400"
+    </FilesMatch>
+</IfModule>
+
 # Block access to install directory
 # NOTE: <Directory> tag is illegal in .htaccess, use RewriteRule instead
 <IfModule mod_rewrite.c>

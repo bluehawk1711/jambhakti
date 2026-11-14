@@ -69,7 +69,7 @@ export function Discography({ albums, loading = false }: DiscographyProps) {
           <div className="w-full">
             <EmptyState
               title="No releases yet"
-              hint="Albums published by the admin panel will show up here."
+              hint="New album collections will show up here."
             />
           </div>
         ) : (

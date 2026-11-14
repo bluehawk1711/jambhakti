@@ -11,6 +11,7 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 
+import { ErrorState } from "@/components/site/ab/states";
 import { PopularTable } from "@/components/site/popular-table";
 import { useAllSongs, useHome } from "@/lib/site/queries";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
@@ -25,6 +26,7 @@ export default function PopularPage() {
   );
   const songs = trending.length > 0 ? trending : (fallback.data?.items ?? []);
   const loading = home.isLoading || (trending.length === 0 && fallback.isLoading);
+  const failed = songs.length === 0 && (home.isError || fallback.isError);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -54,7 +56,18 @@ export default function PopularPage() {
       {/* No overflow-hidden here: it became the sticky header's scrollport
           and pushed the header down onto row 1 (the reported overlap). */}
       <div className="blur-panel p-1.5 sm:p-3">
-        <PopularTable songs={songs} loading={loading} />
+        {failed ? (
+          <ErrorState
+            title="Popular didn't load"
+            message="Check your connection and try again."
+            onRetry={() => {
+              void home.refetch();
+              void fallback.refetch();
+            }}
+          />
+        ) : (
+          <PopularTable songs={songs} loading={loading} />
+        )}
       </div>
     </div>
   );

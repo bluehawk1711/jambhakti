@@ -7,14 +7,9 @@ import { toast } from "sonner";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-  FieldSeparator,
-} from "@/components/ui/field";
+import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { ApiError } from "@/lib/api";
 import { useLogin } from "@/lib/queries";
 import { useAuthStore } from "@/lib/store/useAuthStore";
@@ -48,7 +43,15 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"form">)
   };
 
   return (
-    <form className={cn("flex flex-col gap-6", className)} onSubmit={handleSubmit} {...props}>
+    <form
+      // Native fallback is POST: a GET submit would put the username and
+      // password in the URL (?username=…&password=…) whenever JS has not
+      // hydrated yet, leaking credentials into history, logs and Referer.
+      method="post"
+      className={cn("flex w-full flex-col gap-6", className)}
+      onSubmit={handleSubmit}
+      {...props}
+    >
       <FieldGroup>
         <div className="flex flex-col items-center gap-1 text-center">
           <h1 className="text-2xl font-bold">Jambhakti Admin</h1>
@@ -64,16 +67,16 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"form">)
             autoComplete="username"
             placeholder="admin"
             required
+            className="h-10"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
           />
         </Field>
         <Field>
           <FieldLabel htmlFor="password">Password</FieldLabel>
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="current-password"
             required
             value={password}
@@ -81,16 +84,11 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"form">)
           />
         </Field>
         <Field>
-          <Button type="submit" disabled={login.isPending}>
+          <Button type="submit" className="h-10" disabled={login.isPending}>
             {login.isPending ? "Signing in…" : "Login"}
           </Button>
         </Field>
         <FieldSeparator>Secure access</FieldSeparator>
-        <Field>
-          <FieldDescription className="text-center">
-            Sessions last 7 days · rate-limited after repeated failures
-          </FieldDescription>
-        </Field>
       </FieldGroup>
     </form>
   );

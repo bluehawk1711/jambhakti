@@ -27,6 +27,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SiteApiError } from "@/lib/site/api";
 import {
@@ -144,7 +145,7 @@ export function AuthModal() {
         </DialogHeader>
 
         {mode === "forgot" ? (
-          <form className="flex flex-col gap-4" onSubmit={handleForgot}>
+          <form className="flex flex-col gap-4" method="post" onSubmit={handleForgot}>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="site-forgot-email">Email</FieldLabel>
@@ -188,7 +189,7 @@ export function AuthModal() {
           </TabsList>
 
           <TabsContent value="login">
-            <form className="flex flex-col gap-4" onSubmit={handleLogin}>
+            <form className="flex flex-col gap-4" method="post" onSubmit={handleLogin}>
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="site-email">Email</FieldLabel>
@@ -204,9 +205,8 @@ export function AuthModal() {
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="site-password">Password</FieldLabel>
-                  <Input
+                  <PasswordInput
                     id="site-password"
-                    type="password"
                     autoComplete="current-password"
                     required
                     value={password}
@@ -234,7 +234,7 @@ export function AuthModal() {
           </TabsContent>
 
           <TabsContent value="register">
-            <form className="flex flex-col gap-4" onSubmit={handleRegister}>
+            <form className="flex flex-col gap-4" method="post" onSubmit={handleRegister}>
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="site-name">Name</FieldLabel>
@@ -261,9 +261,8 @@ export function AuthModal() {
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="site-register-password">Password</FieldLabel>
-                  <Input
+                  <PasswordInput
                     id="site-register-password"
-                    type="password"
                     autoComplete="new-password"
                     minLength={6}
                     required

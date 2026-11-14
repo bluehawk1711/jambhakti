@@ -12,6 +12,7 @@ export const en = {
   'a11y.open': 'Open {name}',
   'a11y.openSettings': 'Open settings',
   'a11y.selectCategory': 'Select category {name}',
+  'a11y.goToSlide': 'Go to slide {n}',
 
   // Common
   'common.search': 'Search',

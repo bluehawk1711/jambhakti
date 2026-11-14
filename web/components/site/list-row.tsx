@@ -9,6 +9,7 @@
  * page — nested-interactive rules stay valid (no <a> inside <a>).
  */
 
+import Image from "next/image";
 import Link from "next/link";
 import { MoreVertical, Pause, Play } from "lucide-react";
 
@@ -132,8 +133,7 @@ export function ListRow({
       )}
     >
       {image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" className="size-full object-cover" />
+        <Image src={image} alt="" fill sizes="40px" className="object-cover" />
       ) : (
         <span className="text-base">♪</span>
       )}

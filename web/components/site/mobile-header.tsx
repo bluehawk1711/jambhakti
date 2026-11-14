@@ -9,9 +9,10 @@
 import { useRouter } from "next/navigation";
 import { Menu, Search, UserRound } from "lucide-react";
 
-import LogoIcon from "@/assets/logo/logo-icon";
+import { BrandMark } from "@/components/brand-mark";
 import { routeLabel } from "@/components/site/topbar";
 import { Button } from "@/components/ui/button";
+import { useAppDetails } from "@/lib/site/queries";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
 
@@ -21,6 +22,9 @@ export function MobileHeader({ pathname }: { pathname?: string }) {
   const openAuth = useSiteUi((s) => s.openAuth);
   const toggleNav = useSiteUi((s) => s.toggleNav);
   const navOpen = useSiteUi((s) => s.navOpen);
+  // Same logo the admin panel uses (tbl_settings.app_logo), with the bundled
+  // copy in web/public as the fallback.
+  const app = useAppDetails();
 
   return (
     <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-elev/80 px-3 backdrop-blur-xl md:hidden">
@@ -37,14 +41,19 @@ export function MobileHeader({ pathname }: { pathname?: string }) {
         <Menu className="size-5" />
       </Button>
 
+      {/* No aria-label: the visible brand + route label already name it, and
+          an override that drops "Discover" fails label-content-name-match. */}
       <button
         type="button"
         className="flex min-w-0 items-center gap-2.5"
         onClick={() => router.push("/")}
-        aria-label="Jambhakti home"
       >
         <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(140deg,#ff8c33,#ff6b00_55%,#c2410c)] text-white shadow-[0_6px_16px_-8px_rgba(255,107,0,0.6)]">
-          <LogoIcon className="size-5.5" />
+          <BrandMark
+            logoUrl={app.data?.app_logo_url}
+            imgClassName="size-7 rounded-md object-contain"
+            fallbackClassName="size-5.5"
+          />
           <span aria-hidden className="absolute inset-0 rounded-xl ring-1 ring-white/20" />
         </span>
         <span className="flex min-w-0 flex-col items-start leading-tight">

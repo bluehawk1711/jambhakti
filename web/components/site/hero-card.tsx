@@ -9,12 +9,15 @@
  *    text over raw raster), centred round play, title + meta bottom-left,
  *    glowing "Play now" CTA pill + duration chip, heart + more top-right and
  *    a thin coral progress line on the bottom.
- * 3. FeaturedBannerSlider — crossfades every home_banner entry with dots.
+ * 3. FeaturedBannerSlider — rotates every home_banner entry with dots,
+ *    arrow buttons, pointer swipe and arrow-key support. Auto-rotate pauses
+ *    while the pointer or keyboard focus is inside the slider.
  */
 
-import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { Pause, Play } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { toast } from "sonner";
 
 import { FavButton } from "@/components/site/fav-button";
@@ -62,12 +65,13 @@ export function PlaylistOfDayCard({ data }: { data: PlaylistOfDayData }) {
     >
       {/* Full-cover artwork (plan: left card full-cover image). */}
       {cover && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={data.image}
+        <Image
+          src={data.image!}
           alt=""
           aria-hidden
-          className="absolute inset-0 -z-20 size-full object-cover transition-transform duration-500 ease-house group-hover:scale-105"
+          fill
+          sizes="(max-width: 1024px) 100vw, 340px"
+          className="-z-20 object-cover transition-transform duration-500 ease-house group-hover:scale-105"
         />
       )}
       {/* Readability wash over raw raster; the maroon wash shows without art. */}
@@ -208,12 +212,13 @@ export function FeaturedBannerCard({ banner }: { banner: ApiBanner }) {
       className="relative isolate flex min-h-[300px] flex-col overflow-hidden rounded-2xl border border-hairline bg-elevated"
     >
       {banner.banner_image && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <Image
           src={banner.banner_image}
           alt=""
           aria-hidden
-          className="absolute inset-0 -z-20 size-full object-cover"
+          fill
+          sizes="(max-width: 1024px) 100vw, 1000px"
+          className="-z-20 object-cover"
         />
       )}
       {/* Dark gradient overlay — keeps the title readable over any artwork. */}
@@ -282,44 +287,125 @@ export function FeaturedBannerCard({ banner }: { banner: ApiBanner }) {
  * home_banner list). Crossfades every 7s; dots jump between banners.
  */
 export function FeaturedBannerSlider({ banners }: { banners: ApiBanner[] }) {
+  const count = banners.length;
   const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const dragStart = useRef<number | null>(null);
 
+  const go = useCallback(
+    (next: number) => {
+      if (count === 0) return;
+      setActive(((next % count) + count) % count);
+    },
+    [count],
+  );
+
+  // `active` in the deps restarts the timer after a manual move, so a click
+  // is not immediately undone by a pending rotation tick.
   useEffect(() => {
-    if (banners.length <= 1) return;
+    if (count <= 1 || paused) return;
     const timer = setInterval(() => {
-      setActive((i) => (i + 1) % banners.length);
+      setActive((i) => (i + 1) % count);
     }, 7000);
     return () => clearInterval(timer);
-  }, [banners.length]);
+  }, [count, paused, active]);
 
-  if (banners.length === 0) return null;
-  const index = Math.min(active, banners.length - 1);
+  if (count === 0) return null;
+  const index = Math.min(active, count - 1);
+
+  const endDrag = (event: React.PointerEvent<HTMLElement>) => {
+    if (dragStart.current === null) return;
+    const delta = event.clientX - dragStart.current;
+    dragStart.current = null;
+    if (Math.abs(delta) > 48) go(index + (delta < 0 ? 1 : -1));
+  };
 
   return (
-    <div className="relative">
+    <section
+      aria-label="Featured banners"
+      aria-roledescription="carousel"
+      tabIndex={0}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowRight") {
+          event.preventDefault();
+          go(index + 1);
+        } else if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          go(index - 1);
+        }
+      }}
+      onPointerDown={(event) => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        // Card controls (play, heart, kebab, dots, arrows) handle their own clicks.
+        if ((event.target as HTMLElement).closest("button, a")) return;
+        dragStart.current = event.clientX;
+      }}
+      onPointerMove={(event) => {
+        if (dragStart.current === null) return;
+        if (Math.abs(event.clientX - dragStart.current) > 8) {
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+        }
+      }}
+      onPointerUp={endDrag}
+      onPointerCancel={() => {
+        dragStart.current = null;
+      }}
+      onDragStart={(event) => event.preventDefault()}
+      className="group relative touch-pan-y select-none rounded-2xl focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
+    >
       <div key={index} className="animate-fade-in">
         <FeaturedBannerCard banner={banners[index]} />
       </div>
 
-      {banners.length > 1 && (
-        <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/45 px-2 py-1 backdrop-blur">
-          {banners.map((banner, i) => (
-            <button
-              key={banner.bid ?? i}
-              type="button"
-              aria-label={`Show banner ${i + 1}`}
-              aria-current={i === index}
-              onClick={() => setActive(i)}
-              className={cn(
-                "h-2 rounded-full transition-all duration-200",
-                i === index
-                  ? "w-5 bg-white shadow-[0_0_10px_rgba(255,255,255,0.6)]"
-                  : "w-2 bg-white/40 hover:bg-white/75",
-              )}
-            />
-          ))}
-        </div>
+      {count > 1 && (
+        <>
+          <button
+            type="button"
+            aria-label="Previous banner"
+            onClick={() => go(index - 1)}
+            className={cn(
+              GLASS_BTN,
+              "absolute top-1/2 left-3 z-20 size-10 -translate-y-1/2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
+            )}
+          >
+            <ChevronLeft className="size-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next banner"
+            onClick={() => go(index + 1)}
+            className={cn(
+              GLASS_BTN,
+              "absolute top-1/2 right-3 z-20 size-10 -translate-y-1/2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
+            )}
+          >
+            <ChevronRight className="size-5" />
+          </button>
+
+          <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/45 px-2 py-1 backdrop-blur">
+            {banners.map((banner, i) => (
+              <button
+                key={banner.bid ?? i}
+                type="button"
+                aria-label={`Show banner ${i + 1}`}
+                aria-current={i === index}
+                onClick={() => go(i)}
+                className={cn(
+                  "rounded-full transition-all duration-200 focus-visible:ring-2 focus-visible:ring-primary/60",
+                  "h-2 w-2",
+                  i === index
+                    ? "bg-white shadow-[0_0_10px_rgba(255,255,255,0.6)]"
+                    : "bg-white/40 hover:bg-white/75",
+                )}
+              />
+            ))}
+          </div>
+        </>
       )}
-    </div>
+    </section>
   );
 }

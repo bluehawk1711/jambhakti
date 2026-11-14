@@ -43,7 +43,7 @@ import {
   Trash2,
 } from "lucide-react";
 
-import LogoIcon from "@/assets/logo/logo-icon";
+import { BrandMark } from "@/components/brand-mark";
 import { Artwork, IconButton, Tooltip } from "@/components/site/ab/ui";
 import { PlaylistNameDialog } from "@/components/site/playlist-name-dialog";
 import {
@@ -138,6 +138,7 @@ const NavItemButton = function NavItemButton({
       <Link
         href={entry.href}
         aria-current={active ? "page" : undefined}
+        aria-label={entry.href === "/" ? "Discover bhajans" : undefined}
         onClick={onNavigate}
         className={cn(
           "focus-ring relative flex items-center gap-3 rounded-2xl text-sm font-semibold transition-colors duration-150",
@@ -588,16 +589,11 @@ export function SiteSidebar() {
 
   const brandTile = (
     <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(140deg,#ff8c33,#ff6b00_55%,#c2410c)] text-white shadow-[0_8px_20px_-6px_rgba(255,107,0,0.55)]">
-      {logoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={logoUrl}
-          alt="Jambhakti"
-          className="h-7 w-7 rounded-lg object-contain"
-        />
-      ) : (
-        <LogoIcon className="h-6 w-6" />
-      )}
+      <BrandMark
+        logoUrl={logoUrl}
+        imgClassName="h-7 w-7 rounded-lg object-contain"
+        fallbackClassName="h-6 w-6"
+      />
       <span aria-hidden className="absolute inset-0 rounded-2xl ring-1 ring-white/20" />
     </span>
   );
@@ -620,7 +616,7 @@ export function SiteSidebar() {
         {!collapsed ? (
           <Link
             href="/"
-            aria-label="Jambhakti — go to Discover"
+            aria-label="Jambhakti Devotional — go to Discover"
             className="focus-ring flex min-w-0 items-center gap-3 rounded-2xl"
           >
             {brandTile}
@@ -637,7 +633,7 @@ export function SiteSidebar() {
           <MaybeTooltip collapsed label="Jambhakti — Discover">
             <Link
               href="/"
-              aria-label="Jambhakti — go to Discover"
+              aria-label="Jambhakti Devotional — go to Discover"
               className="focus-ring flex rounded-2xl"
             >
               {brandTile}

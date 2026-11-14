@@ -178,6 +178,25 @@ export function useLogin() {
   });
 }
 
+/** Email a temporary admin password and sign out every existing session. */
+export function useAdminForgotPassword() {
+  return useMutation({
+    mutationFn: (identifier: string) =>
+      apiPost<{ sent: boolean; email: string }>("forgot_password", { identifier }),
+  });
+}
+
+/** Change the signed-in admin's password; other sessions are revoked. */
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (vars: { currentPassword: string; newPassword: string }) =>
+      apiPost<{ changed: boolean; other_sessions_revoked: boolean }>("change_password", {
+        current_password: vars.currentPassword,
+        new_password: vars.newPassword,
+      }),
+  });
+}
+
 export function useLogout() {
   return useMutation({ mutationFn: () => apiPost<{ revoked: boolean }>("logout") });
 }

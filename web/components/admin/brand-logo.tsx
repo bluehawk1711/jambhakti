@@ -1,6 +1,6 @@
 "use client";
 
-import LogoIcon from "@/assets/logo/logo-icon";
+import { BrandMark } from "@/components/brand-mark";
 import { useSettings } from "@/lib/queries";
 
 interface BrandLogoProps {
@@ -10,17 +10,16 @@ interface BrandLogoProps {
   fallbackClassName?: string;
 }
 
-/** Uploaded app logo from settings, falling back to the brand SVG mark. */
+/** Uploaded app logo from settings, with the bundled public copy as backup. */
 export function BrandLogo({ imgClassName, fallbackClassName }: BrandLogoProps) {
   const settings = useSettings();
   const logoUrl = settings.data?.app.app_logo_url?.trim();
 
-  if (logoUrl) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={logoUrl} alt="Jambhakti" className={imgClassName} />
-    );
-  }
-
-  return <LogoIcon className={fallbackClassName} />;
+  return (
+    <BrandMark
+      logoUrl={logoUrl}
+      imgClassName={imgClassName}
+      fallbackClassName={fallbackClassName}
+    />
+  );
 }

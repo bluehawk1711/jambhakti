@@ -61,6 +61,34 @@ const ADMIN_PREFIXES = [
 
 const IS_DEV = process.env.NODE_ENV !== "production";
 
+/**
+ * Origins the backend serves artwork and audio from (e.g.
+ * http://localhost:8000/images/14136_album.png). Production APIs are https,
+ * which `https:` already covers — but a local backend is plain http, and a
+ * production build run on localhost must still be able to show those images.
+ * Allow-list the exact configured origins instead of opening `http:` up.
+ */
+function apiOrigins(): string[] {
+  const values = [
+    process.env.API_URL,
+    process.env.NEXT_PUBLIC_API_URL,
+    process.env.NEXT_PUBLIC_API_BASE,
+  ];
+  const origins = new Set<string>();
+  for (const value of values) {
+    if (!value) continue;
+    try {
+      origins.add(new URL(value).origin);
+    } catch {
+      /* relative or malformed base — ignore, the request goes same-origin */
+    }
+  }
+  return [...origins];
+}
+
+const API_ORIGINS = apiOrigins().join(" ");
+const API_SRC = API_ORIGINS ? ` ${API_ORIGINS}` : "";
+
 /** AdSense (components/site/ad-slot.tsx). */
 const ADS_SCRIPT = [
   "https://pagead2.googlesyndication.com",
@@ -88,10 +116,10 @@ function buildCsp(): string {
     "script-src-attr 'none'",
     // Next/Tailwind inject inline <style>; inline CSS cannot execute script.
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: https:${IS_DEV ? " http:" : ""}`,
-    `media-src 'self' blob: https:${IS_DEV ? " http:" : ""}`,
+    `img-src 'self' data: blob: https:${API_SRC}${IS_DEV ? " http:" : ""}`,
+    `media-src 'self' blob: https:${API_SRC}${IS_DEV ? " http:" : ""}`,
     "font-src 'self' data:",
-    `connect-src 'self'${IS_DEV ? " http: ws: wss:" : ""}`,
+    `connect-src 'self'${API_SRC}${IS_DEV ? " http: ws: wss:" : ""}`,
     `frame-src 'self' ${ADS_FRAME}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",

@@ -19,9 +19,11 @@
  * moved to /popular.
  */
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { ErrorState } from "@/components/site/ab/states";
 import { AdSlot } from "@/components/site/ad-slot";
 import { FeaturedBannerSlider, PlaylistOfDayCard } from "@/components/site/hero-card";
 import {
@@ -37,6 +39,7 @@ import {
 } from "@/components/site/home-sections";
 import { EmptyState } from "@/components/site/media-strip";
 import { PlaylistRow } from "@/components/site/playlist-row";
+import { Skeleton } from "@/components/ui/skeleton";
 import { RightRail } from "@/components/site/right-rail";
 import {
   formatDurationLabel,
@@ -54,45 +57,97 @@ import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { cn } from "@/lib/utils";
 
+/**
+ * Loading placeholder mirroring the real home structure: the two hero cards
+ * (artwork card + banner), the ad rail, the four quick-access tiles, the
+ * browse panel with its four tab pills and six preview rows, and the two rail
+ * cards. It keeps the same grid tracks and block heights as the loaded page,
+ * so content does not jump when data arrives.
+ */
 function HomeSkeleton() {
   return (
     <div className="space-y-4" aria-busy>
-      {/* Hero row — playlist of the day + featured banner. */}
+      {/* Hero row — playlist of the day card + wide featured banner. */}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-        <div className="min-h-[300px] animate-pulse rounded-2xl bg-elevated" />
-        <div className="min-h-[300px] animate-pulse rounded-2xl bg-elevated" />
+        <div className="flex min-h-[300px] flex-col justify-end rounded-2xl border border-hairline bg-elevated p-5">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="mt-3 h-6 w-3/4" />
+          <Skeleton className="mt-2 h-3 w-1/2" />
+          <Skeleton className="mt-4 h-10 w-32 rounded-full" />
+        </div>
+        <div className="flex min-h-[300px] flex-col justify-end rounded-2xl border border-hairline bg-elevated p-5">
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="mt-3 h-7 w-2/5" />
+          <Skeleton className="mt-2 h-3 w-1/4" />
+          <div className="mt-4 flex gap-2.5">
+            <Skeleton className="h-10 w-32 rounded-full" />
+            <Skeleton className="h-8 w-24 rounded-full" />
+          </div>
+        </div>
       </div>
 
-      {/* Inline banner ad slot (h-16 min-h matches AdSlot "banner"). */}
+      {/* Inline feed ad — same footprint as AdSlot's banner unit. */}
       <div className="h-16 w-full animate-pulse rounded-xl border border-hairline bg-elevated" />
 
-      {/* Quick access — 4 tiles, same grid as the real nav. */}
+      {/* Quick access — four tiles with an icon and two text lines. */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (
-          <div
-            key={index}
-            className="h-[68px] animate-pulse rounded-xl border border-hairline bg-elevated"
-          />
+          <div key={index} className="blur-panel flex items-center gap-2.5 p-3">
+            <Skeleton className="size-8 shrink-0 rounded-lg" />
+            <span className="flex-1 space-y-1.5">
+              <Skeleton className="h-3.5 w-3/4" />
+              <Skeleton className="h-3 w-1/2" />
+            </span>
+          </div>
         ))}
       </div>
 
-      {/* Bento content — browse panel + side cards below the hero. */}
+      {/* Bento content — browse panel (2 cols) + rail cards (1 col). */}
       <div className="grid items-start gap-4 xl:grid-cols-3">
-        <div className="min-w-0 space-y-4 xl:col-span-2">
-          <div className="flex items-end gap-5 border-b border-hairline pb-3">
-            {["w-20", "w-16", "w-16", "w-20", "w-28"].map((width, index) => (
-              <span
-                key={index}
-                className={cn("h-4 animate-pulse rounded bg-elevated", width)}
-              />
-            ))}
+        <section className="blur-panel min-w-0 space-y-4 p-4 sm:p-5 xl:col-span-2">
+          <div className="flex items-end justify-between gap-4 border-b border-hairline pb-2.5">
+            <div className="flex flex-wrap gap-2">
+              {["w-24", "w-20", "w-20", "w-24"].map((width, index) => (
+                <Skeleton
+                  key={index}
+                  className={cn("h-7 rounded-full", width)}
+                />
+              ))}
+            </div>
+            <Skeleton className="h-3 w-12" />
           </div>
-          <RowSkeletons count={5} />
-        </div>
-        <div className="space-y-4">
-          <div className="h-44 animate-pulse rounded-2xl bg-elevated" />
-          <div className="h-52 animate-pulse rounded-2xl bg-elevated" />
-        </div>
+          <RowSkeletons count={PREVIEW_ROWS} />
+        </section>
+
+        <aside className="flex min-w-0 flex-col gap-4">
+          <section className="blur-panel space-y-2.5 p-4">
+            <Skeleton className="mx-2 h-3 w-32" />
+            <div className="space-y-1.5">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div key={index} className="flex h-14 items-center gap-3 px-2">
+                  <Skeleton className="size-10 rounded-lg" />
+                  <span className="flex-1 space-y-2">
+                    <Skeleton className="h-3.5 w-2/3" />
+                    <Skeleton className="h-3 w-1/2" />
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="blur-panel space-y-2.5 p-4">
+            <Skeleton className="mx-2 h-3 w-28" />
+            <div className="space-y-1.5">
+              {Array.from({ length: 4 }, (_, index) => (
+                <div key={index} className="flex h-12 items-center gap-3 px-2">
+                  <Skeleton className="size-9 rounded-full" />
+                  <Skeleton className="h-3.5 flex-1" />
+                </div>
+              ))}
+            </div>
+          </section>
+          {/* Sponsored rail card — the third block in RightRail. */}
+          <div className="h-24 rounded-xl border border-hairline bg-elevated" />
+        </aside>
       </div>
     </div>
   );
@@ -146,16 +201,11 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
 
   if (home.isError) {
     return (
-      <div className="mx-auto max-w-md rounded-2xl border border-hairline bg-elevated p-8 text-center">
-        <p className="text-sm font-semibold">Can&apos;t reach the music API</p>
-        <p className="mt-1 text-xs text-subtle">
-          Start the backend (
-          <code className="rounded bg-muted px-1">
-            php -S localhost:8000 -t backend
-          </code>
-          ) and this page fills itself in.
-        </p>
-      </div>
+      <ErrorState
+        title="The bhajans could not load"
+        message="Check your connection and try again — your saved music is still here."
+        onRetry={() => void home.refetch()}
+      />
     );
   }
 
@@ -225,7 +275,7 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
             ) : playlistItems.length === 0 ? (
               <EmptyState
                 title="No playlists yet"
-                hint="Playlists published in the admin panel show up here."
+                hint="Curated playlists will show up here."
               />
             ) : (
               <div className="space-y-1.5">
@@ -253,17 +303,34 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
           {/* Side content — the old rail, now aligned below the hero. */}
           <RightRail artists={artists} />
         </div>
+
+        {/* Contextual link to the About page (not just site chrome). */}
+        <p className="px-1 text-xs leading-relaxed text-ink3">
+          Jambhakti is a free devotional music library for bhajans, aartis,
+          stotras and mantras.{" "}
+          <Link href="/about" className="font-semibold text-accent hover:underline">
+            Learn more about Jambhakti
+          </Link>
+          .
+        </p>
     </div>
   );
 }
 
 export default function SiteHomePage() {
-  // useSearchParams needs a Suspense boundary under cacheComponents; the key
-  // also remounts the page when a category link (?cat=3) arrives.
+  // useSearchParams needs a Suspense boundary under cacheComponents, so the
+  // dashboard below it is client-rendered. The H1 sits OUTSIDE that boundary:
+  // markup inside it never reaches the server HTML, which is all a crawler
+  // reads (core/h1 reported the page as having no heading).
   return (
-    <Suspense fallback={<HomeSkeleton />}>
-      <HomeEntry />
-    </Suspense>
+    <>
+      <h1 className="sr-only">
+        Jambhakti — stream bhajans, aartis and devotional songs free
+      </h1>
+      <Suspense fallback={<HomeSkeleton />}>
+        <HomeEntry />
+      </Suspense>
+    </>
   );
 }
 

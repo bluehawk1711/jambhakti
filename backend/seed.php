@@ -59,25 +59,69 @@ $mysqli->query("CREATE DATABASE IF NOT EXISTS `$dbname` CHARACTER SET utf8mb4 CO
 $mysqli->select_db($dbname);
 echo "[OK] Database '$dbname' ready\n";
 
+/**
+ * Execute a multi-statement SQL file, tolerating the idempotent failures a
+ * re-run produces (table/index already exists). PHP 8 turns mysqli errors into
+ * exceptions, so the old `if (!$mysqli->query())` checks never ran.
+ */
+function seed_run_sql(mysqli $mysqli, string $sql): void
+{
+    foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
+        $executable = trim(preg_replace('/^\s*--[^\n]*$/m', '', $stmt));
+        if ($executable === '') continue;
+        try {
+            $mysqli->query($stmt);
+        } catch (mysqli_sql_exception $e) {
+            $message = $e->getMessage();
+            if (stripos($message, 'already exists') !== false) continue;
+            if (stripos($message, 'Duplicate key name') !== false) continue;
+            if (stripos($message, 'Duplicate column name') !== false) continue;
+            echo '[WARN] SQL failed: ' . $message . "\n";
+        }
+    }
+}
+
 // Read and execute the schema
 $schema_file = __DIR__ . '/install/database.sql';
 if ($usersOnly) {
     echo "[SKIP] --users-only: schema left untouched\n";
 } elseif (file_exists($schema_file)) {
     $schema = file_get_contents($schema_file);
-    // Remove INSERT statements from schema (we'll add our own)
-    $schema = preg_replace('/INSERT INTO.*?;/si', '', $schema);
-    // Split by semicolons and execute
-    $statements = array_filter(array_map('trim', explode(';', $schema)));
-    foreach ($statements as $stmt) {
-        if (!empty($stmt) && $stmt !== '--') {
-            $mysqli->query($stmt);
+
+    // Drop the dump's own INSERT blocks line by line. A regex is not safe
+    // here: the demo rows contain `&nbsp;` and other HTML entities, so a
+    // non-greedy /INSERT INTO.*?;/ stops mid-value and leaves a fragment the
+    // server rejects (registration data was never the point of this step).
+    $kept = [];
+    $skipping = false;
+    foreach (preg_split('/\R/', $schema) as $line) {
+        if (!$skipping && preg_match('/^\s*INSERT\s+INTO\s/i', $line)) {
+            if (substr(rtrim($line), -1) === ';') continue; // single-line insert
+            $skipping = true;
+            continue;
         }
+        if ($skipping) {
+            if (substr(rtrim($line), -1) === ';') $skipping = false;
+            continue;
+        }
+        $kept[] = $line;
     }
+    $schema = implode("\n", $kept);
+
+    seed_run_sql($mysqli, $schema);
     echo "[OK] Schema created\n";
 } else {
     die("[ERROR] Schema file not found: $schema_file\n");
 }
+
+// Fresh databases need the migration tables too (push tokens, admin tokens,
+// notifications, listener sessions) — the installer dump does not create them.
+$migrations = glob(__DIR__ . '/migrations/*.sql') ?: [];
+sort($migrations);
+foreach ($migrations as $migration) {
+    seed_run_sql($mysqli, (string) file_get_contents($migration));
+}
+echo '[OK] Applied ' . count($migrations) . " migrations\n";
 
 // install/database.sql opens with `SET AUTOCOMMIT = 0;` (it is a phpMyAdmin
 // dump) and we execute it verbatim, so the connection is left with autocommit
@@ -96,8 +140,13 @@ $tables = $usersOnly
        'tbl_song_suggest', 'tbl_mp3', 'tbl_playlist', 'tbl_album', 'tbl_artist',
        'tbl_banner', 'tbl_category', 'tbl_users', 'tbl_push_tokens'];
 foreach ($tables as $table) {
-    $mysqli->query("DELETE FROM `$table`");
-    $mysqli->query("ALTER TABLE `$table` AUTO_INCREMENT = 1");
+    try {
+        $mysqli->query("DELETE FROM `$table`");
+        $mysqli->query("ALTER TABLE `$table` AUTO_INCREMENT = 1");
+    } catch (mysqli_sql_exception $e) {
+        // A table whose migration has not run yet is simply empty.
+        echo "[WARN] Could not clear $table: " . $e->getMessage() . "\n";
+    }
 }
 echo $usersOnly
     ? "[OK] Cleared user rows (users, favourites, active log, push tokens)\n"
@@ -112,204 +161,105 @@ echo "\nSeeding data...\n";
 // Content block (categories → playlists). Skipped entirely in --users-only mode.
 if (!$usersOnly) {
 
-// --- Categories (real files from backend/images) ---
-$categories = [
-    ['Bollywood Music', '30910_category.png'],
-    ['DJ Remix', '35444_category.png'],
-    ['Punjabi Music', '43276_category.png'],
-    ['Indipop', '45323_category.png'],
-    ['Instrumental', '51680_category.png'],
-    ['Hollywood', '54099_category.png'],
-    ['Devotional', '55558_category.png'],
-    ['Classical', '57575_category.png'],
-    ['Ghazals', '66180_category.png'],
-    ['Sufi', '68581_category.png'],
-];
-foreach ($categories as $cat) {
-    $mysqli->query("INSERT INTO tbl_category (category_name, category_image, status) VALUES ('{$cat[0]}', '{$cat[1]}', 1)");
-}
-echo "[OK] Seeded 10 categories\n";
+// --- Catalogue (shared with install/seed.sql; see install/seed_catalogue.php) ---
+require_once __DIR__ . '/install/seed_catalogue_lib.php';
 
-// --- Artists (cycle real artist images; logo as fallback) ---
-$artistImages = [
-    '11955_artist.jpg', '12383_artist.jpg', '28145_artist.jpg', '28256_artist.jpg',
-    '28695_artist.jpg', '33941_artist.jpg', '47162_artist.jpg', '47316_artist.jpg',
-    '59366_artist.jpg', '64183_artist.jpg', '65228_artist.jpg', '79718_artist.jpg',
-    '83138_artist.jpg', '96509_artist.jpg', '98963_artist.jpg',
-    '500X500-removebg-preview.png', 'profile.png',
-    '500X500-removebg-preview.png', 'profile.png', '500X500-removebg-preview.png',
-];
-// Single source of truth: these names MUST match the $artists list used for
-// tbl_mp3.mp3_artist below, or artist_name_songs() returns nothing (FIND_IN_SET
-// on mp3_artist finds no rows → every artist detail page is empty).
-$artistNames = [
-    'Various', 'Sant Rajuram Ji', 'Raju Maharaj', 'Bishnoi Bhajan', 'Bhajan Group',
-    'Traditional', 'Sachidanand Ji', 'Bharmal Godara', 'Sundar Bishnoi', 'Ashoka Bishnoi',
-];
-for ($i = 0; $i < count($artistNames); $i++) {
-    $mysqli->query("INSERT INTO tbl_artist (artist_name, artist_image) VALUES ('{$artistNames[$i]}', '{$artistImages[$i]}')");
-}
-echo "[OK] Seeded " . count($artistNames) . " artists\n";
-
-// --- Albums (cycle real album images) ---
-$albumImages = [
-    '14136_album.png', '37171_album.png', '55043_album.png', '63214_album.png',
-    '75063_album.png', '78284_album.png', '8631_album.png', '92946_album.png',
-    '500X500-removebg-preview.png', 'profile.png', '14136_album.png', '37171_album.png',
-    '55043_album.png', '63214_album.png', '75063_album.png',
-];
-// artist_ids reference tbl_artist.id (10 rows — see $artistNames above).
-$albumRows = [
-    ['1,6,10', 'Soul of a Woman'],
-    ['2,6', 'Turn Out the Lights'],
-    ['3,6,8,2', 'Baadsahho'],
-    ['1,7', 'Best of Arijit Singh'],
-    ['5,4', 'Classical Hits'],
-    ['9,10', 'Romantic Melodies'],
-    ['1,8', 'Party Anthems'],
-    ['2,3', '90s Nostalgia'],
-    ['4,5', 'Ghazal Collection'],
-    ['6,7', 'Evergreen Classics'],
-    ['1,5', 'Workout Mix'],
-    ['3,7', 'Wedding Songs'],
-    ['8,1', 'DJ Mix Vol 1'],
-    ['2', 'Acoustic Sessions'],
-    ['6,9', 'Female Vocal Hits'],
-];
-for ($i = 0; $i < count($albumRows); $i++) {
-    $mysqli->query("INSERT INTO tbl_album (artist_ids, album_name, album_image, status) VALUES ('{$albumRows[$i][0]}', '{$albumRows[$i][1]}', '{$albumImages[$i]}', 1)");
-}
-echo "[OK] Seeded 15 albums\n";
-
-// --- Songs (scan backend/uploads for real local audio files) ---
 $uploadsDir = __DIR__ . '/uploads';
-$songThumbs = [
-    '10136_mp3_thumb.jpg', '10239_mp3_thumb.jpg', '12324_mp3_thumb.jpg', '12350_mp3_thumb.jpg',
-    '12859_mp3_thumb.jpg', '13082_mp3_thumb.jpg', '13740_95525_mp3_thumb-min.jpg', '14208_mp3_thumb.jpg',
-    '14835_mp3_thumb.jpg', '15480_mp3_thumb.jpg', '15721_mp3_thumb.jpg', '16465_mp3_thumb.jpg',
-    '18606_mp3_thumb.jpg', '18931_mp3_thumb.jpg', '18957_mp3_thumb.jpg', '1956_mp3_thumb.jpg',
-    '19621_mp3_thumb.jpg', '19805_mp3_thumb.jpg', '20143_mp3_thumb.jpg', '20209_mp3_thumb.jpg',
-    '20500_mp3_thumb.jpg', '20535_mp3_thumb.jpg', '20900_mp3_thumb.jpg', '21150_mp3_thumb.jpg',
-    '21335_mp3_thumb.jpg', '21844_mp3_thumb.jpg', '21938_mp3_thumb.jpg', '22011_mp3_thumb.jpg',
-    '22197_mp3_thumb.jpg', '22606_mp3_thumb.jpg', '22818_mp3_thumb.jpg', '22955_mp3_thumb.jpg',
-    '23019_mp3_thumb.jpg', '23552_mp3_thumb.jpg', '23554_mp3_thumb.jpg', '23646_mp3_thumb.jpg',
-    '24390_mp3_thumb.jpg', '24692_mp3_thumb.jpg', '24848_mp3_thumb.jpg', '25240_mp3_thumb.jpg',
-    '25388_mp3_thumb.jpg', '25459_mp3_thumb.jpg', '26472_mp3_thumb.jpg', '27063_mp3_thumb.jpg',
-    '27522_mp3_thumb.jpg', '27603_mp3_thumb.jpg', '29313_mp3_thumb.jpg', '2932_mp3_thumb.jpg',
-    '30677_99930_mp3_thumb.jpg', '30805_mp3_thumb.jpg',
-];
-
-$audioExt = ['mp3', 'm4a', 'aac', 'ogg', 'wav'];
-$localFiles = [];
-if (is_dir($uploadsDir)) {
-    $entries = scandir($uploadsDir);
-    foreach ($entries as $entry) {
-        if ($entry === '.' || $entry === '..') continue;
-        $full = $uploadsDir . DIRECTORY_SEPARATOR . $entry;
-        if (!is_file($full)) continue;
-        $size = filesize($full);
-        if ($size < 50000) continue; // skip tiny/placeholder files
-        $ext = strtolower(pathinfo($entry, PATHINFO_EXTENSION));
-        $isKnownAudio = in_array($ext, $audioExt, true);
-        // yt-dlp often writes extension-less media; treat large files as audio
-        $looksLikeMedia = ($ext === '' || $ext === 'bin' || $ext === 'webm');
-        if ($isKnownAudio || $looksLikeMedia) {
-            $localFiles[] = $entry;
-        }
-    }
-    // Stable sort so IDs are reproducible
-    sort($localFiles, SORT_STRING);
-}
-if (count($localFiles) === 0) {
+$catalogue = seed_catalogue_build($uploadsDir);
+$songCount = count($catalogue['songs']);
+if ($songCount === 0) {
     die("[ERROR] No audio files found in backend/uploads/\n");
 }
-
-function titleFromFilename($filename) {
-    $base = pathinfo($filename, PATHINFO_FILENAME);
-    $base = preg_replace('/^\d+_/', '', $base);
-    $base = preg_replace('/\((\d+)k\)$/', '', $base);
-    $base = str_replace(['_', '-'], ' ', $base);
-    $base = preg_replace('/\s+/', ' ', trim($base));
-    $base = urldecode($base);
-    if ($base === '') $base = $filename;
-    // Title-case words while keeping short ALLCAPS tokens readable
-    $base = mb_convert_case($base, MB_CASE_TITLE, 'UTF-8');
-    return mb_substr($base, 0, 180, 'UTF-8');
+echo "[OK] Catalogue: $songCount unique bhajans from uploads/\n";
+if ($catalogue['unmatched']) {
+    echo '[WARN] ' . count($catalogue['unmatched']) . " upload(s) had no catalogue entry; named from the file name\n";
 }
 
-$artists = $artistNames; // keep song artists identical to tbl_artist rows
+// --- Categories (one per devotional genre) ---
+$catStmt = $mysqli->prepare("INSERT INTO tbl_category (category_name, category_image, status) VALUES (?, ?, 1)");
+foreach ($catalogue['categories'] as $category) {
+    $catStmt->bind_param('ss', $category['name'], $category['image']);
+    $catStmt->execute();
+}
+$catStmt->close();
+echo '[OK] Seeded ' . count($catalogue['categories']) . " categories\n";
 
-$stmt = $mysqli->prepare("INSERT INTO tbl_mp3 (cat_id, album_id, mp3_type, mp3_title, mp3_url, mp3_thumbnail, mp3_duration, mp3_artist, mp3_description, total_rate, rate_avg, total_views, total_download, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 1)");
+// --- Artists ---
+$artistStmt = $mysqli->prepare("INSERT INTO tbl_artist (artist_name, artist_image) VALUES (?, ?)");
+foreach ($catalogue['artists'] as $artist) {
+    $artistStmt->bind_param('ss', $artist['name'], $artist['image']);
+    $artistStmt->execute();
+}
+$artistStmt->close();
+echo '[OK] Seeded ' . count($catalogue['artists']) . " artists\n";
 
-$songCount = count($localFiles);
-for ($i = 0; $i < $songCount; $i++) {
-    $file = $localFiles[$i];
-    $title = titleFromFilename($file);
-    $type = 'local';
-    $url = $file; // bare basename; stream.php resolves uploads/{basename}
-    $thumb = $songThumbs[$i % count($songThumbs)];
-    $duration = sprintf('%d:%02d', 3 + ($i % 4), ($i * 17) % 60);
-    $artist = $artists[$i % count($artists)];
-    $catId = ($i % 10) + 1;
-    $albumId = ($i % 15) + 1;
-    $views = 50 + (($i * 37) % 950);
-    $downloads = 5 + (($i * 13) % 80);
-    $desc = '<p>Jambhakti devotional track</p>';
-    $stmt->bind_param('iisssssssii', $catId, $albumId, $type, $title, $url, $thumb, $duration, $artist, $desc, $views, $downloads);
+// --- Albums (one per genre; artist_ids lists the singers on it) ---
+$artistIdByName = [];
+foreach ($catalogue['artists'] as $artist) {
+    $artistIdByName[$artist['name']] = $artist['id'];
+}
+$albumArtistIds = [];
+foreach ($catalogue['songs'] as $song) {
+    $albumArtistIds[$song['album_id']][$artistIdByName[$song['artist']]] = true;
+}
+$albumStmt = $mysqli->prepare("INSERT INTO tbl_album (artist_ids, album_name, album_image, status) VALUES (?, ?, ?, 1)");
+foreach ($catalogue['albums'] as $album) {
+    $ids = implode(',', array_keys($albumArtistIds[$album['id']] ?? []));
+    $albumStmt->bind_param('sss', $ids, $album['name'], $album['image']);
+    $albumStmt->execute();
+}
+$albumStmt->close();
+echo '[OK] Seeded ' . count($catalogue['albums']) . " albums\n";
+
+// --- Songs (every unique bhajan in uploads/) ---
+$stmt = $mysqli->prepare("INSERT INTO tbl_mp3 (cat_id, album_id, mp3_type, mp3_title, mp3_url, mp3_thumbnail, mp3_duration, mp3_artist, mp3_description, total_rate, rate_avg, total_views, total_download, status) VALUES (?, ?, 'local', ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 1)");
+if (!$stmt) {
+    die('[ERROR] Could not prepare song insert: ' . $mysqli->error . "\n");
+}
+foreach ($catalogue['songs'] as $song) {
+    $desc = '<p>' . htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8')
+        . ' — bhajan by ' . htmlspecialchars($song['artist'], ENT_QUOTES, 'UTF-8') . '</p>';
+    $views = 50 + (($song['id'] * 37) % 950);
+    $downloads = 5 + (($song['id'] * 13) % 80);
+    $stmt->bind_param(
+        'iissssssii',
+        $song['cat_id'],
+        $song['album_id'],
+        $song['title'],
+        $song['file'],
+        $song['thumb'],
+        $song['duration'],
+        $song['artist'],
+        $desc,
+        $views,
+        $downloads
+    );
     if (!$stmt->execute()) {
-        echo "[WARN] Failed to insert song #$i ($file): " . $stmt->error . "\n";
+        echo "[WARN] Failed to insert song #{$song['id']} ({$song['file']}): " . $stmt->error . "\n";
     }
 }
 $stmt->close();
-echo "[OK] Seeded $songCount local songs from uploads/\n";
+echo "[OK] Seeded $songCount bhajan songs from uploads/\n";
 
-// --- Banners (real thumbnail-style images) ---
-$bannerImages = [
-    '1396_maxresdefault.jpg', '2013_maxresdefault.jpg', '24158_maxresdefault.jpg',
-    '25532_sddefault.jpg', '26306_hqdefault.jpg', '57530_maxresdefault.jpg',
-    '5832_sddefault.jpg', '62417_mqdefault.jpg',
-];
-$banners = [
-    ['Party Hits', 'Top party songs of 2024', '1,2,3,8,17', 1],
-    ['Romantic Collection', 'Best romantic melodies', '4,6,11,21,33', 1],
-    ['Bollywood Top 50', 'Latest Bollywood chartbusters', '5,7,12,22,31', 1],
-    ['DJ Remixes', 'Non-stop DJ mixes', '3,8,18,29,37', 1],
-    ['Classical Gems', 'Timeless classical pieces', '14,26,28,35,42', 1],
-    ['Devotional', 'Spiritual and devotional', '12,24,36,44,49', 1],
-    ['Indie Pop', 'Independent artists', '4,11,21,31,41', 1],
-    ['Workout Mix', 'High energy workout songs', '1,16,29,38,47', 1],
-];
-for ($i = 0; $i < count($banners); $i++) {
-    $b = $banners[$i];
-    $img = $bannerImages[$i % count($bannerImages)];
-    $mysqli->query("INSERT INTO tbl_banner (banner_title, banner_sort_info, banner_image, banner_songs, status) VALUES ('{$b[0]}', '{$b[1]}', '{$img}', '{$b[2]}', {$b[3]})");
+// --- Banners (devotional rails built from real song ids) ---
+$bannerStmt = $mysqli->prepare("INSERT INTO tbl_banner (banner_title, banner_sort_info, banner_image, banner_songs, status) VALUES (?, ?, ?, ?, 1)");
+foreach ($catalogue['banners'] as $banner) {
+    $songIds = implode(',', $banner['song_ids']);
+    $bannerStmt->bind_param('ssss', $banner['title'], $banner['subtitle'], $banner['image'], $songIds);
+    $bannerStmt->execute();
 }
-echo "[OK] Seeded 8 banners\n";
+$bannerStmt->close();
+echo '[OK] Seeded ' . count($catalogue['banners']) . " banners\n";
 
-// --- Playlists (reuse real album/song thumbs) ---
-$playlistImages = [
-    '14136_album.png', '37171_album.png', '55043_album.png', '63214_album.png',
-    '75063_album.png', '78284_album.png', '8631_album.png', '92946_album.png',
-    '500X500-removebg-preview.png', 'profile.png',
-];
-$playlists = [
-    ['Bollywood Party Mix', '1,2,3,8,17,22,29,37,45'],
-    ['Romantic Evening', '4,6,11,21,26,33,39,48'],
-    ['Morning Raga', '14,25,28,35,42,50'],
-    ['Workout Power', '1,16,29,38,47,17'],
-    ['Best of Arijit', '1,2,7,11,21,31,41'],
-    ['Ed Sheeran Collection', '10,23,33,43'],
-    ['90s Nostalgia', '4,5,14,19,24,34,39,44'],
-    ['Devotional Morning', '12,24,36,44,49'],
-    ['Punjabi Hits', '3,18,29,37,45'],
-    ['Classical Collection', '14,25,28,35,42,50'],
-];
-for ($i = 0; $i < count($playlists); $i++) {
-    $p = $playlists[$i];
-    $img = $playlistImages[$i % count($playlistImages)];
-    $mysqli->query("INSERT INTO tbl_playlist (playlist_name, playlist_image, playlist_songs, status) VALUES ('{$p[0]}', '{$img}', '{$p[1]}', 1)");
+// --- Playlists (one per genre, real song ids) ---
+$playlistStmt = $mysqli->prepare("INSERT INTO tbl_playlist (playlist_name, playlist_image, playlist_songs, status) VALUES (?, ?, ?, 1)");
+foreach ($catalogue['playlists'] as $playlist) {
+    $songIds = implode(',', $playlist['song_ids']);
+    $playlistStmt->bind_param('sss', $playlist['name'], $playlist['image'], $songIds);
+    $playlistStmt->execute();
 }
-echo "[OK] Seeded 10 playlists\n";
+$playlistStmt->close();
+echo '[OK] Seeded ' . count($catalogue['playlists']) . " playlists\n";
 }
 
 // --- Users (test accounts) ---
@@ -411,7 +361,7 @@ if (!$usersOnly) {
 $mysqli->query("UPDATE tbl_settings SET 
     package_name = 'com.jambhakti.app',
     app_name = 'Jambhakti',
-    app_logo = '500X500-removebg-preview.png',
+    app_logo = 'jambhakti-logo.png',
     app_email = 'info@jambhakti.com',
     app_version = '1.0.0',
     app_author = 'Jambhakti Team',
@@ -419,7 +369,7 @@ $mysqli->query("UPDATE tbl_settings SET
     api_cat_order_by = 'category_name',
     api_cat_post_order_by = 'DESC'
 WHERE id = 1");
-echo "[OK] Updated settings for Jambhakti (logo: 500X500-removebg-preview.png)\n";
+echo "[OK] Updated settings for Jambhakti (logo: jambhakti-logo.png)\n";
 }
 
 // ===========================================
@@ -442,12 +392,12 @@ if ($usersOnly) {
     echo "- jane@example.com / password\n\n";
 } else {
 echo "Seeded data:\n";
-echo "- 10 categories\n";
-echo "- 20 artists\n";
-echo "- 15 albums\n";
-echo "- " . ($songCount ?? 50) . " songs (local mp3 files from uploads/)\n";
-echo "- 8 banners\n";
-echo "- 10 playlists\n";
+echo "- " . count($catalogue['categories']) . " categories\n";
+echo "- " . count($catalogue['artists']) . " artists\n";
+echo "- " . count($catalogue['albums']) . " albums\n";
+echo "- $songCount bhajan songs (unique files from uploads/)\n";
+echo "- " . count($catalogue['banners']) . " banners\n";
+echo "- " . count($catalogue['playlists']) . " playlists\n";
 echo "- 5 test users (password: 'password')\n";
 echo "- 10 favourites (user 1)\n";
 echo "- MP3 views for all songs\n";
@@ -477,10 +427,10 @@ $expected_minimum = $usersOnly ? [
 ] : [
     'tbl_category'    => 10,
     'tbl_artist'      => 10,
-    'tbl_album'       => 15,
-    'tbl_mp3'         => 1,
-    'tbl_banner'      => 8,
-    'tbl_playlist'    => 10,
+    'tbl_album'       => 1,
+    'tbl_mp3'         => (int) ($songCount ?? 1),
+    'tbl_banner'      => 1,
+    'tbl_playlist'    => 1,
     'tbl_users'       => 5,
     'tbl_favourite'   => $favCount,
     'tbl_mp3_views'   => 1,

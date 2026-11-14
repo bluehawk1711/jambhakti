@@ -9,6 +9,7 @@
  * over a glass list panel; their "remembered locally" copy kept honest.
  */
 
+import Image from "next/image";
 import { Clock, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -51,8 +52,7 @@ function RecentRow({
         className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-line transition-all hover:ring-accent/40 focus-ring"
       >
         {track.artwork ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={track.artwork} alt="" className="size-full object-cover" />
+          <Image src={track.artwork} alt="" fill sizes="40px" className="object-cover" />
         ) : (
           <span className="flex size-full items-center justify-center bg-elev2 text-ink3">
             ♪
@@ -95,6 +95,7 @@ export default function RecentPage() {
 
   return (
     <div className="mx-auto max-w-screen-2xl space-y-5">
+      <h1 className="sr-only">Recently played bhajans</h1>
       <SectionHeader
         title="Recently played"
         subtitle={

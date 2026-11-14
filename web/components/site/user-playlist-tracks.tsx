@@ -6,6 +6,7 @@
  * the editorial SongList but fed straight from useSitePlaylists.
  */
 
+import Image from "next/image";
 import { Pause, Play, Trash2 } from "lucide-react";
 
 import { Equalizer } from "@/components/site/ab/ui";
@@ -85,8 +86,7 @@ function UserTrackRow({
         className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-elevated ring-1 ring-hairline transition-all duration-200 ease-house hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
       >
         {track.artwork ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={track.artwork} alt="" className="size-full object-cover" />
+          <Image src={track.artwork} alt="" fill sizes="40px" className="object-cover" />
         ) : (
           <span className="flex size-full items-center justify-center text-muted-foreground">
             ♪

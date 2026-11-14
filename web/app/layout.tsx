@@ -3,6 +3,7 @@ import { Geist_Mono, Outfit } from "next/font/google"
 
 import "./globals.css"
 import { Providers } from "@/components/providers"
+import { SITE_URL } from "@/lib/site/seo"
 import { cn } from "@/lib/utils";
 
 const outfit = Outfit({subsets:['latin'],variable:'--font-sans'})
@@ -16,6 +17,8 @@ const fontMono = Geist_Mono({
    segment below is a server component, so the root layout owns the title.
    The template extends it if a page ever exports its own metadata. */
 export const metadata: Metadata = {
+  // Absolute base for canonical / OG URLs declared as paths per route.
+  metadataBase: new URL(SITE_URL),
   title: {
     default:
       "Jambhakti — devotional music, bhajans & stotras to stream free",
@@ -24,6 +27,14 @@ export const metadata: Metadata = {
   description:
     "Stream bhajans, stotras, aartis and mantras. Browse albums, artists, playlists and categories — free, on web and mobile.",
   applicationName: "Jambhakti",
+  openGraph: {
+    type: "website",
+    siteName: "Jambhakti",
+    locale: "en_IN",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
 }
 
 export default function RootLayout({

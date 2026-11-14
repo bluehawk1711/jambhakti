@@ -40,6 +40,8 @@ type ParallaxCarouselProps<T> = {
   autoPlay?: boolean;
   autoPlayInterval?: number;
   showIndicators?: boolean;
+  /** Accessibility label for a page dot, e.g. (i) => `Go to slide ${i + 1}`. */
+  indicatorLabel?: (index: number) => string;
   /** Autoplay wraps back to the first card at the end. */
   loop?: boolean;
   /**
@@ -123,6 +125,7 @@ export function ParallaxCarousel<T>({
   autoPlay = false,
   autoPlayInterval = 4500,
   showIndicators = true,
+  indicatorLabel,
   loop = true,
   inactiveScale = 1,
   style,
@@ -197,6 +200,8 @@ export function ParallaxCarousel<T>({
         renderItem={renderEntry}
         horizontal
         pagingEnabled
+        decelerationRate="fast"
+        nestedScrollEnabled
         showsHorizontalScrollIndicator={false}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
@@ -207,16 +212,33 @@ export function ParallaxCarousel<T>({
         })}
       />
       {showIndicators && data.length > 1 ? (
-        <View style={styles.indicators} pointerEvents="none">
-          {data.map((_, index) => (
-            <View
-              key={index}
-              style={[
-                styles.indicator,
-                index === activeIndex && { backgroundColor: primary, opacity: 1 },
-              ]}
-            />
-          ))}
+        <View style={styles.indicators}>
+          {data.map((_, index) => {
+            const active = index === activeIndex;
+            return (
+              <Pressable
+                key={index}
+                onPress={() => scrollToIndex(index)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  indicatorLabel ? indicatorLabel(index) : `Go to slide ${index + 1}`
+                }
+                accessibilityState={{ selected: active }}
+                style={({ pressed }) => [
+                  styles.indicatorTap,
+                  pressed && { opacity: 0.6 },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.indicator,
+                    active && { backgroundColor: primary, opacity: 1 },
+                  ]}
+                />
+              </Pressable>
+            );
+          })}
         </View>
       ) : null}
     </View>
@@ -296,6 +318,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     marginTop: 10,
+  },
+  indicatorTap: {
+    // 6px dots remain the visual; padding + hitSlop give a ~26px target.
+    paddingVertical: 4,
+    paddingHorizontal: 2,
   },
   indicator: {
     width: 6,

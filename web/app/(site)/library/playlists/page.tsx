@@ -35,8 +35,11 @@ export default function PlaylistsPage() {
       totalPages={Math.max(1, Math.ceil(total / 10))}
       onPageChange={setPage}
       loading={playlists.isLoading}
+      error={playlists.isError}
+      onRetry={() => void playlists.refetch()}
+      errorTitle="Playlists didn't load"
       emptyTitle="No playlists yet"
-      emptyHint="Create your first playlist, or play the ones curated in the admin panel."
+      emptyHint="Create your first playlist, or play one of the curated mixes."
     >
       {/* User-created playlists — the web twin of the app's local lists. */}
       <section className="mb-8 space-y-3">

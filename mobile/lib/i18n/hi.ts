@@ -12,6 +12,7 @@ export const hi = {
   'a11y.open': '{name} खोलें',
   'a11y.openSettings': 'सेटिंग्स खोलें',
   'a11y.selectCategory': 'श्रेणी चुनें: {name}',
+  'a11y.goToSlide': 'स्लाइड {n} पर जाएँ',
 
   // Common
   'common.search': 'खोजें',

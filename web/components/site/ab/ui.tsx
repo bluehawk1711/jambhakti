@@ -6,6 +6,7 @@
  * The Toaster was NOT ported — the site already uses sonner globally.
  */
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type {
   ButtonHTMLAttributes,
@@ -40,6 +41,7 @@ export function Artwork({
   className,
   rounded = "rounded-xl",
   eager = false,
+  sizes = "(max-width: 640px) 50vw, 220px",
 }: {
   src?: string;
   /** tried automatically if `src` 404s / 500s before falling back to the gradient */
@@ -49,6 +51,8 @@ export function Artwork({
   rounded?: string;
   /** above-the-fold images (hero) — prioritize fetch instead of lazy loading */
   eager?: boolean;
+  /** Rendered-width hint for the image optimizer's srcset. */
+  sizes?: string;
 }) {
   const [stage, setStage] = useState(0);
   useEffect(() => setStage(0), [src, fallbackSrc]);
@@ -62,15 +66,19 @@ export function Artwork({
       style={{ containerType: "inline-size" }}
     >
       {showImage ? (
-        <img
+        // next/image: resized + converted to WebP/AVIF and served from
+        // /_next/image with a long, immutable-friendly cache lifetime. The
+        // backend serves originals with no Cache-Control at all.
+        <Image
           key={active}
           src={active}
           alt={alt}
+          fill
+          sizes={sizes}
           loading={eager ? "eager" : "lazy"}
-          fetchPriority={eager ? "high" : "auto"}
-          decoding={eager ? "sync" : "async"}
+          priority={eager}
           onError={() => setStage((s) => s + 1)}
-          className="h-full w-full object-cover"
+          className="object-cover"
           draggable={false}
         />
       ) : (

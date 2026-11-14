@@ -5,11 +5,12 @@
  * the player context; play actions stay auth-gated in the store.
  */
 
+import Image from "next/image";
 import { Play } from "lucide-react";
 import { Suspense, use } from "react";
 
+import { EmptyState, ErrorState } from "@/components/site/ab/states";
 import { AdSlot } from "@/components/site/ad-slot";
-import { EmptyState } from "@/components/site/media-strip";
 import { SongList } from "@/components/site/song-list";
 import { Button } from "@/components/ui/button";
 import { toPlayableTrack } from "@/lib/site/mappers";
@@ -58,8 +59,14 @@ function AlbumContent({ params }: { params: Promise<{ id: string }> }) {
       <header className="flex flex-col items-start gap-5 sm:flex-row sm:items-end">
         <span className="size-40 shrink-0 overflow-hidden rounded-2xl bg-muted ring-1 ring-border/60 sm:size-48">
           {artwork ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={artwork} alt={albumName} className="size-full object-cover" />
+            <Image
+              src={artwork}
+              alt={albumName}
+              fill
+              sizes="(max-width: 640px) 160px, 192px"
+              className="object-cover"
+              priority
+            />
           ) : (
             <span className="flex size-full items-center justify-center text-5xl text-muted-foreground">
               ♪
@@ -87,7 +94,13 @@ function AlbumContent({ params }: { params: Promise<{ id: string }> }) {
         </div>
       </header>
 
-      {album.isLoading ? (
+      {album.isError ? (
+        <ErrorState
+          title="This album didn't load"
+          message="Check your connection and try again."
+          onRetry={() => void album.refetch()}
+        />
+      ) : album.isLoading ? (
         <div className="space-y-2" aria-busy>
           {Array.from({ length: 6 }, (_, index) => (
             <div key={index} className="flex items-center gap-3 rounded-lg px-2 py-2">
@@ -101,7 +114,7 @@ function AlbumContent({ params }: { params: Promise<{ id: string }> }) {
       ) : (
         <EmptyState
           title="This album is empty"
-          hint="Songs attached to it in the admin panel will appear here."
+          hint="Songs from this album are on their way."
         />
       )}
 
