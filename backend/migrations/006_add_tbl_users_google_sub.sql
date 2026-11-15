@@ -1,5 +1,5 @@
 -- ====================================================================
--- 005_add_tbl_users_google_sub.sql
+-- 006_add_tbl_users_google_sub.sql
 -- Google Sign-In: link tbl_users rows to a stable Google account id.
 --
 -- WHY: user_google_login (api.php) verifies a Google ID token and needs a
@@ -12,7 +12,7 @@
 --
 -- Idempotent: safe to run repeatedly (MySQL 8 has no ADD COLUMN IF NOT
 -- EXISTS, so each statement is guarded by information_schema).
---   mysql -u root online_mp3_app_buyer < backend/migrations/005_add_tbl_users_google_sub.sql
+--   mysql -u root online_mp3_app_buyer < backend/migrations/006_add_tbl_users_google_sub.sql
 -- ====================================================================
 
 SET @has_column := (

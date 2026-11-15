@@ -1844,7 +1844,7 @@
 			// prepare() silently.
 			$col = $mysqli->query("SHOW COLUMNS FROM tbl_users LIKE 'google_sub'");
 			if (!$col || $col->num_rows === 0) {
-				error_log('[jambhakti] user_google_login: tbl_users.google_sub missing — run migrations/005_add_tbl_users_google_sub.sql');
+				error_log('[jambhakti] user_google_login: tbl_users.google_sub missing — run migrations/006_add_tbl_users_google_sub.sql');
 				$set['ONLINE_MP3'][] = array('msg' => 'Google sign-in is not available right now. Please sign in with email.', 'success' => '0');
 			} else {
 				$sub        = (string) $identity['sub'];
