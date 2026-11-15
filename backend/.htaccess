@@ -36,7 +36,7 @@ Options -Indexes
 # Maintenance scripts must never be reachable over HTTP. They each carry a
 # PHP_SAPI !== 'cli' guard and are excluded from deployment; this is the
 # third layer.
-<FilesMatch "^(seed|import_songs|check_count)\.php$">
+<FilesMatch "^(seed|import_songs|check_count|reset_admin_password)\.php$">
     Require all denied
 </FilesMatch>
 

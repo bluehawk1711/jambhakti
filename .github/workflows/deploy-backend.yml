@@ -59,6 +59,7 @@ jobs:
             **/seed.php
             **/import_songs.php
             **/check_count.php
+            **/reset_admin_password.php
             **/install
             **/install/**
             **/includes/app.default

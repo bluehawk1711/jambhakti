@@ -36,6 +36,13 @@ export const hi = {
   'common.guest': 'अतिथि',
   'common.notSignedIn': 'साइन इन नहीं',
   'common.songs': 'गाने',
+  'common.notNow': 'अभी नहीं',
+
+  // Push notifications (permission rationale dialog)
+  'push.enableTitle': 'सूचनाएं चालू करें',
+  'push.enableBody':
+    'नए भजन और प्लेलिस्ट जुड़ने पर सूचना पाएं। आप इसे कभी भी सेटिंग्स में बदल सकते हैं।',
+  'push.enableCta': 'अनुमति दें',
 
   // Error boundary
   'errorBoundary.message': 'एक अप्रत्याशित त्रुटि हुई। कृपया पुनः प्रयास करें।',

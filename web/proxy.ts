@@ -100,6 +100,12 @@ const ADS_FRAME = [
   "https://tpc.googlesyndication.com",
   "https://www.google.com",
 ].join(" ");
+/** AdSense also issues XHR/fetch/beacons to these; without them in connect-src
+ *  the calls are CSP-blocked (console violations, degraded fill/measurement). */
+const ADS_CONNECT = [
+  "https://pagead2.googlesyndication.com",
+  "https://googleads.g.doubleclick.net",
+].join(" ");
 
 function isAdminPath(pathname: string): boolean {
   return ADMIN_PREFIXES.some(
@@ -119,7 +125,7 @@ function buildCsp(): string {
     `img-src 'self' data: blob: https:${API_SRC}${IS_DEV ? " http:" : ""}`,
     `media-src 'self' blob: https:${API_SRC}${IS_DEV ? " http:" : ""}`,
     "font-src 'self' data:",
-    `connect-src 'self'${API_SRC}${IS_DEV ? " http: ws: wss:" : ""}`,
+    `connect-src 'self'${API_SRC} ${ADS_CONNECT}${IS_DEV ? " http: ws: wss:" : ""}`,
     `frame-src 'self' ${ADS_FRAME}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
