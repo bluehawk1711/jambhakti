@@ -6,6 +6,51 @@
  */
 
 /**
+ * Resolve the real client IP for rate limiting — single source of truth.
+ *
+ * X-Forwarded-For is attacker-controlled unless the request actually came from
+ * a proxy we run. Honour it ONLY when REMOTE_ADDR is a trusted proxy, and then
+ * take the LAST hop (the one our own proxy appended), never the client-supplied
+ * leftmost. Anything else lets a caller reset their own rate-limit bucket on
+ * every request by sending a fresh header — which is exactly how the admin
+ * login/forgot-password throttles were being bypassed.
+ *
+ * $trusted_default: comma list used when TRUSTED_PROXIES is unset. Defaults to
+ * loopback, because the documented setup runs the web BFF / ngrok agent on the
+ * same host as PHP (REMOTE_ADDR = 127.0.0.1). An external client cannot make
+ * REMOTE_ADDR be loopback, so trusting it is safe.
+ */
+function jb_client_ip(string $trusted_default = '127.0.0.1,::1'): string
+{
+    $remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+
+    $cfg = function_exists('app_env') ? app_env('TRUSTED_PROXIES', $trusted_default) : $trusted_default;
+    $trusted = array_filter(array_map('trim', explode(',', $cfg)));
+
+    if (empty($trusted) || empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        return $remote;
+    }
+
+    $is_trusted = false;
+    foreach ($trusted as $t) {
+        if ($t === $remote) { $is_trusted = true; break; }
+        if (strpos($t, '/') !== false) {
+            [$subnet, $bits] = explode('/', $t, 2);
+            $ipl = ip2long($remote); $sub = ip2long($subnet);
+            if ($ipl !== false && $sub !== false) {
+                $mask = -1 << (32 - intval($bits));
+                if (($ipl & $mask) === ($sub & $mask)) { $is_trusted = true; break; }
+            }
+        }
+    }
+    if (!$is_trusted) return $remote;
+
+    $hops = array_map('trim', explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']));
+    $last = end($hops);
+    return filter_var($last, FILTER_VALIDATE_IP) ? $last : $remote;
+}
+
+/**
  * Check if a song is favourited by a user (prepared statement).
  */
 function is_favourite($mysqli, $post_id, $user_id, $type = 'song')

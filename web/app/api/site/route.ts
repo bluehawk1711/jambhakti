@@ -13,6 +13,8 @@ import { createHash, randomBytes } from "crypto";
 
 import { cookies, headers } from "next/headers";
 
+import { trustedClientIp } from "@/lib/client-ip";
+
 import {
   SITE_API_TIMEOUT_MS,
   SITE_API_URL,
@@ -124,9 +126,11 @@ export async function POST(request: Request): Promise<Response> {
     // PHP only honours this when REMOTE_ADDR is in TRUSTED_PROXIES
     // (backend/.env; defaults to loopback). If the web app runs on a
     // different host from PHP, add that host's IP there.
+    // trustedClientIp() uses x-real-ip / the last XFF hop, never the
+    // client-forgeable leftmost — otherwise a caller could reset the public
+    // API's per-IP buckets (60/min, login, password reset) every request.
     const h = await headers();
-    const clientIp =
-      h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "";
+    const clientIp = trustedClientIp(h);
 
     const upstreamHeaders: Record<string, string> = {
       "Content-Type": "application/x-www-form-urlencoded",

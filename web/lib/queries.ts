@@ -179,10 +179,23 @@ export function useLogin() {
 }
 
 /** Email a temporary admin password and sign out every existing session. */
+/** Step 1: request a reset code by email. Never changes the password. */
 export function useAdminForgotPassword() {
   return useMutation({
     mutationFn: (identifier: string) =>
-      apiPost<{ sent: boolean; email: string }>("forgot_password", { identifier }),
+      apiPost<{ sent: boolean }>("forgot_password", { identifier }),
+  });
+}
+
+/** Step 2: confirm the emailed code and set a new password. */
+export function useAdminResetPassword() {
+  return useMutation({
+    mutationFn: (vars: { identifier: string; code: string; newPassword: string }) =>
+      apiPost<{ reset: boolean }>("reset_password", {
+        identifier: vars.identifier,
+        code: vars.code,
+        new_password: vars.newPassword,
+      }),
   });
 }
 

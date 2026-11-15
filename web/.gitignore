@@ -34,3 +34,7 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local audit reports (SquirrelScan etc.) — never commit
+localhost-report.html
+*-report.html

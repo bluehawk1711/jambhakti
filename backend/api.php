@@ -48,51 +48,11 @@
 		exit;
 	}
 
-	/**
-	 * Resolve the client IP for rate limiting.
-	 *
-	 * X-Forwarded-For is attacker-controlled unless the request actually came
-	 * from a proxy we run — trusting its first hop unconditionally (as this
-	 * used to) let anyone reset their own bucket every request by sending a
-	 * fresh value, which made the rate limiter a no-op. Only honour XFF when
-	 * REMOTE_ADDR is a trusted proxy, and only take the LAST hop, which is the
-	 * one our own proxy appended.
-	 */
+	// Client IP for rate limiting — shared hardened helper (trusted-proxy gate +
+	// last hop + validate) lives in includes/function.php as jb_client_ip().
+	// admin_api.php uses the same one, so there is a single definition.
 	function api_client_ip(): string {
-		$remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-
-		// Comma-separated CIDRs/IPs of proxies in front of this app
-		// (ngrok agent, Cloudflare, a load balancer).
-		//
-		// Defaults to loopback: the documented setup runs the ngrok agent and
-		// the Next.js site proxy on the same host, so every request arrives
-		// from 127.0.0.1. With no default, REMOTE_ADDR was identical for the
-		// entire user base and all three limiters collapsed into ONE global
-		// bucket — 60 requests/minute for everybody, i.e. blanket 429s under
-		// any real traffic. Loopback is safe to trust: an external client
-		// cannot make REMOTE_ADDR be 127.0.0.1.
-		$trusted = array_filter(array_map('trim', explode(',', app_env('TRUSTED_PROXIES', '127.0.0.1,::1'))));
-		if (empty($trusted) || empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-			return $remote;
-		}
-
-		$is_trusted = false;
-		foreach ($trusted as $t) {
-			if ($t === $remote) { $is_trusted = true; break; }
-			if (strpos($t, '/') !== false) {
-				[$subnet, $bits] = explode('/', $t, 2);
-				$ipl = ip2long($remote); $sub = ip2long($subnet);
-				if ($ipl !== false && $sub !== false) {
-					$mask = -1 << (32 - intval($bits));
-					if (($ipl & $mask) === ($sub & $mask)) { $is_trusted = true; break; }
-				}
-			}
-		}
-		if (!$is_trusted) return $remote;
-
-		$hops = array_map('trim', explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']));
-		$last = end($hops);
-		return filter_var($last, FILTER_VALIDATE_IP) ? $last : $remote;
+		return jb_client_ip();
 	}
 
 	// Rate limiting: max 60 requests per minute per IP.

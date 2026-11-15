@@ -77,15 +77,18 @@ function admin_api_body(): array
     return $_POST ?: [];
 }
 
-/** Client IP (first X-Forwarded-For hop wins, same as api.php). */
+/**
+ * Client IP for rate limiting.
+ *
+ * Was: trust X-Forwarded-For[0] unconditionally — the leftmost hop is
+ * attacker-controlled, so every admin login / forgot-password attempt looked
+ * like a fresh IP and the throttles were a no-op. Now delegates to the shared
+ * jb_client_ip() (trusted-proxy gate + last hop + validate), the same logic
+ * api.php uses.
+ */
 function admin_api_client_ip(): string
 {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-    if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-        $parts = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-        $ip = trim($parts[0]);
-    }
-    return $ip;
+    return jb_client_ip();
 }
 
 /** Require a valid bearer token; returns the admin row or exits 401. */
@@ -112,6 +115,37 @@ function admin_api_temp_password(int $length = 14): string
         $out .= $alphabet[random_int(0, $max)];
     }
     return $out;
+}
+
+/** Short, easy-to-type reset code (unambiguous uppercase + digits). */
+function admin_api_reset_code(int $length = 8): string
+{
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no I/O/0/1
+    $max = strlen($alphabet) - 1;
+    $out = '';
+    for ($i = 0; $i < $length; $i++) {
+        $out .= $alphabet[random_int(0, $max)];
+    }
+    return $out;
+}
+
+/** Create tbl_admin_password_resets if absent (mirrors migration 005). */
+function admin_api_ensure_reset_table($mysqli): void
+{
+    $mysqli->query(
+        "CREATE TABLE IF NOT EXISTS `tbl_admin_password_resets` (
+            `id` int(11) NOT NULL AUTO_INCREMENT,
+            `admin_id` int(11) NOT NULL,
+            `code_hash` char(64) NOT NULL,
+            `expires_at` int(11) NOT NULL,
+            `used` tinyint(1) NOT NULL DEFAULT 0,
+            `attempts` int(11) NOT NULL DEFAULT 0,
+            `created_at` int(11) NOT NULL,
+            PRIMARY KEY (`id`),
+            KEY `idx_admin_id` (`admin_id`),
+            KEY `idx_expires_at` (`expires_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    );
 }
 
 /** COUNT(*) helper — returns int. */
@@ -236,9 +270,15 @@ if ($action === 'logout') {
 }
 
 // ---- Forgot password (unauthenticated, rate limited) ----
-// Emails a temporary password and signs out every existing admin session.
-// The password is only written after the mail actually leaves the server, so
-// a broken SMTP configuration cannot lock anyone out of the panel.
+// Step 1 of 2: email a short reset CODE. Does NOT change the password and does
+// NOT revoke sessions — so an unauthenticated attacker can no longer lock an
+// admin out of the panel by spamming this endpoint. The password only changes
+// in step 2 (reset_password), after the real code is presented.
+//
+// Response is deliberately generic (always {sent:true}) and never echoes the
+// email, so it cannot be used to enumerate admin accounts or leak the recovery
+// address. The CLI tool (reset_admin_password.php) remains the fallback when
+// email is unusable.
 if ($action === 'forgot_password') {
     if ($method !== 'POST') admin_api_err('Method not allowed', 405);
 
@@ -264,52 +304,135 @@ if ($action === 'forgot_password') {
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
-    // Admin usernames are not secret — the login endpoint already reports bad
-    // credentials — so a clear answer beats an enumeration-proof generic one
-    // that would leave a locked-out admin guessing.
-    if (!$row) admin_api_err('No admin account matches that username or email', 404);
-    if (trim((string)$row['email']) === '') {
-        admin_api_err('That admin has no email on file. Reset it on the server instead.', 422);
+    // Only send when the account exists AND has an email; otherwise fall through
+    // to the same generic success so neither case is distinguishable.
+    if ($row && trim((string)$row['email']) !== '') {
+        admin_api_ensure_reset_table($mysqli);
+        $aid = intval($row['id']);
+
+        // Invalidate any earlier outstanding codes for this admin.
+        if ($inv = $mysqli->prepare("UPDATE tbl_admin_password_resets SET used = 1 WHERE admin_id = ? AND used = 0")) {
+            $inv->bind_param('i', $aid);
+            $inv->execute();
+            $inv->close();
+        }
+
+        $code = admin_api_reset_code(8);
+        $codeHash = hash('sha256', $code);
+        $now = time();
+        $expires = $now + 1800; // 30 minutes
+        if ($ins = $mysqli->prepare(
+            "INSERT INTO tbl_admin_password_resets (admin_id, code_hash, expires_at, used, attempts, created_at)
+             VALUES (?, ?, ?, 0, 0, ?)"
+        )) {
+            $ins->bind_param('isii', $aid, $codeHash, $expires, $now);
+            $ins->execute();
+            $ins->close();
+        }
+        // Opportunistic cleanup of long-dead rows.
+        $mysqli->query("DELETE FROM tbl_admin_password_resets WHERE expires_at < " . ($now - 86400));
+
+        require_once __DIR__ . '/smtp_email.php';
+        $appName = defined('APP_NAME') && APP_NAME !== '' ? APP_NAME : 'Jambhakti';
+        $subject = $appName . ' — admin password reset code';
+        $message = '<div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px">'
+            . '<h2 style="margin:0 0 12px">Password reset code</h2>'
+            . '<p>A password reset was requested for the <strong>' . htmlspecialchars($appName, ENT_QUOTES, 'UTF-8')
+            . '</strong> admin account <strong>' . htmlspecialchars($row['username'], ENT_QUOTES, 'UTF-8') . '</strong>.</p>'
+            . '<p>Enter this code in the panel to choose a new password. It expires in 30 minutes:</p>'
+            . '<p style="font-size:26px;font-weight:700;letter-spacing:4px;background:#f4f4f5;padding:12px 16px;border-radius:8px;text-align:center">'
+            . htmlspecialchars($code, ENT_QUOTES, 'UTF-8') . '</p>'
+            . '<p style="color:#71717a;font-size:12px">Your current password still works until you complete the reset. '
+            . 'If you did not request this, you can ignore this email.</p>'
+            . '</div>';
+        // Failure is swallowed: surfacing "send failed" here would re-introduce
+        // account enumeration. SMTP errors are logged by send_email().
+        @send_email($row['email'], $row['username'], $subject, $message);
     }
 
-    require_once __DIR__ . '/smtp_email.php';
+    admin_api_ok(['sent' => true]);
+}
 
-    $temp = admin_api_temp_password(14);
-    $appName = defined('APP_NAME') && APP_NAME !== '' ? APP_NAME : 'Jambhakti';
-    $subject = $appName . ' — admin password reset';
-    $message = '<div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px">'
-        . '<h2 style="margin:0 0 12px">Password reset</h2>'
-        . '<p>A password reset was requested for the <strong>' . htmlspecialchars($appName, ENT_QUOTES, 'UTF-8')
-        . '</strong> admin account <strong>' . htmlspecialchars($row['username'], ENT_QUOTES, 'UTF-8') . '</strong>.</p>'
-        . '<p>Your temporary password is:</p>'
-        . '<p style="font-size:22px;font-weight:700;letter-spacing:1px;background:#f4f4f5;padding:12px 16px;border-radius:8px">'
-        . htmlspecialchars($temp, ENT_QUOTES, 'UTF-8') . '</p>'
-        . '<p>Sign in and change it right away. Every open admin session has been signed out.</p>'
-        . '<p style="color:#71717a;font-size:12px">If you did not request this, change the password again after signing in.</p>'
-        . '</div>';
+// Step 2 of 2: consume the code and set a new password. Only here does the
+// password change and every session get revoked.
+if ($action === 'reset_password') {
+    if ($method !== 'POST') admin_api_err('Method not allowed', 405);
 
-    if (!send_email($row['email'], $row['username'], $subject, $message)) {
-        admin_api_err('Could not send the reset email. Check Settings → SMTP and try again.', 502);
+    $body = admin_api_body();
+    $identifier = trim((string)($body['identifier'] ?? ''));
+    $code = strtoupper(trim((string)($body['code'] ?? '')));
+    $next = (string)($body['new_password'] ?? '');
+
+    if ($identifier === '' || $code === '') admin_api_err('Enter the code from your email', 422);
+    if (strlen($next) < 10) admin_api_err('The new password must be at least 10 characters', 422);
+
+    // Throttle code-guessing per IP, independent of the request step.
+    $ip = admin_api_client_ip();
+    if (!admin_auth_rate_check('admin_reset_confirm_ip:' . $ip, 20, 3600)) {
+        admin_api_err('Too many attempts. Try again later.', 429);
     }
+    admin_auth_rate_hit('admin_reset_confirm_ip:' . $ip, 3600);
 
-    $hash = hash_password($temp);
-    $upd = $mysqli->prepare("UPDATE tbl_admin SET password = ? WHERE id = ?");
-    if (!$upd) admin_api_err('Internal server error', 500);
+    $stmt = $mysqli->prepare(
+        "SELECT id, username FROM tbl_admin WHERE username = ? OR email = ? LIMIT 1"
+    );
+    if (!$stmt) admin_api_err('Internal server error', 500);
+    $stmt->bind_param('ss', $identifier, $identifier);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    // Generic error — do not reveal whether the account or the code was wrong.
+    if (!$row) admin_api_err('Invalid or expired code', 422);
     $aid = intval($row['id']);
-    $upd->bind_param('si', $hash, $aid);
-    $upd->execute();
-    $upd->close();
 
-    // A reset means the old sessions are no longer trusted.
+    admin_api_ensure_reset_table($mysqli);
+    $now = time();
+    $sel = $mysqli->prepare(
+        "SELECT id, code_hash, attempts FROM tbl_admin_password_resets
+         WHERE admin_id = ? AND used = 0 AND expires_at >= ?
+         ORDER BY id DESC LIMIT 1"
+    );
+    if (!$sel) admin_api_err('Internal server error', 500);
+    $sel->bind_param('ii', $aid, $now);
+    $sel->execute();
+    $reset = $sel->get_result()->fetch_assoc();
+    $sel->close();
+    if (!$reset) admin_api_err('Invalid or expired code', 422);
+
+    // Cap guesses per issued code, then burn it.
+    $rid = intval($reset['id']);
+    if (intval($reset['attempts']) >= 5) {
+        if ($b = $mysqli->prepare("UPDATE tbl_admin_password_resets SET used = 1 WHERE id = ?")) {
+            $b->bind_param('i', $rid); $b->execute(); $b->close();
+        }
+        admin_api_err('Invalid or expired code', 422);
+    }
+
+    if (!hash_equals((string)$reset['code_hash'], hash('sha256', $code))) {
+        if ($a = $mysqli->prepare("UPDATE tbl_admin_password_resets SET attempts = attempts + 1 WHERE id = ?")) {
+            $a->bind_param('i', $rid); $a->execute(); $a->close();
+        }
+        admin_api_err('Invalid or expired code', 422);
+    }
+
+    // Correct code → set password, burn the code, revoke every session.
+    $hash = hash_password($next);
+    if ($upd = $mysqli->prepare("UPDATE tbl_admin SET password = ? WHERE id = ?")) {
+        $upd->bind_param('si', $hash, $aid);
+        $upd->execute();
+        $upd->close();
+    }
+    if ($burn = $mysqli->prepare("UPDATE tbl_admin_password_resets SET used = 1 WHERE id = ?")) {
+        $burn->bind_param('i', $rid); $burn->execute(); $burn->close();
+    }
     admin_auth_ensure_table($mysqli);
-    $rev = $mysqli->prepare("UPDATE tbl_admin_tokens SET revoked = 1 WHERE admin_id = ? AND revoked = 0");
-    if ($rev) {
+    if ($rev = $mysqli->prepare("UPDATE tbl_admin_tokens SET revoked = 1 WHERE admin_id = ? AND revoked = 0")) {
         $rev->bind_param('i', $aid);
         $rev->execute();
         $rev->close();
     }
 
-    admin_api_ok(['sent' => true, 'email' => $row['email']]);
+    admin_api_ok(['reset' => true]);
 }
 
 // ---- Authenticated endpoints below ----

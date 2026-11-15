@@ -93,10 +93,29 @@ export function OneSignalProvider({ children }: { children: React.ReactNode }) {
     [showPermissionPrompt],
   );
 
+  // Latest-callback refs so the init effect does NOT depend on their identity.
+  // Previously the effect listed maybeShowPermissionPrompt (which chains to `t`)
+  // in its deps: a language toggle re-ran the effect, React fired its cleanup
+  // (removing the subscription + click listeners), then the `initialized` guard
+  // returned early WITHOUT re-adding them — so after switching language, push
+  // taps stopped opening deep links and token refreshes stopped uploading.
+  const maybeShowRef = useRef(maybeShowPermissionPrompt);
+  const syncTokenRef = useRef(syncToken);
+  useEffect(() => { maybeShowRef.current = maybeShowPermissionPrompt; }, [maybeShowPermissionPrompt]);
+  useEffect(() => { syncTokenRef.current = syncToken; }, [syncToken]);
+
+  /** Removes the OneSignal listeners; set once, called only on unmount. */
+  const teardownRef = useRef<(() => void) | null>(null);
+
+  const appId = remoteAppId || ONESIGNAL_CONFIG.appId;
+
   // Initialise once, as soon as an app id is known (remote config wins).
+  // Deliberately returns NO cleanup: the listeners must outlive every re-render
+  // and every dependency change, so they are removed only by the unmount-only
+  // effect below. The effect body is idempotent (the `initialized` guard), so a
+  // later appId change cannot double-initialise.
   useEffect(() => {
     if (initialized.current) return;
-    const appId = remoteAppId || ONESIGNAL_CONFIG.appId;
     if (!appId) return;
 
     OneSignal.Debug.setLogLevel(__DEV__ ? LogLevel.Verbose : LogLevel.None);
@@ -105,17 +124,17 @@ export function OneSignalProvider({ children }: { children: React.ReactNode }) {
 
     // Push subscription verification (official guide): observe changes AND
     // evaluate the current id — it may already be server-assigned before
-    // this observer attaches.
+    // this observer attaches. Listeners read the latest callbacks via refs.
     const subscriptionListener = (event: {
       current: { id?: string | null };
     }) => {
-      maybeShowPermissionPrompt(event.current.id);
-      void syncToken();
+      maybeShowRef.current(event.current.id);
+      void syncTokenRef.current();
     };
     OneSignal.User.pushSubscription.addEventListener('change', subscriptionListener);
     void OneSignal.User.pushSubscription
       .getIdAsync()
-      .then(maybeShowPermissionPrompt);
+      .then((id) => maybeShowRef.current(id));
 
     // Notification taps: an absolute URL in `additionalData.url` is opened.
     const clickListener = (event: { notification: { additionalData?: unknown } }) => {
@@ -128,11 +147,14 @@ export function OneSignalProvider({ children }: { children: React.ReactNode }) {
     };
     OneSignal.Notifications.addEventListener('click', clickListener);
 
-    return () => {
+    teardownRef.current = () => {
       OneSignal.User.pushSubscription.removeEventListener('change', subscriptionListener);
       OneSignal.Notifications.removeEventListener('click', clickListener);
     };
-  }, [remoteAppId, syncToken, maybeShowPermissionPrompt]);
+  }, [appId]);
+
+  // Remove the listeners only when the provider itself unmounts.
+  useEffect(() => () => { teardownRef.current?.(); }, []);
 
   // Identify the user with OneSignal on sign-in, and clean up on sign-out.
   useEffect(() => {

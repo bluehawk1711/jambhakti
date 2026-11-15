@@ -186,6 +186,22 @@ if ($SESSION_TOKEN === '') {
 }
 printf("%-26s PASS  user_id=%d token=%s…\n", 'login', $SESSION_USER_ID, substr($SESSION_TOKEN, 0, 8));
 
+// Discover real song ids rather than hardcoding them. The get_recent_songs
+// fixture used to pass a fixed '13,14,15' that stopped matching anything once
+// the seed changed — a green feature showing up as a red test.
+$REAL_SONG_IDS = '';
+$probe = signed_request($baseUrl, 'all_songs',
+    ['user_id' => $SESSION_USER_ID, 'token' => $SESSION_TOKEN, 'page' => 1],
+    $PACKAGE_NAME, $SALT_KEY);
+if ($probe['ok'] && isset($probe['data']['ONLINE_MP3']) && is_array($probe['data']['ONLINE_MP3'])) {
+    $ids = [];
+    foreach ($probe['data']['ONLINE_MP3'] as $s) {
+        if (isset($s['id'])) $ids[] = (int) $s['id'];
+        if (count($ids) >= 3) break;
+    }
+    $REAL_SONG_IDS = implode(',', $ids);
+}
+
 // ---------------------------------------------------------------
 // 2. Signed endpoints
 // ---------------------------------------------------------------
@@ -228,6 +244,10 @@ foreach ($tests as $test) {
     if (isset($params['user_id'])) {
         $params['user_id'] = $SESSION_USER_ID;
         $params['token']   = $SESSION_TOKEN;
+    }
+    // Use ids that actually exist in this database (see discovery above).
+    if (isset($params['songs_ids']) && $REAL_SONG_IDS !== '') {
+        $params['songs_ids'] = $REAL_SONG_IDS;
     }
 
     $result = signed_request($baseUrl, $method, $params, $PACKAGE_NAME, $SALT_KEY);

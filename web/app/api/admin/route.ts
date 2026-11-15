@@ -25,6 +25,8 @@
  */
 import { cookies, headers } from "next/headers";
 
+import { trustedClientIp } from "@/lib/client-ip";
+
 /** Server-only: the PHP admin endpoint. Never exposed to the browser bundle. */
 const ADMIN_API_URL =
   process.env.ADMIN_API_URL ??
@@ -89,9 +91,10 @@ async function forward(request: Request): Promise<Response> {
 
   // Preserve per-visitor rate limiting: every call reaches PHP from the Next
   // server's single address, so without this the login throttle would be
-  // shared by the whole site.
-  const clientIp =
-    h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "";
+  // shared by the whole site. trustedClientIp() uses x-real-ip / the last XFF
+  // hop — NOT the client-forgeable leftmost, which let attackers reset the
+  // admin login + forgot-password throttles on every request.
+  const clientIp = trustedClientIp(h);
   if (clientIp) outgoing["X-Forwarded-For"] = clientIp;
 
   // Stream the body through unchanged (JSON or multipart uploads).

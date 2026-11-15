@@ -1,5 +1,4 @@
 Contact: mailto:info@jambhakti.com
-Contact: tel:+919227777522
 Expires: 2027-12-31T00:00:00.000Z
 Preferred-Languages: en, hi
 Canonical: https://jambhakti.com/.well-known/security.txt

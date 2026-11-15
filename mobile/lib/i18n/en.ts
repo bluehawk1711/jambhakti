@@ -36,6 +36,13 @@ export const en = {
   'common.guest': 'Guest',
   'common.notSignedIn': 'Not signed in',
   'common.songs': 'songs',
+  'common.notNow': 'Not now',
+
+  // Push notifications (permission rationale dialog)
+  'push.enableTitle': 'Turn on notifications',
+  'push.enableBody':
+    'Get notified when new bhajans and playlists are added. You can change this any time in Settings.',
+  'push.enableCta': 'Allow',
 
   // Error boundary
   'errorBoundary.message': 'An unexpected error occurred. Please try again.',
