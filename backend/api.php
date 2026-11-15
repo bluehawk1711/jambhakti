@@ -7,12 +7,27 @@
 	include_once("includes/function.php");
 	include_once("includes/bcrypt.php");
 	include_once("includes/user_auth.php");
+	include_once("includes/google_auth.php");
 	include("language/app_language.php");
 	include("smtp_email.php");
 
 	define("APP_FROM_EMAIL", $settings_details['email_from']);
 
-	define("PACKAGE_NAME", $settings_details['package_name']);
+	/*
+	 * Package gate. Prefer the Settings row, but fall back to .env / the app
+	 * default when it is blank. checkSignSalt() compares this for equality on
+	 * every request, so a blank setting rejects EVERY client with
+	 * "Invalid package name" — no value an app could send can ever match, which
+	 * looks like a client bug while the API is simply unconfigured.
+	 */
+	$resolved_package_name = trim((string) ($settings_details['package_name'] ?? ''));
+	if ($resolved_package_name === '' && function_exists('app_env')) {
+		$resolved_package_name = trim((string) app_env('API_PACKAGE_NAME', ''));
+	}
+	if ($resolved_package_name === '') {
+		$resolved_package_name = 'com.jambhakti.app';
+	}
+	define("PACKAGE_NAME", $resolved_package_name);
 
 	date_default_timezone_set("Asia/Kolkata");
 
@@ -1116,7 +1131,11 @@
 				$query1 = mysqli_query($mysqli, "SELECT * FROM tbl_rating WHERE post_id  = '" . $song_id . "' AND `ip` = '" . intval($get_method['user_id']) . "' ");
 				$data1 = mysqli_fetch_assoc($query1);
 
-				if (@count($data1) != 0) {
+				// Truthiness, not count(): $data1 is null when the user has not
+				// rated this song, and count(null) is a TypeError on PHP 8 — the
+				// @ suppressor only hides warnings, so it turned this request into
+				// an empty HTTP 500 for every signed-in listener.
+				if ($data1) {
 					$row['user_rate'] = $data1['rate'];
 				} else {
 					$row['user_rate'] = 0;
@@ -1458,7 +1477,8 @@
 				$sum_rates[] = $data['rate'];
 			}
 
-			if (@count($rate_db)) {
+			// $rate_db is always an array here; plain count() is PHP 8 safe.
+			if (count($rate_db) > 0) {
 				$rate_times = count($rate_db);
 				$sum_rates = array_sum($sum_rates);
 				$rate_value = $sum_rates / $rate_times;
@@ -1822,6 +1842,195 @@
 
 		header( 'Content-Type: application/json; charset=utf-8' );
 		echo json_encode($set,JSON_UNESCAPED_UNICODE);
+		die();
+	}
+	else if($get_method['method_name']=="user_google_login")
+	{
+		// Google Sign-In. The client signs in with Google (expo-auth-session in
+		// the app, Google Identity Services on the site) and posts the resulting
+		// ID token here. includes/google_auth.php verifies Google's RS256
+		// signature, audience, issuer and expiry before the email inside it is
+		// trusted — a client-supplied email/name is NEVER accepted.
+		$id_token = trim((string)($get_method['id_token'] ?? ''));
+		$set = ['ONLINE_MP3' => []];
+
+		// Same shape as user_login's limiter: a token is expensive to verify
+		// (JWKS fetch on a cold cache), so cap attempts per IP.
+		$ip = api_client_ip();
+		$rate_key = 'google_ip_' . $ip;
+		if (!user_auth_rate_ok($rate_key, 30, 900)) {
+			header('Content-Type: application/json; charset=utf-8');
+			http_response_code(429);
+			echo json_encode(['ONLINE_MP3' => [['msg' => 'Too many sign-in attempts. Please try again later.', 'success' => '0']]], JSON_UNESCAPED_UNICODE);
+			die();
+		}
+		user_auth_rate_hit($rate_key, 900);
+
+		$identity = null;
+		try {
+			$identity = google_verify_id_token($id_token);
+		} catch (GoogleAuthError $e) {
+			// The messages are safe to show: they never echo the token or
+			// Google's internal errors.
+			$set['ONLINE_MP3'][] = array('msg' => $e->getMessage(), 'success' => '0');
+		} catch (Throwable $e) {
+			error_log('[jambhakti] google_verify_id_token failed: ' . $e->getMessage());
+			$set['ONLINE_MP3'][] = array('msg' => 'Google sign-in failed. Please try again.', 'success' => '0');
+		}
+
+		if ($identity !== null) {
+			// google_sub ships in migrations/005. Detect it so a host that skipped
+			// the migration reports one clear error instead of failing every
+			// prepare() silently.
+			$col = $mysqli->query("SHOW COLUMNS FROM tbl_users LIKE 'google_sub'");
+			if (!$col || $col->num_rows === 0) {
+				error_log('[jambhakti] user_google_login: tbl_users.google_sub missing — run migrations/005_add_tbl_users_google_sub.sql');
+				$set['ONLINE_MP3'][] = array('msg' => 'Google sign-in is not available right now. Please sign in with email.', 'success' => '0');
+			} else {
+				$sub        = (string) $identity['sub'];
+				$email      = (string) $identity['email'];
+				$user_id    = 0;
+				$user_name  = '';
+				$user_email = '';
+				$login_error = '';
+
+				// 1. Already linked: Google's stable account id wins over the
+				// email, which a Google account can change.
+				$stmt = $mysqli->prepare("SELECT id, name, email, google_sub, status FROM tbl_users WHERE google_sub = ? LIMIT 1");
+				if ($stmt) {
+					$stmt->bind_param("s", $sub);
+					$stmt->execute();
+					$linked = $stmt->get_result()->fetch_assoc();
+					$stmt->close();
+
+					if ($linked) {
+						if (intval($linked['status']) !== 1) {
+							$login_error = $app_lang['account_deactive'];
+						} else {
+							$user_id    = intval($linked['id']);
+							$user_name  = $linked['name'];
+							$user_email = $linked['email'];
+						}
+					}
+				} else {
+					$login_error = 'Google sign-in is not available right now. Please sign in with email.';
+				}
+
+				// 2. First Google sign-in for this address: link the existing
+				// password account (only because Google proved the address), or
+				// create a password-less Google account.
+				if ($user_id === 0 && $login_error === '') {
+					$stmt = $mysqli->prepare("SELECT id, name, email, google_sub, status FROM tbl_users WHERE email = ? ORDER BY id ASC LIMIT 1");
+					if ($stmt) {
+						$stmt->bind_param("s", $email);
+						$stmt->execute();
+						$existing = $stmt->get_result()->fetch_assoc();
+						$stmt->close();
+
+						if ($existing) {
+							$existing_sub = (string) ($existing['google_sub'] ?? '');
+							if (intval($existing['status']) !== 1) {
+								$login_error = $app_lang['account_deactive'];
+							} else if ($existing_sub !== '' && $existing_sub !== $sub) {
+								$login_error = 'This email is already linked to a different Google account.';
+							} else {
+								if ($existing_sub === '') {
+									$link = $mysqli->prepare("UPDATE tbl_users SET google_sub = ? WHERE id = ? AND (google_sub IS NULL OR google_sub = '')");
+									if ($link) {
+										$link_user_id = intval($existing['id']);
+										$link->bind_param("si", $sub, $link_user_id);
+										$link->execute();
+										$link->close();
+									}
+								}
+								$user_id    = intval($existing['id']);
+								$user_name  = $existing['name'];
+								$user_email = $existing['email'];
+							}
+						} else {
+							// Random password: a Google account has no password to guess,
+							// and user_login only accepts Normal accounts anyway.
+							$hashed     = hash_password(bin2hex(random_bytes(32)));
+							$user_type  = 'Google';
+							$status     = '1';
+							$registered = time();
+							$phone      = '';
+
+							$ins = $mysqli->prepare(
+								"INSERT INTO tbl_users (user_type, name, email, password, phone, auth_id, google_sub, registered_on, status)
+								 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+							);
+							if ($ins) {
+								$ins->bind_param("sssssssss", $user_type, $identity['name'], $email, $hashed, $phone, $sub, $sub, $registered, $status);
+								$ok = $ins->execute();
+								$user_id = $ok ? intval($mysqli->insert_id) : 0;
+								$ins->close();
+							}
+
+							if ($user_id > 0) {
+								$user_name  = $identity['name'];
+								$user_email = $email;
+							} else {
+								$login_error = $app_lang['register_fail'];
+							}
+						}
+					} else {
+						$login_error = 'Google sign-in is not available right now. Please sign in with email.';
+					}
+				}
+
+				if ($user_id > 0) {
+					// Active log (same bookkeeping as user_login).
+					$now = time();
+					$chk = $mysqli->prepare("SELECT id FROM tbl_active_log WHERE user_id = ? LIMIT 1");
+					if ($chk) {
+						$chk->bind_param("i", $user_id);
+						$chk->execute();
+						$has_log = $chk->get_result()->num_rows > 0;
+						$chk->close();
+
+						if ($has_log) {
+							$lg = $mysqli->prepare("UPDATE tbl_active_log SET date_time = ? WHERE user_id = ?");
+							if ($lg) { $lg->bind_param("ii", $now, $user_id); $lg->execute(); $lg->close(); }
+						} else {
+							$lg = $mysqli->prepare("INSERT INTO tbl_active_log (user_id, date_time) VALUES (?, ?)");
+							if ($lg) { $lg->bind_param("ii", $user_id, $now); $lg->execute(); $lg->close(); }
+						}
+					}
+
+					$token = user_auth_issue($mysqli, $user_id);
+					if ($token === '') {
+						error_log('[jambhakti] user_auth_issue failed for Google user ' . $user_id
+							. ' — run migrations/004_create_tbl_user_tokens.sql');
+						header('Content-Type: application/json; charset=utf-8');
+						http_response_code(500);
+						echo json_encode(['ONLINE_MP3' => [[
+							'msg' => 'Could not start a session. Please try again later.',
+							'success' => '0',
+						]]], JSON_UNESCAPED_UNICODE);
+						die();
+					}
+
+					$set['ONLINE_MP3'][] = array(
+						'user_id' => strval($user_id),
+						'name'    => $user_name,
+						'email'   => $user_email,
+						'token'   => $token,
+						'auth_id' => $token, // legacy field name kept for older clients
+						'msg'     => $app_lang['login_success'],
+						'success' => '1'
+					);
+				} else {
+					$set['ONLINE_MP3'][] = array(
+						'msg' => $login_error !== '' ? $login_error : 'Google sign-in failed. Please try again.',
+						'success' => '0'
+					);
+				}
+			}
+		}
+
+		header( 'Content-Type: application/json; charset=utf-8' );
+		echo json_encode($set, JSON_UNESCAPED_UNICODE);
 		die();
 	}
 	else if($get_method['method_name']=="user_logout")

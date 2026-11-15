@@ -39,6 +39,7 @@
                 <br><b>Song Rating </b> (Method: song_rating) (Parameter: post_id, user_id, rate)
                 <br><b>User Register</b>(Method: user_register) (Parameter: name, email, password, phone, auth_id, type(Normal, Google, Facebook))
                 <br><b>User Login</b>(Method: user_login) (Parameter: email, password, auth_id, type[Normal, Google, Facebook])
+                <br><b>User Google Login</b>(Method: user_google_login) (Parameter: id_token — a Google ID token, verified server-side)
                 <br><b>User Profile</b>(Method: user_profile) (Parameter:user_id)
                 <br><b>User Profile Update</b>(Method: user_profile_update) (Parameter: user_id, name, email, password, phone)
                 <br><b>Forgot Password</b>(Method: forgot_pass) (Parameter: user_email)

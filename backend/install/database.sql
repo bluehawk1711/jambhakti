@@ -459,6 +459,7 @@ CREATE TABLE `tbl_users` (
   `password` text NOT NULL,
   `phone` varchar(50) DEFAULT NULL,
   `auth_id` varchar(255) NOT NULL DEFAULT '0',
+  `google_sub` varchar(64) DEFAULT NULL,
   `registered_on` varchar(200) NOT NULL DEFAULT '0',
   `status` int(2) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
@@ -568,7 +569,8 @@ ALTER TABLE `tbl_song_suggest`
 -- Indexes for table `tbl_users`
 --
 ALTER TABLE `tbl_users`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `uniq_google_sub` (`google_sub`);
 
 --
 -- AUTO_INCREMENT for dumped tables

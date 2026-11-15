@@ -443,7 +443,12 @@ function checkSignSalt($data_info)
         exit();
     }
 
-    if (!isset($data_arr['package_name']) || $data_arr['package_name'] !== PACKAGE_NAME) {
+    // Trim both sides: a trailing newline/space pasted into the Settings field
+    // should not lock every app out of the API.
+    $incoming_package = is_scalar($data_arr['package_name'] ?? null)
+        ? trim((string) $data_arr['package_name'])
+        : '';
+    if ($incoming_package === '' || $incoming_package !== trim((string) PACKAGE_NAME)) {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['ONLINE_MP3' => [['success' => -1, 'msg' => 'Invalid package name']]]);
         exit();

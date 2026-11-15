@@ -290,6 +290,18 @@ $crossUserOk = !$crossUser['ok'];
 printf("%-26s %s\n", 'reject token/user mismatch', $crossUserOk ? 'PASS' : 'FAIL');
 if ($crossUserOk) { $pass++; } else { $fail++; $failures[] = "token for user $SESSION_USER_ID accessed user $otherId"; }
 
+// A Google ID token we did not get from Google must never mint a session.
+// Regression for the removed `type=Google` branches, which trusted the
+// client's email and would hand out a token for any address.
+$bogusGoogle = signed_request($baseUrl, 'user_google_login',
+    ['id_token' => 'not.a.valid-jwt'], $PACKAGE_NAME, $SALT_KEY);
+$bogusRow = $bogusGoogle['data']['ONLINE_MP3'][0] ?? [];
+$bogusGoogleOk = isset($bogusRow['success'])
+    && (string) $bogusRow['success'] === '0'
+    && empty($bogusRow['token']);
+printf("%-26s %s\n", 'reject bogus Google token', $bogusGoogleOk ? 'PASS' : 'FAIL');
+if ($bogusGoogleOk) { $pass++; } else { $fail++; $failures[] = 'user_google_login accepted a bogus id_token'; }
+
 // ---------------------------------------------------------------
 // 4. Unknown method must return a JSON error, not an empty body (bug A18)
 // ---------------------------------------------------------------
