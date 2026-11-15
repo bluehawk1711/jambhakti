@@ -107,6 +107,16 @@ const ADS_CONNECT = [
   "https://googleads.g.doubleclick.net",
 ].join(" ");
 
+/**
+ * Google Identity Services (components/site/google-sign-in-button.tsx).
+ *
+ * The loader is a script from accounts.google.com, the button itself renders
+ * in an accounts.google.com iframe, and the flow talks back over connect-src.
+ * Without these the button is blocked by CSP and the failure looks like a
+ * broken integration, not a policy.
+ */
+const GIS_ORIGIN = "https://accounts.google.com";
+
 function isAdminPath(pathname: string): boolean {
   return ADMIN_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
@@ -118,15 +128,15 @@ function buildCsp(): string {
     "default-src 'self'",
     // 'unsafe-inline' is required by the prerendered shell (see the header
     // comment); script-src-attr below still refuses inline handlers.
-    `script-src 'self' 'unsafe-inline'${IS_DEV ? " 'unsafe-eval'" : ""} ${ADS_SCRIPT}`,
+    `script-src 'self' 'unsafe-inline'${IS_DEV ? " 'unsafe-eval'" : ""} ${ADS_SCRIPT} ${GIS_ORIGIN}`,
     "script-src-attr 'none'",
     // Next/Tailwind inject inline <style>; inline CSS cannot execute script.
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: https:${API_SRC}${IS_DEV ? " http:" : ""}`,
     `media-src 'self' blob: https:${API_SRC}${IS_DEV ? " http:" : ""}`,
     "font-src 'self' data:",
-    `connect-src 'self'${API_SRC} ${ADS_CONNECT}${IS_DEV ? " http: ws: wss:" : ""}`,
-    `frame-src 'self' ${ADS_FRAME}`,
+    `connect-src 'self'${API_SRC} ${ADS_CONNECT} ${GIS_ORIGIN}${IS_DEV ? " http: ws: wss:" : ""}`,
+    `frame-src 'self' ${ADS_FRAME} ${GIS_ORIGIN}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
