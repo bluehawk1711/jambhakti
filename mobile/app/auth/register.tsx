@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { api } from '@/lib/api/apiMethods';
+import { isGoogleSignInConfigured } from '@/lib/api/apiConfig';
 import { useColor } from '@/hooks/useColor';
 import { useTranslation } from '@/lib/i18n';
 import { router } from 'expo-router';
@@ -18,6 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { ApiUrlButton } from '@/components/ApiUrlButton';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { FloatingInput } from '@/components/ui/input';
 import { adoptCacheForUser, warmPublicCache } from '@/lib/api/appCache';
 import { Button } from '@/components/ui/button';
@@ -291,6 +293,22 @@ export default function RegisterScreen() {
           <Button size="lg" onPress={handleRegister} disabled={isLoading} loading={isLoading}>
             {t('auth.signUp')}
           </Button>
+
+          {/* Same account path as email sign-up — Google proves the address.
+              Hidden together with its divider when no client id is set. */}
+          {isGoogleSignInConfigured() ? (
+            <>
+              <View style={styles.orRow}>
+                <View style={[styles.orLine, { backgroundColor: border }]} />
+                <Text style={[styles.orText, { color: mutedForeground }]}>
+                  {t('auth.or')}
+                </Text>
+                <View style={[styles.orLine, { backgroundColor: border }]} />
+              </View>
+
+              <GoogleSignInButton />
+            </>
+          ) : null}
         </View>
 
         <View style={styles.signInContainer}>
@@ -369,6 +387,19 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     gap: SPACING.md,
     ...ELEVATION.medium,
+  },
+  orRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  orLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+  },
+  orText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   eyeButton: {
     width: TOUCH_TARGET - 8,

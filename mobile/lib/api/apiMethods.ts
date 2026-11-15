@@ -247,6 +247,18 @@ export const api = {
   },
 
   /**
+   * Exchange a Google ID token for an app session.
+   *
+   * The token is verified server-side (signature, audience, issuer, expiry,
+   * verified email) — this call sends no email or name, because the backend
+   * only trusts identity Google signed.
+   */
+  googleLogin: async (idToken: string): Promise<ApiUser> => {
+    const data = await apiRequest("user_google_login", { id_token: idToken });
+    return extractObject(data) as unknown as ApiUser;
+  },
+
+  /**
    * Revoke the session token server-side.
    *
    * Clearing the local store alone leaves the token valid for its full

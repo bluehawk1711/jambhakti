@@ -25,6 +25,9 @@ interface AppEnv {
   EXPO_PUBLIC_ADMOB_IOS_BANNER?: string;
   EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL?: string;
   EXPO_PUBLIC_ONESIGNAL_APP_ID?: string;
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?: string;
+  EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?: string;
+  EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?: string;
 }
 
 const env = (process.env ?? {}) as AppEnv;
@@ -55,6 +58,27 @@ export const ADMOB_CONFIG = {
 export const ONESIGNAL_CONFIG = {
   appId: env.EXPO_PUBLIC_ONESIGNAL_APP_ID || extra.onesignalAppId || "",
 };
+
+/**
+ * Google Sign-In OAuth client ids (public values, not secrets).
+ *
+ * One per platform, from Google Cloud Console → Credentials. The backend
+ * verifies the ID token's audience against GOOGLE_CLIENT_IDS, so every client
+ * id used here must also be listed there. Empty config hides the Google
+ * button instead of failing after the account chooser.
+ */
+export const GOOGLE_CONFIG = {
+  webClientId: env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || extra.googleWebClientId || "",
+  iosClientId: env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || extra.googleIosClientId || "",
+  androidClientId:
+    env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || extra.googleAndroidClientId || "",
+};
+
+export function isGoogleSignInConfigured(): boolean {
+  return Boolean(
+    GOOGLE_CONFIG.webClientId || GOOGLE_CONFIG.iosClientId || GOOGLE_CONFIG.androidClientId
+  );
+}
 
 /**
  * ngrok free-tier interstitial (ERR_NGROK_6024): ngrok shows a browser warning

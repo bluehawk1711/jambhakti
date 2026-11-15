@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { api } from '@/lib/api/apiMethods';
+import { isGoogleSignInConfigured } from '@/lib/api/apiConfig';
 import { useColor } from '@/hooks/useColor';
 import { useTranslation } from '@/lib/i18n';
 import { router } from 'expo-router';
@@ -18,6 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Eye, EyeOff, Lock, Mail } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { ApiUrlButton } from '@/components/ApiUrlButton';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { FloatingInput } from '@/components/ui/input';
 import { adoptCacheForUser, warmPublicCache } from '@/lib/api/appCache';
 import { Button } from '@/components/ui/button';
@@ -245,6 +247,22 @@ export default function LoginScreen() {
           <Button size="lg" onPress={handleLogin} disabled={isLoading} loading={isLoading}>
             {t('auth.signIn')}
           </Button>
+
+          {/* Both the divider and the button disappear with no client id —
+              an "or" above nothing is just a layout bug. */}
+          {isGoogleSignInConfigured() ? (
+            <>
+              <View style={styles.orRow}>
+                <View style={[styles.orLine, { backgroundColor: border }]} />
+                <Text style={[styles.orText, { color: mutedForeground }]}>
+                  {t('auth.or')}
+                </Text>
+                <View style={[styles.orLine, { backgroundColor: border }]} />
+              </View>
+
+              <GoogleSignInButton />
+            </>
+          ) : null}
         </View>
 
         <View style={styles.signUpContainer}>
@@ -328,6 +346,19 @@ const styles = StyleSheet.create({
     height: TOUCH_TARGET - 8,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  orRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  orLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+  },
+  orText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   forgotPassword: {
     alignSelf: 'flex-end',

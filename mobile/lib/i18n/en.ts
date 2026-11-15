@@ -324,6 +324,9 @@ export const en = {
   'auth.fullName': 'Full name',
   'auth.showPassword': 'Show password',
   'auth.hidePassword': 'Hide password',
+  'auth.continueWithGoogle': 'Continue with Google',
+  'auth.googleSignInFailed': 'Google sign-in failed',
+  'auth.or': 'or',
 
   // Legal
   'legal.termsTitle': 'Terms & Conditions',

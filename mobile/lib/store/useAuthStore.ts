@@ -158,12 +158,26 @@ export const useAuthStore = create<AuthState>()(
         const s = (persisted ?? {}) as Partial<AuthState>;
         const token = isSessionToken(s.token) ? s.token : null;
         setApiAuthToken(token);
+
+        // No usable token means no session: drop the persisted user/userId too.
+        // Keeping a userId without a token makes the API send `user_id` with no
+        // `token`, which the backend answers with HTTP 401 (success -3) — one
+        // failed call per screen on every cold start until the user signs in.
+        if (!token) {
+          return {
+            ...current,
+            user: null,
+            userId: null,
+            token: null,
+            isAuthenticated: false,
+          } as AuthState;
+        }
+
         return {
           ...current,
           ...s,
           token,
-          // A persisted session with no usable token is not authenticated.
-          isAuthenticated: Boolean(token) && Boolean(s.user),
+          isAuthenticated: Boolean(s.user),
         } as AuthState;
       },
     }

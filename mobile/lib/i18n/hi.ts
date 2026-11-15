@@ -324,6 +324,9 @@ export const hi = {
   'auth.fullName': 'पूरा नाम',
   'auth.showPassword': 'पासवर्ड दिखाएँ',
   'auth.hidePassword': 'पासवर्ड छिपाएँ',
+  'auth.continueWithGoogle': 'Google से जारी रखें',
+  'auth.googleSignInFailed': 'Google साइन-इन विफल',
+  'auth.or': 'या',
 
   // Legal
   'legal.termsTitle': 'नियम एवं शर्तें',
