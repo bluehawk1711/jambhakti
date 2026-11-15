@@ -10,7 +10,8 @@
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
-    "test:bff": "node tests/admin-bff.mjs"
+    "test:bff": "node tests/admin-bff.mjs",
+    "test:site-session": "node tests/site-session.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

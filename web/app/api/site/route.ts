@@ -32,7 +32,7 @@ const SITE_TOKEN_COOKIE = "jb_site_token";
 const SITE_TOKEN_MAX_AGE = 60 * 60 * 24 * 30; // 30d — matches USER_TOKEN_TTL
 
 /** Methods whose response carries a freshly minted token. */
-const AUTH_METHODS = new Set(["user_login", "user_register"]);
+const AUTH_METHODS = new Set(["user_login", "user_register", "user_google_login"]);
 
 /** Uniform response shape consumed by lib/site/api.ts. */
 export interface SiteProxyResponse {
@@ -41,14 +41,21 @@ export interface SiteProxyResponse {
   data?: unknown;
   /** Error message when !ok. */
   msg?: string;
+  /**
+   * Backend `success` code when the call was rejected (-3 = expired session).
+   * The client uses it to sign the listener out instead of matching on the
+   * message text, which is translated/rewritten server-side.
+   */
+  code?: number;
 }
 
 function sign(salt: string): string {
   return createHash("md5").update(SITE_SALT_KEY + salt).digest("hex");
 }
 
-function failure(msg: string, status = 200): Response {
+function failure(msg: string, status = 200, code?: number): Response {
   const body: SiteProxyResponse = { ok: false, msg };
+  if (code !== undefined) body.code = code;
   return Response.json(body, { status });
 }
 
@@ -176,7 +183,11 @@ export async function POST(request: Request): Promise<Response> {
       if (success === -3) {
         jar.delete(SITE_TOKEN_COOKIE);
       }
-      return failure(String(first.msg ?? "Request rejected by the API"));
+      return failure(
+        String(first.msg ?? "Request rejected by the API"),
+        200,
+        success,
+      );
     }
   }
 

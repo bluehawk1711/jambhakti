@@ -26,12 +26,15 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
+import { GoogleSignInButton } from "@/components/site/google-sign-in-button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SiteApiError } from "@/lib/site/api";
+import { SITE_GOOGLE_CLIENT_ID } from "@/lib/site/config";
 import {
   useSiteForgotPassword,
+  useSiteGoogleLogin,
   useSiteLogin,
   useSiteRegister,
 } from "@/lib/site/queries";
@@ -53,6 +56,7 @@ export function AuthModal() {
 
   const login = useSiteLogin();
   const register = useSiteRegister();
+  const google = useSiteGoogleLogin();
   const forgot = useSiteForgotPassword();
 
   const [tab, setTab] = useState("login");
@@ -120,8 +124,21 @@ export function AuthModal() {
     });
   };
 
+  /**
+   * Google ID token → session. The token was verified server-side; the API
+   * answers with the same row shape as user_login and /api/site moves the
+   * session token into the HttpOnly cookie before the browser sees it.
+   */
+  const handleGoogle = (idToken: string) => {
+    google.mutate(idToken, {
+      onSuccess: (user) =>
+        completeAuth(user, `Welcome, ${nameOf(user, emailOf(user))}`),
+      onError: (error) => toast.error(errorMessage(error)),
+    });
+  };
+
   const pending = useSiteUi((s) => s.pendingPlay);
-  const busy = login.isPending || register.isPending;
+  const busy = login.isPending || register.isPending || google.isPending;
 
   return (
     <Dialog
@@ -130,7 +147,9 @@ export function AuthModal() {
         if (!next) closeAuth();
       }}
     >
-      <DialogContent className="sm:max-w-sm">
+      {/* Cap the height and scroll: on short screens the card was taller
+          than the viewport, so the Google button below the tabs was cut off. */}
+      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>
             {mode === "forgot" ? "Reset password" : "Sign in to play"}
@@ -178,6 +197,7 @@ export function AuthModal() {
             </FieldGroup>
           </form>
         ) : (
+        <>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="w-full">
             <TabsTrigger value="login" className="flex-1">
@@ -279,6 +299,18 @@ export function AuthModal() {
             </form>
           </TabsContent>
         </Tabs>
+
+        {SITE_GOOGLE_CLIENT_ID ? (
+          <>
+            <div className="flex items-center gap-3">
+              <span className="h-px flex-1 bg-border" />
+              <span className="text-xs font-medium text-muted-foreground">or</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <GoogleSignInButton onCredential={handleGoogle} />
+          </>
+        ) : null}
+        </>
         )}
       </DialogContent>
     </Dialog>

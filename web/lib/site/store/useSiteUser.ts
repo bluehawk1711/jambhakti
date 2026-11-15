@@ -8,6 +8,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import { setSiteAuthExpiredHandler } from "@/lib/site/api";
+
 export interface SiteUser {
   userId: number;
   name: string;
@@ -52,6 +54,21 @@ export const useSiteUser = create<SiteUserState>()(
     },
   ),
 );
+
+/**
+ * Expired session (backend success = -3): the proxy has already cleared the
+ * HttpOnly cookie, so keeping the persisted user only makes the site worse.
+ * Every page keys its queries on `user?.userId`, and a user_id without a valid
+ * token is rejected with 401 — the lists would stay stuck in an error state.
+ * Dropping the user here flips those pages to their anonymous query (or the
+ * sign-in prompt) and the data loads again.
+ */
+setSiteAuthExpiredHandler(() => {
+  if (useSiteUser.getState().user) {
+    // Local only: the token is already dead, so there is nothing to revoke.
+    useSiteUser.setState({ user: null });
+  }
+});
 
 /** Non-reactive read — safe inside store actions (play() auth gate). */
 export const getSiteUser = () => useSiteUser.getState().user;

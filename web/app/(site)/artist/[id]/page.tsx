@@ -61,7 +61,7 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="mx-auto max-w-screen-2xl space-y-6 pb-4">
-      {/* AuraBeats hero — glass panel, round art, eyebrow/title/meta/Play. */}
+      {/*hero — glass panel, round art, eyebrow/title/meta/Play. */}
       <header className="blur-panel flex flex-col gap-5 p-5 sm:flex-row sm:items-end">
         <span className="mx-auto size-36 shrink-0 overflow-hidden rounded-full bg-elev shadow-xl ring-1 ring-black/10 sm:mx-0 sm:size-40">
           {artist?.artist_image ? (
@@ -70,7 +70,7 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
               alt={artist.artist_name}
               fill
               sizes="(max-width: 640px) 144px, 160px"
-              className="object-cover"
+              className="object-cover static!"
               priority
             />
           ) : (

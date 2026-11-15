@@ -24,5 +24,14 @@ export const SITE_PACKAGE_NAME = "com.jambhakti.app";
  */
 export const ADS_ENABLED = process.env.NEXT_PUBLIC_ADS_ENABLED !== "false";
 
+/**
+ * Google Sign-In web client id (public, not a secret).
+ *
+ * Used by the listener auth modal through Google Identity Services; the ID
+ * token Google returns is verified by api.php against GOOGLE_CLIENT_IDS in
+ * the backend .env. Empty hides the Google button.
+ */
+export const SITE_GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "";
+
 /** How long the server proxy waits on the PHP backend before giving up. */
 export const SITE_API_TIMEOUT_MS = 15_000;

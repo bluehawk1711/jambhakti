@@ -6,10 +6,29 @@
 import type { SiteProxyResponse } from "@/app/api/site/route";
 
 export class SiteApiError extends Error {
-  constructor(message: string) {
+  /** Backend `success` code when the API rejected the call (e.g. -3). */
+  code?: number;
+
+  constructor(message: string, code?: number) {
     super(message);
     this.name = "SiteApiError";
+    this.code = code;
   }
+}
+
+/** success = -3 from the backend: the session token is missing/expired. */
+export const SITE_AUTH_EXPIRED = -3;
+
+/**
+ * Called when /api/site reports an expired session.
+ *
+ * Registered by the user store rather than imported into this module: the
+ * store already imports siteApi, so the reverse import would be a cycle.
+ */
+let onAuthExpired: (() => void) | null = null;
+
+export function setSiteAuthExpiredHandler(fn: (() => void) | null): void {
+  onAuthExpired = fn;
 }
 
 /**
@@ -41,7 +60,13 @@ export async function siteApi<T>(
   }
 
   if (!response.ok || !payload.ok) {
-    throw new SiteApiError(payload.msg ?? `Request failed (HTTP ${response.status})`);
+    // The proxy already dropped the HttpOnly cookie for -3; tell the store so
+    // the UI stops sending a user_id the backend will never accept.
+    if (payload.code === SITE_AUTH_EXPIRED) onAuthExpired?.();
+    throw new SiteApiError(
+      payload.msg ?? `Request failed (HTTP ${response.status})`,
+      payload.code,
+    );
   }
 
   return payload.data as T;

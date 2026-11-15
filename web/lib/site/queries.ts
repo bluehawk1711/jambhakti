@@ -352,6 +352,18 @@ export function useSiteLogin() {
   });
 }
 
+export function useSiteGoogleLogin() {
+  return useMutation({
+    // unwrapAuth (not extractObject): success:"0" must surface Google's
+    // rejection reason (unverified email, unlinked account…), not a generic
+    // "no user id" toast.
+    mutationFn: (idToken: string) =>
+      siteApi("user_google_login", { id_token: idToken }).then((data) =>
+        unwrapAuth<ApiUser>(data),
+      ),
+  });
+}
+
 export function useSiteRegister() {
   return useMutation({
     mutationFn: (vars: { name: string; email: string; password: string }) =>
