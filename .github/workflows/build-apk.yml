@@ -73,6 +73,12 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
+      # EXPO_PUBLIC_* values are inlined into the JS bundle at build time.
+      # Secrets are trimmed and never echoed: a trailing newline pasted into a
+      # secret used to end up inside the package name, which the API rejects
+      # with "Invalid package name" and the login screen shows as a failure.
+      # PACKAGE_NAME always falls back to the locked applicationId, so a build
+      # made without that secret still talks to the same backend package gate.
       - name: Write .env file
         working-directory: mobile
         env:
@@ -83,17 +89,35 @@ jobs:
           ADMOB_ANDROID_BANNER: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_BANNER }}
           ADMOB_ANDROID_INTERSTITIAL: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL }}
           ONESIGNAL_APP_ID: ${{ secrets.EXPO_PUBLIC_ONESIGNAL_APP_ID }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+          GOOGLE_IOS_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID }}
+          GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
         run: |
-          cat > .env << EOF
-          EXPO_PUBLIC_API_URL=$API_URL
-          EXPO_PUBLIC_SALT_KEY=$SALT_KEY
-          EXPO_PUBLIC_PACKAGE_NAME=$PACKAGE_NAME
-          EXPO_PUBLIC_ADMOB_ANDROID_APP_ID=$ADMOB_ANDROID_APP_ID
-          EXPO_PUBLIC_ADMOB_ANDROID_BANNER=$ADMOB_ANDROID_BANNER
-          EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL=$ADMOB_ANDROID_INTERSTITIAL
-          EXPO_PUBLIC_ONESIGNAL_APP_ID=$ONESIGNAL_APP_ID
-          EOF
-          cat .env
+          set -euo pipefail
+          : > .env
+          add() {
+            local name="$1" value="${2:-}"
+            # Strip CR/LF/spaces: a padded secret would be inlined verbatim.
+            value="$(printf '%s' "$value" | tr -d '[:space:]')"
+            if [ -n "$value" ]; then
+              printf '%s=%s\n' "$name" "$value" >> .env
+            else
+              echo "  $name not set — using the default"
+            fi
+          }
+          PACKAGE_NAME="$(printf '%s' "${PACKAGE_NAME:-}" | tr -d '[:space:]')"
+          echo "Writing mobile/.env (values withheld from the log):"
+          add EXPO_PUBLIC_API_URL "$API_URL"
+          add EXPO_PUBLIC_SALT_KEY "$SALT_KEY"
+          add EXPO_PUBLIC_PACKAGE_NAME "${PACKAGE_NAME:-com.jambhakti.app}"
+          add EXPO_PUBLIC_ADMOB_ANDROID_APP_ID "$ADMOB_ANDROID_APP_ID"
+          add EXPO_PUBLIC_ADMOB_ANDROID_BANNER "$ADMOB_ANDROID_BANNER"
+          add EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL "$ADMOB_ANDROID_INTERSTITIAL"
+          add EXPO_PUBLIC_ONESIGNAL_APP_ID "$ONESIGNAL_APP_ID"
+          add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID "$GOOGLE_WEB_CLIENT_ID"
+          add EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID "$GOOGLE_IOS_CLIENT_ID"
+          add EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID "$GOOGLE_ANDROID_CLIENT_ID"
+          echo "Wrote $(grep -c '=' .env) keys."
 
       - name: Install dependencies
         run: npm install

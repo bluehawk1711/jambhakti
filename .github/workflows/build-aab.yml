@@ -104,11 +104,15 @@ jobs:
           EXPO_PUBLIC_ADMOB_ANDROID_BANNER: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_BANNER }}
           EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL }}
           EXPO_PUBLIC_ONESIGNAL_APP_ID: ${{ secrets.EXPO_PUBLIC_ONESIGNAL_APP_ID }}
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+          EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID }}
+          EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
         run: |
           set -euo pipefail
           : > .env
           add() {
             local name="$1" value="${2:-}"
+            value="$(printf '%s' "$value" | tr -d '[:space:]')"
             if [ -n "$value" ]; then
               printf '%s=%s\n' "$name" "$value" >> .env
             else
@@ -118,8 +122,11 @@ jobs:
           echo "Writing mobile/.env (values withheld from the log):"
           add EXPO_PUBLIC_API_URL "$EXPO_PUBLIC_API_URL"
           add EXPO_PUBLIC_SALT_KEY "$EXPO_PUBLIC_SALT_KEY"
-          add EXPO_PUBLIC_PACKAGE_NAME "$EXPO_PUBLIC_PACKAGE_NAME"
+          add EXPO_PUBLIC_PACKAGE_NAME "${EXPO_PUBLIC_PACKAGE_NAME:-com.jambhakti.app}"
           add EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING "$EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING"
+          add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID "$EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID"
+          add EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID "$EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID"
+          add EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID "$EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID"
           add EXPO_PUBLIC_ADMOB_ANDROID_APP_ID "$EXPO_PUBLIC_ADMOB_ANDROID_APP_ID"
           add EXPO_PUBLIC_ADMOB_ANDROID_BANNER "$EXPO_PUBLIC_ADMOB_ANDROID_BANNER"
           add EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL "$EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL"
