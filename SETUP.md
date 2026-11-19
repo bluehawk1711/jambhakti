@@ -241,8 +241,8 @@ flavours:
 | CI **release APK** (`build-apk.yml`, build_type=release) | **also the runner's debug keystore** — that workflow runs `assembleRelease` with no signing injection (the Expo template signs release with `signingConfigs.debug`) ⇒ sideload/test only | same as above |
 | CI **AAB** (`build-aab.yml`) | the `ANDROID_KEYSTORE_*` upload keystore (injected by the workflow) | `keytool -list -v -keystore upload-keystore.jks -alias upload` |
 
-**There is currently no release keystore — create it first (before anything
-in §8):**
+**The upload keystore now exists** (fingerprints below; secrets already set).
+Keep this procedure for reference or if you ever rotate the key:
 
 ```bash
 keytool -genkeypair -v -storetype PKCS12 \
@@ -253,6 +253,19 @@ keytool -genkeypair -v -storetype PKCS12 \
 # Back the file up OUTSIDE the repo (password manager / offline). Losing it
 # means you can never update the Play Store listing again.
 ```
+
+> **This repo's upload key (created 2026-11-19, kept outside the repo in
+> `~/jambhakti-signing/`):** alias `upload`, PKCS12, validity 10,000 days.
+> Its fingerprints are the ones to register for Play-signed builds:
+>
+> ```
+> SHA1:   A3:99:EF:5C:04:AC:8F:B4:1F:D4:7D:F6:1C:5E:70:0B:F9:1D:57:DB
+> SHA256: 56:4E:91:D3:F6:76:A2:C5:2D:DE:11:5E:87:8D:2E:D6:05:17:FF:C6:25:45:24:3D:83:E7:9B:A9:51:8E:D6:E1
+> ```
+>
+> Back up `upload-keystore.jks` + `credentials.txt` somewhere offline now.
+> The GitHub `production` secrets hold a copy of the keystore and its
+> passwords; lose both and the Play listing can never be updated again.
 
 Then create **one Android OAuth client per SHA-1 you actually build with**
 (debug client + release client is the normal pair). All of them go into the
@@ -881,16 +894,21 @@ GitHub → Settings → Environments → dev / production
 `EXPO_PUBLIC_ADMOB_ANDROID_{APP_ID,BANNER,INTERSTITIAL}` (all still Google
 **test** ids), `FTP_{SERVER,USERNAME,PASSWORD}`.
 
-**`dev` environment (7):** the same seven `EXPO_PUBLIC_*` values.
+**`dev` environment (9):** the same seven `EXPO_PUBLIC_*` values plus
+`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`.
 
-**`production` environment:** *(empty)*.
+**`production` environment (6):** `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS=upload`,
+`ANDROID_KEY_PASSWORD`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`,
+`EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`. The AAB build is therefore signed
+with the upload key fingerprinted in §3.4.
 
 **Missing entirely (referenced by workflows but not set anywhere):**
 
 | Secret | Needed by | Notes |
 |--------|-----------|-------|
-| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | apk, aab, ios | without it the Google button ships hidden |
-| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | apk, aab, ios | **differs per environment** (SHA-1!) → set in *both* `dev` and `production`, not repo scope |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | apk, aab, ios | set on `dev` + `production` (web client of project `election-managment`) |
+| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | apk, aab, ios | set on both envs, but currently holds the **Desktop-type** client — replace with a real Android client (package + SHA-1) |
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | apk, aab, ios | same value everywhere → repo scope fine |
 | `EXPO_PUBLIC_ADMOB_IOS_APP_ID` / `_BANNER` / `_INTERSTITIAL` | ios | iOS builds currently fall back to test ids |
 | `EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING` | aab, ios | leave **unset** in `production` (ngrok only); `true` in `dev` |
@@ -1024,8 +1042,8 @@ SHA256: FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:
 Register this SHA-1 on a **debug/development** Android OAuth client
 (package `com.jambhakti.app`) and use its client id in the `dev` environment.
 The release AAB needs a **separate** Android client built from the upload
-keystore's SHA-1 — currently impossible to create because the
-`ANDROID_KEYSTORE_*` secrets do not exist yet (§8.3).
+keystore's SHA-1 (§3.4, `A3:99:EF:…:DB`) — the secrets for that key are now
+on the `production` environment, so the AAB build signs correctly.
 
 Create the Android OAuth client with the correct fingerprint (§3.4) and put
 **its** client id in the matching environment secret.
