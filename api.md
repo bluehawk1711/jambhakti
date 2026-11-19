@@ -33,7 +33,7 @@
 **All users MUST be authenticated to use the app.** There is no guest mode or anonymous access.
 
 - Login/Register screen is the first screen shown
-- `user_id` parameter is required on ALL API calls (except `user_register`, `user_login`, `forgot_pass`, `app_details`)
+- `user_id` parameter is required on ALL API calls (except `user_register`, `user_login`, `forgot_pass`, `reset_password`, `app_details`)
 - Favorites, playlists, downloads, and all personal features require auth
 - Unauthenticated requests return error: `success: -1, msg: "Authentication required"`
 
@@ -1099,10 +1099,14 @@ Update user profile details.
 
 ---
 
-### 24. Forgot Password
-**Method:** `forgot_pass`
+### 24. Forgot / Reset Password
 
-Send password reset email.
+Two-step password reset. Step 1 emails a short code; step 2 exchanges the code
+for a new password. The password is never changed by step 1 and is never sent
+by email.
+
+#### 24a. Request a reset code
+**Method:** `forgot_pass`
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -1113,30 +1117,69 @@ Send password reset email.
 {
   "ONLINE_MP3": [
     {
-      "msg": "Password sent to your email",
+      "msg": "If that address has an account, we've emailed a reset code.",
       "success": "1"
     }
   ]
 }
 ```
 
-**Response (Email Not Found):**
+**Response (Rate limited):** HTTP 429
 ```json
 {
   "ONLINE_MP3": [
-    {
-      "msg": "Email not found",
-      "success": "0"
-    }
+    { "msg": "Too many reset requests. Please try again later.", "success": "0" }
   ]
 }
 ```
 
 **Notes:**
-- Only works for Normal users
-- Generates random 7-character password
-- Password stored as MD5
-- Sends email with new password
+- The answer is identical for registered and unknown addresses — the endpoint
+  cannot be used to discover which emails exist.
+- Only `Normal` users (password accounts) can reset. Google-only accounts
+  (`user_type = 'Google'`) sign in with Google.
+- The code is 8 characters, expires after 30 minutes, can be used once, and is
+  stored hashed (SHA-256) — never in clear text.
+- Requesting a new code invalidates the previous one.
+- 3 requests per email and 10 per IP per hour.
+- The password is NOT changed by this call and existing sessions stay valid.
+
+#### 24b. Set the new password
+**Method:** `reset_password`
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `user_email` | string | Yes | The address the code was sent to |
+| `code` | string | Yes | The 8-character code from the email |
+| `new_password` | string | Yes | New password (8–200 characters) |
+
+**Response (Success):**
+```json
+{
+  "ONLINE_MP3": [
+    {
+      "msg": "Password updated. Please sign in with your new password.",
+      "success": "1"
+    }
+  ]
+}
+```
+
+**Response (Invalid code):**
+```json
+{
+  "ONLINE_MP3": [
+    { "msg": "Invalid or expired code.", "success": "0" }
+  ]
+}
+```
+
+**Notes:**
+- The error message never reveals whether the address or the code was wrong.
+- A wrong code counts as one attempt; after 5 attempts the code is burned.
+- On success every session of that account is revoked — the listener must sign
+  in again with the new password.
+- 20 confirmation attempts per IP per hour.
 
 ---
 
@@ -1849,7 +1892,7 @@ Never add an endpoint that trusts `user_id` from the request body alone.
 | `user_id` accepted as the credential (IDOR across all accounts) | Fixed — `tbl_user_tokens`, enforced in `checkSignSalt()` |
 | Google/Facebook login accepted an unverified identity claim | Fixed — branches removed (no client used them) |
 | MD5 password hashing | Fixed — bcrypt everywhere; legacy hashes upgraded on login |
-| No login rate limiting | Fixed — 10/email and 30/IP per 15 min; `forgot_pass` 3/email per hour |
+| No login rate limiting | Fixed — 10/email and 30/IP per 15 min; `forgot_pass` 3/email + 10/IP per hour; `reset_password` 20/IP per hour |
 | Hardcoded API signing key in source | Documented as non-secret by design; real auth is the token |
 | Hardcoded stream HMAC key | Fixed — `STREAM_SECRET` from `.env`, no fallback |
 | `stream.php` token bypass via `user_id` fallback | Fixed — signed token is the only accepted credential |

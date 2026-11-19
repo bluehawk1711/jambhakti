@@ -42,7 +42,8 @@
                 <br><b>User Google Login</b>(Method: user_google_login) (Parameter: id_token — a Google ID token, verified server-side)
                 <br><b>User Profile</b>(Method: user_profile) (Parameter:user_id)
                 <br><b>User Profile Update</b>(Method: user_profile_update) (Parameter: user_id, name, email, password, phone)
-                <br><b>Forgot Password</b>(Method: forgot_pass) (Parameter: user_email)
+                <br><b>Forgot Password</b>(Method: forgot_pass) (Parameter: user_email) — emails a reset code; the password is NOT changed
+                <br><b>Reset Password</b>(Method: reset_password) (Parameter: user_email, code, new_password) — verifies the code and sets the new password
                 <br><b>Report Songs</b>(Method: song_report) (Parameter:user_id,song_id,report)
                 <br><b>Song Suggestion</b>(Method: song_suggest) (Parameter: user_id, song_title, message) (File: song_image)
                 <br><b>Favourite Post</b>(Method: favourite_post) (Parameter: post_id, user_id, type[song])

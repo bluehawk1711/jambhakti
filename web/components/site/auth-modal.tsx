@@ -37,6 +37,7 @@ import {
   useSiteGoogleLogin,
   useSiteLogin,
   useSiteRegister,
+  useSiteResetPassword,
 } from "@/lib/site/queries";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
@@ -58,13 +59,16 @@ export function AuthModal() {
   const register = useSiteRegister();
   const google = useSiteGoogleLogin();
   const forgot = useSiteForgotPassword();
+  const reset = useSiteResetPassword();
 
   const [tab, setTab] = useState("login");
-  // "forgot" swaps the tabs for an email-only reset form (mobile parity).
-  const [mode, setMode] = useState<"auth" | "forgot">("auth");
+  // "forgot" = email step, "reset" = code + new password step (mobile parity).
+  const [mode, setMode] = useState<"auth" | "forgot" | "reset">("auth");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
   /** Sign in + replay whatever play request opened this modal. */
   const completeAuth = (user: ApiUser, welcome: string) => {
@@ -108,20 +112,47 @@ export function AuthModal() {
     );
   };
 
-  /** Email-only reset — the backend mails a new password to the address. */
+  /**
+   * Step 1 — ask the backend to email a reset code.
+   *
+   * The password is NOT changed here and the answer never says whether the
+   * address is registered, so the form never has to special-case "not found".
+   */
   const handleForgot = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     forgot.mutate(email.trim(), {
-      onSuccess: (result) => {
-        toast.success("Reset email sent", {
+      onSuccess: () => {
+        toast.success("Reset code sent", {
           description:
-            result.msg ?? "Check your inbox for your new password.",
+            "If that address has an account, we've emailed an 8-character code.",
         });
-        setMode("auth");
-        setPassword("");
+        setCode("");
+        setNewPassword("");
+        setMode("reset");
       },
       onError: (error) => toast.error(errorMessage(error)),
     });
+  };
+
+  /** Step 2 — present the emailed code and set the new password. */
+  const handleReset = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    reset.mutate(
+      { email: email.trim(), code: code.trim(), newPassword },
+      {
+        onSuccess: () => {
+          toast.success("Password updated", {
+            description: "Sign in with your new password.",
+          });
+          setCode("");
+          setNewPassword("");
+          setPassword("");
+          setTab("login");
+          setMode("auth");
+        },
+        onError: (error) => toast.error(errorMessage(error)),
+      },
+    );
   };
 
   /**
@@ -152,45 +183,93 @@ export function AuthModal() {
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>
-            {mode === "forgot" ? "Reset password" : "Sign in to play"}
+            {mode === "auth"
+              ? "Sign in to play"
+              : mode === "forgot"
+                ? "Reset password"
+                : "Choose a new password"}
           </DialogTitle>
           <DialogDescription>
-            {mode === "forgot"
-              ? "Enter your email and we'll send you a new password."
-              : pending
+            {mode === "auth"
+              ? pending
                 ? "Playback is for registered listeners — sign in and your song starts right away."
-                : "Browse freely, sign in to play music and save favourites."}
+                : "Browse freely, sign in to play music and save favourites."
+              : mode === "forgot"
+                ? "Enter your email and we'll send you a reset code."
+                : "Enter the code from your email and pick a new password."}
           </DialogDescription>
         </DialogHeader>
 
-        {mode === "forgot" ? (
-          <form className="flex flex-col gap-4" method="post" onSubmit={handleForgot}>
+        {mode !== "auth" ? (
+          <form
+            className="flex flex-col gap-4"
+            method="post"
+            onSubmit={mode === "forgot" ? handleForgot : handleReset}
+          >
             <FieldGroup>
+              {mode === "forgot" ? (
+                <Field>
+                  <FieldLabel htmlFor="site-forgot-email">Email</FieldLabel>
+                  <Input
+                    id="site-forgot-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </Field>
+              ) : (
+                <>
+                  <Field>
+                    <FieldLabel htmlFor="site-reset-code">Reset code</FieldLabel>
+                    <Input
+                      id="site-reset-code"
+                      autoComplete="one-time-code"
+                      spellCheck={false}
+                      placeholder="8-character code"
+                      required
+                      value={code}
+                      onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="site-reset-password">New password</FieldLabel>
+                    <PasswordInput
+                      id="site-reset-password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      required
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                    />
+                  </Field>
+                </>
+              )}
               <Field>
-                <FieldLabel htmlFor="site-forgot-email">Email</FieldLabel>
-                <Input
-                  id="site-forgot-email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </Field>
-              <Field>
-                <Button type="submit" disabled={forgot.isPending} className="gap-2">
+                <Button
+                  type="submit"
+                  disabled={mode === "forgot" ? forgot.isPending : reset.isPending}
+                  className="gap-2"
+                >
                   <MailCheck className="size-4" />
-                  {forgot.isPending ? "Sending…" : "Send new password"}
+                  {mode === "forgot"
+                    ? forgot.isPending
+                      ? "Sending…"
+                      : "Send reset code"
+                    : reset.isPending
+                      ? "Updating…"
+                      : "Reset password"}
                 </Button>
                 <FieldDescription className="text-center">
                   <button
                     type="button"
                     className="inline-flex items-center gap-1.5 underline underline-offset-4 hover:text-foreground"
-                    onClick={() => setMode("auth")}
+                    onClick={() => setMode(mode === "reset" ? "forgot" : "auth")}
                   >
                     <ArrowLeft className="size-3" />
-                    Back to sign in
+                    {mode === "reset" ? "Use a different email" : "Back to sign in"}
                   </button>
                 </FieldDescription>
               </Field>

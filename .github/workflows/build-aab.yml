@@ -231,6 +231,12 @@ jobs:
           fi
           echo "Signing credentials verified against keystore (alias: $ALIAS)"
 
+          # Publish the certificate fingerprints. They are public (Google Play
+          # shows them) and the Android OAuth client must be created with the
+          # SHA-1 of THIS upload key, not a debug key.
+          keytool -list -v -keystore "$KS" -storepass "$STORE_PASS" -alias "$ALIAS" \
+            | grep -E "Alias name|SHA1:|SHA256:" || true
+
           cat >> mobile/android/app/build.gradle <<'EOF'
 
           // ── Release signing (injected by CI from secrets) ──

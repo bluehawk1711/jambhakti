@@ -107,7 +107,7 @@ jambhakti/
 | **Artists** | `recent_artist_list`, `artist_list`, `artist_album_list`, `artist_name_songs` |
 | **Albums** | `album_list`, `album_songs`, `banner_songs` |
 | **Playlists** | `playlist`, `playlist_songs` |
-| **User** | `user_register`, `user_login`, `user_profile`, `user_profile_update`, `forgot_pass` |
+| **User** | `user_register`, `user_login`, `user_profile`, `user_profile_update`, `forgot_pass`, `reset_password` |
 | **Search** | `song_search` |
 | **Favorites** | `favourite_post`, `get_favourite_post` |
 | **Rating** | `song_rating`, `song_report`, `song_suggest` |

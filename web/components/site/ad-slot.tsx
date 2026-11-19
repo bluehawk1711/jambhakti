@@ -42,6 +42,13 @@ interface AdSlotProps {
 /** Google's public sample publisher id — used for test traffic by default. */
 const TEST_CLIENT = "ca-pub-3940256099942544";
 
+/**
+ * Google's AdSense sample slot. Only used while ADSENSE_TEST is on, so the
+ * site shows a real (test) creative instead of nothing before the AdSense
+ * account is approved and real slot ids exist. It is never charged.
+ */
+const TEST_SLOT = "1234567890";
+
 const ADSENSE_CLIENT =
   process.env.NEXT_PUBLIC_ADSENSE_CLIENT || TEST_CLIENT;
 
@@ -101,7 +108,7 @@ export function AdSlot({ variant, label, hint, className }: AdSlotProps) {
   const adsEnabled = useSiteUi((s) => s.adsEnabled);
   const insRef = useRef<HTMLModElement | null>(null);
   const pushedRef = useRef(false);
-  const slot = SLOT_BY_VARIANT[variant];
+  const slot = SLOT_BY_VARIANT[variant] ?? (ADSENSE_TEST ? TEST_SLOT : undefined);
 
   const visible = adsEnabled && Boolean(slot);
 
@@ -155,7 +162,7 @@ export function AdSlot({ variant, label, hint, className }: AdSlotProps) {
         data-ad-slot={slot}
         data-ad-format="auto"
         data-full-width-responsive="true"
-        {...(ADSENSE_TEST ? { "data-adtest": "true" } : {})}
+        {...(ADSENSE_TEST ? { "data-adtest": "on" } : {})}
       />
     </aside>
   );

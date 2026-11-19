@@ -9,7 +9,7 @@ import { useColor } from '@/hooks/useColor';
 import { useTranslation } from '@/lib/i18n';
 import { router } from 'expo-router';
 import { useIdTokenAuthRequest } from 'expo-auth-session/providers/google';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 /** BNA/Google blue; the rest of the button stays on theme. */
@@ -41,12 +41,8 @@ function ConfiguredGoogleSignInButton() {
   const textColor = useColor('text');
   const login = useAuthStore((s) => s.login);
   const [busy, setBusy] = useState(false);
-  // The response object survives re-renders; without a guard, StrictMode (or
-  // any later state change) would replay the same token and mint a second
-  // session for one tap.
-  const handledRef = useRef<string | null>(null);
 
-  const [request, response, promptAsync] = useIdTokenAuthRequest({
+  const [request, , promptAsync] = useIdTokenAuthRequest({
     clientId: GOOGLE_CONFIG.webClientId || undefined,
     webClientId: GOOGLE_CONFIG.webClientId || undefined,
     iosClientId: GOOGLE_CONFIG.iosClientId || undefined,
@@ -88,45 +84,49 @@ function ConfiguredGoogleSignInButton() {
     [login, t, toast]
   );
 
-  useEffect(() => {
-    if (!response) return;
-
-    if (response.type === 'error') {
-      setBusy(false);
-      toast.error(
-        t('auth.googleSignInFailed'),
-        response.error?.message || 'Google sign-in failed. Please try again.'
-      );
-      return;
-    }
-    if (response.type !== 'success') {
-      // "cancel" / "dismiss" — the listener closed Google's sheet.
-      setBusy(false);
-      return;
-    }
-
-    const idToken = response.params?.id_token ?? response.authentication?.idToken ?? '';
-    if (!idToken) {
-      setBusy(false);
-      toast.error(t('auth.googleSignInFailed'), 'Google did not return an ID token.');
-      return;
-    }
-    if (handledRef.current === idToken) return;
-    handledRef.current = idToken;
-    void exchangeToken(idToken);
-  }, [response, exchangeToken, t, toast]);
-
-  const handlePress = useCallback(() => {
+  /**
+   * Handle the chooser's result in the click handler instead of an effect.
+   * An effect on `response` re-runs after every re-render and, in StrictMode,
+   * can replay the same ID token (a second session for one tap).
+   */
+  const handlePress = useCallback(async () => {
     if (busy) return;
     setBusy(true);
-    void promptAsync().catch(() => {
+
+    let result: Awaited<ReturnType<typeof promptAsync>>;
+    try {
+      result = await promptAsync();
+    } catch {
       setBusy(false);
       toast.error(
         t('auth.googleSignInFailed'),
         'Could not open Google sign-in. Please try again.'
       );
-    });
-  }, [busy, promptAsync, t, toast]);
+      return;
+    }
+
+    if (result.type === 'error') {
+      setBusy(false);
+      toast.error(
+        t('auth.googleSignInFailed'),
+        result.error?.message || 'Google sign-in failed. Please try again.'
+      );
+      return;
+    }
+    if (result.type !== 'success') {
+      // "cancel" / "dismiss" — the listener closed Google's sheet.
+      setBusy(false);
+      return;
+    }
+
+    const idToken = result.params?.id_token ?? result.authentication?.idToken ?? '';
+    if (!idToken) {
+      setBusy(false);
+      toast.error(t('auth.googleSignInFailed'), 'Google did not return an ID token.');
+      return;
+    }
+    await exchangeToken(idToken);
+  }, [busy, promptAsync, exchangeToken, t, toast]);
 
   const label = t('auth.continueWithGoogle');
 

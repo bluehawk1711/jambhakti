@@ -176,3 +176,43 @@ function user_auth_rate_hit(string $key, int $window): void
     $data['count'] = intval($data['count']) + 1;
     @file_put_contents($file, json_encode($data));
 }
+
+/**
+ * Ensure the listener password-reset table exists (mirrors
+ * migrations/007_create_tbl_user_password_resets.sql). Idempotent.
+ *
+ * Same caveat as user_auth_ensure_table(): on a host whose DB user lacks
+ * CREATE this returns false, so run the migration explicitly.
+ */
+function user_auth_ensure_reset_table($mysqli)
+{
+    $sql = "CREATE TABLE IF NOT EXISTS `tbl_user_password_resets` (
+        `id` int(11) NOT NULL AUTO_INCREMENT,
+        `user_id` int(11) NOT NULL,
+        `code_hash` char(64) NOT NULL,
+        `expires_at` int(11) NOT NULL,
+        `used` tinyint(1) NOT NULL DEFAULT 0,
+        `attempts` int(11) NOT NULL DEFAULT 0,
+        `created_at` int(11) NOT NULL,
+        PRIMARY KEY (`id`),
+        KEY `idx_user_id` (`user_id`),
+        KEY `idx_expires_at` (`expires_at`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+    return $mysqli->query($sql);
+}
+
+/**
+ * Short, easy-to-type reset code (unambiguous uppercase + digits).
+ * Same alphabet as the admin panel's reset code — no I/O/0/1, so it survives
+ * being read off a phone screen and typed back in.
+ */
+function user_auth_reset_code(int $length = 8): string
+{
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $max = strlen($alphabet) - 1;
+    $out = '';
+    for ($i = 0; $i < $length; $i++) {
+        $out .= $alphabet[random_int(0, $max)];
+    }
+    return $out;
+}

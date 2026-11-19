@@ -151,6 +151,22 @@ jobs:
             --parallel --build-cache --no-daemon
         working-directory: mobile
 
+      # Debug builds are signed with the standard React Native debug keystore
+      # (~/.android/debug.keystore, created by the first Gradle run). Its SHA-1
+      # is what a locally-installed debug build presents to Google, so it has
+      # to be registered on the Android OAuth client too. Fingerprints are not
+      # secret; this only exists so the value does not have to be guessed.
+      - name: Print debug signing SHA-1
+        if: always()
+        run: |
+          KS="$HOME/.android/debug.keystore"
+          if [ -f "$KS" ]; then
+            keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey \
+              | grep -E "Alias name|SHA1:|SHA256:" || true
+          else
+            echo "No debug keystore at $KS (build produced no debug APK?) - skipping"
+          fi
+
       - name: Upload Debug APK
         if: inputs.build_type == 'debug'
         uses: actions/upload-artifact@v4

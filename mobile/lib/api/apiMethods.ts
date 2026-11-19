@@ -292,8 +292,36 @@ export const api = {
     return extractObject(data) as unknown as { msg: string; success: string };
   },
 
+  /**
+   * Step 1 of the password reset — the backend emails a short reset code.
+   *
+   * The password is NOT changed here (it used to be replaced with a random
+   * value and emailed in clear text); it only changes in resetPassword()
+   * once the emailed code is verified.
+   *
+   * The reply is deliberately generic — it never says whether the address is
+   * registered.
+   */
   forgotPassword: async (email: string): Promise<{ msg: string; success: string }> => {
     const data = await apiRequest("forgot_pass", { user_email: email });
+    return extractObject(data) as unknown as { msg: string; success: string };
+  },
+
+  /**
+   * Step 2 of the password reset — present the emailed code and set the new
+   * password. Only here does the password change, and the server revokes
+   * every existing session of that account.
+   */
+  resetPassword: async (
+    email: string,
+    code: string,
+    newPassword: string
+  ): Promise<{ msg: string; success: string }> => {
+    const data = await apiRequest("reset_password", {
+      user_email: email,
+      code,
+      new_password: newPassword,
+    });
     return extractObject(data) as unknown as { msg: string; success: string };
   },
 

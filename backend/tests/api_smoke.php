@@ -323,6 +323,55 @@ printf("%-26s %s\n", 'reject bogus Google token', $bogusGoogleOk ? 'PASS' : 'FAI
 if ($bogusGoogleOk) { $pass++; } else { $fail++; $failures[] = 'user_google_login accepted a bogus id_token'; }
 
 // ---------------------------------------------------------------
+// 3b. Password reset — the code flow must never touch the password
+// ---------------------------------------------------------------
+// Regression tests for the old forgot_pass behaviour, which REPLACED the
+// password on an unauthenticated request and emailed it in clear text.
+
+// A) forgot_pass must answer the same way for an unknown address — no
+//    "email not found" oracle. A random address keeps the per-email bucket
+//    clean; the per-IP bucket is 10/hour, so repeated runs can 429.
+$probeEmail = 'no-such-listener-' . bin2hex(random_bytes(4)) . '@example.invalid';
+$forgot = signed_request($baseUrl, 'forgot_pass', ['user_email' => $probeEmail], $PACKAGE_NAME, $SALT_KEY);
+$forgotRow = $forgot['data']['ONLINE_MP3'][0] ?? [];
+$forgotMsg = (string) ($forgotRow['msg'] ?? '');
+if ($forgot['http'] === 429) {
+    printf("%-26s %s  (rate limited — skipped)\n", 'forgot_pass is generic', 'SKIP');
+} else {
+    $forgotOk = isset($forgotRow['success'])
+        && (string) $forgotRow['success'] === '1'
+        && stripos($forgotMsg, 'not found') === false;
+    printf("%-26s %s\n", 'forgot_pass is generic', $forgotOk ? 'PASS' : 'FAIL');
+    if ($forgotOk) { $pass++; } else { $fail++; $failures[] = 'forgot_pass leaked whether the address exists'; }
+}
+
+// B) A wrong code must be rejected.
+$badCode = signed_request($baseUrl, 'reset_password', [
+    'user_email'   => $TEST_EMAIL,
+    'code'         => 'ZZZZZZZZ',
+    'new_password' => 'not-the-real-password',
+], $PACKAGE_NAME, $SALT_KEY);
+$badRow = $badCode['data']['ONLINE_MP3'][0] ?? [];
+if ($badCode['http'] === 429) {
+    printf("%-26s %s  (rate limited — skipped)\n", 'reset_password rejects bad code', 'SKIP');
+} else {
+    $badOk = isset($badRow['success']) && (string) $badRow['success'] === '0';
+    printf("%-26s %s\n", 'reset_password rejects bad code', $badOk ? 'PASS' : 'FAIL');
+    if ($badOk) { $pass++; } else { $fail++; $failures[] = 'reset_password accepted a wrong code'; }
+}
+
+// C) The account must still sign in with its ORIGINAL password: neither
+//    forgot_pass nor a failed reset may have changed it.
+$relogin = signed_request($baseUrl, 'user_login', [
+    'email'    => $TEST_EMAIL,
+    'password' => $TEST_PASSWORD,
+    'type'     => 'Normal',
+], $PACKAGE_NAME, $SALT_KEY);
+$reloginOk = $relogin['ok'];
+printf("%-26s %s\n", 'password unchanged by reset', $reloginOk ? 'PASS' : 'FAIL');
+if ($reloginOk) { $pass++; } else { $fail++; $failures[] = 'a failed password reset changed the account password'; }
+
+// ---------------------------------------------------------------
 // 4. Unknown method must return a JSON error, not an empty body (bug A18)
 // ---------------------------------------------------------------
 // KNOWN ISSUE (A18): api.php:2428 falls through to a second checkSignSalt()

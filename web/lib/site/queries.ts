@@ -400,7 +400,6 @@ export function useSiteProfileUpdate() {
   });
 }
 
-/** forgot_pass — backend emails a reset (param is `user_email`). */
 /**
  * Backend app identity (tbl_settings) — version, contact email, website and
  * brand name for the Profile / Settings screens. Static rows, so it barely
@@ -429,11 +428,33 @@ export function useAppDetails() {
   });
 }
 
+/**
+ * forgot_pass — step 1 of the reset: the backend emails a short code.
+ *
+ * The password is NOT changed here (it used to be replaced and emailed in
+ * clear text) and the reply is generic — it never reveals whether the
+ * address is registered.
+ */
 export function useSiteForgotPassword() {
   return useMutation({
     mutationFn: (email: string) =>
       siteApi("forgot_pass", { user_email: email }).then((data) =>
         unwrapAuth<{ msg?: string; success?: string }>(data),
       ),
+  });
+}
+
+/**
+ * reset_password — step 2: present the emailed code and set the new
+ * password. The server revokes every session of that account on success.
+ */
+export function useSiteResetPassword() {
+  return useMutation({
+    mutationFn: (vars: { email: string; code: string; newPassword: string }) =>
+      siteApi("reset_password", {
+        user_email: vars.email,
+        code: vars.code,
+        new_password: vars.newPassword,
+      }).then((data) => unwrapAuth<{ msg?: string; success?: string }>(data)),
   });
 }

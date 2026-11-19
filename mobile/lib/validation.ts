@@ -6,7 +6,7 @@
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export const MIN_PASSWORD_LENGTH = 6;
+export const MIN_PASSWORD_LENGTH = 8; // matches the backend's user_register/reset rule
 export const MIN_NAME_LENGTH = 2;
 
 export function validateEmail(email: string): string | null {
