@@ -159,13 +159,18 @@ jobs:
       - name: Print debug signing SHA-1
         if: always()
         run: |
-          KS="$HOME/.android/debug.keystore"
-          if [ -f "$KS" ]; then
-            keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey \
-              | grep -E "Alias name|SHA1:|SHA256:" || true
-          else
-            echo "No debug keystore at $KS (build produced no debug APK?) - skipping"
-          fi
+          # Expo prebuild ships android/app/debug.keystore; a plain RN project
+          # uses ~/.android/debug.keystore. Check both.
+          FOUND=0
+          for KS in "$HOME/.android/debug.keystore" "mobile/android/app/debug.keystore"; do
+            if [ -f "$KS" ]; then
+              FOUND=1
+              echo "Keystore: $KS"
+              keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey \
+                | grep -E "Alias name|SHA1:|SHA256:" || true
+            fi
+          done
+          [ "$FOUND" = 1 ] || echo "No debug keystore found (no debug build produced?) - skipping"
 
       - name: Upload Debug APK
         if: inputs.build_type == 'debug'
