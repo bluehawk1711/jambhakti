@@ -1,0 +1,204 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'dev'
+        type: choice
+        options:
+          - dev
+          - production
+      build_type:
+        description: 'APK build type'
+        required: true
+        default: 'debug'
+        type: choice
+        options:
+          - debug
+          - release
+      target:
+        description: 'Where will the APK run?'
+        required: true
+        default: 'arm64'
+        type: choice
+        options:
+          - arm64    # real phones + Apple Silicon (M1/M2/M3) emulators — fastest
+          - x86_64   # Intel/AMD emulators (Android Studio on Windows/Linux/Intel Mac)
+          - all      # arm64 + x86_64 in one APK (slower, larger)
+
+concurrency:
+  group: android-build-${{ github.ref }}-${{ inputs.environment }}-${{ inputs.build_type }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # 360 min is the maximum GitHub allows for hosted runners.
+    # A normal build finishes in ~8-15 min, so this is only a safety net.
+    timeout-minutes: 360
+    environment: ${{ inputs.environment }}
+
+    env:
+      BUILD_TYPE: ${{ inputs.build_type }}
+      TARGET: ${{ inputs.target }}
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+      EXPO_NO_TELEMETRY: '1'
+      CI: 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Remove only the large toolchains this job never uses. Node and Java
+      # stay in /opt/hostedtoolcache, so the setup steps below are instant.
+      # Deletes run in parallel to keep this step to a few seconds.
+      - name: Free disk space
+        run: |
+          df -h / | tail -1
+          for d in \
+            /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/local/share/powershell /usr/local/share/chromium \
+            /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/Python \
+            /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/Ruby \
+            /opt/hostedtoolcache/go
+          do
+            sudo rm -rf "$d" &
+          done
+          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          sudo rm -rf "$ANDROID_SDK/system-images" "$ANDROID_SDK/emulator" "$ANDROID_SDK/sources" &
+          wait
+          df -h / | tail -1
+
+      - name: Resolve target ABIs
+        id: abi
+        run: |
+          case "$TARGET" in
+            arm64)  ABIS="arm64-v8a" ;;
+            x86_64) ABIS="x86_64" ;;
+            all)    ABIS="arm64-v8a,x86_64" ;;
+            *)      echo "Unknown target: $TARGET"; exit 1 ;;
+          esac
+          echo "abis=$ABIS" >> "$GITHUB_OUTPUT"
+          echo "Building for: $ABIS"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Cache npm
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('mobile/package.json', 'mobile/package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      # Handles Gradle caches correctly (dependencies, wrapper, build cache)
+      # and writes the cache from any branch, not just the default one.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      # EXPO_PUBLIC_* values are inlined into the JS bundle at build time.
+      # Secrets are trimmed and never echoed.
+      - name: Write .env file
+        working-directory: mobile
+        env:
+          API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          SALT_KEY: ${{ secrets.EXPO_PUBLIC_SALT_KEY }}
+          PACKAGE_NAME: ${{ secrets.EXPO_PUBLIC_PACKAGE_NAME }}
+          ADMOB_ANDROID_APP_ID: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID }}
+          ADMOB_ANDROID_BANNER: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_BANNER }}
+          ADMOB_ANDROID_INTERSTITIAL: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL }}
+          ONESIGNAL_APP_ID: ${{ secrets.EXPO_PUBLIC_ONESIGNAL_APP_ID }}
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+          GOOGLE_IOS_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID }}
+          GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          : > .env
+          add() {
+            local name="$1" value="${2:-}"
+            value="$(printf '%s' "$value" | tr -d '[:space:]')"
+            if [ -n "$value" ]; then
+              printf '%s=%s\n' "$name" "$value" >> .env
+            else
+              echo "  $name not set — using the default"
+            fi
+          }
+          PACKAGE_NAME="$(printf '%s' "${PACKAGE_NAME:-}" | tr -d '[:space:]')"
+          echo "Writing mobile/.env (values withheld from the log):"
+          add EXPO_PUBLIC_API_URL "$API_URL"
+          add EXPO_PUBLIC_SALT_KEY "$SALT_KEY"
+          add EXPO_PUBLIC_PACKAGE_NAME "${PACKAGE_NAME:-com.jambhakti.app}"
+          add EXPO_PUBLIC_ADMOB_ANDROID_APP_ID "$ADMOB_ANDROID_APP_ID"
+          add EXPO_PUBLIC_ADMOB_ANDROID_BANNER "$ADMOB_ANDROID_BANNER"
+          add EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL "$ADMOB_ANDROID_INTERSTITIAL"
+          add EXPO_PUBLIC_ONESIGNAL_APP_ID "$ONESIGNAL_APP_ID"
+          add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID "$GOOGLE_WEB_CLIENT_ID"
+          add EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID "$GOOGLE_IOS_CLIENT_ID"
+          add EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID "$GOOGLE_ANDROID_CLIENT_ID"
+          echo "Wrote $(grep -c '=' .env) keys."
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: |
+          npm config set fetch-retries 5
+          npm config set fetch-retry-mintimeout 2000
+          npm install --prefer-offline --no-audit --no-fund
+
+      # --no-install: dependencies are already installed above.
+      - name: Generate native Android project
+        working-directory: mobile
+        run: npx expo prebuild --platform android --clean --no-install
+        env:
+          NODE_OPTIONS: '--no-experimental-strip-types'
+
+      - name: Build APK
+        working-directory: mobile/android
+        env:
+          ABIS: ${{ steps.abi.outputs.abis }}
+        run: |
+          chmod +x gradlew
+          if [ "$BUILD_TYPE" = "release" ]; then TASK="assembleRelease"; else TASK="assembleDebug"; fi
+          ./gradlew "$TASK" \
+            -PreactNativeArchitectures="$ABIS" \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+            -Dorg.gradle.parallel=true \
+            -Dorg.gradle.caching=true \
+            -Dorg.gradle.configureondemand=true \
+            --no-daemon --console=plain
+
+      - name: Print debug signing SHA-1
+        if: always() && inputs.build_type == 'debug'
+        run: |
+          FOUND=0
+          for KS in "$HOME/.android/debug.keystore" "mobile/android/app/debug.keystore"; do
+            if [ -f "$KS" ]; then
+              FOUND=1
+              echo "Keystore: $KS"
+              keytool -list -v -keystore "$KS" -storepass android -alias androiddebugkey \
+                | grep -E "Alias name|SHA1:|SHA256:" || true
+            fi
+          done
+          [ "$FOUND" = 1 ] || echo "No debug keystore found - skipping"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: jambhakti-${{ inputs.environment }}-${{ inputs.build_type }}-${{ inputs.target }}
+          path: mobile/android/app/build/outputs/apk/${{ inputs.build_type }}/app-${{ inputs.build_type }}.apk
+          if-no-files-found: error
+          compression-level: 0   # APKs are already compressed; skips pointless CPU work
+          retention-days: ${{ inputs.build_type == 'release' && 30 || 7 }}
