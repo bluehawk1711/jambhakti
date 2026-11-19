@@ -52,3 +52,5 @@ stitch_ui
 
 .env
 .env.local
+# Local admin credentials — never commit
+admin.md

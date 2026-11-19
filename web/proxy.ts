@@ -89,22 +89,40 @@ function apiOrigins(): string[] {
 const API_ORIGINS = apiOrigins().join(" ");
 const API_SRC = API_ORIGINS ? ` ${API_ORIGINS}` : "";
 
-/** AdSense (components/site/ad-slot.tsx). */
+/** AdSense (components/site/ad-slot.tsx).
+ *
+ * adsbygoogle.js then dynamically loads more code; `ep2.adtrafficquality.google`
+ * (sodar/verification) is required by current AdSense builds — omitting it
+ * leaves the slot an empty white box and logs a CSP violation.
+ */
 const ADS_SCRIPT = [
   "https://pagead2.googlesyndication.com",
   "https://googleads.g.doubleclick.net",
   "https://tpc.googlesyndication.com",
+  "https://ep2.adtrafficquality.google",
+  "https://adservice.google.com",
+  "https://www.googletagservices.com",
+  "https://fundingchoicesmessages.google.com",
 ].join(" ");
 const ADS_FRAME = [
   "https://googleads.g.doubleclick.net",
   "https://tpc.googlesyndication.com",
   "https://www.google.com",
+  "https://ep2.adtrafficquality.google",
+  "https://adservice.google.com",
+  "https://fundingchoicesmessages.google.com",
 ].join(" ");
 /** AdSense also issues XHR/fetch/beacons to these; without them in connect-src
  *  the calls are CSP-blocked (console violations, degraded fill/measurement). */
 const ADS_CONNECT = [
   "https://pagead2.googlesyndication.com",
   "https://googleads.g.doubleclick.net",
+  "https://tpc.googlesyndication.com",
+  "https://ep2.adtrafficquality.google",
+  "https://adservice.google.com",
+  "https://www.google.com",
+  "https://csi.gstatic.com",
+  "https://fundingchoicesmessages.google.com",
 ].join(" ");
 
 /**

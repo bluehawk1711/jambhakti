@@ -305,12 +305,20 @@ jobs:
             exit 1
           fi
 
-          VERIFY=$(jarsigner -verify "$AAB")
+          # jarsigner exits non-zero for the expected warnings on a
+          # self-signed upload cert, so read its output instead of its status.
+          # Do NOT pipe into `grep -q` here: under `set -o pipefail` grep -q
+          # exits early, printf takes SIGPIPE, and the pipeline fails even when
+          # the bundle is signed.
+          VERIFY=$(jarsigner -verify "$AAB" || true)
           echo "$VERIFY"
-          if ! printf '%s' "$VERIFY" | grep -qi 'verified'; then
-            echo "::error::The App Bundle has no valid signature — do not upload it."
-            exit 1
-          fi
+          case "$VERIFY" in
+            *"jar verified"*) ;;
+            *)
+              echo "::error::The App Bundle has no valid signature — do not upload it."
+              exit 1
+              ;;
+          esac
 
           # keytool prints "SHA256: AA:BB:..." for both the jar's signer and
           # the keystore alias, so compare the two fingerprints directly.

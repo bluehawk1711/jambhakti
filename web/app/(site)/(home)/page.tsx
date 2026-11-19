@@ -67,8 +67,8 @@ import { cn } from "@/lib/utils";
 function HomeSkeleton() {
   return (
     <div className="space-y-4" aria-busy>
-      {/* Hero row — playlist of the day card + wide featured banner. */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
+      {/* Hero row — 30% playlist card + 70% featured banner. */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,7fr)]">
         <div className="flex min-h-[300px] flex-col justify-end rounded-2xl border border-hairline bg-elevated p-5">
           <Skeleton className="h-3 w-24" />
           <Skeleton className="mt-3 h-6 w-3/4" />
@@ -102,9 +102,9 @@ function HomeSkeleton() {
         ))}
       </div>
 
-      {/* Bento content — browse panel (2 cols) + rail cards (1 col). */}
-      <div className="grid items-start gap-4 xl:grid-cols-3">
-        <section className="blur-panel min-w-0 space-y-4 p-4 sm:p-5 xl:col-span-2">
+      {/* Bento content — browse panel 70% + rail cards 30%. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
+        <section className="blur-panel min-w-0 space-y-4 p-4 sm:p-5">
           <div className="flex items-end justify-between gap-4 border-b border-hairline pb-2.5">
             <div className="flex flex-wrap gap-2">
               {["w-24", "w-20", "w-20", "w-24"].map((width, index) => (
@@ -137,7 +137,7 @@ function HomeSkeleton() {
           <section className="blur-panel space-y-2.5 p-4">
             <Skeleton className="mx-2 h-3 w-28" />
             <div className="space-y-1.5">
-              {Array.from({ length: 4 }, (_, index) => (
+              {Array.from({ length: 5 }, (_, index) => (
                 <div key={index} className="flex h-12 items-center gap-3 px-2">
                   <Skeleton className="size-9 rounded-full" />
                   <Skeleton className="h-3.5 flex-1" />
@@ -218,8 +218,8 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
         className={cn(
           "grid gap-4",
           banners.length > 0
-            ? "lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]"
-            : "lg:grid-cols-[minmax(0,340px)]",
+            ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,7fr)]"
+            : "lg:grid-cols-[minmax(0,3fr)]",
         )}
       >
           {playlists.isLoading && !dayPlaylist ? (
@@ -261,10 +261,10 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
         <QuickAccess />
 
         {/* Bento content — browse panel (2/3) + side content below the hero. */}
-        <div className="grid items-start gap-4 xl:grid-cols-3">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
           <section
             aria-label="Browse"
-            className="blur-panel min-w-0 p-4 sm:p-5 xl:col-span-2"
+            className="blur-panel min-w-0 p-4 sm:p-5"
           >
             <TabList active={tab} onSelect={setTab} seeAllHref={seeAllHref} />
 
