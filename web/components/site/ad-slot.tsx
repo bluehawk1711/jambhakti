@@ -16,8 +16,9 @@
  *   NEXT_PUBLIC_ADSENSE_SLOT_*   → per-placement data-ad-slot
  *      (_SIDEBAR | _BANNER | _RAIL | _MOBILE)
  *
- * A slot with no configured id renders nothing rather than a fake card —
- * a placeholder that looks like an ad is worse than no ad.
+ * A slot with no configured id falls back to the sample unit while test mode
+ * is on, and renders nothing once `NEXT_PUBLIC_ADSENSE_TEST=false` — a fake
+ * placeholder is worse than no ad.
  *
  * `adsEnabled` (NEXT_PUBLIC_ADS_ENABLED, toggleable in the UI store) still
  * hides every slot instantly.
