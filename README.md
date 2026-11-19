@@ -2,6 +2,11 @@
 
 Full-stack music streaming app for devotional content (bhajans, aartis, mantras, kathas).
 
+> **Setting everything up?** See **[SETUP.md](SETUP.md)** — the complete guide:
+> Google OAuth clients, Firebase + service account → OneSignal push, AdMob &
+> ads.txt, database migration for an existing DB, and every GitHub Actions
+> secret / environment variable.
+
 ---
 
 ## Quick Start

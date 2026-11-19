@@ -1,0 +1,1178 @@
+# Jambhakti — Complete Setup & Production Guide
+
+Everything required to take Jambhakti from a fresh machine to a fully wired
+production stack: Google OAuth, Firebase, OneSignal push, AdMob + ads.txt,
+database migration, and every GitHub Actions secret / environment variable.
+
+**Audience:** the maintainer setting this up on a new machine, a new GitHub
+account, or a new hosting account. Read §2 first — every later section depends
+on the configuration model it defines.
+
+**Scope note:** values shown like `YOUR-…` are placeholders. Values shown in
+`code` are real, already-committed configuration (they are public by design —
+client IDs, package names, app IDs are not secrets).
+
+---
+
+## Table of contents
+
+1. [System map & prerequisites](#1--system-map--prerequisites)
+2. [Configuration model (read this first)](#2--configuration-model-read-this-first)
+3. [Google Cloud project & OAuth clients](#3--google-cloud-project--oauth-clients)
+4. [Firebase project & service account](#4--firebase-project--service-account)
+5. [OneSignal — full push configuration](#5--onesignal--full-push-configuration)
+6. [AdMob — full setup, ads.txt & publisher ID](#6--admob--full-setup-adstxt--publisher-id)
+7. [Database — fresh install & migrating an existing DB](#7--database--fresh-install--migrating-an-existing-db)
+8. [GitHub Actions — environments & every secret](#8--github-actions--environments--every-secret)
+9. [Production backend `.env` (InfinityFree)](#9--production-backend-env-infinityfree)
+10. [Web (Next.js) environment & deploy](#10--web-nextjs-environment--deploy)
+11. [Master setup order (checklist)](#11--master-setup-order-checklist)
+12. [Troubleshooting catalog](#12--troubleshooting-catalog)
+13. [Security rules & known gaps](#13--security-rules--known-gaps)
+
+---
+
+## 1 — System map & prerequisites
+
+### 1.1 What runs where
+
+```
+                    ┌──────────────────────────────────────────────┐
+                    │                Google Cloud                  │
+                    │  OAuth consent screen + 3 OAuth clients      │
+                    │  (Web / Android / iOS)                       │
+                    └──────────────┬───────────────────────────────┘
+                                   │ ID tokens (audience check)
+   ┌────────────┐   user_google_login  ┌──────────────────────────┐
+   │  Mobile    │ ───────────────────► │  PHP backend (InfinityFree)│
+   │  (Expo)    │  api.php (32+ methods│  htdocs/ + backend/.env   │
+   └─────┬──────┘   + save_push_token) └──────────┬───────────────┘
+         │                                        │
+         │ OneSignal SDK                MySQL (InfinityFree phpMyAdmin)
+         │ • App ID (public)            tbl_settings (runtime config:
+         │ • external id = user id       ads, push ids, package_name)
+         │ • push token → save_push_token│
+         ▼                                │ REST key (server-side only)
+   ┌──────────────────┐                   ▼
+   │    OneSignal     │ ◄── Firebase service account JSON    ┌─────────────┐
+   │  (push delivery) │ ◄── APNs .p8 key (iOS)               │   Firebase  │
+   └──────────────────┘                                     │ (FCM creds) │
+                                                            └─────────────┘
+   ┌────────────┐  NEXT_PUBLIC_*   ┌──────────────┐
+   │  AdMob     │ ◄── unit ids ─── │ GitHub Actions│  build-apk / build-aab /
+   │  (in-app)  │                  │  (3 build +    │  build-ios / deploy-backend
+   └────────────┘                  │   1 deploy)    │
+   ┌────────────┐                  └──────┬───────┘
+   │  AdSense   │  ca-pub + slots         │ FTPS → /htdocs (backend only)
+   │  (website) │  ads.txt in web/public  ▼
+   └────────────┘                  Next.js site (web/) — deployed separately
+```
+
+### 1.2 The four things you will create externally
+
+| # | Account | Created in | Feeds |
+|---|---------|-----------|-------|
+| 1 | **Google Cloud project** + OAuth consent + 3 client IDs | console.cloud.google.com | Google sign-in (web/mobile) |
+| 2 | **Firebase project** + **service account JSON** | console.firebase.google.com | OneSignal Android push (FCM) |
+| 3 | **OneSignal app** + FCM/APNs credentials | onesignal.com | Push notifications |
+| 4 | **AdMob account** + apps + ad units (+ AdSense for the site) | admob.google.com | In-app ads, website ads, ads.txt |
+
+### 1.3 Prerequisites
+
+- **Node 22** + **npm** (locked — never pnpm/yarn, see `AGENTS.md`)
+- **PHP 7.4** (XAMPP locally; InfinityFree in production) + MySQL/MariaDB
+- **GitHub account** with admin access to `bluehawk1711/jambhakti` (for
+  Settings → Secrets and environments)
+- **Apple Developer Program** ($99/yr) — required for iOS signing/push
+- **Google account(s)** for Cloud Console, Firebase, AdMob, OneSignal
+- `gh` CLI authenticated (`gh auth status`) — used for all secret commands
+  below; the web UI path is given alongside each one
+
+---
+
+## 2 — Configuration model (read this first)
+
+Almost every setup bug in a project like this comes from putting a value in
+the wrong tier. There are **five** tiers, and they do not see each other.
+
+### Tier 1 — GitHub Actions secrets (build time)
+
+`EXPO_PUBLIC_*` values are **inlined into the JS bundle at build time** by
+Expo. They end up inside the APK/AAB/IPA — therefore:
+
+- They are **not secrets**. `EXPO_PUBLIC_SALT_KEY` ships in the binary by
+  design; it only marks "our app" from stray traffic (real auth = session
+  tokens in `tbl_user_tokens`).
+- They must be **present when the workflow runs** — a missing secret is
+  silently empty, and the build ships without it (the Google button then
+  hides itself, ads fall back to test IDs, etc.).
+
+Two scopes exist (Settings → Secrets and variables → Actions):
+
+- **Repository secrets** — visible to every workflow/environment.
+- **Environment secrets** (`dev`, `production`) — only used when a job binds
+  `environment:`. **Environment secrets win over repository secrets of the
+  same name.** This is how one workflow builds a dev APK against ngrok and a
+  production AAB against the real domain with the same variable name.
+
+### Tier 2 — Server-side `backend/.env` (runtime, PHP)
+
+Read by `includes/env.php` on every request. **Never deployed by CI** —
+`deploy-backend.yml` explicitly excludes `**/.env` from the FTP push, so you
+create it manually on the host (§9). Contains the real secrets:
+`DB_PASSWORD`, `STREAM_SECRET`, `ONESIGNAL_REST_KEY`, `SMTP_PASSWORD`.
+
+### Tier 3 — Database `tbl_settings` row `id=1` (runtime, admin-editable)
+
+Wins over `.env` for the keys it holds (see `includes/admin_push.php`: a
+non-blank `tbl_settings.onesignal_app_id` beats `ONESIGNAL_APP_ID` from
+`.env`). Holds: `package_name`, `onesignal_app_id`, `onesignal_rest_key`,
+every AdMob column (§6), privacy policy, update prompts. Edited from the web
+admin (settings cards) or the legacy PHP admin (`settings.php` tabs).
+
+### Tier 4 — Committed app config (`mobile/app.json`)
+
+Public, version-controlled fallbacks: `extra.*` (OneSignal app id, test AdMob
+ids, salt), plugin config (`react-native-google-mobile-ads` app ids —
+**baked into the native manifest**), entitlements, plugin list. Env vars
+override `extra` where the code reads `env.X || extra.X`.
+
+### Tier 5 — Local dev `.env` files (never committed; `.gitignore` covers `.env`)
+
+| File | Consumed by |
+|------|-------------|
+| `backend/.env` | PHP (copy of `backend/.env.example`) |
+| `mobile/.env` | Expo (`EXPO_PUBLIC_*`, copy of `mobile/.env.example`) |
+| `web/.env.local` | Next.js (`NEXT_PUBLIC_*`, copy of `web/.env.example`) |
+
+### Golden rules
+
+1. Same value everywhere it is read: `EXPO_PUBLIC_SALT_KEY` (GitHub) must
+   equal `API_SALT_KEY` (backend `.env`); `EXPO_PUBLIC_PACKAGE_NAME` must
+   equal `API_PACKAGE_NAME` (`.env`) **and** `tbl_settings.package_name`.
+2. Per-environment values (API URL!) go in **environment** secrets, not repo.
+3. True secrets (`REST key`, `STREAM_SECRET`, keystores, `.p8`, service
+   account JSON) live only in Tier 2 / GitHub secrets — never in Tiers 1/4/5
+   committed files.
+4. A secret with a trailing newline gets it stripped by the workflows
+   (`tr -d '[:space:]'`), but **pad nothing** — paste values exactly.
+
+---
+
+## 3 — Google Cloud project & OAuth clients
+
+Google sign-in flow (both clients): the app/site obtains a signed **ID
+token** from Google → posts it to `api.php?method_name=user_google_login` →
+`includes/google_auth.php` verifies RS256 signature against Google's JWKS and
+checks `iss`, **`aud` ∈ `GOOGLE_CLIENT_IDS`**, `exp`, `email_verified` → the
+backend links/creates the `tbl_users` row by Google `sub` (column added by
+migration **006**) → returns a normal session token. A client-supplied email
+is never trusted.
+
+> **Feature switch:** `GOOGLE_CLIENT_IDS` empty in `backend/.env` ⇒ the
+> endpoint refuses every token (Google sign-in OFF). The mobile/web buttons
+> also hide themselves when their client id env var is empty.
+
+### 3.1 Create the Google Cloud project
+
+1. Go to <https://console.cloud.google.com/> → project dropdown → **New
+   Project** → name `Jambhakti` → **Create**. (Using an existing project is
+   fine — every step below is per-project.)
+2. No APIs need enabling: token verification only fetches Google's public
+   JWKS (`https://www.googleapis.com/oauth2/v3/certs`) over HTTPS.
+
+### 3.2 OAuth consent screen
+
+1. **APIs & Services → OAuth consent screen** → User type **External** →
+   **Create**.
+2. App information: App name `Jambhakti`, user support email = yours, developer
+   contact = yours.
+3. **Scopes → Add/remove scopes** → add exactly `openid`, `email`, `profile`
+   (these are what the flow requests).
+4. **Test users** → add every Google account you will develop with. While the
+   app is in *Testing* status, only these accounts can sign in (100-user cap).
+5. Save. **Publish the app** when you launch (status *In production* removes
+   the test-user restriction; review is not required for these scopes, but
+   publishing is what makes arbitrary users able to consent).
+
+### 3.3 OAuth client #1 — Web application (website **and** mobile `webClientId`)
+
+**APIs & Services → Credentials → Create Credentials → OAuth client ID →
+Application type: Web application.**
+
+| Field | Value |
+|-------|-------|
+| Name | `Jambhakti Web` |
+| **Authorized JavaScript origins** | `https://YOUR-DOMAIN` (your production site origin), `http://localhost:3000` (local web), `http://localhost:3001` (local audit host) |
+| **Authorized redirect URIs** | Not required for the ID-token flows used here (Google Identity Services uses origins; Expo's flow uses the app scheme). Add `https://YOUR-DOMAIN/api/auth/callback/google` only if you later adopt a code flow. |
+
+Copy the client ID: `YOUR-….apps.googleusercontent.com`.
+
+> Google sign-in on the site loads `https://accounts.google.com/gsi/client`;
+> `web/proxy.ts` already allows that origin in `script-src`, `frame-src` and
+> `connect-src` (commit `3f0e0bf`) — no CSP work is needed.
+
+### 3.4 OAuth client #2 — Android (mobile sign-in)
+
+**Create Credentials → OAuth client ID → Application type: Android.**
+
+| Field | Value |
+|-------|-------|
+| Package name | `com.jambhakti.app` (must equal `android.package` in `mobile/app.json`) |
+| **SHA-1 fingerprint** | from the keystore that **signs the build you are testing** (see below) |
+
+**Why there can be more than one Android client:** the SHA-1 must match the
+signature on the installed APK. Two distinct keys cover the four build
+flavours:
+
+| Build | Signed with | Get its SHA-1 with |
+|-------|-------------|--------------------|
+| Local `npm run android` (debug) | `~/.android/debug.keystore` (alias `androiddebugkey`, password `android`) | `keytool -list -v -keystore ~/.android/debug.keystore -storepass android` |
+| CI debug APK (`build-apk.yml`, build_type=debug) | debug keystore generated on the runner | see §8.7 — a workflow step can print it |
+| CI **release APK** (`build-apk.yml`, build_type=release) | **also the runner's debug keystore** — that workflow runs `assembleRelease` with no signing injection (the Expo template signs release with `signingConfigs.debug`) ⇒ sideload/test only | same as above |
+| CI **AAB** (`build-aab.yml`) | the `ANDROID_KEYSTORE_*` upload keystore (injected by the workflow) | `keytool -list -v -keystore upload-keystore.jks -alias upload` |
+
+**There is currently no release keystore — create it first (before anything
+in §8):**
+
+```bash
+keytool -genkeypair -v -storetype PKCS12 \
+  -keystore upload-keystore.jks \
+  -keyalg RSA -keysize 2048 -validity 10000 \
+  -alias upload
+# You will be prompted for a store password, key password and Distinguished Name.
+# Back the file up OUTSIDE the repo (password manager / offline). Losing it
+# means you can never update the Play Store listing again.
+```
+
+Then create **one Android OAuth client per SHA-1 you actually build with**
+(debug client + release client is the normal pair). All of them go into the
+backend allow-list (§3.6); the *mobile* env var picks the right one per
+environment (§8.4).
+
+### 3.5 OAuth client #3 — iOS (mobile sign-in)
+
+**Create Credentials → OAuth client ID → Application type: iOS.**
+
+| Field | Value |
+|-------|-------|
+| Bundle ID | `com.jambhakti.app` (must equal `ios.bundleIdentifier`) |
+| Team ID | your Apple Developer Team ID (same one used in §8.5) |
+
+Resulting client ID looks like `YOUR-….apps.googleusercontent.com` — this
+string is used verbatim as `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`.
+
+> If iOS sign-in fails with a redirect/scheme error, the flow needs the
+> **reversed client ID** (`com.googleusercontent.apps.YOUR-…`) registered as a
+> URL scheme: add it under `expo.ios.infoPlist.CFBundleURLTypes` in
+> `mobile/app.json` and rebuild. The implicit (`idToken`) flow used by
+> `useIdTokenAuthRequest` normally does not need it.
+
+### 3.6 Wire every client ID to its consumer
+
+| Consumer | Where it lives | Key |
+|----------|----------------|-----|
+| Backend audience check | `backend/.env` (Tier 2), **production file you create in §9** | `GOOGLE_CLIENT_IDS=web-id.apps.googleusercontent.com,android-release-id…,android-debug-id…,ios-id…` (comma-separated, **all** clients, no spaces needed) |
+| Mobile builds | GitHub **environment** secrets (Tier 1) | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` (differs per env!), `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` |
+| Mobile local dev | `mobile/.env` | same three keys (see `mobile/.env.example`) |
+| Website | deploy environment (`NEXT_PUBLIC_*`) / `web/.env.local` | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` = the **Web** client id only |
+
+Code references: `mobile/lib/api/apiConfig.ts` (`GOOGLE_CONFIG`,
+`isGoogleSignInConfigured()` — button renders `null` until one id exists),
+`web/lib/site/config.ts`, `backend/includes/google_auth.php`.
+
+### 3.7 Verify
+
+```bash
+# Unit-level (offline, no network): JWKS parsing + audience logic
+php backend/tests/google_auth_test.php
+
+# Full API smoke incl. the Google endpoint's negative paths
+php backend/tests/api_smoke.php                       # local
+php backend/tests/api_smoke.php https://YOUR-DOMAIN/api.php   # production
+```
+
+Live test: open the app or site → **Continue with Google** → sign in with an
+account listed in the consent-screen test users → you land on the home tabs
+with a session token (mobile) or an HttpOnly cookie (web).
+
+Failure messages you may see and what they mean:
+
+| Message / symptom | Cause | Fix |
+|-------------------|-------|-----|
+| `Google sign-in is not available right now. Please sign in with email.` | `tbl_users.google_sub` missing → migration 006 not applied on that DB | run §7.3 |
+| `Invalid audience` (or token rejected) | that client id is not in `GOOGLE_CLIENT_IDS` | add it to backend `.env`, redeploy `.env` |
+| `Too many sign-in attempts…` (HTTP 429) | 30 attempts / 15 min / IP on `user_google_login` | wait 15 min; check `TRUSTED_PROXIES` if behind a proxy |
+| Google shows *The Android app signature… does not match* | SHA-1 of the installed build ≠ the client id you passed | create/fix the Android client for that SHA-1 (§3.4) |
+| Button not visible at all | env var empty for that client | set the secret / `.env` value and **rebuild** (inlined at build time) |
+
+---
+
+## 4 — Firebase project & service account
+
+**Why:** OneSignal delivers Android push over **FCM (Firebase Cloud
+Messaging)**. OneSignal's server needs *your* Firebase project's **service
+account** to obtain an OAuth token that can message your app's FCM tokens.
+New OneSignal apps **cannot** use OneSignal's shared sender — without your
+own credentials Android push silently never arrives.
+
+> Two different files, do not confuse them:
+>
+> | File | Goes to | Purpose |
+> |------|---------|---------|
+> | **Service account JSON** (`service-account-….json`) | **OneSignal dashboard only** | server-side FCM authorization |
+> | **`google-services.json`** | **your app repo/build** (never OneSignal) | tells the SDK which Firebase project/Sender ID to register with |
+
+### 4.1 Create the Firebase project
+
+1. <https://console.firebase.google.com/> → **Add project** → name
+   `Jambhakti` → Google Analytics: your choice (not required for push; if you
+   enable it, link it later for AdMob attribution) → **Create project**.
+2. **Project settings → General → Your apps → Add app → Android:**
+   - Package name: `com.jambhakti.app` (exact)
+   - Nickname: `Jambhakti Android`
+   - (Optional, recommended) register the iOS app too: bundle id
+     `com.jambhakti.app`. OneSignal iOS uses **APNs directly**, not FCM, so
+     this is only needed if you later use Firebase on iOS.
+3. **Do not download `google-services.json` yet unless you take the optional
+   path in §4.4.**
+
+### 4.2 Create and upload the service account (the critical step)
+
+1. Firebase console → **Project settings → Service accounts** tab →
+   **Generate new private key** → confirm. A `project-id-xxxxx.json` file
+   downloads **once**.
+2. Treat it as a password: **never commit it, never paste it in chat, never
+   put it in `mobile/`.** Store it in your password manager.
+3. OneSignal dashboard → your app → **Settings → Platforms → Google Android
+   (FCM)** → **Upload your Firebase Service Account Key JSON** → select the
+   file → **Save**.
+   - Dashboard wording varies by version; the same upload also appears under
+     **Settings → Keys & IDs → Firebase credentials** or during the *Add
+     platform* wizard. Look for “Service Account”, not “Server key” (the
+     legacy `key=…` FCM API is dead).
+4. Confirm the platform shows **enabled/green** with your Firebase project id.
+
+**Rotation:** re-generate the key in Firebase and re-upload to OneSignal
+whenever a key is exposed or annually as hygiene. Old keys stay valid until
+explicitly deleted in Firebase (delete rotated keys there).
+
+### 4.3 Verify FCM end-to-end
+
+1. §5.7 sends a test notification from the OneSignal dashboard.
+2. If it fails: platform not enabled → wrong project (service account from a
+   *different* Firebase project than the one the device registers with) →
+   device has no Google Play Services → app never registered (§5.5).
+
+### 4.4 Optional but recommended: ship `google-services.json`
+
+Today `mobile` runs **react-native-onesignal 5.5.12**. OneSignal's
+`googleServicesFile` support requires **≥ 5.5.16** — on the installed
+version the file is *safe but inert* (the SDK registers through OneSignal's
+shared sender). To own the registration path yourself:
+
+1. `cd mobile && npm install react-native-onesignal@latest` (and
+   `onesignal-expo-plugin@latest` if you want the Firebase Installation ID
+   flag — note its `enableFirebaseInstallationId` also needs
+   `firebase-messaging ≥ 25.1.2`, minSdk 23).
+2. Firebase console → Project settings → General → your Android app →
+   **Download `google-services.json`** → place it at `mobile/google-services.json`.
+   The client entry must match `com.jambhakti.app` **exactly** or prebuild
+   fails with `No matching client found for package name`.
+3. Add to `mobile/app.json`:
+   ```json
+   "android": { "googleServicesFile": "./google-services.json" }
+   ```
+4. **It must never be committed** — add `mobile/google-services.json` and
+   `google-services.json` to `.gitignore` (they are *not* covered today, see
+   §13), and materialize it in CI from a GitHub secret (base64) before
+   `expo prebuild`, exactly like the `.env` files:
+   ```bash
+   # store: gh secret set GOOGLE_SERVICES_JSON_B64 -b "$(base64 -w0 mobile/google-services.json)"
+   printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > mobile/google-services.json
+   ```
+   *(Add that step to the Android workflows when you adopt this path — the
+   workflows do not have it yet.)*
+5. Rebuild the native project (`npx expo prebuild -p android` locally, or a
+   fresh CI build — CI runs prebuild every time).
+
+---
+
+## 5 — OneSignal — full push configuration
+
+### 5.1 Account & app
+
+- Sign up at <https://onesignal.com> → **New App/Website** → name
+  `Jambhakti` → platforms: **Android, iOS** (Web only if you later add web
+  push) → target SDK: **React Native / Expo**.
+- Existing production values (already wired in this repo):
+  - **OneSignal App ID** (public, safe in the binary):
+    `6ea62e6d-a9a4-4d98-953f-682192b5ad96`
+  - **REST API Key** (server-only secret): lives in `backend/.env`
+    (`ONESIGNAL_REST_KEY`) and/or `tbl_settings.onesignal_rest_key`. Find it
+    under **Settings → Keys & IDs**.
+- Keys & IDs page is the source of truth for both.
+
+### 5.2 Platform: Android (FCM)
+
+Upload the Firebase service account from §4.2 (Settings → Platforms →
+Google Android). Nothing else: no server key, no legacy FCM API.
+
+### 5.3 Platform: iOS (APNs)
+
+1. Apple Developer → **Certificates, Identifiers & Profiles → Keys** → `+`
+   → name `OneSignal APNs` → check **Apple Push Notifications service
+   (APNs)** → continue → **Download** the `.p8` file (**only downloadable
+   once** — store it in your password manager) → note **Key ID** and your
+   **Team ID**.
+2. OneSignal → Settings → Platforms → **Apple iOS** → upload the `.p8` →
+   enter **Team ID** + **Key ID** → set the environment:
+   - **Production** for App Store **and ad-hoc** builds (ad-hoc installs use
+     the production APNs environment).
+   - **Sandbox/Development** only for development-signed device builds. The
+     iOS workflow's dev build is a **simulator** build (no push), so keep
+     Production in practice.
+3. The bundle id `com.jambhakti.app` must have the **Push Notifications
+   capability** (automatic once a push-enabled profile exists — §8.5).
+
+### 5.4 Backend wiring (sending)
+
+- **Precedence** (`includes/admin_push.php`): `tbl_settings` values win when
+  non-blank; `backend/.env` `ONESIGNAL_APP_ID` / `ONESIGNAL_REST_KEY` are the
+  fallback.
+- Edit from the **web admin → Push settings card** (writes via
+  `admin_api` → `push_settings`; a blank REST key keeps the old one) or set
+  the `.env` values directly. `includes/connection.php` also defines
+  `ONESIGNAL_APP_ID` / `ONESIGNAL_REST_KEY` constants from `tbl_settings`.
+- Sending paths:
+  - **Manual composer** (web admin) → `includes/admin_push.php` →
+    `POST https://onesignal.com/api/v1/notifications` with
+    `Authorization: key=…` → every send is appended to
+    `tbl_notifications_log` (003 migration).
+  - **Transactional**: `includes/function.php::send_push()` used by API
+    flows; token registration via API method **`save_push_token`** (stores
+    `player_id` + platform in `tbl_push_tokens`, 001 migration).
+- **The REST key must never reach a client** — it can push to every user.
+
+### 5.5 Mobile wiring (receiving)
+
+| Piece | Location | Notes |
+|-------|----------|-------|
+| App ID | `mobile/app.json` → `extra.onesignalAppId` (production value committed — App IDs are public) | `EXPO_PUBLIC_ONESIGNAL_APP_ID` secret overrides it in CI builds |
+| SDK init | `mobile/providers/onesignal-provider.tsx` | `OneSignal.initialize(appId)`; remote `app_details.onesignal_app_id` wins over build-time value |
+| Permission | same file | **one** rationale dialog (`push.*` i18n strings), requested only from its Allow button — never at init |
+| External id | `OneSignal.login(userId)` | ties the subscription to the app `user_id` so targeted sends work |
+| Token upload | `api.savePushToken(uid, playerId, PLATFORM)` | server stores it in `tbl_push_tokens`; retried on subscription change |
+| Taps/deep links | notification opened listener | opens in-app routes |
+| Plugin | `onesignal-expo-plugin` in `app.json` (`mode: "production"`, `disableLocation: true`) | adds iOS NSE + Android manifest bits at prebuild |
+| Permissions | `android.permissions` includes `POST_NOTIFICATIONS`; iOS `UIBackgroundModes` includes `remote-notification` | already set |
+
+> **Push does not work in Expo Go** — a development build (CI APK or
+> `npx expo run:android`) is required.
+
+### 5.6 Known iOS release blocker (must fix before first release build)
+
+`expo-widgets` ships a `withPushNotifications` mod that writes
+**`aps-environment: development`** to the main entitlements *unconditionally*,
+and its plugin position lets it win over `app.json`'s
+`ios.entitlements: production`. A binary with the sandbox entitlement cannot
+receive production push.
+
+`build-ios.yml` detects this (**Verify push entitlement is production**):
+it **fails release builds** and warns on dev builds. Fix by making the
+production entitlement win — add a config plugin listed **after**
+`expo-widgets` that sets `aps-environment` back to `production` (or reorder
+so `app.json`'s entitlements are applied last). Until then, `build_type=release`
+stops at that step by design.
+
+### 5.7 Verify (in order)
+
+1. **Dashboard test:** OneSignal → **Messages → New push** → send to
+   *All subscribers* (or *Custom test device* with the player id from app
+   logs) → device receives it.
+2. **REST smoke test:**
+   ```bash
+   curl -X POST https://onesignal.com/api/v1/notifications \
+     -H "Content-Type: application/json" \
+     -H "Authorization: key=YOUR_REST_KEY" \
+     -d '{"app_id":"6ea62e6d-a9a4-4d98-953f-682192b5ad96",
+          "included_segments":["All"],
+          "headings":{"en":"Jambhakti test"},"contents":{"en":"ping"}}'
+   ```
+   Expect `{"id":"…"}` (or `{"errors":["All players are not subscribed"]}`
+   when no device registered — which still proves auth worked).
+3. **Registration proof:** sign in on a device → the player id appears in
+   `tbl_push_tokens` (phpMyAdmin) and the OneSignal *Audience* view.
+4. **Per-user targeting:** `OneSignal.login(userId)` set → send with
+   `include_external_user_ids: ["<user_id>"]`.
+5. **Android not receiving?** checklist: FCM service account uploaded (§4.2)
+   → correct Firebase project → device has Play Services → app not
+   battery-optimized → POST_NOTIFICATIONS granted → app built as a dev
+   build, not Expo Go.
+6. **iOS not receiving?** checklist: `.p8` uploaded (§5.3) → production
+   environment selected for ad-hoc builds → `aps-environment` is
+   `production` (§5.6) → capability + profile include push.
+
+---
+
+## 6 — AdMob — full setup, ads.txt & publisher ID
+
+Three different Google ad identities exist — keep them straight:
+
+| Identity | Format | Where it comes from | Used by |
+|----------|--------|--------------------|---------|
+| **AdMob App ID** | `ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY` | AdMob → Apps → your app | baked into the **native manifest** (`react-native-google-mobile-ads` plugin in `app.json`) — the SDK refuses to initialize without it |
+| **Ad Unit ID** | `ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ` | AdMob → Ad units | runtime requests (banner/interstitial) |
+| **Publisher ID** | `ca-pub-XXXXXXXXXXXXXXXX` (AdSense) / `pub-XXXXXXXXXXXXXXXX` (AdMob account) | AdSense *Account information* / AdMob *Account → Account information* | **ads.txt / app-ads.txt** lines, attribution |
+
+### 6.1 Account & apps
+
+1. <https://admob.google.com> → sign in with a Google account → accept the
+   AdMob Terms (publisher account created; **payments profile** required
+   before first payout: address + tax info; Google mails a PIN to verify the
+   address — earnings are held until verified).
+2. **Apps → Add app** → platform **Android** → name `Jambhakti` → package
+   name `com.jambhakti.app` → *Is the app published?* → answer truthfully
+   (not yet) → **Add**. Note the **App ID**.
+3. Repeat for platform **iOS** (same bundle id) → second App ID.
+4. While in development keep using **Google's test App/Unit IDs** (already
+   the committed defaults, prefix `ca-app-pub-3940256099942544`) — never
+   click your own live ads (invalid traffic → account ban).
+
+### 6.2 Create ad units
+
+For each app: **Ad units → Add ad unit** → **Banner** and **Interstitial**
+(the app renders these two; native fields exist in `tbl_settings` but the
+current client only uses banner + interstitial). Copy each unit id.
+
+Units to create (4 total): Android Banner, Android Interstitial, iOS Banner,
+iOS Interstitial.
+
+### 6.3 Where every AdMob value goes
+
+**Layer A — build time (native + bundle):**
+
+| Value | File / secret | Status today |
+|-------|---------------|--------------|
+| Android App ID | `mobile/app.json` → plugin `react-native-google-mobile-ads.androidAppId` + `extra.admobAndroidAppId` | **Google TEST id committed** — replace with your real App ID before the first production build (it is compiled into `AndroidManifest` as `GADApplicationIdentifier`; changing it requires a rebuild) |
+| iOS App ID | same plugin → `iosAppId` + `extra.admobIosAppId` | **TEST id committed** — same rule |
+| Android unit ids | GitHub secrets `EXPO_PUBLIC_ADMOB_ANDROID_{APP_ID,BANNER,INTERSTITIAL}` + local `mobile/.env` | **set** (still the *test* ids — swap for real ones before launch) |
+| iOS unit ids | GitHub secrets `EXPO_PUBLIC_ADMOB_IOS_{APP_ID,BANNER,INTERSTITIAL}` | **missing everywhere** — until they exist, iOS builds fall back to `app.json`/`TestIds` (test ads) |
+
+**Layer B — runtime remote config (wins over build time):**
+
+`tbl_settings` AdMob columns, edited from the **web admin → AdMob settings
+card** (same whitelist as legacy `settings.php`, see
+`includes/admin_settings.php`):
+
+| Column(s) | Meaning |
+|-----------|---------|
+| `banner_ad` / `interstital_ad` / `native_ad` | on/off switches (`'true'`/`'false'` strings) |
+| `banner_ad_type` / `interstital_ad_type` / `native_ad_type` | `admob` \| `facebook` |
+| `banner_ad_id` / `interstital_ad_id` / `native_ad_id` | the AdMob unit ids (what the app actually requests when set) |
+| `*_facebook_id` | alternative network ids (unused by the current client) |
+| `interstital_ad_click` | cooldown between interstitials |
+| `native_position` | native placement |
+| `publisher_id` | your AdMob **publisher id** (`pub-…`) — stored/echoed via `app_details` |
+
+Flow: admin saves → `app_details` API emits them →
+`mobile/lib/store/slices/configSlice.ts` → `providers/admob-provider.tsx`
+(**remote id wins**; build-time id is the fallback; a *test*-prefixed remote
+banner id is still rendered even when `banner_ad=false` so dev placements
+stay visible; dev builds force Google's test banner).
+
+**Resolution order in the provider:** `__DEV__` test banner → remote
+`tbl_settings` → build-time env/app.json → SDK `TestIds`.
+
+### 6.4 UMP consent (EEA/UK)
+
+`providers/admob-provider.tsx` runs the **UMP** flow
+(`requestConsentInfoUpdate` → `showConsentFormIfRequired`) **before**
+initializing the SDK and **fails open** after an 8-second grace period so a
+stall never kills ads. To make the form actually appear for EU traffic:
+AdMob console → **Privacy & messaging → UMP** → create the consent message
+for the app (and publish the privacy policy URL — `tbl_settings.app_privacy_policy`
+/ site `/privacy`). Non-EEA traffic is unaffected either way.
+
+### 6.5 ads.txt (website / AdSense) — with publisher ID
+
+`ads.txt` is an IETF standard hosted at the **root of the domain that sells
+the inventory**; ad crawlers read it to verify you own `ca-pub-…`.
+
+1. Get your **AdSense publisher ID**: AdSense → **Account → Settings →
+   Account information** → `ca-pub-XXXXXXXXXXXXXXXX`.
+   (The committed default `ca-pub-3940256099942544` is **Google's public
+   sample id** — replace it in production.)
+2. Create **`web/public/ads.txt`** (Next.js serves `public/` at the root, so
+   it appears at `https://YOUR-DOMAIN/ads.txt`):
+
+   ```
+   # Google AdSense (Jambhakti website)
+   google.com, ca-pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
+   ```
+
+   - Column 1: `google.com` (system domain), column 2: **your publisher id**,
+     column 3: `DIRECT`, column 4: Google's fixed authority tag
+     `f08c47fec0942fa0` (a Google constant — never change it).
+   - Multiple entries = one line each; a `#` line is a comment.
+3. Point AdSense at it: AdSense → **Sites → your site →** confirm it is
+   *Ready* (AdSense fetches `/ads.txt` automatically; you can also paste the
+   line under *Sites → Edit → ads.txt*).
+4. Verify: `curl https://YOUR-DOMAIN/ads.txt` → 200 + the line.
+5. Website ad slots: set `NEXT_PUBLIC_ADSENSE_CLIENT` (your `ca-pub-…`),
+   `NEXT_PUBLIC_ADSENSE_TEST=false` for production, and one id per slot
+   (`NEXT_PUBLIC_ADSENSE_SLOT_{BANNER,SIDEBAR,RAIL,MOBILE}`) — a slot with
+   no id renders **nothing** (deliberate). See §10.
+
+### 6.6 app-ads.txt (AdMob app inventory) — the app equivalent
+
+Advertisers verify **in-app** inventory through `app-ads.txt` hosted at the
+**root of your developer website** (the site listed in the app store
+listing):
+
+1. AdMob → **Account → Account information** → copy the **Publisher ID**
+   (`pub-XXXXXXXXXXXXXXXX` — AdMob's form; some accounts surface the same
+   value as `ca-pub-…`; use exactly what the console shows).
+2. Host at **`https://YOUR-DOMAIN/app-ads.txt`** (e.g. a file in
+   `web/public/app-ads.txt`):
+
+   ```
+   # Google AdMob (Jambhakti Android + iOS apps)
+   google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
+   ```
+
+3. Verify with Google's **ads.txt app-ads.txt validator** (AdMob → Apps →
+   *Manage app-ads.txt* / Google's ads.txt status page) or simply
+   `curl https://YOUR-DOMAIN/app-ads.txt`.
+4. Keep it live forever; a 404 once crawlers have indexed you de-verifies the
+   app.
+
+> `tbl_settings.publisher_id` (§6.3) should store the same AdMob publisher id
+> so the backend and every client report one consistent value.
+
+### 6.7 AdMob verification checklist
+
+- [ ] AdMob account created, payments profile + address verified (PIN)
+- [ ] Android + iOS **apps** registered (correct package/bundle)
+- [ ] 4 **ad units** created (Android/iOS × Banner/Interstitial)
+- [ ] Real App IDs written into `mobile/app.json` plugin (+ `extra`) before
+      the production build; real unit ids in GitHub secrets **and** (for the
+      runtime override) the admin AdMob card
+- [ ] `EXPO_PUBLIC_ADMOB_IOS_*` secrets added (§8.4)
+- [ ] `ads.txt` live with the AdSense `ca-pub-…` (§6.5)
+- [ ] `app-ads.txt` live with the AdMob `pub-…` (§6.6)
+- [ ] UMP consent message published (§6.4)
+- [ ] Test devices use test ids; production never served by test ids
+
+---
+
+## 7 — Database — fresh install & migrating an existing DB
+
+### 7.1 What exists
+
+| Artefact | Role |
+|----------|------|
+| `backend/install/database.sql` | **Fresh-install baseline** — full schema + `tbl_settings` seed row (ships **primary keys only**) |
+| `backend/install/seed.sql` + `backend/seed.php` | Demo/catalogue data (CLI-only, excluded from deploy) |
+| `backend/migrations/*.sql` | **Additive** migrations for DBs created before a feature existed — all idempotent |
+| `backend/migrations/add_indexes.sql` | Secondary indexes for every hot query (the baseline does a full table scan without them) |
+| `backup.sql` (repo root) | **Empty (0 bytes) — not a backup.** Create real backups (§7.4) |
+
+Migrations are plain SQL files applied by hand — **there is no migration
+runner**. `README.md` / `backend/TESTING.md` document the same procedure.
+
+### 7.2 Migration inventory (apply in this order)
+
+| # | File | Creates / changes | Skipped ⇒ | Idempotent? |
+|---|------|-------------------|-----------|-------------|
+| — | `add_indexes.sql` | ~28 secondary indexes on hot paths + creates `tbl_push_tokens` | slow API (full scans) | Yes (MariaDB ≥10.1.4 `CREATE INDEX IF NOT EXISTS`) |
+| 001 | `001_create_tbl_push_tokens.sql` | `tbl_push_tokens` (player_id ↔ user_id) | `save_push_token` fails → no per-user push | Yes (`CREATE TABLE IF NOT EXISTS`) |
+| 002 | `002_create_tbl_admin_tokens.sql` | `tbl_admin_tokens` (sha256-hashed bearer tokens for the web admin) | web admin login fails (auto-creates on some paths, but apply it) | Yes |
+| 003 | `003_create_tbl_notifications_log.sql` | `tbl_notifications_log` (send history for the push composer) | admin push history fails | Yes |
+| 004 | `004_create_tbl_user_tokens.sql` | `tbl_user_tokens` (session tokens — the real auth) | **every authenticated API call fails** (`checkSignSalt`) | Yes |
+| 005 | `005_create_tbl_admin_password_resets.sql` | admin forgot-password codes (hashed, expiring) | admin password reset unavailable | Yes |
+| 006 | `006_add_tbl_users_google_sub.sql` | `tbl_users.google_sub` (VARCHAR, `UNIQUE`, nullable) + index | **Google sign-in unavailable** — api.php logs `run migrations/006…` and returns *"Google sign-in is not available right now"* | Yes (guarded via `information_schema` — MySQL has no `ADD COLUMN IF NOT EXISTS`) |
+
+> **The 005 rename:** commit `1ae6e93` renamed
+> `005_add_tbl_users_google_sub.sql` → `006_…` because `005_create_tbl_admin_password_resets.sql`
+> had taken the 005 slot. If an environment already ran the file under its
+> **old** name, `google_sub` exists there — running the new `006` is still
+> safe (it no-ops), and the new `005` (resets) must be run regardless.
+
+### 7.3 Applying migrations to an **existing** database
+
+Works identically for the local XAMPP DB and the production InfinityFree DB;
+only the client differs.
+
+**Option A — mysql CLI (local):**
+
+```bash
+# From the repo root. DB name per your backend/.env (README uses online_mp3_app_buyer;
+# .env.example shows music_db — use YOUR actual name).
+mysql -u root -p online_mp3_app_buyer < backend/migrations/add_indexes.sql
+mysql -u root -p online_mp3_app_buyer < backend/migrations/001_create_tbl_push_tokens.sql
+mysql -u root -p online_mp3_app_buyer < backend/migrations/002_create_tbl_admin_tokens.sql
+mysql -u root -p online_mp3_app_buyer < backend/migrations/003_create_tbl_notifications_log.sql
+mysql -u root -p online_mp3_app_buyer < backend/migrations/004_create_tbl_user_tokens.sql
+mysql -u root -p online_mp3_app_buyer < backend/migrations/005_create_tbl_admin_password_resets.sql
+mysql -u root -p --default-character-set=utf8mb4 online_mp3_app_buyer < backend/migrations/006_add_tbl_users_google_sub.sql
+```
+
+**Option B — phpMyAdmin (production / no shell):**
+
+1. Log into the hosting control panel → open **phpMyAdmin**.
+2. Select the database in the left tree (name = `DB_NAME` in `backend/.env`).
+3. Open the **SQL** tab → paste the **entire contents of one migration file**
+   → **Go**. Repeat per file, **in the table order above**.
+   - (The **Import** tab + "Choose file" works too; the SQL tab is easier for
+     these small files and avoids the host's upload size cap.)
+4. phpMyAdmin shows `0 rows affected` / `MySQL returned an empty result set`
+   for idempotent no-ops — that is success, not failure.
+
+**Option C — full fresh install** (new environment only):
+
+1. Create the DB (`CREATE DATABASE online_mp3_app_buyer CHARACTER SET utf8mb4`).
+2. Import `backend/install/database.sql`.
+3. Then still apply **all** migrations (the baseline predates them).
+
+**After any path — required settings fix-ups:**
+
+```sql
+-- The API rejects any other package name ("Invalid package name")
+UPDATE tbl_settings SET package_name='com.jambhakti.app' WHERE id=1;
+-- Push: set the OneSignal ids (or leave blank to fall back to backend/.env)
+UPDATE tbl_settings SET onesignal_app_id='6ea62e6d-a9a4-4d98-953f-682192b5ad96' WHERE id=1;
+-- Optional: your AdMob publisher id (§6.3)
+UPDATE tbl_settings SET publisher_id='pub-XXXXXXXXXXXXXXXX' WHERE id=1;
+```
+
+### 7.4 Back up first
+
+```bash
+mysqldump -u root -p --single-transaction online_mp3_app_buyer > backup-$(date +%F).sql
+```
+In phpMyAdmin: **Export → Quick → SQL → Go**. Keep the file off-repo. The
+committed `backup.sql` is empty — do not rely on it.
+
+### 7.5 Verification (run after migrating)
+
+```sql
+-- 1. google_sub present (Google sign-in prerequisite)
+SHOW COLUMNS FROM tbl_users LIKE 'google_sub';       -- expect 1 row
+
+-- 2. every new table exists
+SHOW TABLES LIKE 'tbl_push_tokens';                  -- 1 row
+SHOW TABLES LIKE 'tbl_admin_tokens';                 -- 1 row
+SHOW TABLES LIKE 'tbl_notifications_log';            -- 1 row
+SHOW TABLES LIKE 'tbl_user_tokens';                  -- 1 row
+SHOW TABLES LIKE 'tbl_admin_password_resets';        -- 1 row
+
+-- 3. indexes landed (expect 28 distinct secondary index names)
+SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS
+ WHERE TABLE_SCHEMA='online_mp3_app_buyer' AND INDEX_NAME<>'PRIMARY';
+
+-- 4. package gate
+SELECT package_name FROM tbl_settings WHERE id=1;    -- com.jambhakti.app
+```
+
+Then the PHP harnesses:
+
+```bash
+php backend/tests/api_smoke.php                       # full endpoint smoke
+php backend/tests/google_auth_test.php                # Google token verification
+php backend/tests/admin_api_smoke.php                 # web-admin BFF
+php backend/tests/security_smoke.php                  # regression gate
+```
+
+> `api_smoke.php` rate-limits itself (60 req/min/IP). If a re-run reports
+> *Rate limit exceeded*, clear the counters:
+> `Remove-Item "$env:TEMP\api_rate_*" -Force` (PowerShell) or delete
+> `/tmp/api_rate_*` on Linux.
+
+### 7.6 If a migration is missing in production
+
+Symptoms are explicit: `user_google_login` returns the *"not available right
+now"* message and writes
+`[jambhakti] user_google_login: tbl_users.google_sub missing — run
+migrations/006…` to the PHP error log. Every other gap shows up as a SQL
+error in the log for the affected endpoint. Migrations are additive-only —
+there is nothing to roll back; fix forward by applying the file.
+
+---
+
+## 8 — GitHub Actions — environments & every secret
+
+### 8.1 The four workflows
+
+| Workflow | Trigger | Environment binding | Purpose |
+|----------|---------|--------------------|---------|
+| `build-apk.yml` | `workflow_dispatch` (inputs: `environment` = dev\|production, `build_type` = debug\|release) | `${{ inputs.environment }}` | APK via Expo prebuild + Gradle |
+| `build-aab.yml` | `workflow_dispatch` | `production` (hard-coded) | Signed Play Store AAB (keytool guard → injected signing → jarsigner verify + fingerprint check → artifact) |
+| `build-ios.yml` | `workflow_dispatch` (inputs: `build_type` = dev\|release, `signing_mode`, `export_method`) | `release`→`production`, `dev`→`dev` | Simulator `.app` (dev) or signed `.ipa` (release) |
+| `deploy-backend.yml` | push to `main` touching `backend/**`, or manual | none (repo secrets) | FTPS sync `backend/` → InfinityFree `/htdocs/` (**excludes `.env`**, tests, install/, seed scripts) |
+
+All four are `workflow_dispatch` except the backend deploy: run builds from
+**Actions → pick workflow → Run workflow**.
+
+### 8.2 Environments (already exist)
+
+```
+GitHub → Settings → Environments → dev / production
+```
+
+- `dev` currently holds 7 secrets; `production` holds **0**.
+- Jobs bind environments as shown above; **environment secrets override
+  repository secrets of the same name**, which is how per-env values work.
+
+### 8.3 Current state (verified with `gh` on 2026-11-19)
+
+**Repository secrets (10):** `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SALT_KEY`,
+`EXPO_PUBLIC_PACKAGE_NAME`, `EXPO_PUBLIC_ONESIGNAL_APP_ID`,
+`EXPO_PUBLIC_ADMOB_ANDROID_{APP_ID,BANNER,INTERSTITIAL}` (all still Google
+**test** ids), `FTP_{SERVER,USERNAME,PASSWORD}`.
+
+**`dev` environment (7):** the same seven `EXPO_PUBLIC_*` values.
+
+**`production` environment:** *(empty)*.
+
+**Missing entirely (referenced by workflows but not set anywhere):**
+
+| Secret | Needed by | Notes |
+|--------|-----------|-------|
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | apk, aab, ios | without it the Google button ships hidden |
+| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | apk, aab, ios | **differs per environment** (SHA-1!) → set in *both* `dev` and `production`, not repo scope |
+| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | apk, aab, ios | same value everywhere → repo scope fine |
+| `EXPO_PUBLIC_ADMOB_IOS_APP_ID` / `_BANNER` / `_INTERSTITIAL` | ios | iOS builds currently fall back to test ids |
+| `EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING` | aab, ios | leave **unset** in `production` (ngrok only); `true` in `dev` |
+| `ANDROID_KEYSTORE_BASE64` | aab | base64 of `upload-keystore.jks` (§3.4) |
+| `ANDROID_KEYSTORE_PASSWORD` | aab | |
+| `ANDROID_KEY_ALIAS` | aab | `upload` if you used the command in §3.4 |
+| `ANDROID_KEY_PASSWORD` | aab | |
+| `IOS_TEAM_ID` | ios (release) | Apple Developer → Membership |
+| `IOS_CERTIFICATE_BASE64` | ios (manual mode) | Apple **Distribution** `.p12` |
+| `IOS_CERTIFICATE_PASSWORD` | ios (manual mode) | export password of the `.p12` |
+| `IOS_PROVISIONING_PROFILE_BASE64` | ios (manual) | main app `.mobileprovision` |
+| `IOS_PROVISIONING_PROFILE_WIDGET_BASE64` | ios (manual) | **widget target** profile (`com.jambhakti.app.ExpoWidgetsTarget`) |
+| `IOS_ASC_KEY_ID`, `IOS_ASC_ISSUER_ID`, `IOS_ASC_KEY_P8_BASE64` | ios (automatic mode + export) | App Store Connect API key |
+
+### 8.4 What goes in which scope
+
+| Scope | Secrets | Why |
+|-------|---------|-----|
+| **Repository** | `EXPO_PUBLIC_SALT_KEY`, `EXPO_PUBLIC_PACKAGE_NAME`, `EXPO_PUBLIC_ONESIGNAL_APP_ID`, `EXPO_PUBLIC_ADMOB_ANDROID_*`, `EXPO_PUBLIC_ADMOB_IOS_*`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `FTP_*` | identical for every build |
+| **`dev` env** | `EXPO_PUBLIC_API_URL` (ngrok/localhost URL), `EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING=true`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` (debug-SHA-1 client) | dev-only values |
+| **`production` env** | `EXPO_PUBLIC_API_URL` (**real domain**, e.g. `https://YOUR-DOMAIN/api.php` — never ngrok: it gets baked into the binary), `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` (release-SHA-1 client), `ANDROID_KEYSTORE_*` (×4), `IOS_*` (×8) | production-only values |
+
+> ⚠️ **`EXPO_PUBLIC_API_URL` currently sits at repository scope with the ngrok
+> dev tunnel.** Because env secrets *override* repo secrets, add a
+> `production`-scope `EXPO_PUBLIC_API_URL` — until you do, every production
+> AAB/APK/IPA ships pointed at a dead dev tunnel.
+
+### 8.5 Adding secrets
+
+**Web UI:** Settings → Secrets and variables → *(Actions | Environments)* →
+`dev`/`production` → **Add secret** (name + value, no quotes).
+
+**gh CLI** (authenticated as an admin):
+
+```bash
+# Repository scope
+gh secret set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID      -b "xxxx.apps.googleusercontent.com"
+gh secret set EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID      -b "yyyy.apps.googleusercontent.com"
+gh secret set EXPO_PUBLIC_ADMOB_IOS_APP_ID          -b "ca-app-pub-REAL~REAL"
+gh secret set EXPO_PUBLIC_ADMOB_IOS_BANNER          -b "ca-app-pub-REAL/REAL"
+gh secret set EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL    -b "ca-app-pub-REAL/REAL"
+
+# dev environment
+gh secret set EXPO_PUBLIC_API_URL                   --env dev -b "https://countdown-rocket-hatred.ngrok-free.dev/api.php"
+gh secret set EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING --env dev -b "true"
+gh secret set EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID  --env dev -b "debug-client-id.apps.googleusercontent.com"
+
+# production environment
+gh secret set EXPO_PUBLIC_API_URL                   --env production -b "https://YOUR-DOMAIN/api.php"
+gh secret set EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID  --env production -b "release-client-id.apps.googleusercontent.com"
+gh secret set ANDROID_KEYSTORE_BASE64               --env production -b "$(base64 -w0 upload-keystore.jks)"
+gh secret set ANDROID_KEYSTORE_PASSWORD             --env production
+gh secret set ANDROID_KEY_ALIAS                     --env production -b "upload"
+gh secret set ANDROID_KEY_PASSWORD                  --env production
+gh secret set IOS_TEAM_ID                           --env production -b "APPLETEAMID"
+gh secret set IOS_CERTIFICATE_BASE64                --env production -b "$(base64 -w0 distribution.p12)"
+gh secret set IOS_CERTIFICATE_PASSWORD              --env production
+gh secret set IOS_PROVISIONING_PROFILE_BASE64       --env production -b "$(base64 -w0 app.mobileprovision)"
+gh secret set IOS_PROVISIONING_PROFILE_WIDGET_BASE64 --env production -b "$(base64 -w0 widget.mobileprovision)"
+gh secret set IOS_ASC_KEY_ID                        --env production -b "KEYID12345"
+gh secret set IOS_ASC_ISSUER_ID                    --env production -b "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+gh secret set IOS_ASC_KEY_P8_BASE64                 --env production -b "$(base64 -w0 AuthKey_KEYID12345.p8)"
+
+gh secret list                    # repo scope
+gh secret list --env production   # production env
+```
+
+`base64 -w0` is GNU; on macOS use `base64 -i file`; on PowerShell:
+`[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\path\file'))`.
+The iOS workflow decodes with **`base64 -D`** (BSD) since it runs on macOS;
+the Linux Android workflows use `base64 -d` — the values are standard base64
+either way.
+
+### 8.6 Generating the iOS signing material (manual mode)
+
+1. **CSR:** macOS Keychain Access → Certificate Assistant → **Create a
+   Certificate Signing Request** → save `csr.pem` (email + name; leave key
+   pair empty if you already have one).
+2. **Certificate:** Apple Developer → Certificates → `+` → **Apple
+   Distribution** (App Store / ad-hoc) → upload CSR → download `distribution.cer`
+   → double-click to import into the login keychain → Keychain → find it →
+   **Export** as `distribution.p12` **with a password**.
+3. **App ID:** Identifiers → `+` → App IDs → Bundle ID `com.jambhakti.app` →
+   enable **Push Notifications** (and the capabilities you ship). The widget
+   extension gets its own App ID: `com.jambhakti.app.ExpoWidgetsTarget`.
+4. **Profiles** (two!): Profiles → `+` → **Ad Hoc** (for `export_method:
+   ad-hoc`; register device UDIDs first, or **App Store** profile when
+   exporting `app-store`) → select each App ID → download → `.mobileprovision`
+   files. One for the app, one for the widget.
+5. **Devices:** register every test device's UDID (Xcode → Devices window, or
+   `xcrun devicectl list devices`) before creating ad-hoc profiles.
+6. **Automatic mode alternative:** create an **App Store Connect API key**
+   (App Store Connect → Users and Access → Integrations → API → `+` → role
+   *App Manager* or higher → download `AuthKey_….p8` **once** → note Key ID
+   + Issuer ID). The workflow then signs with Xcode's
+   `-allowProvisioningUpdates` + those credentials and manages profiles
+   itself. `signing_mode: automatic` is the least-maintenance option once the
+   Apple account has the bundle id + push capability registered.
+
+### 8.7 Getting the CI debug SHA-1 (for the dev Android OAuth client)
+
+The debug keystore lives at `~/.android/debug.keystore` (alias
+`androiddebugkey`, password `android`) — on your local machine, and freshly
+generated on each CI runner. Read its SHA-1 with:
+
+```bash
+keytool -list -v -keystore ~/.android/debug.keystore \
+  -alias androiddebugkey -storepass android 2>/dev/null | grep -A1 "SHA1:"
+```
+
+To read the **runner's** value, paste that same command as a temporary
+`run:` step at the top of `build-apk.yml`, dispatch a `build_type=debug`
+build, copy the fingerprint from the log, then delete the step.
+
+Create the Android OAuth client with that fingerprint (§3.4) and put **its**
+client id in the `dev` environment secret.
+
+### 8.8 Run matrix & practical limits
+
+| Goal | Workflow + inputs |
+|------|-------------------|
+| Dev APK on a device | `build-apk.yml` → environment `dev`, build_type `debug` |
+| Play Store upload | `build-aab.yml` (production only) → artifact `app-release.aab` |
+| iOS simulator build (no signing) | `build-ios.yml` → `build_type: dev` |
+| iOS ad-hoc `.ipa` | `build-ios.yml` → `release`, `signing_mode: manual`, `export_method: ad-hoc` |
+| iOS App Store `.ipa` | `build-ios.yml` → `release`, `manual`, `app-store` (or `signing_mode: automatic`) |
+| Backend deploy | automatic on push to `main` under `backend/`, or run `deploy-backend.yml` manually |
+
+Repo is **private on GitHub Free**: Linux minutes are cheap, **macOS counts
+10×** — budget roughly **~6 iOS builds per month** on the free allowance.
+Android builds are Linux (cheap). The workflows self-clean disk (GitHub's
+~20 GB free fills during Expo prebuild + Gradle).
+
+---
+
+## 9 — Production backend `.env` (InfinityFree)
+
+`deploy-backend.yml` pushes `backend/` to `/htdocs/` via FTPS **but excludes
+`.env`** — the file must already exist on the host (create once via the
+hosting file manager, or upload manually; it will never be overwritten).
+
+**Create `htdocs/.env`** by copying `backend/.env.example` and filling it:
+
+| Key | Production value | Notes |
+|-----|------------------|-------|
+| `DB_HOST` | `sqlNNN.infinityfree.com` | from the hosting client area — **never `localhost`**; `includes/env.php` reports *"must be sqlNNN.infinityfree.com"* if wrong |
+| `DB_USER` / `DB_PASSWORD` / `DB_NAME` | hosting-provided | DB password ≠ hosting login password |
+| `API_SALT_KEY` | **same value as `EXPO_PUBLIC_SALT_KEY`** | request signing; mismatch = every call rejected |
+| `API_PACKAGE_NAME` | `com.jambhakti.app` | must equal `tbl_settings.package_name` and the built app |
+| `GOOGLE_CLIENT_IDS` | all four+ client ids, comma-separated (§3.6) | **empty = Google sign-in OFF** |
+| `STREAM_SECRET` | `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` | **no fallback** — `stream.php`/`api.php` fail loudly if unset (the old value was committed once; never reuse it) |
+| `TRUSTED_PROXIES` | empty (or your CDN/proxy IPs) | only these may set `X-Forwarded-For`; empty + direct access = correct. **Not** ngrok unless ngrok is genuinely in front |
+| `CORS_ALLOW_LAN_DEV` | `false` | dev only |
+| `APP_DEBUG` | `false` | `true` leaks DB_HOST + env key names |
+| `ONESIGNAL_APP_ID` | `6ea62e6d-a9a4-4d98-953f-682192b5ad96` | fallback if `tbl_settings` blank |
+| `ONESIGNAL_REST_KEY` | your REST API key (§5.1) | **server-only secret** |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_ENCRYPTION` | e.g. `smtp.gmail.com` / `587` / your address / **Gmail app password** / `tls` | needed for admin forgot-password (005) + user emails; also stored in `tbl_smtp_settings` |
+| `APP_NAME` | `Jambhakti` | |
+| `APP_URL` | `https://YOUR-DOMAIN` | canonical/links |
+| `FILE_MANAGER_ACCESS_KEY` | **leave empty** (disabled) | never expose the file manager in production |
+
+**After creating it:**
+
+1. Confirm the file exists where `connection.php` looks:
+   `htdocs/.env` (it logs `htdocs/.env found` vs `MISSING` in diagnostics).
+2. Hit `https://YOUR-DOMAIN/api.php?health=1` → JSON, no PHP errors.
+3. Run `php backend/tests/api_smoke.php https://YOUR-DOMAIN/api.php`.
+4. If DB errors appear, temporarily set `APP_DEBUG=true`, re-test, **then set
+   it back to `false`**.
+
+**Local backend `.env`:** same keys, localhost values — see §1 quick start
+(`DB_HOST=localhost`, `DB_USER=root`, tunnel via `start-backend.bat`).
+
+---
+
+## 10 — Web (Next.js) environment & deploy
+
+No CI workflow deploys `web/` — deploy through your host (Vercel import of
+the repo, or `npm run build && npm start` on a Node host). Set these in the
+platform's **environment variables** (and locally in `web/.env.local`):
+
+| Key | Production value | Purpose |
+|-----|------------------|---------|
+| `NEXT_PUBLIC_API_BASE` | `https://YOUR-DOMAIN/admin_api.php` | admin BFF calls |
+| `NEXT_PUBLIC_SITE_URL` | `https://YOUR-DOMAIN` | canonical/OG/sitemap (defaults to `https://jambhakti.com` if unset!) |
+| `NEXT_PUBLIC_ADS_ENABLED` | `true` | build-time ad master switch |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | the **Web** OAuth client id (§3.3) | empty hides the Google button |
+| `NEXT_PUBLIC_ADSENSE_CLIENT` | your `ca-pub-…` (§6.5) | currently Google's **sample** id |
+| `NEXT_PUBLIC_ADSENSE_TEST` | `false` in production (`true` adds `data-adtest`) | |
+| `NEXT_PUBLIC_ADSENSE_SLOT_{BANNER,SIDEBAR,RAIL,MOBILE}` | one ad unit id each | a placement with no id renders nothing |
+
+Deploy checklist:
+
+- [ ] `web/public/ads.txt` live (§6.5) and `app-accounts`/`app-ads.txt` if
+      you host it here (§6.6)
+- [ ] CSP: already allows `accounts.google.com` + AdSense origins
+      (`web/proxy.ts`) — no action
+- [ ] Admin login works (BFF cookie) and SMTP is configured for the
+      forgot-password flow
+- [ ] `npm run typecheck && npm run lint && npm run build` green before
+      deploying (repo convention)
+
+---
+
+## 11 — Master setup order (checklist)
+
+Ordered so each step's outputs feed the next. Estimated sequential time for
+a first-time setup: 3–5 hours.
+
+**A. Foundations**
+- [ ] Clone repo; `cd mobile && npm install` (npm only)
+- [ ] Create `backend/.env` from example (local DB) → import
+      `backend/install/database.sql` → apply **all migrations** (§7.3) →
+      fix `tbl_settings` (§7.3) → `php backend/tests/api_smoke.php` green
+- [ ] Start backend (`start-backend.bat`) + verify
+      `api.php?health=1`
+
+**B. Google Cloud (§3)**
+- [ ] Project + OAuth consent (scopes `openid,email,profile`, test users)
+- [ ] **Generate the release keystore first** (§3.4) — you need its SHA-1
+- [ ] Web client id → origins
+- [ ] Android client id(s): release SHA-1 (+ debug SHA-1 from CI once run)
+- [ ] iOS client id (bundle + Team)
+- [ ] `GOOGLE_CLIENT_IDS` in `backend/.env` (all ids) → redeploy `.env` (§9)
+- [ ] `php backend/tests/google_auth_test.php` green
+
+**C. Firebase (§4)**
+- [ ] Firebase project + Android app `com.jambhakti.app`
+- [ ] Service account JSON → **OneSignal** (D2)
+- [ ] (Optional) `google-services.json` path (§4.4) incl. `.gitignore` + CI
+      materialization
+
+**D. OneSignal (§5)**
+- [ ] Confirm App id/REST key (§5.1) → REST key into `backend/.env` and/or
+      admin Push card
+- [ ] Android FCM platform green (D2/C2)
+- [ ] iOS `.p8` uploaded, Production selected (§5.3)
+- [ ] Test push received on a real device (§5.7)
+- [ ] Fix the `aps-environment` plugin order **before** any iOS release
+      build (§5.6)
+
+**E. AdMob (§6)**
+- [ ] AdMob account + payments profile
+- [ ] Register Android + iOS apps → real App IDs → `mobile/app.json`
+      plugin (+ `extra`) — commit this before the production build
+- [ ] 4 ad units → ids into GitHub secrets + admin AdMob card
+- [ ] `ads.txt` (AdSense `ca-pub`) + `app-ads.txt` (AdMob `pub`) live
+- [ ] UMP consent message published
+
+**F. GitHub (§8)**
+- [ ] Add every **missing** secret per the §8.4 scope table (§8.5 commands)
+- [ ] Move/add `production` `EXPO_PUBLIC_API_URL` (real domain)
+- [ ] `gh secret list` matches the §8.3 checklist
+
+**G. Production backend (§9)**
+- [ ] Create `htdocs/.env` on InfinityFree (values §9)
+- [ ] Migrations applied **on the production DB** (§7.3/§7.5) + backup taken
+- [ ] Health + smoke tests against the real domain
+
+**H. Web (§10)**
+- [ ] Deploy + env vars + ads.txt + Google button verified
+
+**I. First builds**
+- [ ] `build-apk.yml` dev/debug → install → Google sign-in, ads, push all
+      verified on device
+- [ ] `build-aab.yml` → download artifact → `jarsigner -verify` step green →
+      upload to Play Console
+- [ ] `build-ios.yml` dev → simulator; then release/manual → `.ipa` →
+      TestFlight/devices
+
+---
+
+## 12 — Troubleshooting catalog
+
+| Symptom | Likely cause | Fix |
+|---------|--------------|-----|
+| Google button missing in a CI build | `EXPO_PUBLIC_GOOGLE_*` secret unset → inlined empty → `isGoogleSignInConfigured()` false | add the secrets (§8.4), rebuild |
+| “Google sign-in is not available right now…” | migration 006 missing on that DB | §7.3 + §7.5 |
+| “Invalid audience” / token rejected | client id not in `GOOGLE_CLIENT_IDS`, or `.env` not updated on server | §3.6, §9 |
+| Google *signature does not match* | SHA-1 mismatch | §3.4 (debug vs release client per env) |
+| 429 on sign-in | 30/15min/IP limiter | wait; fix `TRUSTED_PROXIES` if proxied |
+| “Invalid package name” from API | whitespace/padded secret or mismatched `package_name` | secrets are trimmed by CI — check `tbl_settings.package_name`, `API_PACKAGE_NAME`, `EXPO_PUBLIC_PACKAGE_NAME` are all `com.jambhakti.app` |
+| Every API call unauthorized | `EXPO_PUBLIC_SALT_KEY` ≠ `API_SALT_KEY`, or migration 004 missing | §9, §7.3 |
+| Push: Android never receives | FCM service account not uploaded / wrong Firebase project / Expo Go build | §4.2, §5.7 |
+| Push: iOS release blocked by build | `aps-environment` = `development` (expo-widgets mod) | §5.6 — build-ios fails on purpose |
+| iOS build: “No provisioning profile for widget” | widget profile secret missing/wrong | §8.6 — both profiles required |
+| iOS build: entitlement guard fails on dev | warning only — expected until §5.6 fixed | fix plugin order |
+| Ads: SDK not initialized warning | `GADApplicationIdentifier` missing → plugin app id still test/blank | §6.3 Layer A, rebuild native |
+| Ads: banner empty in production | remote `tbl_settings` id invalid, or `banner_ad=false` with a real id | admin AdMob card |
+| Ads: no fill on real ids in dev | normal — dev forces test banner; real ids only matter in release | — |
+| Website ads missing | `NEXT_PUBLIC_ADSENSE_SLOT_*` empty, or `NEXT_PUBLIC_ADS_ENABLED=false` | §10 |
+| AdSense “ads.txt not found” | file missing from `web/public/` or deploy not live | §6.5 |
+| Backend deploy succeeded but API says env missing | `.env` excluded from deploy by design | create on host (§9) |
+| `npm ci` fails on a runner | workflows use `npm install`; lockfile is `package-lock.json` — do not introduce pnpm/yarn | AGENTS.md lock |
+| ngrok interstitial error (`ERR_NGROK_6024`) | missing skip header locally | `EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING=true` (dev only) |
+| Rate limit on smoke tests | `api_rate_*` counters in temp | clear them (§7.5) |
+
+---
+
+## 13 — Security rules & known gaps
+
+### Rules (from `AGENTS.md`, non-negotiable)
+
+1. Never commit `.env` files, real API keys, `google-services.json`,
+   `GoogleService-Info.plist`, keystores, `.p8`/`.p12`, provisioning
+   profiles, or the Firebase service account JSON.
+2. Use **Google test ad IDs** in development; rotate anything exposed.
+3. `EXPO_PUBLIC_*` values are public by construction — treat them as
+   configuration, not secrets; real auth is the session token
+   (`tbl_user_tokens`, hash-only).
+4. The OneSignal **REST key** and `STREAM_SECRET` are the two credentials
+   that most damage the backend if leaked — rotate immediately if exposed
+   (OneSignal: Settings → Keys → regenerate; `STREAM_SECRET`: regenerate and
+   redeploy `.env`, all signed stream URLs die).
+
+### Known gaps at the time of writing (fix as you go)
+
+| # | Gap | Action |
+|---|-----|--------|
+| 1 | **No Android release keystore exists anywhere** — AAB workflow will fail its keytool guard by design | generate + back up (§3.4), add the 4 `ANDROID_*` secrets |
+| 2 | `EXPO_PUBLIC_API_URL` (repo scope) = ngrok dev tunnel → **baked into every production binary** | add `production` env secret with the real domain (§8.4) |
+| 3 | `EXPO_PUBLIC_GOOGLE_*` (3) and `EXPO_PUBLIC_ADMOB_IOS_*` (3) secrets **not set** | §8.3/§8.4 |
+| 4 | `mobile/app.json` still carries **test** AdMob App/Unit IDs (plugin + `extra`) | replace with real ids before the production build (§6.3) |
+| 5 | `expo-widgets` clobbers `aps-environment` → **iOS release build fails** until plugin order is fixed | §5.6 |
+| 6 | `.gitignore` does **not** cover `google-services.json`, `*.jks`/`*.keystore`, `*.p8`, `*.mobileprovision` | add entries before adopting §4.4 / §8.6 |
+| 7 | `react-native-onesignal` 5.5.12 < 5.5.16 → `googleServicesFile` inert | upgrade when you take the §4.4 path |
+| 8 | `backup.sql` at repo root is empty (0 bytes) | take real backups (§7.4) |
+| 9 | `production` GitHub environment has **zero** secrets | §8.4 |
+| 10 | Default admin credentials documented as `admin/admin` in README | change on first production login (forgot-password flow needs SMTP, migration 005) |
+
+---
+
+*Document generated from the repository state of 2026-11-19 (commit
+`1ae6e93`). When a value here drifts from the code, the `.env.example`
+files, the workflows and `backend/includes/*` are the source of truth.*
