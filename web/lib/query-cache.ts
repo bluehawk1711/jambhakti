@@ -86,7 +86,12 @@ export function persistQueryCache(client: QueryClient): void {
 
   try {
     const state = dehydrate(client, {
-      shouldDehydrateQuery: (query) => query.state.status === "success",
+      shouldDehydrateQuery: (query) =>
+        query.state.status === "success" &&
+        // `me` is the session check itself. A restored success would paint the
+        // admin shell before the server confirms the cookie still exists, so
+        // AuthGuard must always ask the server first.
+        query.queryKey[0] !== "me",
     });
 
     if (state.queries.length === 0) {
