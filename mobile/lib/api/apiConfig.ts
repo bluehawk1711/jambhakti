@@ -12,51 +12,54 @@ let apiUrlOverride: string | null = null;
  *
  * NOTE: the API URL must be a LAN IP (e.g. http://192.168.x.x:8000/api.php)
  * for real devices — `localhost` inside the app refers to the device itself.
+ */const extra = Constants.expoConfig?.extra ?? {};
+
+/*
+ * IMPORTANT: every value below must be written as a literal
+ * `process.env.EXPO_PUBLIC_*` member access. Expo's Babel transform inlines
+ * those at bundle time; reading `process.env` as a whole object (or
+ * destructuring it) yields `{}` in a release bundle, which silently fell back
+ * to `extra.apiUrl` (= localhost) and made production APKs unusable.
  */
-interface AppEnv {
-  EXPO_PUBLIC_API_URL?: string;
-  EXPO_PUBLIC_SALT_KEY?: string;
-  EXPO_PUBLIC_PACKAGE_NAME?: string;
-  EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING?: string;
-  EXPO_PUBLIC_ADMOB_ANDROID_APP_ID?: string;
-  EXPO_PUBLIC_ADMOB_ANDROID_BANNER?: string;
-  EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL?: string;
-  EXPO_PUBLIC_ADMOB_IOS_APP_ID?: string;
-  EXPO_PUBLIC_ADMOB_IOS_BANNER?: string;
-  EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL?: string;
-  EXPO_PUBLIC_ONESIGNAL_APP_ID?: string;
-  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?: string;
-  EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?: string;
-  EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?: string;
-}
-
-const env = (process.env ?? {}) as AppEnv;
-const extra = Constants.expoConfig?.extra ?? {};
-
 export const API_CONFIG = {
   baseUrl:
-    env.EXPO_PUBLIC_API_URL ||
+    process.env.EXPO_PUBLIC_API_URL ||
     extra.apiUrl ||
     "http://localhost:8000/api.php",
-  saltKey: env.EXPO_PUBLIC_SALT_KEY || extra.saltKey || "jambhakti1212",
-  packageName: env.EXPO_PUBLIC_PACKAGE_NAME || extra.packageName || "com.jambhakti.app",
+  saltKey:
+    process.env.EXPO_PUBLIC_SALT_KEY || extra.saltKey || "jambhakti1212",
+  packageName:
+    process.env.EXPO_PUBLIC_PACKAGE_NAME ||
+    extra.packageName ||
+    "com.jambhakti.app",
 };
 
 export const ADMOB_CONFIG = {
   androidAppId:
-    env.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID || extra.admobAndroidAppId || "",
+    process.env.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID ||
+    extra.admobAndroidAppId ||
+    "",
   androidBanner:
-    env.EXPO_PUBLIC_ADMOB_ANDROID_BANNER || extra.admobAndroidBanner || "",
+    process.env.EXPO_PUBLIC_ADMOB_ANDROID_BANNER ||
+    extra.admobAndroidBanner ||
+    "",
   androidInterstitial:
-    env.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL || extra.admobAndroidInterstitial || "",
-  iosAppId: env.EXPO_PUBLIC_ADMOB_IOS_APP_ID || extra.admobIosAppId || "",
-  iosBanner: env.EXPO_PUBLIC_ADMOB_IOS_BANNER || extra.admobIosBanner || "",
+    process.env.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL ||
+    extra.admobAndroidInterstitial ||
+    "",
+  iosAppId:
+    process.env.EXPO_PUBLIC_ADMOB_IOS_APP_ID || extra.admobIosAppId || "",
+  iosBanner:
+    process.env.EXPO_PUBLIC_ADMOB_IOS_BANNER || extra.admobIosBanner || "",
   iosInterstitial:
-    env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL || extra.admobIosInterstitial || "",
+    process.env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL ||
+    extra.admobIosInterstitial ||
+    "",
 };
 
 export const ONESIGNAL_CONFIG = {
-  appId: env.EXPO_PUBLIC_ONESIGNAL_APP_ID || extra.onesignalAppId || "",
+  appId:
+    process.env.EXPO_PUBLIC_ONESIGNAL_APP_ID || extra.onesignalAppId || "",
 };
 
 /**
@@ -68,10 +71,18 @@ export const ONESIGNAL_CONFIG = {
  * button instead of failing after the account chooser.
  */
 export const GOOGLE_CONFIG = {
-  webClientId: env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || extra.googleWebClientId || "",
-  iosClientId: env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || extra.googleIosClientId || "",
+  webClientId:
+    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ||
+    extra.googleWebClientId ||
+    "",
+  iosClientId:
+    process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ||
+    extra.googleIosClientId ||
+    "",
   androidClientId:
-    env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID || extra.googleAndroidClientId || "",
+    process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ||
+    extra.googleAndroidClientId ||
+    "",
 };
 
 export function isGoogleSignInConfigured(): boolean {
@@ -92,7 +103,7 @@ export function isGoogleSignInConfigured(): boolean {
  * Docs: https://ngrok.com/docs/pricing-limits/free-plan-limits
  */
 const ngrokSkipFlag =
-  env.EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING ??
+  process.env.EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING ??
   (extra as { ngrokSkipBrowserWarning?: string }).ngrokSkipBrowserWarning ??
   "true";
 
@@ -110,6 +121,10 @@ export function getApiUrl(): string {
 }
 
 export async function loadApiUrlOverride(): Promise<void> {
+  // Dev-only escape hatch (components/ApiUrlButton). A release build must
+  // always use the URL compiled into the bundle, even if leftover app data
+  // from a development install still holds an override.
+  if (!__DEV__) return;
   try {
     const stored = await AsyncStorage.getItem(API_URL_STORAGE_KEY);
     if (stored) {
