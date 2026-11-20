@@ -272,6 +272,56 @@ Then create **one Android OAuth client per SHA-1 you actually build with**
 backend allow-list (§3.6); the *mobile* env var picks the right one per
 environment (§8.4).
 
+#### Exact console steps (release client, package `com.jambhakti.app`)
+
+1. <https://console.cloud.google.com/apis/credentials> → project `Jambhakti`
+   → **Create credentials → OAuth client ID**.
+2. Application type **Android**.
+3. **Name**: `Jambhakti Android (Play)`.
+4. **Package name**: `com.jambhakti.app` — must match `expo.android.package`.
+5. **SHA-1 certificate fingerprint**:
+   `A3:99:EF:5C:04:AC:8F:B4:1F:D4:7D:F6:1C:5E:70:0B:F9:1D:57:DB` (the upload
+   keystore above — the key that signs the AAB). Create a second client with
+   the debug SHA-1
+   `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25` for local/CI
+   debug APKs.
+6. Open **Advanced settings** on the client and **enable “Custom URI scheme”**.
+   Google disabled browser redirects to custom schemes for new Android
+   clients in 2023; without this the flow returns
+   `Custom URI scheme is not enabled for your Android client`.
+7. **Create** → copy the client ID (`….apps.googleusercontent.com`).
+8. Register the redirect the app actually sends. `expo-auth-session`'s Google
+   provider derives it from the application id, so this repo registers
+   `com.jambhakti.app:/oauthredirect` in `mobile/app.json`:
+
+   ```json
+   "scheme": ["jambhakti", "com.jambhakti.app"],
+   "android": {
+     "intentFilters": [{
+       "action": "VIEW",
+       "autoVerify": false,
+       "data": [{ "scheme": "com.jambhakti.app", "path": "/oauthredirect" }],
+       "category": ["BROWSABLE", "DEFAULT"]
+     }]
+   }
+   ```
+
+   Android clients have no redirect-URI field in the Console — the intent
+   filter is what lets the browser hand the response back to the app. After
+   changing it, rebuild (prebuild regenerates `AndroidManifest.xml`; run
+   `npx expo prebuild --platform android --clean` locally if you build
+   on-device).
+9. Put the ID in `GOOGLE_CLIENT_IDS` in the **production** backend env
+   (comma-separated, alongside the Web client — otherwise the token’s `aud`
+   check fails) and in the GitHub `production` environment secret
+   `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`.
+10. Rebuild the AAB. The app currently ships a **Desktop-type** client in that
+    slot, which Google rejects for Android (`invalid_client`/redirect error),
+    so sign-in keeps failing until step 9 is done.
+
+Verify on a device: **Continue with Google** → account chooser → back in the
+app on the home tabs, and `tbl_users.google_sub` filled for a new account.
+
 ### 3.5 OAuth client #3 — iOS (mobile sign-in)
 
 **Create Credentials → OAuth client ID → Application type: iOS.**
@@ -284,11 +334,13 @@ environment (§8.4).
 Resulting client ID looks like `YOUR-….apps.googleusercontent.com` — this
 string is used verbatim as `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`.
 
-> If iOS sign-in fails with a redirect/scheme error, the flow needs the
-> **reversed client ID** (`com.googleusercontent.apps.YOUR-…`) registered as a
-> URL scheme: add it under `expo.ios.infoPlist.CFBundleURLTypes` in
-> `mobile/app.json` and rebuild. The implicit (`idToken`) flow used by
-> `useIdTokenAuthRequest` normally does not need it.
+> The same `expo-auth-session` Google provider derives the iOS redirect from
+> the bundle id, so `com.jambhakti.app:/oauthredirect` is already registered
+> by the `scheme` array in `mobile/app.json` (no `CFBundleURLTypes` entry
+> needed). If Google still reports a redirect/scheme error, register the
+> **reversed client ID** (`com.googleusercontent.apps.YOUR-…`) as an extra URL
+> scheme and pass it as an explicit `redirectUri` in
+> `components/auth/GoogleSignInButton.tsx`, then rebuild.
 
 ### 3.6 Wire every client ID to its consumer
 
