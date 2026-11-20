@@ -1178,13 +1178,17 @@ excluded — it must already exist on the host and is never overwritten.
 ## 10 — Web (Next.js) environment & deploy
 
 No CI workflow deploys `web/` — deploy through your host (Vercel import of
-the repo, or `npm run build && npm start` on a Node host). Set these in the
+the repo, or `npm run build && npm start` on a Node host). The two backend
+URLs **default to the deployed Wasmer backend** in code, so a deploy with no
+env vars still reads the live database; set `API_URL` /
+`ADMIN_API_URL` (or the `NEXT_PUBLIC_*` equivalents) only to override them,
+e.g. `http://localhost:8000/...` for local PHP development. Set these in the
 platform's **environment variables** (and locally in `web/.env.local`):
 
 | Key | Production value | Purpose |
 |-----|------------------|---------|
-| `NEXT_PUBLIC_API_URL` | `https://jambhbhakti.wasmer.app/api.php` | catalogue/player/auth calls (defaults to localhost!) |
-| `NEXT_PUBLIC_API_BASE` | `https://jambhbhakti.wasmer.app/admin_api.php` | admin BFF calls |
+| `API_URL` / `NEXT_PUBLIC_API_URL` | `https://jambhbhakti.wasmer.app/api.php` | catalogue/player/auth calls (this is now the code default) |
+| `ADMIN_API_URL` / `NEXT_PUBLIC_API_BASE` | `https://jambhbhakti.wasmer.app/admin_api.php` | admin BFF calls (also the code default) |
 | `NEXT_PUBLIC_SITE_URL` | `https://YOUR-DOMAIN` | canonical/OG/sitemap (defaults to `https://jambhakti.com` if unset!) |
 | `NEXT_PUBLIC_ADS_ENABLED` | `true` | build-time ad master switch |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | the **Web** OAuth client id (§3.3) | empty hides the Google button |

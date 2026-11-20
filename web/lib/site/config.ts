@@ -3,11 +3,18 @@
  * the RN app talk to the same backend contract (api.md).
  */
 
-/** Backend endpoint the server proxy forwards to (server-side env preferred). */
+/**
+ * Backend endpoint the server proxy forwards to (server-side env preferred).
+ *
+ * Defaults to the deployed backend: the site is a read/write client of the
+ * same database the Android app uses, so a checkout without env vars must not
+ * silently fall back to a laptop-only localhost URL. Point `API_URL` at
+ * http://localhost:8000/api.php to develop against a local PHP server.
+ */
 export const SITE_API_URL =
   process.env.API_URL ??
   process.env.NEXT_PUBLIC_API_URL ??
-  "http://localhost:8000/api.php";
+  "https://jambhbhakti.wasmer.app/api.php";
 
 /** md5(saltKey + salt) signing key — matches checkSignSalt() in the backend. */
 export const SITE_SALT_KEY = "jambhakti1212";

@@ -27,11 +27,17 @@ import { cookies, headers } from "next/headers";
 
 import { trustedClientIp } from "@/lib/client-ip";
 
-/** Server-only: the PHP admin endpoint. Never exposed to the browser bundle. */
+/**
+ * Server-only: the PHP admin endpoint. Never exposed to the browser bundle.
+ *
+ * Defaults to the deployed backend so the panel does not need env vars to
+ * reach live data; set `ADMIN_API_URL` to
+ * http://localhost:8000/admin_api.php for local development.
+ */
 const ADMIN_API_URL =
   process.env.ADMIN_API_URL ??
   process.env.NEXT_PUBLIC_API_BASE ??
-  "http://localhost:8000/admin_api.php";
+  "https://jambhbhakti.wasmer.app/admin_api.php";
 
 /** HttpOnly session cookie. The only place the token is stored. */
 const ADMIN_COOKIE = "jb_admin_session";

@@ -28,7 +28,7 @@ function apiPattern() {
     process.env.API_URL ??
     process.env.NEXT_PUBLIC_API_URL ??
     process.env.NEXT_PUBLIC_API_BASE ??
-    "http://localhost:8000/api.php";
+    "https://jambhbhakti.wasmer.app/api.php";
   try {
     const url = new URL(raw);
     return {

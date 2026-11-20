@@ -1,85 +1,69 @@
 "use client";
 
-import {
-  QueryClient,
-  QueryClientProvider,
-  dehydrate,
-  hydrate,
-} from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { useEffect, useState } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
+import {
+  clearPersistedQueryCache,
+  persistQueryCache,
+  restoreQueryCache,
+} from "@/lib/query-cache";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 
 /**
- * Query cache that survives a reload.
+ * Writes the query cache to localStorage after a short debounce and drops it
+ * whenever the signed-in identity changes.
  *
- * Without this, every browser refresh re-renders the skeletons even though
- * the data was fetched seconds ago: react-query's cache lives in memory only.
- * The dehydrated cache is written to localStorage after a short debounce and
- * hydrated once on mount, so a refresh paints content immediately and then
- * revalidates in the background.
+ * Persisting admin data (user lists, settings previews) is useful across a
+ * reload but must never survive a sign-out or switch accounts: the next admin
+ * on the same browser would see the previous one's rows for the lifetime of
+ * the cached entry. Restoring/revalidating the snapshot lives here too — see
+ * `lib/query-cache.ts`.
  */
-const CACHE_KEY = "jambhakti:site-cache:v1";
-const CACHE_MAX_AGE = 24 * 60 * 60 * 1000; // 24h
-
-function restoreCache(client: QueryClient) {
-  try {
-    const raw = window.localStorage.getItem(CACHE_KEY);
-    if (!raw) return;
-    const saved = JSON.parse(raw) as { savedAt?: number; state?: unknown };
-    if (!saved.state || !saved.savedAt || Date.now() - saved.savedAt > CACHE_MAX_AGE) {
-      window.localStorage.removeItem(CACHE_KEY);
-      return;
-    }
-    hydrate(client, saved.state as Parameters<typeof hydrate>[1]);
-  } catch {
-    // Corrupt or blocked storage (private mode) — start cold.
-    window.localStorage.removeItem(CACHE_KEY);
-  }
-}
-
-function persistCache(client: QueryClient) {
-  try {
-    const state = dehydrate(client, {
-      shouldDehydrateQuery: (query) => query.state.status === "success",
-    });
-    window.localStorage.setItem(
-      CACHE_KEY,
-      JSON.stringify({ savedAt: Date.now(), state }),
-    );
-  } catch {
-    // Quota exceeded / storage disabled — in-memory cache still works.
-  }
-}
-
 function QueryCachePersistence({ client }: { client: QueryClient }) {
   useEffect(() => {
-    restoreCache(client);
+    // Restore after hydration of the server HTML, then revalidate entries that
+    // are older than staleTime: `hydrate()` only updates state, and with the
+    // observers already mounted it never schedules a refetch by itself.
+    restoreQueryCache(client);
+    void client.refetchQueries({ type: "active", stale: true });
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribeCache = client.getQueryCache().subscribe(() => {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => persistCache(client), 1_000);
+      timer = setTimeout(() => persistQueryCache(client), 1_000);
     });
 
-    // Never carry one listener's library across a sign-out.
+    // Any identity transition (sign-in, sign-out, account switch) invalidates
+    // the cache: query keys for admin tables do not include the admin id, so
+    // keeping them would show one account's data to the next.
+    const clearForIdentityChange = () => {
+      client.clear();
+      clearPersistedQueryCache();
+    };
+
     let previousUserId = useSiteUser.getState().user?.userId ?? null;
     const unsubscribeUser = useSiteUser.subscribe((state) => {
       const nextUserId = state.user?.userId ?? null;
-      if (previousUserId && !nextUserId) {
-        client.clear();
-        window.localStorage.removeItem(CACHE_KEY);
-      }
+      if (nextUserId !== previousUserId) clearForIdentityChange();
       previousUserId = nextUserId;
+    });
+
+    let previousAdminId = useAuthStore.getState().admin?.id ?? null;
+    const unsubscribeAdmin = useAuthStore.subscribe((state) => {
+      const nextAdminId = state.admin?.id ?? null;
+      if (nextAdminId !== previousAdminId) clearForIdentityChange();
+      previousAdminId = nextAdminId;
     });
 
     return () => {
       if (timer) clearTimeout(timer);
       unsubscribeCache();
       unsubscribeUser();
+      unsubscribeAdmin();
     };
   }, [client]);
 
@@ -105,21 +89,22 @@ function AuthHydrator() {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            // Content changes slowly; a reload should reuse the persisted
-            // cache for a minute before silently revalidating.
-            staleTime: 60_000,
-            gcTime: CACHE_MAX_AGE,
-            refetchOnWindowFocus: false,
-            retry: 1,
-          },
+  const [queryClient] = useState(() => {
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: {
+          // Content changes slowly. A saved entry is reused for up to this
+          // long and revalidated in the background after that.
+          staleTime: 60_000,
+          gcTime: 24 * 60 * 60 * 1000,
+          refetchOnWindowFocus: false,
+          retry: 1,
         },
-      }),
-  );
+      },
+    });
+
+    return client;
+  });
 
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>

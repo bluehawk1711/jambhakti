@@ -10,6 +10,8 @@
  * clears the cookie and this client sends the user back to /login.
  */
 
+import { clearPersistedQueryCache } from "@/lib/query-cache";
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -33,6 +35,9 @@ function buildUrl(
 }
 
 function handleUnauthorized(): never {
+  // The session is dead, so the persisted query cache (admin user lists,
+  // settings, dashboard counters) must not outlive it on this machine.
+  clearPersistedQueryCache();
   if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
     window.location.href = "/login";
   }
