@@ -24,7 +24,7 @@ client IDs, package names, app IDs are not secrets).
 6. [AdMob — full setup, ads.txt & publisher ID](#6--admob--full-setup-adstxt--publisher-id)
 7. [Database — fresh install & migrating an existing DB](#7--database--fresh-install--migrating-an-existing-db)
 8. [GitHub Actions — environments & every secret](#8--github-actions--environments--every-secret)
-9. [Production backend `.env` (InfinityFree)](#9--production-backend-env-infinityfree)
+9. [Production backend `.env` (Wasmer)](#9--production-backend-env-wasmer)
 10. [Web (Next.js) environment & deploy](#10--web-nextjs-environment--deploy)
 11. [Master setup order (checklist)](#11--master-setup-order-checklist)
 12. [Troubleshooting catalog](#12--troubleshooting-catalog)
@@ -311,7 +311,7 @@ php backend/tests/google_auth_test.php
 
 # Full API smoke incl. the Google endpoint's negative paths
 php backend/tests/api_smoke.php                       # local
-php backend/tests/api_smoke.php https://YOUR-DOMAIN/api.php   # production
+php backend/tests/api_smoke.php https://jambhbhakti.wasmer.app/api.php   # production
 ```
 
 Live test: open the app or site → **Continue with Google** → sign in with an
@@ -883,7 +883,8 @@ All four are `workflow_dispatch` except the backend deploy: run builds from
 GitHub → Settings → Environments → dev / production
 ```
 
-- `dev` currently holds 7 secrets; `production` holds **0**.
+- `dev` and `production` both hold their own copies (§8.3); environment
+  secrets override repository secrets of the same name.
 - Jobs bind environments as shown above; **environment secrets override
   repository secrets of the same name**, which is how per-env values work.
 
@@ -897,11 +898,15 @@ GitHub → Settings → Environments → dev / production
 **`dev` environment (9):** the same seven `EXPO_PUBLIC_*` values plus
 `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`.
 
-**`production` environment (6):** `ANDROID_KEYSTORE_BASE64`,
+**`production` environment (10):** `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS=upload`,
 `ANDROID_KEY_PASSWORD`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`,
-`EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`. The AAB build is therefore signed
-with the upload key fingerprinted in §3.4.
+`EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, and (since 2026-11-20)
+`EXPO_PUBLIC_API_URL=https://jambhbhakti.wasmer.app/api.php`,
+`EXPO_PUBLIC_SALT_KEY`, `EXPO_PUBLIC_PACKAGE_NAME`,
+`EXPO_PUBLIC_ONESIGNAL_APP_ID`. Production no longer depends on the
+repository-scope URL. The AAB is signed with the upload key fingerprinted
+in §3.4.
 
 **Missing entirely (referenced by workflows but not set anywhere):**
 
@@ -931,10 +936,12 @@ with the upload key fingerprinted in §3.4.
 | **`dev` env** | `EXPO_PUBLIC_API_URL` (ngrok/localhost URL), `EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING=true`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` (debug-SHA-1 client) | dev-only values |
 | **`production` env** | `EXPO_PUBLIC_API_URL` (**real domain**, e.g. `https://YOUR-DOMAIN/api.php` — never ngrok: it gets baked into the binary), `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` (release-SHA-1 client), `ANDROID_KEYSTORE_*` (×4), `IOS_*` (×8) | production-only values |
 
-> ⚠️ **`EXPO_PUBLIC_API_URL` currently sits at repository scope with the ngrok
-> dev tunnel.** Because env secrets *override* repo secrets, add a
-> `production`-scope `EXPO_PUBLIC_API_URL` — until you do, every production
-> AAB/APK/IPA ships pointed at a dead dev tunnel.
+> ℹ️ `EXPO_PUBLIC_API_URL` still exists at repository scope with the old dev
+> tunnel, but the `dev` and `production` environments each define their own
+> value, so it no longer reaches a build. **Production:**
+> `https://jambhbhakti.wasmer.app/api.php`. **Dev:** localhost/LAN/ngrok.
+> `build-aab.yml` now fails the build if the production URL is empty,
+> `localhost`, or an ngrok host.
 
 ### 8.5 Adding secrets
 
@@ -957,7 +964,10 @@ gh secret set EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING --env dev -b "true"
 gh secret set EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID  --env dev -b "debug-client-id.apps.googleusercontent.com"
 
 # production environment
-gh secret set EXPO_PUBLIC_API_URL                   --env production -b "https://YOUR-DOMAIN/api.php"
+gh secret set EXPO_PUBLIC_API_URL                   --env production -b "https://jambhbhakti.wasmer.app/api.php"
+gh secret set EXPO_PUBLIC_SALT_KEY                  --env production -b "<same as API_SALT_KEY>"
+gh secret set EXPO_PUBLIC_PACKAGE_NAME              --env production -b "com.jambhakti.app"
+gh secret set EXPO_PUBLIC_ONESIGNAL_APP_ID          --env production -b "6ea62e6d-a9a4-4d98-953f-682192b5ad96"
 gh secret set EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID  --env production -b "release-client-id.apps.googleusercontent.com"
 gh secret set ANDROID_KEYSTORE_BASE64               --env production -b "$(base64 -w0 upload-keystore.jks)"
 gh secret set ANDROID_KEYSTORE_PASSWORD             --env production
@@ -1066,11 +1076,18 @@ Android builds are Linux (cheap). The workflows self-clean disk (GitHub's
 
 ---
 
-## 9 — Production backend `.env` (InfinityFree)
+## 9 — Production backend `.env` (Wasmer)
 
-`deploy-backend.yml` pushes `backend/` to `/htdocs/` via FTPS **but excludes
-`.env`** — the file must already exist on the host (create once via the
-hosting file manager, or upload manually; it will never be overwritten).
+**Live backend:** `https://jambhbhakti.wasmer.app/api.php` (PHP 8.3 WASI
+package, `backend/wasmer.toml`; `?health=1` returns
+`{"status":"ok","database":"connected"}`).
+
+`deploy-backend.yml` still FTPS-syncs `backend/` to InfinityFree `/htdocs/`;
+that host is **not** the live backend. Deploying to Wasmer is a separate
+
+action (`wasmer deploy` from `backend/`, or the Wasmer dashboard) — confirm
+which one you use before relying on the FTP workflow. Either way `.env` is
+excluded — it must already exist on the host and is never overwritten.
 
 **Create `htdocs/.env`** by copying `backend/.env.example` and filling it:
 
@@ -1114,7 +1131,8 @@ platform's **environment variables** (and locally in `web/.env.local`):
 
 | Key | Production value | Purpose |
 |-----|------------------|---------|
-| `NEXT_PUBLIC_API_BASE` | `https://YOUR-DOMAIN/admin_api.php` | admin BFF calls |
+| `NEXT_PUBLIC_API_URL` | `https://jambhbhakti.wasmer.app/api.php` | catalogue/player/auth calls (defaults to localhost!) |
+| `NEXT_PUBLIC_API_BASE` | `https://jambhbhakti.wasmer.app/admin_api.php` | admin BFF calls |
 | `NEXT_PUBLIC_SITE_URL` | `https://YOUR-DOMAIN` | canonical/OG/sitemap (defaults to `https://jambhakti.com` if unset!) |
 | `NEXT_PUBLIC_ADS_ENABLED` | `true` | build-time ad master switch |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | the **Web** OAuth client id (§3.3) | empty hides the Google button |
@@ -1186,9 +1204,12 @@ a first-time setup: 3–5 hours.
 - [ ] `gh secret list` matches the §8.3 checklist
 
 **G. Production backend (§9)**
-- [ ] Create `htdocs/.env` on InfinityFree (values §9)
+- [ ] Confirm the Wasmer deployment is current with `main` (the FTP workflow
+      targets InfinityFree, not Wasmer)
+- [ ] `.env` present on Wasmer with `API_SALT_KEY`, `API_PACKAGE_NAME`,
+      `GOOGLE_CLIENT_IDS`, `STREAM_SECRET`, SMTP + OneSignal keys (§9)
 - [ ] Migrations applied **on the production DB** (§7.3/§7.5) + backup taken
-- [ ] Health + smoke tests against the real domain
+- [ ] Health + smoke tests against `https://jambhbhakti.wasmer.app/api.php`
 
 **H. Web (§10)**
 - [ ] Deploy + env vars + ads.txt + Google button verified
@@ -1251,14 +1272,14 @@ a first-time setup: 3–5 hours.
 | # | Gap | Action |
 |---|-----|--------|
 | 1 | **No Android release keystore exists anywhere** — AAB workflow will fail its keytool guard by design | generate + back up (§3.4), add the 4 `ANDROID_*` secrets |
-| 2 | `EXPO_PUBLIC_API_URL` (repo scope) = ngrok dev tunnel → **baked into every production binary** | add `production` env secret with the real domain (§8.4) |
+| 2 | ~~`EXPO_PUBLIC_API_URL` (repo scope) = ngrok dev tunnel~~ | **fixed 2026-11-20:** `production` env secret = `https://jambhbhakti.wasmer.app/api.php`; AAB build now rejects localhost/ngrok URLs |
 | 3 | `EXPO_PUBLIC_GOOGLE_*` (3) and `EXPO_PUBLIC_ADMOB_IOS_*` (3) secrets **not set** | §8.3/§8.4 |
 | 4 | `mobile/app.json` still carries **test** AdMob App/Unit IDs (plugin + `extra`) | replace with real ids before the production build (§6.3) |
 | 5 | `expo-widgets` clobbers `aps-environment` → **iOS release build fails** until plugin order is fixed | §5.6 |
 | 6 | `.gitignore` does **not** cover `google-services.json`, `*.jks`/`*.keystore`, `*.p8`, `*.mobileprovision` | add entries before adopting §4.4 / §8.6 |
 | 7 | `react-native-onesignal` 5.5.12 < 5.5.16 → `googleServicesFile` inert | upgrade when you take the §4.4 path |
 | 8 | `backup.sql` at repo root is empty (0 bytes) | take real backups (§7.4) |
-| 9 | `production` GitHub environment has **zero** secrets | §8.4 |
+| 9 | Post-InfinityFree drift: `deploy-backend.yml` still uploads to InfinityFree while the live backend is Wasmer | decide on one target (§9) or add a Wasmer deploy job |
 | 10 | Default admin credentials documented as `admin/admin` in README | change on first production login (forgot-password flow needs SMTP, migration 005) |
 
 ---

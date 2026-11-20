@@ -54,3 +54,5 @@ stitch_ui
 .env.local
 # Local admin credentials — never commit
 admin.md
+
+wasmer-backend

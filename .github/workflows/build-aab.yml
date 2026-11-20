@@ -133,6 +133,16 @@ jobs:
           add EXPO_PUBLIC_ONESIGNAL_APP_ID "$EXPO_PUBLIC_ONESIGNAL_APP_ID"
           echo "Wrote $(grep -c '=' .env) keys."
 
+          # This URL is compiled into the bundle and cannot be changed by an
+          # app update. A localhost or ngrok value must never reach Play.
+          API_URL_LINE=$(grep '^EXPO_PUBLIC_API_URL=' .env || true)
+          case "$API_URL_LINE" in
+            *localhost*|*127.0.0.1*|*ngrok*|"")
+              echo "::error::EXPO_PUBLIC_API_URL on the production environment is missing or points at a dev URL. Set it to https://jambhbhakti.wasmer.app/api.php (production env secret)."
+              exit 1
+              ;;
+          esac
+
       # Read the intended versionCode from app.json BEFORE prebuild, so the
       # guard below can prove the generated Gradle file actually matched it.
       - name: Read versionCode from app.json
