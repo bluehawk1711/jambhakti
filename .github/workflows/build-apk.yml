@@ -82,6 +82,7 @@ jobs:
       - name: Write .env file
         working-directory: mobile
         env:
+          TARGET_ENV: ${{ inputs.environment }}
           API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
           SALT_KEY: ${{ secrets.EXPO_PUBLIC_SALT_KEY }}
           PACKAGE_NAME: ${{ secrets.EXPO_PUBLIC_PACKAGE_NAME }}
@@ -106,6 +107,21 @@ jobs:
             fi
           }
           PACKAGE_NAME="$(printf '%s' "${PACKAGE_NAME:-}" | tr -d '[:space:]')"
+          # A production build that reaches localhost is useless on a phone:
+          # fail here instead of shipping an APK that cannot log in.
+          if [ "${TARGET_ENV:-}" = "production" ]; then
+            case "$API_URL" in
+              https://*localhost*|https://*127.0.0.1*|http://*|"")
+                echo "::error::EXPO_PUBLIC_API_URL is not an https production URL for environment=production"
+                exit 1
+                ;;
+              https://*) ;;
+              *)
+                echo "::error::EXPO_PUBLIC_API_URL must start with https:// for environment=production"
+                exit 1
+                ;;
+            esac
+          fi
           echo "Writing mobile/.env (values withheld from the log):"
           add EXPO_PUBLIC_API_URL "$API_URL"
           add EXPO_PUBLIC_SALT_KEY "$SALT_KEY"
