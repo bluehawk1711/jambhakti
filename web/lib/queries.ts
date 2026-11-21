@@ -302,6 +302,20 @@ export function useSongSave() {
   });
 }
 
+/**
+ * A playable URL for one song, fetched when the admin presses play.
+ *
+ * Local files are streamed through a signed, expiring stream.php link, so the
+ * catalogue list cannot carry the URL — it would be stale by the time
+ * anybody plays it.
+ */
+export function useSongAudio() {
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiGet<{ url: string; type: string; title: string }>("song_audio", { id }),
+  });
+}
+
 export function useSongDelete() {
   const qc = useQueryClient();
   return useMutation({

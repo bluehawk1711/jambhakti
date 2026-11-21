@@ -24,11 +24,15 @@ export default function MusicPlayerApple({ song }: { song: Song }) {
     formattedDuration,
     isShuffling,
     repeatMode,
+    error,
     togglePlayPause,
     handleSliderChange,
+    seekTo,
     toggleShuffle,
     toggleRepeat,
   } = useMusicPlayer({ song });
+
+  const hasAudio = Boolean(song.url);
 
   return (
     // Dock-friendly root: the admin shell's bottom bar provides the chrome
@@ -77,6 +81,8 @@ export default function MusicPlayerApple({ song }: { song: Song }) {
             size="icon"
             className="size-8 rounded-full"
             aria-label="Skip backwords"
+            onClick={() => seekTo(0)}
+            disabled={!hasAudio}
           >
             <SkipBackIcon className="size-5" />
           </Button>
@@ -86,6 +92,7 @@ export default function MusicPlayerApple({ song }: { song: Song }) {
             className="size-8 rounded-full"
             onClick={togglePlayPause}
             aria-label={isPlaying ? "Pause" : "Play"}
+            disabled={!hasAudio}
           >
             {isPlaying ? (
               <PauseIcon className="size-5 text-apple" />
@@ -98,6 +105,8 @@ export default function MusicPlayerApple({ song }: { song: Song }) {
             size="icon"
             className="size-8 rounded-full"
             aria-label="Skip forward"
+            onClick={() => seekTo(duration)}
+            disabled={!hasAudio || duration === 0}
           >
             <SkipForwardIcon className="size-5" />
           </Button>
@@ -131,13 +140,19 @@ export default function MusicPlayerApple({ song }: { song: Song }) {
           step={1}
           aria-label="Music progress slider"
           onValueChange={handleSliderChange}
-          disabled={duration === 0}
+          disabled={duration === 0 || !hasAudio}
           style={{ "--primary": "var(--apple)" } as React.CSSProperties}
         />
         <span className="text-xs text-muted-foreground">
           {formattedDuration}
         </span>
       </div>
+
+      {error ? (
+        <p className="text-xs text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

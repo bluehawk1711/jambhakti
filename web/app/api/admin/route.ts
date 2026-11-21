@@ -45,6 +45,20 @@ const ADMIN_COOKIE = "jb_admin_session";
 const ADMIN_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const TIMEOUT_MS = 15_000;
 
+/**
+ * Backstop for a single request body.
+ *
+ * The web app runs on Vercel, which rejects bodies over 4.5 MB with a bare
+ * 413 before this route ever runs, and the PHP backend drops anything over
+ * its own post_max_size. 8 MB sits below PHP's limit and above everything
+ * the admin panel actually uploads, so an oversized request is refused here
+ * with a message an admin can act on instead of a truncated upload.
+ */
+const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
+
+const TOO_LARGE_MESSAGE =
+  "That file is too large for this deployment (the limit is 4 MB). Compress the audio (96–128 kbps is plenty for a bhajan) or host it elsewhere and paste the URL under “Hosted URL”.";
+
 /** Actions whose response carries a freshly minted token. */
 const LOGIN_ACTIONS = new Set(["login"]);
 
@@ -81,6 +95,14 @@ async function forward(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const action = url.searchParams.get("action") ?? "";
   if (action.trim() === "") return failure("Missing action", 400);
+
+  // Refuse an oversized body before reading it: the upstream would drop it
+  // silently (post_max_size) and the admin would get a broken-file error
+  // instead of a size error.
+  const contentLength = Number(h.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) {
+    return failure(TOO_LARGE_MESSAGE, 413);
+  }
 
   // (1) SameSite=Strict cookie, injected server-side as a bearer token.
   const jar = await cookies();
@@ -133,6 +155,13 @@ async function forward(request: Request): Promise<Response> {
     );
   } finally {
     clearTimeout(timer);
+  }
+
+  // The upstream rejected the body as too large (PHP upload_max_filesize /
+  // post_max_size). It answers with an HTML error page, so this has to run
+  // before the JSON parse — otherwise the admin sees a bare status code.
+  if (upstream.status === 413) {
+    return failure(TOO_LARGE_MESSAGE, 413);
   }
 
   let payload: AdminEnvelope;

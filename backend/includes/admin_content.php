@@ -222,6 +222,111 @@ function admin_abs_url(string $rel): string
     return getBaseUrl() . $rel;
 }
 
+/**
+ * PHP's upload limit as bytes ("2M" → 2097152). 0 when the ini value is
+ * missing or unparseable.
+ */
+function admin_upload_limit_bytes(string $ini = 'upload_max_filesize'): int
+{
+    $raw = trim((string)ini_get($ini));
+    if ($raw === '') return 0;
+    $unit = strtolower(substr($raw, -1));
+    $value = (float)$raw;
+    $bytes = match ($unit) {
+        'g' => $value * 1024 * 1024 * 1024,
+        'm' => $value * 1024 * 1024,
+        'k' => $value * 1024,
+        default => $value,
+    };
+    return (int)$bytes;
+}
+
+/** Human-readable size for error messages (2097152 → "2 MB"). */
+function admin_format_bytes(int $bytes): string
+{
+    if ($bytes >= 1024 * 1024) {
+        $mb = $bytes / (1024 * 1024);
+        return (floor($mb) === $mb ? (string)(int)$mb : number_format($mb, 1)) . ' MB';
+    }
+    if ($bytes >= 1024) return (int)round($bytes / 1024) . ' KB';
+    return $bytes . ' bytes';
+}
+
+/**
+ * Reject an oversized upload with a message an admin can act on.
+ *
+ * PHP reports an oversized FILE as UPLOAD_ERR_INI_SIZE; when the whole POST
+ * body is over post_max_size it drops $_POST entirely and reports nothing.
+ * Both used to surface as "Invalid audio content." / "Title is required",
+ * which reads like a broken file rather than a size problem.
+ */
+function admin_guard_upload_size(?array $file, string $label): void
+{
+    $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+    if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+        $limit = admin_upload_limit_bytes();
+        admin_api_err(
+            sprintf(
+                '%s is larger than the server upload limit (%s). Compress the file (96–128 kbps is plenty for a bhajan) or host it externally and paste the URL under "Hosted URL".',
+                $label,
+                $limit > 0 ? admin_format_bytes($limit) : 'the server limit'
+            ),
+            413
+        );
+    }
+
+    // post_max_size exceeded: PHP throws the whole body away, so there is no
+    // file error to inspect — compare Content-Length with the ini value.
+    $contentLength = intval($_SERVER['CONTENT_LENGTH'] ?? 0);
+    $postLimit = admin_upload_limit_bytes('post_max_size');
+    if ($contentLength > 0 && $postLimit > 0 && $contentLength > $postLimit) {
+        admin_api_err(
+            sprintf(
+                'The upload is larger than the server request limit (%s). Compress the file (96–128 kbps is plenty for a bhajan) or host it externally and paste the URL under "Hosted URL".',
+                admin_format_bytes($postLimit)
+            ),
+            413
+        );
+    }
+}
+
+/**
+ * Signed stream URL for an admin audition.
+ *
+ * user_id -1 marks the link as an admin preview: stream.php skips the
+ * listener-account lookup and does NOT count the play as a download, so
+ * auditioning a track in the panel never inflates the catalogue stats.
+ */
+function admin_stream_token(int $songId, int $ttl = 3600): string
+{
+    $secret = stream_secret_key();
+    $expiry = time() + $ttl;
+    $data = "-1|$songId|$expiry";
+    $hmac = hash_hmac('sha256', $data, $secret);
+    return base64_encode("$data|$hmac");
+}
+
+/**
+ * Whether a song row has something playable behind it, and why not when it
+ * does not. The catalog uses this to flag broken rows instead of offering a
+ * play button that silently does nothing.
+ */
+function admin_song_audio_state(array $row): array
+{
+    $type = (string)($row['mp3_type'] ?? '');
+    if ($type === 'server_url') {
+        $url = trim((string)($row['mp3_url'] ?? ''));
+        return $url === '' ? [false, 'No audio URL set'] : [true, ''];
+    }
+
+    $file = basename((string)($row['mp3_url'] ?? ''));
+    if ($file === '') return [false, 'No audio file uploaded'];
+    foreach (['uploads/' . $file, __DIR__ . '/../uploads/' . $file] as $path) {
+        if (is_file($path)) return [true, ''];
+    }
+    return [false, 'Audio file is missing from the server'];
+}
+
 /** Absolute thumbnail/full image URL from a bare stored filename. */
 function admin_image_url(?string $file, bool $thumb = false): string
 {
@@ -240,6 +345,9 @@ function admin_store_image(array $file, string $prefix = 'img'): ?string
     if (!isset($file['name']) || $file['name'] === '' || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return null;
     }
+    // Size first: an oversized image used to fail the MIME check below and
+    // report "Invalid image content.", which reads like a corrupt file.
+    admin_guard_upload_size($file, 'The image');
     $allowed_ext = ['png', 'jpg', 'jpeg'];
     $allowed_mime = ['image/png', 'image/jpeg'];
     $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
@@ -284,6 +392,7 @@ function admin_song_file_url(array $row): string
 /** Shape a tbl_mp3 row for the UI. */
 function admin_map_song(array $r): array
 {
+    [$audioOk, $audioNote] = admin_song_audio_state($r);
     return [
         'id' => intval($r['id']),
         'cat_id' => intval($r['cat_id'] ?? 0),
@@ -293,6 +402,10 @@ function admin_map_song(array $r): array
         'mp3_title' => $r['mp3_title'] ?? '',
         'mp3_url' => $r['mp3_url'] ?? '',
         'stream_url' => admin_song_file_url($r),
+        // Can this row actually be played? The panel shows a "file missing"
+        // badge instead of a play button that would do nothing.
+        'audio_ok' => $audioOk,
+        'audio_note' => $audioNote,
         'mp3_thumbnail' => $r['mp3_thumbnail'] ?? '',
         'thumbnail' => admin_image_url($r['mp3_thumbnail'] ?? ''),
         'thumbnail_thumb' => admin_image_url($r['mp3_thumbnail'] ?? '', true),
@@ -317,7 +430,7 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
         'list_playlists', 'list_banners', 'list_users', 'list_reports',
         'list_suggestions', 'form_options', 'search_global',
         'row_save', 'row_delete', 'row_status', 'song_save', 'song_delete',
-        'user_status', 'moderation_delete',
+        'user_status', 'moderation_delete', 'song_audio',
     ];
     if (!in_array($action, $handled, true)) return false;
 
@@ -325,8 +438,59 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
     $isPost = $method === 'POST';
     if ((in_array($action, ['row_save', 'row_delete', 'row_status', 'song_save', 'song_delete', 'user_status', 'moderation_delete'], true) && !$isPost) ||
         (strpos($action, 'list_') === 0 && !$isGet) ||
+        ($action === 'song_audio' && !$isGet) ||
         (($action === 'form_options' || $action === 'search_global') && !$isGet)) {
         admin_api_err('Method not allowed', 405);
+    }
+
+    // ------------------------------------------------------------------
+    // AUDITION: a fresh, playable URL for one song
+    // ------------------------------------------------------------------
+    //
+    // The catalog list cannot carry the URL: local files are streamed through
+    // a signed, expiring stream.php link, so the panel asks for one when the
+    // admin actually presses play.
+    if ($action === 'song_audio') {
+        $songId = intval($_GET['id'] ?? 0);
+        if ($songId <= 0) admin_api_err('Missing song id', 422);
+
+        $stmt = $mysqli->prepare('SELECT id, mp3_title, mp3_type, mp3_url, status FROM tbl_mp3 WHERE id = ? LIMIT 1');
+        if (!$stmt) admin_api_err('Database error', 500);
+        $stmt->bind_param('i', $songId);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if (!$row) admin_api_err('Song not found', 404);
+
+        // Unpublished songs are not streamed (stream.php refuses them), so the
+        // panel says so up front instead of firing a request that 404s.
+        if (intval($row['status']) !== 1) {
+            admin_api_err('This song is not published yet — publish it before auditioning.', 409);
+        }
+
+        if ((string)$row['mp3_type'] === 'server_url') {
+            $url = trim((string)$row['mp3_url']);
+            if ($url === '') admin_api_err('This song has no audio URL', 422);
+            admin_api_ok([
+                'url' => $url,
+                'type' => 'server_url',
+                'title' => $row['mp3_title'],
+            ]);
+        }
+
+        $file = basename((string)$row['mp3_url']);
+        if ($file === '') admin_api_err('This song has no audio file', 422);
+        $exists = false;
+        foreach (['uploads/' . $file, __DIR__ . '/../uploads/' . $file] as $path) {
+            if (is_file($path)) { $exists = true; break; }
+        }
+        if (!$exists) admin_api_err('The audio file is missing from the server', 404);
+
+        admin_api_ok([
+            'url' => admin_abs_url('stream.php?token=' . urlencode(admin_stream_token($songId))),
+            'type' => 'local',
+            'title' => $row['mp3_title'],
+        ]);
     }
 
     // ------------------------------------------------------------------
@@ -858,6 +1022,10 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
     // ------------------------------------------------------------------
     if ($action === 'song_save') {
         $body = admin_api_body();
+        // A body over post_max_size is dropped by PHP before the handler
+        // runs, so $_POST is empty and every field looks "missing". Say what
+        // actually happened instead of "Title is required".
+        admin_guard_upload_size(null, 'The upload');
         $id = intval($body['id'] ?? 0);
         $title = trim((string)($body['mp3_title'] ?? ''));
         $catId = intval($body['cat_id'] ?? 0);
@@ -890,6 +1058,9 @@ function admin_api_content_action($mysqli, string $action, string $method): bool
         if ($mp3Type === 'local') {
             $hasFile = isset($_FILES['mp3_local']) && ($_FILES['mp3_local']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
             if ($hasFile) {
+                // Size before the MIME check: an oversized file used to be
+                // reported as "Invalid audio content.".
+                admin_guard_upload_size($_FILES['mp3_local'], 'The audio file');
                 $allowedExt = ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac'];
                 $allowedMime = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/flac'];
                 $ext = strtolower(pathinfo((string)$_FILES['mp3_local']['name'], PATHINFO_EXTENSION));

@@ -343,12 +343,17 @@ export function useSyncFavourites(userId?: number) {
 
 export function useSiteLogin() {
   return useMutation({
+    // unwrapAuth (not extractObject): the backend answers a bad email or a
+    // bad password with success:"0" and a message ("Email is not found !").
+    // extractObject handed that failure row to the caller as if it were a
+    // user, so the modal ended up saying "the API returned no user id"
+    // instead of "account not found".
     mutationFn: (vars: { email: string; password: string }) =>
       siteApi("user_login", {
         email: vars.email,
         password: vars.password,
         type: "Normal",
-      }).then((data) => extractObject<ApiUser>(data)),
+      }).then((data) => unwrapAuth<ApiUser>(data)),
   });
 }
 
@@ -366,6 +371,9 @@ export function useSiteGoogleLogin() {
 
 export function useSiteRegister() {
   return useMutation({
+    // Same reasoning as useSiteLogin: a rejected registration (email taken,
+    // weak password) arrives as success:"0" and must become an error, not a
+    // user object without an id.
     mutationFn: (vars: { name: string; email: string; password: string }) =>
       siteApi("user_register", {
         name: vars.name,
@@ -374,7 +382,7 @@ export function useSiteRegister() {
         auth_id: "",
         type: "Normal",
         phone: "",
-      }).then((data) => extractObject<ApiUser>(data)),
+      }).then((data) => unwrapAuth<ApiUser>(data)),
   });
 }
 

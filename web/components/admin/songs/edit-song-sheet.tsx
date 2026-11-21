@@ -21,6 +21,10 @@ import {
 import { useSongSave } from "@/lib/queries";
 import { ApiError } from "@/lib/api";
 import type { Song } from "@/lib/types";
+import {
+  MAX_IMAGE_UPLOAD_BYTES,
+  fileSizeError,
+} from "@/lib/upload-limits";
 
 /**
  * Right-side Sheet editor for a song's metadata (+ optional file replace).
@@ -60,6 +64,22 @@ export function EditSongSheet({
     if (!values.cat_id) {
       toast.error("Category is required");
       return;
+    }
+    // The picker refuses over-sized files, but a file picked before the limit
+    // changed (or dropped from another window) still has to be caught here.
+    if (audio) {
+      const tooLarge = fileSizeError(audio);
+      if (tooLarge) {
+        toast.error(tooLarge);
+        return;
+      }
+    }
+    if (thumbnail) {
+      const tooLarge = fileSizeError(thumbnail, MAX_IMAGE_UPLOAD_BYTES, "image");
+      if (tooLarge) {
+        toast.error(tooLarge);
+        return;
+      }
     }
 
     save.mutate(

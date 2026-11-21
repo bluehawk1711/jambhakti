@@ -19,7 +19,12 @@ import { Input } from "@/components/ui/input"
 import Combobox from "@/components/ui/smoothui/combobox"
 import { ApiError } from "@/lib/api"
 import { useAdminPlayer, toPlayerSong } from "@/lib/store/adminPlayer"
-import { useFormOptions, useSongDelete, useSongs } from "@/lib/queries"
+import {
+  useFormOptions,
+  useSongAudio,
+  useSongDelete,
+  useSongs,
+} from "@/lib/queries"
 import type { Song } from "@/lib/types"
 import { useResetPageOnFilterChange, useUrlPage } from "@/lib/use-url-page"
 
@@ -41,6 +46,41 @@ export function SongsCatalogPage() {
   const options = useFormOptions()
   const setSong = useAdminPlayer((s) => s.setSong)
   const playerSong = useAdminPlayer((s) => s.song)
+  const songAudio = useSongAudio()
+
+  /**
+   * Audition a track.
+   *
+   * The playable URL is fetched on demand (local files are streamed through a
+   * signed, expiring link), and a row that cannot be played says why instead
+   * of opening a player that only pretends to play.
+   */
+  const audition = (song: Song) => {
+    if (song.status !== 1) {
+      toast.info("Not published yet", {
+        description: "Publish this song before auditioning it.",
+      })
+      return
+    }
+    if (!song.audio_ok) {
+      toast.error(song.audio_note || "This song has no playable audio file")
+      return
+    }
+
+    songAudio.mutate(song.id, {
+      onSuccess: (data) => {
+        setSong(toPlayerSong(song, data.url))
+        toast.info("Auditioning", { description: song.mp3_title })
+      },
+      onError: (error) => {
+        toast.error(
+          error instanceof ApiError
+            ? error.message
+            : "Could not open this audio file",
+        )
+      },
+    })
+  }
 
   // Deep links: /songs?search=… (from the global search modal),
   // /songs?cat=… (from the category cards' "Tracks" button) and
@@ -266,11 +306,8 @@ export function SongsCatalogPage() {
             <CatalogCard
               key={song.id}
               song={song}
-              active={playerSong?.name === song.mp3_title}
-              onAudition={() => {
-                setSong(toPlayerSong(song))
-                toast.info("Auditioning", { description: song.mp3_title })
-              }}
+              active={playerSong?.id === song.id}
+              onAudition={() => audition(song)}
               onEdit={() => setEditing(song)}
               onDelete={() => setDeleting(song)}
               onInspect={() => setEditing(song)}

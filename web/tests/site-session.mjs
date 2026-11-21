@@ -134,6 +134,40 @@ check(
   `http=${guestHome.res.status} body=${JSON.stringify(guestHome.json)?.slice(0, 160)}`,
 );
 
+// ------------------------------------------------- rejected sign-in is an error
+// A wrong email answers success:"0" with a message. The proxy used to pass
+// that rejection row through as a successful payload, so the sign-in modal
+// found no user id and said "the API returned no user id" instead of
+// "account not found".
+const unknown = await siteCall({
+  method: "user_login",
+  params: {
+    type: "Normal",
+    email: "definitely-not-a-listener@jambhakti.invalid",
+    password: "not-the-password",
+  },
+});
+check(
+  "unknown email -> HTTP 200",
+  unknown.res.status === 200,
+  `http=${unknown.res.status}`,
+);
+check(
+  "unknown email -> JSON {ok:false}",
+  unknown.json !== null && unknown.json.ok === false,
+  JSON.stringify(unknown.json),
+);
+check(
+  "unknown email -> carries the backend reason",
+  /not found|invalid|incorrect/i.test(String(unknown.json?.msg ?? "")),
+  JSON.stringify(unknown.json),
+);
+check(
+  "unknown email -> no session cookie issued",
+  isCleared(sessionCookie(unknown.res)) || sessionCookie(unknown.res) === "",
+  sessionCookie(unknown.res),
+);
+
 // --------------------------------------------------- positive control (optional)
 if (!EMAIL || !PASS) {
   skip("valid login -> session works", "pass --email/--pass to run");

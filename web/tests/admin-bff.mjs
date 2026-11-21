@@ -165,6 +165,51 @@ check(
   `http=${anon.status} location=${anon.headers.get("location")}`,
 );
 
+// Regression guard for the "login succeeds but stays on /login" bug.
+//
+// Next prefetches the routes it links to. A signed-out prefetch of
+// /dashboard used to be redirected to /login?next=/dashboard, and Next then
+// cached that redirect under the /dashboard key — so the post-login
+// router.replace("/dashboard") replayed it and the admin never left the
+// login screen. Prefetches must therefore NOT be redirected.
+//
+// The prefetch renders the whole admin shell, which is slow on a cold dev
+// compile — give it room and report a timeout as a failure instead of
+// crashing the suite.
+let anonPrefetch;
+try {
+  anonPrefetch = await fetch(`${BASE}/dashboard`, {
+    redirect: "manual",
+    headers: { "next-router-prefetch": "1", purpose: "prefetch" },
+    signal: AbortSignal.timeout(240_000),
+  });
+} catch (error) {
+  anonPrefetch = { status: 0, headers: new Headers(), text: async () => "" };
+  console.log(`(prefetch request failed: ${error.message})`);
+}
+check(
+  "anonymous /dashboard prefetch is not redirected",
+  anonPrefetch.status === 200,
+  `http=${anonPrefetch.status} location=${anonPrefetch.headers.get("location")}`,
+);
+await anonPrefetch.text();
+
+// --------------------------------------------------------------- upload limits
+// An oversized upload used to reach the platform and come back as a bare
+// 413 (or an HTML error page the panel could not parse). The BFF refuses it
+// with a message an admin can act on.
+const oversized = await call("song_save", {
+  method: "POST",
+  headers: { "Content-Type": "application/octet-stream" },
+  body: "x".repeat(9 * 1024 * 1024),
+});
+check(
+  "oversized upload -> 413 with a readable message",
+  oversized.res.status === 413 &&
+    /too large/i.test(String(oversized.json?.msg ?? "")),
+  `http=${oversized.res.status} body=${JSON.stringify(oversized.json)}`,
+);
+
 const logout = await call("logout", { method: "POST" });
 const logoutCookie = captureCookie(logout.res);
 check("logout -> 200 revoked", logout.res.status === 200 && logout.json?.data?.revoked === true, `http=${logout.res.status} body=${JSON.stringify(logout.json)}`);
