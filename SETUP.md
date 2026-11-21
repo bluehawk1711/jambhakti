@@ -285,42 +285,31 @@ environment (§8.4).
    the debug SHA-1
    `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25` for local/CI
    debug APKs.
-6. Open **Advanced settings** on the client and **enable “Custom URI scheme”**.
-   Google disabled browser redirects to custom schemes for new Android
-   clients in 2023; without this the flow returns
-   `Custom URI scheme is not enabled for your Android client`.
-7. **Create** → copy the client ID (`….apps.googleusercontent.com`).
-8. Register the redirect the app actually sends. `expo-auth-session`'s Google
-   provider derives it from the application id, so this repo registers
-   `com.jambhakti.app:/oauthredirect` in `mobile/app.json`:
+6. **Create** → copy the client ID (`….apps.googleusercontent.com`). No
+   redirect URI and no “Custom URI scheme” are needed: the app now uses the
+   **native Google Sign-In SDK** (`@react-native-google-signin/google-signin`),
+   which opens Google's account sheet inside the app and never leaves it via a
+   browser redirect.
+7. The Android client ID itself is **not** compiled into the app and does not
+   go into `GOOGLE_CLIENT_IDS`. It only tells Google that this package + signing
+   certificate may request a token; the returned ID token's audience is the
+   **Web** client id, passed to the SDK as `webClientId`
+   (`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`). Only the Web client belongs in
+   `GOOGLE_CLIENT_IDS`.
+8. Also register the **Play App Signing** certificate once the app is published:
+   Play Console → *Test and release → Setup → App signing* → copy the
+   **App signing key certificate SHA-1** and create one more Android OAuth
+   client for it. Builds installed from Play are signed with that key, not the
+   upload key, so native sign-in fails there until it is registered.
+9. `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` is now unused by the native flow and
+   can be left unset (it was only needed for the old browser redirect).
+10. Rebuild the APK/AAB — the SDK is a native module, so a JS-only update is
+    not enough.
 
-   ```json
-   "scheme": ["jambhakti", "com.jambhakti.app"],
-   "android": {
-     "intentFilters": [{
-       "action": "VIEW",
-       "autoVerify": false,
-       "data": [{ "scheme": "com.jambhakti.app", "path": "/oauthredirect" }],
-       "category": ["BROWSABLE", "DEFAULT"]
-     }]
-   }
-   ```
-
-   Android clients have no redirect-URI field in the Console — the intent
-   filter is what lets the browser hand the response back to the app. After
-   changing it, rebuild (prebuild regenerates `AndroidManifest.xml`; run
-   `npx expo prebuild --platform android --clean` locally if you build
-   on-device).
-9. Put the ID in `GOOGLE_CLIENT_IDS` in the **production** backend env
-   (comma-separated, alongside the Web client — otherwise the token’s `aud`
-   check fails) and in the GitHub `production` environment secret
-   `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`.
-10. Rebuild the AAB. The app currently ships a **Desktop-type** client in that
-    slot, which Google rejects for Android (`invalid_client`/redirect error),
-    so sign-in keeps failing until step 9 is done.
-
-Verify on a device: **Continue with Google** → account chooser → back in the
-app on the home tabs, and `tbl_users.google_sub` filled for a new account.
+Verify on a device: **Continue with Google** → Google's account sheet opens
+**over the app** (no browser/Custom Tab) → back on the home tabs, and
+`tbl_users.google_sub` filled for a new account. `DEVELOPER_ERROR` (code 10)
+means no Android OAuth client matches this package + SHA-1.
 
 ### 3.5 OAuth client #3 — iOS (mobile sign-in)
 
@@ -334,13 +323,17 @@ app on the home tabs, and `tbl_users.google_sub` filled for a new account.
 Resulting client ID looks like `YOUR-….apps.googleusercontent.com` — this
 string is used verbatim as `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`.
 
-> The same `expo-auth-session` Google provider derives the iOS redirect from
-> the bundle id, so `com.jambhakti.app:/oauthredirect` is already registered
-> by the `scheme` array in `mobile/app.json` (no `CFBundleURLTypes` entry
-> needed). If Google still reports a redirect/scheme error, register the
-> **reversed client ID** (`com.googleusercontent.apps.YOUR-…`) as an extra URL
-> scheme and pass it as an explicit `redirectUri` in
-> `components/auth/GoogleSignInButton.tsx`, then rebuild.
+> iOS native sign-in needs its **reversed client ID** registered as a URL
+> scheme. The config plugin does that, but it requires the scheme at build
+> time, so add it to `mobile/app.json` once the iOS client exists:
+>
+> ```json
+> ["@react-native-google-signin/google-signin",
+>  { "iosUrlScheme": "com.googleusercontent.apps.YOUR-CLIENT" }]
+> ```
+>
+> Then `npx expo prebuild --platform ios --clean` and rebuild. Without the
+> plugin Android still works; iOS sign-in fails to return from the sheet.
 
 ### 3.6 Wire every client ID to its consumer
 
@@ -377,8 +370,9 @@ Failure messages you may see and what they mean:
 | `Google sign-in is not available right now. Please sign in with email.` | `tbl_users.google_sub` missing → migration 006 not applied on that DB | run §7.3 |
 | `Invalid audience` (or token rejected) | that client id is not in `GOOGLE_CLIENT_IDS` | add it to backend `.env`, redeploy `.env` |
 | `Too many sign-in attempts…` (HTTP 429) | 30 attempts / 15 min / IP on `user_google_login` | wait 15 min; check `TRUSTED_PROXIES` if behind a proxy |
-| Google shows *The Android app signature… does not match* | SHA-1 of the installed build ≠ the client id you passed | create/fix the Android client for that SHA-1 (§3.4) |
-| Button not visible at all | env var empty for that client | set the secret / `.env` value and **rebuild** (inlined at build time) |
+| Google sign-in fails with `DEVELOPER_ERROR` (code 10) | no Android OAuth client matches the installed package + SHA-1 | create/fix the Android client for that SHA-1 (§3.4) |
+| Google sign-in still opens a browser | APK predates the native SDK | rebuild — the SDK is native, a JS reload cannot add it |
+| Button not visible at all | no Web client id (Android) / iOS client id (iOS) in the build | set the secret / `.env` value and **rebuild** (inlined at build time) |
 
 ---
 
@@ -965,7 +959,7 @@ in §3.4.
 | Secret | Needed by | Notes |
 |--------|-----------|-------|
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | apk, aab, ios | set on `dev` + `production` (web client of project `election-managment`) |
-| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | apk, aab, ios | set on both envs, but currently holds the **Desktop-type** client — replace with a real Android client (package + SHA-1) |
+| `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | apk, aab, ios | **no longer read by the app** (native sign-in identifies the app by package + SHA-1); can be removed once the Android OAuth client exists (§3.4) |
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | apk, aab, ios | same value everywhere → repo scope fine |
 | `EXPO_PUBLIC_ADMOB_IOS_APP_ID` / `_BANNER` / `_INTERSTITIAL` | ios | iOS builds currently fall back to test ids |
 | `EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING` | aab, ios | leave **unset** in `production` (ngrok only); `true` in `dev` |

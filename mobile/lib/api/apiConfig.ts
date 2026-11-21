@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 import { isEnabledFlag } from "@/lib/flags";
 
 const API_URL_STORAGE_KEY = "@jambhakti_api_url";
@@ -85,10 +86,17 @@ export const GOOGLE_CONFIG = {
     "",
 };
 
+/**
+ * Whether native Google Sign-In can actually complete on this platform.
+ *
+ * Android needs the Web client id as the token's audience (the Android OAuth
+ * client itself is identified by package + signing certificate, so its id is
+ * not used here); iOS identifies itself with its own client. A button that can
+ * only fail after an account prompt is worse than no button.
+ */
 export function isGoogleSignInConfigured(): boolean {
-  return Boolean(
-    GOOGLE_CONFIG.webClientId || GOOGLE_CONFIG.iosClientId || GOOGLE_CONFIG.androidClientId
-  );
+  if (Platform.OS === 'ios') return Boolean(GOOGLE_CONFIG.iosClientId);
+  return Boolean(GOOGLE_CONFIG.webClientId);
 }
 
 /**
