@@ -119,6 +119,7 @@ export default function ProfilePage() {
       <section className="blur-panel mt-4 mb-6 flex flex-col items-center gap-5 p-6 text-center">
         <ProfileAvatar
           name={user?.name ?? ""}
+          src={user?.avatarUrl}
           online={Boolean(user)}
           className="size-20 shrink-0"
           textClass="text-3xl font-bold"

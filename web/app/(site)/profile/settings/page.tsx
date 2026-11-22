@@ -115,6 +115,7 @@ export default function SettingsPage() {
           <AccountSummaryCard
             name={user.name || "Listener"}
             email={user.email}
+            avatarUrl={user.avatarUrl}
             favoriteCount={favoriteCount}
             playlistCount={playlistCount}
           />

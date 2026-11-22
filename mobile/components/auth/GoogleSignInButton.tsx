@@ -109,6 +109,7 @@ function ConfiguredGoogleSignInButton() {
               id: String(result.user_id),
               name: result.name || '',
               email: result.email || '',
+              avatarUrl: result.avatar_url || undefined,
             },
             sessionToken
           );

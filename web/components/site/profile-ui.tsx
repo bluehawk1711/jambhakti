@@ -157,11 +157,14 @@ export function MenuRow({
  */
 export function ProfileAvatar({
   name,
+  src,
   online = false,
   className,
   textClass = "text-3xl font-bold",
 }: {
   name: string;
+  /** Google profile photo; falls back to the brand gradient + initial. */
+  src?: string;
   online?: boolean;
   className?: string;
   textClass?: string;
@@ -169,9 +172,21 @@ export function ProfileAvatar({
   const initial = (name || "U").trim().charAt(0).toUpperCase();
   return (
     <span className={cn("relative inline-flex shrink-0", className)}>
-      <span className="flex size-full items-center justify-center rounded-full bg-[linear-gradient(135deg,#ff6b00_0%,#ff8c33_55%,#ffb366_100%)] text-white shadow-[0_10px_26px_-10px_rgba(255,107,0,0.7)] ring-3 ring-primary/25">
-        <span className={textClass}>{initial}</span>
-      </span>
+      {src ? (
+        /* eslint-disable-next-line @next/next/no-img-element -- Google's
+           avatar CDN is not in next.config remotePatterns, and no-referrer
+           keeps the signed-in photo loading. */
+        <img
+          src={src}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="size-full rounded-full object-cover shadow-[0_10px_26px_-10px_rgba(255,107,0,0.7)] ring-3 ring-primary/25"
+        />
+      ) : (
+        <span className="flex size-full items-center justify-center rounded-full bg-[linear-gradient(135deg,#ff6b00_0%,#ff8c33_55%,#ffb366_100%)] text-white shadow-[0_10px_26px_-10px_rgba(255,107,0,0.7)] ring-3 ring-primary/25">
+          <span className={textClass}>{initial}</span>
+        </span>
+      )}
       {online && (
         <span
           aria-hidden
@@ -260,12 +275,14 @@ export function AppFooter() {
 export function AccountSummaryCard({
   name,
   email,
+  avatarUrl,
   favoriteCount,
   playlistCount,
   editHref = "/profile/edit",
 }: {
   name: string;
   email: string;
+  avatarUrl?: string;
   favoriteCount: number;
   playlistCount: number;
   editHref?: string;
@@ -274,7 +291,12 @@ export function AccountSummaryCard({
   return (
     <div className="blur-panel p-4">
       <div className="flex items-center gap-3">
-        <ProfileAvatar name={name} className="size-13" textClass="text-xl font-bold" />
+        <ProfileAvatar
+          name={name}
+          src={avatarUrl}
+          className="size-13"
+          textClass="text-xl font-bold"
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{name}</p>
           <p className="truncate text-xs text-subtle">{email}</p>

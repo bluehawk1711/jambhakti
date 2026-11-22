@@ -101,7 +101,12 @@ export function AuthModal() {
       );
       return;
     }
-    signIn({ userId, name: nameOf(user, email), email: emailOf(user) });
+    signIn({
+      userId,
+      name: nameOf(user, email),
+      email: emailOf(user),
+      avatarUrl: String(user.avatar_url ?? "") || undefined,
+    });
     closeAuth();
     toast.success(welcome);
 

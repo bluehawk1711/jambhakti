@@ -102,7 +102,16 @@ export function SiteTopbar({ pathname }: { pathname?: string }) {
           onClick={() => (user ? router.push("/profile") : openAuth())}
           className="focus-ring flex size-10 items-center justify-center rounded-full bg-elev text-sm font-bold text-ink ring-1 ring-line transition-shadow hover:ring-accent/50"
         >
-          {user ? (
+          {user?.avatarUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element -- see
+               ProfileAvatar: Google's CDN is not in remotePatterns. */
+            <img
+              src={user.avatarUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="size-10 rounded-full object-cover"
+            />
+          ) : user ? (
             <span>{initials}</span>
           ) : (
             <UserRound className="size-4.5 text-ink3" />

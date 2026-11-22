@@ -19,6 +19,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from '@/lib/i18n';
 import { FloatingInput } from '@/components/ui/input';
+import { Image } from 'expo-image';
 import {
   MIN_PASSWORD_LENGTH,
   translateError,
@@ -113,11 +114,21 @@ export default function EditProfileScreen() {
         >
           <Animated.View entering={FadeInDown.duration(400)} style={styles.avatarSection}>
             <View style={[styles.avatarRing, { borderColor: primary }]}>
-              <View style={[styles.avatar, { backgroundColor: `${primary}20` }]}>
-                <RNText style={[styles.avatarText, { color: primary }]}>
-                  {(name || user?.name || 'U').trim().charAt(0).toUpperCase()}
-                </RNText>
-              </View>
+              {user?.avatarUrl ? (
+                <Image
+                  source={{ uri: user.avatarUrl }}
+                  style={styles.avatar}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  accessibilityIgnoresInvertColors
+                />
+              ) : (
+                <View style={[styles.avatar, { backgroundColor: `${primary}20` }]}>
+                  <RNText style={[styles.avatarText, { color: primary }]}>
+                    {(name || user?.name || 'U').trim().charAt(0).toUpperCase()}
+                  </RNText>
+                </View>
+              )}
             </View>
             <RNText style={[styles.hint, { color: muted }]}>
               {user?.email || ''}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { Pencil } from 'lucide-react-native';
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
@@ -11,6 +12,7 @@ import { GRADIENTS } from '@/theme/globals';
 interface AccountCardProps {
   name: string;
   email: string;
+  avatarUrl?: string;
   favoriteCount: number;
   playlistCount: number;
   onEdit: () => void;
@@ -24,6 +26,7 @@ interface AccountCardProps {
 export function AccountCard({
   name,
   email,
+  avatarUrl,
   favoriteCount,
   playlistCount,
   onEdit,
@@ -46,16 +49,26 @@ export function AccountCard({
   return (
     <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
       <View style={styles.topRow}>
-        <LinearGradient
-          colors={GRADIENTS.brand}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.avatar}
-        >
-          <Text variant="body" style={[styles.avatarText, { color: primaryFg }]}>
-            {initial}
-          </Text>
-        </LinearGradient>
+        {avatarUrl ? (
+          <Image
+            source={{ uri: avatarUrl }}
+            style={styles.avatar}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            accessibilityIgnoresInvertColors
+          />
+        ) : (
+          <LinearGradient
+            colors={GRADIENTS.brand}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.avatar}
+          >
+            <Text variant="body" style={[styles.avatarText, { color: primaryFg }]}>
+              {initial}
+            </Text>
+          </LinearGradient>
+        )}
 
         <View style={styles.identity}>
           <Text variant="body" style={[styles.name, { color: foreground }]} numberOfLines={1}>

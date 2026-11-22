@@ -150,6 +150,7 @@ export default function SettingsScreen() {
             <AccountCard
               name={user.name}
               email={user.email}
+              avatarUrl={user.avatarUrl}
               favoriteCount={favorites.length}
               playlistCount={playlistCount}
               onEdit={() => router.navigate('/(tabs)/profile/edit')}
