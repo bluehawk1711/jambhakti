@@ -169,11 +169,17 @@ function user_avatar_url_from_picture(string $picture): string
         return '';
     }
     $host = strtolower((string) ($parts['host'] ?? ''));
+    $google_suffix = '.googleusercontent.com';
+    // substr(), not str_ends_with(): the backend targets PHP 7.4 and
+    // str_ends_with() only exists from PHP 8.0.
     if (
         $host === '' ||
         !(
             $host === 'googleusercontent.com' ||
-            str_ends_with($host, '.googleusercontent.com')
+            (
+                strlen($host) > strlen($google_suffix) &&
+                substr($host, -strlen($google_suffix)) === $google_suffix
+            )
         )
     ) {
         return '';

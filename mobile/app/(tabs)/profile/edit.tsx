@@ -80,7 +80,14 @@ export default function EditProfileScreen() {
         newPassword || undefined
       );
       if (String(result.success) === '1') {
-        setUser({ id: userId, name: name.trim(), email: email.trim() });
+        setUser({
+          id: userId,
+          name: name.trim(),
+          email: email.trim(),
+          // user_profile_update does not return the row; keep the photo that
+          // was picked up at sign-in instead of dropping it on every save.
+          avatarUrl: user?.avatarUrl,
+        });
         if (newPassword) {
           toast.success(t('validation.passwordSaved'), t('validation.passwordSavedSub'));
         } else {

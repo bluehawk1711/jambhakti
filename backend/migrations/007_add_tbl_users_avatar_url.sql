@@ -21,9 +21,11 @@ SET @has_column := (
     AND COLUMN_NAME = 'avatar_url'
 );
 
+-- The ALTER deliberately has no AFTER clause: 007 must also apply on a host
+-- that has not run 006 (google_sub) yet. Column order is irrelevant here.
 SET @sql := IF(
   @has_column = 0,
-  'ALTER TABLE `tbl_users` ADD COLUMN `avatar_url` varchar(512) DEFAULT NULL AFTER `google_sub`',
+  'ALTER TABLE `tbl_users` ADD COLUMN `avatar_url` varchar(512) DEFAULT NULL',
   'SELECT 1'
 );
 PREPARE stmt FROM @sql;
