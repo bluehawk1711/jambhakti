@@ -147,6 +147,7 @@ export default function RegisterScreen() {
             id: String(result.user_id),
             name: result.name || name.trim(),
             email: result.email || email,
+            avatarUrl: result.avatar_url || undefined,
           },
           // The session token, not the user id (see login.tsx).
           sessionToken

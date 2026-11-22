@@ -134,6 +134,53 @@ function sanitize_ids_string($raw)
     return implode(',', $safe);
 }
 
+/**
+ * True when migrations/007 has added tbl_users.avatar_url.
+ *
+ * Cached per request. Every avatar read/write is guarded by this so an
+ * unmigrated host keeps signing people in instead of failing on an unknown
+ * column — the clients just show the initial-based avatar.
+ */
+function user_avatar_column_exists($mysqli): bool
+{
+    static $exists = null;
+    if ($exists === null) {
+        $res = $mysqli->query("SHOW COLUMNS FROM tbl_users LIKE 'avatar_url'");
+        $exists = $res && $res->num_rows > 0;
+    }
+    return $exists;
+}
+
+/**
+ * Accept only https images hosted by Google.
+ *
+ * The value ends up in <img src> / RN <Image>, and although it comes from a
+ * signed ID token, validating scheme and host keeps a future provider change
+ * from turning that claim into an arbitrary URL load.
+ */
+function user_avatar_url_from_picture(string $picture): string
+{
+    $picture = trim($picture);
+    if ($picture === '' || strlen($picture) > 512) {
+        return '';
+    }
+    $parts = parse_url($picture);
+    if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'https') {
+        return '';
+    }
+    $host = strtolower((string) ($parts['host'] ?? ''));
+    if (
+        $host === '' ||
+        !(
+            $host === 'googleusercontent.com' ||
+            str_ends_with($host, '.googleusercontent.com')
+        )
+    ) {
+        return '';
+    }
+    return $picture;
+}
+
 // is_favourite() is defined in includes/function.php with prepared statements.
 // Do NOT redefine it here — the local version bypasses SQL injection protection.
 
@@ -1994,8 +2041,10 @@ if ($get_method['method_name'] == 'home') {
 
     // Prepared statement — $email used to be interpolated straight into
     // the query, which allowed authentication bypass via SQL injection.
-    $stmt = $mysqli->prepare(
-        "SELECT id, name, email, password, status FROM tbl_users
+    $avatar_select = user_avatar_column_exists($mysqli)
+        ? ', avatar_url'
+        : '';
+    $stmt = $mysqli->prepare(		"SELECT id, name, email, password, status{$avatar_select} FROM tbl_users
 			 WHERE email = ? AND (`user_type`='Normal' OR `user_type`='normal') AND `id` <> 0
 			 LIMIT 1"
     );
@@ -2098,6 +2147,7 @@ if ($get_method['method_name'] == 'home') {
                 'user_id' => strval($user_id),
                 'name' => $row['name'],
                 'email' => $row['email'],
+                'avatar_url' => (string) ($row['avatar_url'] ?? ''),
                 'token' => $token,
                 'auth_id' => $token, // legacy field name kept for older clients
                 'msg' => $app_lang['login_success'],
@@ -2179,11 +2229,19 @@ if ($get_method['method_name'] == 'home') {
             $user_name = '';
             $user_email = '';
             $login_error = '';
+            $has_avatar = user_avatar_column_exists($mysqli);
+            $avatar_col = $has_avatar ? ', avatar_url' : '';
+            $picture = user_avatar_url_from_picture(
+                (string) ($identity['picture'] ?? '')
+            );
+            $user_avatar = '';
 
             // 1. Already linked: Google's stable account id wins over the
             // email, which a Google account can change.
             $stmt = $mysqli->prepare(
-                'SELECT id, name, email, google_sub, status FROM tbl_users WHERE google_sub = ? LIMIT 1'
+                'SELECT id, name, email, google_sub, status' .
+                    $avatar_col .
+                    ' FROM tbl_users WHERE google_sub = ? LIMIT 1'
             );
             if ($stmt) {
                 $stmt->bind_param('s', $sub);
@@ -2198,6 +2256,7 @@ if ($get_method['method_name'] == 'home') {
                         $user_id = intval($linked['id']);
                         $user_name = $linked['name'];
                         $user_email = $linked['email'];
+                        $user_avatar = (string) ($linked['avatar_url'] ?? '');
                     }
                 }
             } else {
@@ -2210,7 +2269,9 @@ if ($get_method['method_name'] == 'home') {
             // create a password-less Google account.
             if ($user_id === 0 && $login_error === '') {
                 $stmt = $mysqli->prepare(
-                    'SELECT id, name, email, google_sub, status FROM tbl_users WHERE email = ? ORDER BY id ASC LIMIT 1'
+                    'SELECT id, name, email, google_sub, status' .
+                        $avatar_col .
+                        ' FROM tbl_users WHERE email = ? ORDER BY id ASC LIMIT 1'
                 );
                 if ($stmt) {
                     $stmt->bind_param('s', $email);
@@ -2248,6 +2309,7 @@ if ($get_method['method_name'] == 'home') {
                             $user_id = intval($existing['id']);
                             $user_name = $existing['name'];
                             $user_email = $existing['email'];
+                            $user_avatar = (string) ($existing['avatar_url'] ?? '');
                         }
                     } else {
                         // Random password: a Google account has no password to guess,
@@ -2326,6 +2388,28 @@ if ($get_method['method_name'] == 'home') {
                     }
                 }
 
+                // Refresh the stored photo from the verified token on every
+                // sign-in — Google's picture URL changes when the listener
+                // updates their avatar.
+                if ($has_avatar && $picture !== '') {
+                    $avatar_up = $mysqli->prepare(
+                        'UPDATE tbl_users SET avatar_url = ? WHERE id = ?'
+                    );
+                    if ($avatar_up) {
+                        $avatar_up->bind_param('si', $picture, $user_id);
+                        $avatar_up->execute();
+                        $avatar_up->close();
+                    }
+                    $user_avatar = $picture;
+                }
+
+                // Before migrations/007 the photo cannot be stored, but the
+                // verified token still carries it — return it for this session
+                // so Google users get their avatar immediately.
+                if ($user_avatar === '' && $picture !== '') {
+                    $user_avatar = $picture;
+                }
+
                 $token = user_auth_issue($mysqli, $user_id);
                 if ($token === '') {
                     error_log(
@@ -2354,6 +2438,7 @@ if ($get_method['method_name'] == 'home') {
                     'user_id' => strval($user_id),
                     'name' => $user_name,
                     'email' => $user_email,
+                    'avatar_url' => $user_avatar,
                     'token' => $token,
                     'auth_id' => $token, // legacy field name kept for older clients
                     'msg' => $app_lang['login_success'],
@@ -2407,6 +2492,7 @@ if ($get_method['method_name'] == 'home') {
     $data['name'] = $row['name'];
     $data['email'] = $row['email'] != '' ? $row['email'] : '';
     $data['phone'] = $row['phone'] != '' ? $row['phone'] : '';
+    $data['avatar_url'] = (string) ($row['avatar_url'] ?? '');
 
     array_push($jsonObj, $data);
 

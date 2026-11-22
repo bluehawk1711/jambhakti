@@ -97,6 +97,8 @@ export interface ApiUser {
   name: string;
   email: string;
   phone?: string;
+  /** Google profile photo URL; absent for password accounts. */
+  avatar_url?: string;
   auth_id?: string;
   msg?: string;
   success?: string | number;

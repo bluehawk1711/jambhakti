@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
@@ -119,16 +120,26 @@ export default function ProfileScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(500)} style={styles.hero}>
             <View style={styles.avatarWrap}>
-              <LinearGradient
-                colors={GRADIENTS.brand}
-                style={[styles.avatar, { borderColor: `${primary}60`, shadowColor: primary }]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-              >
-                <Text variant="body" style={[styles.avatarText, { color: primaryFg }]}>
-                  {initial}
-                </Text>
-              </LinearGradient>
+              {user?.avatarUrl ? (
+                <Image
+                  source={{ uri: user.avatarUrl }}
+                  style={[styles.avatar, { borderColor: `${primary}60`, shadowColor: primary }]}
+                  contentFit="cover"
+                  cachePolicy="memory-disk"
+                  accessibilityIgnoresInvertColors
+                />
+              ) : (
+                <LinearGradient
+                  colors={GRADIENTS.brand}
+                  style={[styles.avatar, { borderColor: `${primary}60`, shadowColor: primary }]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                >
+                  <Text variant="body" style={[styles.avatarText, { color: primaryFg }]}>
+                    {initial}
+                  </Text>
+                </LinearGradient>
+              )}
               <View style={[styles.onlineDot, { borderColor: background, backgroundColor: green }]} />
             </View>
 

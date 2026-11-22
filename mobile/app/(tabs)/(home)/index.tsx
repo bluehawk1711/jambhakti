@@ -193,7 +193,10 @@ export default function HomeScreen() {
           />
         }
         headerImage={
-          <HomeHeader userName={user?.name ?? t('home.friend', 'friend')} />
+          <HomeHeader
+            userName={user?.name ?? t('home.friend', 'friend')}
+            avatarUrl={user?.avatarUrl}
+          />
         }
       >
         {error && (

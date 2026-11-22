@@ -460,6 +460,7 @@ CREATE TABLE `tbl_users` (
   `phone` varchar(50) DEFAULT NULL,
   `auth_id` varchar(255) NOT NULL DEFAULT '0',
   `google_sub` varchar(64) DEFAULT NULL,
+  `avatar_url` varchar(512) DEFAULT NULL,
   `registered_on` varchar(200) NOT NULL DEFAULT '0',
   `status` int(2) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;

@@ -83,9 +83,20 @@ export function MobileHeader({ pathname }: { pathname?: string }) {
           aria-label={user ? "Profile" : "Sign in"}
           onClick={() => (user ? router.push("/profile") : openAuth())}
         >
-          <span className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <UserRound className="size-3.5" />
-          </span>
+          {user?.avatarUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element -- see
+               ProfileAvatar: Google's CDN is not in remotePatterns. */
+            <img
+              src={user.avatarUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="size-6 rounded-full object-cover"
+            />
+          ) : (
+            <span className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <UserRound className="size-3.5" />
+            </span>
+          )}
         </Button>
       </div>
     </header>
