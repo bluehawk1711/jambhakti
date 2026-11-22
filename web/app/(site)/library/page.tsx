@@ -79,12 +79,12 @@ export default function LibraryPage() {
       {/* Server-rendered intro: gives the page real body copy and a content
           link to About (the audit reads raw HTML, where list data is absent). */}
       <p className="max-w-3xl px-1 text-sm leading-relaxed text-ink2">
-        Your library gathers everything you have saved on Jambhakti: favourite
+        Your library gathers everything you have saved on Jambh Bhakti: favourite
         bhajans, curated playlists, devotional albums, artists and the full song
         index. Pick a section below, or filter the catalogue by category to
         stream a set right here. Favourites and playlists are tied to your
         account, so the same collection opens on the web and in the app. New to
-        Jambhakti?{" "}
+        Jambh Bhakti?{" "}
         <Link href="/about" className="font-semibold text-accent hover:underline">
           Read about the library
         </Link>{" "}

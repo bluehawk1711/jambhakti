@@ -51,7 +51,7 @@ function apiPattern() {
  */
 const remotePatterns = [
   apiPattern(),
-  { protocol: "https" as const, hostname: "jambhakti.com" },
+  { protocol: "https" as const, hostname: "app.jambhbhakti.com" },
   // Any protocol, any port — the local PHP backend runs on :8000.
   { hostname: "localhost" },
   { hostname: "127.0.0.1" },

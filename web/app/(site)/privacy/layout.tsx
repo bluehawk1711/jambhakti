@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/site/seo";
 export const metadata: Metadata = pageMeta({
   title: "Privacy Policy",
   description:
-    "How Jambhakti collects, uses and protects your data, and the choices you have.",
+    "How Jambh Bhakti collects, uses and protects your data, and the choices you have.",
   path: "/privacy",
 });
 

@@ -272,7 +272,7 @@ export default function ProfileScreen() {
         </Animated.View>
 
         <LogoutBannerButton label={t('profile.logoutAll')} onPress={handleLogout} />
-        <AppFooter brandName={appDetails?.app_name || 'Jambhakti'} />
+        <AppFooter brandName={appDetails?.app_name || 'Jambh Bhakti'} />
 
         <View style={{ height: 120 }} />
       </ScrollView>

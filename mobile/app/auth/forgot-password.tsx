@@ -230,7 +230,7 @@ export default function ForgotPasswordScreen() {
               source={require('../../assets/images/icon.png')}
               style={styles.heroLogo}
               contentFit="contain"
-              accessibilityLabel="Jambhakti"
+              accessibilityLabel="Jambh Bhakti"
             />
           </View>
           <Text style={styles.heroTitle}>

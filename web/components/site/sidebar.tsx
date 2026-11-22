@@ -438,7 +438,7 @@ function PlaylistSection({ onNavigate }: { onNavigate?: () => void }) {
         {!isLoading && editorial.length > 0 && (
           <>
             <p className="mt-3 px-3 text-[10px] font-bold tracking-[0.16em] text-ink3 uppercase opacity-70">
-              Jambhakti picks
+              Jambh Bhakti picks
             </p>
             {editorial.map((playlist) => (
               <PlaylistRow
@@ -617,13 +617,13 @@ export function SiteSidebar() {
         {!collapsed ? (
           <Link
             href="/"
-            aria-label="Jambhakti Devotional — go to Discover"
+            aria-label="Jambh Bhakti Devotional — go to Discover"
             className="focus-ring flex min-w-0 items-center gap-3 rounded-2xl"
           >
             {brandTile}
             <span className="min-w-0">
               <span className="block truncate text-base leading-tight font-black tracking-tight text-ink drop-shadow-sm">
-                Jambhakti
+                Jambh Bhakti
               </span>
               <span className="block truncate text-[10px] font-bold tracking-widest text-ink3 uppercase opacity-80">
                 Devotional
@@ -631,10 +631,10 @@ export function SiteSidebar() {
             </span>
           </Link>
         ) : (
-          <MaybeTooltip collapsed label="Jambhakti — Discover">
+          <MaybeTooltip collapsed label="Jambh Bhakti — Discover">
             <Link
               href="/"
-              aria-label="Jambhakti Devotional — go to Discover"
+              aria-label="Jambh Bhakti Devotional — go to Discover"
               className="focus-ring flex rounded-2xl"
             >
               {brandTile}

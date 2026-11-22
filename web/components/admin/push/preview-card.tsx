@@ -12,7 +12,7 @@ export function PushPreview({
   title,
   message,
   imagePreview,
-  appName = "Jambhakti",
+  appName = "Jambh Bhakti",
   targetLabel,
 }: {
   title: string;

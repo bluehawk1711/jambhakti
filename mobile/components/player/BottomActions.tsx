@@ -64,14 +64,14 @@ export function BottomActions({
       <ShareButton
         content={{
           title: trackTitle,
-          message: `Listen to "${trackTitle}" by ${trackArtist} on Jambhakti`,
+          message: `Listen to "${trackTitle}" by ${trackArtist} on Jambh Bhakti`,
         }}
         label={t('contextMenu.share')}
         variant="ghost"
         size="icon"
         iconSize={22}
         showIcon
-        fallbackMessage={`Listen to "${trackTitle}" on Jambhakti`}
+        fallbackMessage={`Listen to "${trackTitle}" on Jambh Bhakti`}
       />
     </View>
   );

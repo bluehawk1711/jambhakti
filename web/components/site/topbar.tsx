@@ -72,7 +72,7 @@ export function SiteTopbar({ pathname }: { pathname?: string }) {
         </p>
         <p className="mt-0.5 hidden items-center gap-1.5 text-xs font-medium text-ink3 sm:flex">
           <Wifi className="h-3.5 w-3.5 shrink-0 text-accent drop-shadow-[0_0_8px_var(--c-accent)]" />
-          Jambhakti - Your Personal Free Bhajan App
+          Jambh Bhakti - Your Personal Free Bhajan App
         </p>
       </div>
 

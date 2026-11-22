@@ -83,7 +83,7 @@ test("expired token (-3) signs the listener out", async () => {
   assert.ok(profile, "profile request was sent");
   assert.equal(profile.token, SESSION_TOKEN, "request carried the session token");
   assert.equal(profile.user_id, USER.id);
-  assert.equal(profile.package_name, "com.jambhakti.app");
+  assert.equal(profile.package_name, "com.jambhbhakti.app");
 
   assert.equal(api.getApiAuthToken(), null, "in-memory token cleared");
   const state = useAuthStore.getState();

@@ -132,7 +132,7 @@ export default function HomeScreen() {
       .map((b) => ({
         id: `banner_${b.bid}`,
         title: b.title,
-        artist: b.subtitle || 'Jambhakti',
+        artist: b.subtitle || 'Jambh Bhakti',
         songCount: (b.songs.length > 0 ? b.songs : bannerSongs[b.bid] || []).length,
         imageUrl: b.image,
         songs: b.songs.length > 0 ? b.songs : bannerSongs[b.bid] || [],

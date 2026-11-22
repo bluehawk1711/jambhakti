@@ -56,7 +56,7 @@ export function MobileNavDrawer() {
                   <span aria-hidden className="absolute inset-0 rounded-xl ring-1 ring-white/20" />
                 </span>
                 <span className="text-[15px] font-bold tracking-tight">
-                  Jambhakti
+                  Jambh Bhakti
                 </span>
               </span>
               <button

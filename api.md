@@ -1,4 +1,4 @@
-# Jambhakti Backend API Documentation
+# Jambh Bhakti Backend API Documentation
 
 **Base URL:** `http(s)://your-domain/backend/api.php`  
 **Method:** POST  

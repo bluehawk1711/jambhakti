@@ -47,7 +47,7 @@ export default function PrivacyPage() {
     <LegalPage
       title="Privacy Policy"
       icon={PRIVACY_ICON}
-      intro="Your privacy is important to us. This Privacy Policy explains how Jambhakti collects, uses, and protects your information when you use our App."
+      intro="Your privacy is important to us. This Privacy Policy explains how Jambh Bhakti collects, uses, and protects your information when you use our App."
       sections={SECTIONS}
     />
   );

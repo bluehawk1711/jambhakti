@@ -1,6 +1,6 @@
 <?php
 /**
- * Jambhakti security smoke test (CLI) — end-to-end.
+ * Jambh Bhakti security smoke test (CLI) — end-to-end.
  *
  * Covers the boundaries that the security commit changed:
  *   • admin PHP pages: session required, CSRF required, pagination/reflection
@@ -133,7 +133,7 @@ function session_cookie($res)
 function api_call($baseUrl, $method, array $params)
 {
     $saltKey = env_value('API_SALT_KEY', 'jambhakti1212');
-    $package = env_value('API_PACKAGE_NAME', 'com.jambhakti.app');
+    $package = env_value('API_PACKAGE_NAME', 'com.jambhbhakti.app');
     $salt = bin2hex(random_bytes(6));
     $payload = array_merge(array(
         'method_name' => $method,

@@ -1,5 +1,5 @@
-Contact: mailto:info@jambhakti.com
+Contact: mailto:info@jambhbhakti.com
 Expires: 2027-12-31T00:00:00.000Z
 Preferred-Languages: en, hi
-Canonical: https://jambhakti.com/.well-known/security.txt
-Policy: https://jambhakti.com/privacy
+Canonical: https://music.jambhbhakti.com/.well-known/security.txt
+Policy: https://music.jambhbhakti.com/privacy

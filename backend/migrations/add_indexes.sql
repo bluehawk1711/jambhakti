@@ -1,5 +1,5 @@
 -- ============================================================
--- Jambhakti - Secondary indexes for hot query paths
+-- Jambh Bhakti - Secondary indexes for hot query paths
 -- ============================================================
 -- The baseline schema (install/database.sql) ships PRIMARY KEYs only,
 -- so every WHERE / ORDER BY in api.php was a full table scan.

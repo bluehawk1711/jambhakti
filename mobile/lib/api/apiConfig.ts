@@ -32,7 +32,7 @@ export const API_CONFIG = {
   packageName:
     process.env.EXPO_PUBLIC_PACKAGE_NAME ||
     extra.packageName ||
-    "com.jambhakti.app",
+    "com.jambhbhakti.app",
 };
 
 export const ADMOB_CONFIG = {

@@ -7,7 +7,7 @@ import { Text } from '@/components/ui/text';
 import { CreditLine } from '@/components/CreditLine';
 
 interface AppFooterProps {
-  /** Brand name shown in the pill; defaults to "Jambhakti". */
+  /** Brand name shown in the pill; defaults to "Jambh Bhakti". */
   brandName?: string;
 }
 
@@ -16,7 +16,7 @@ interface AppFooterProps {
  * devotion", and the tappable "Developed by …" credit underneath (opens the
  * author's portfolio — see CreditLine).
  */
-export function AppFooter({ brandName = 'Jambhakti' }: AppFooterProps) {
+export function AppFooter({ brandName = 'Jambh Bhakti' }: AppFooterProps) {
   const card = useColor('card');
   const border = useColor('border');
   const foreground = useColor('foreground');

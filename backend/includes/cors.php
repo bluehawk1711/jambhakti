@@ -1,6 +1,6 @@
 <?php
 /**
- * CORS Configuration for Jambhakti API
+ * CORS Configuration for Jambh Bhakti API
  * 
  * Include this file BEFORE any other includes (before connection.php,
  * before session_start, before any output).
@@ -23,7 +23,7 @@ $CORS_ALLOWED_ORIGINS = [
     'http://localhost:3000',          // Common React dev port
     'http://127.0.0.1:3000',          // Same dev port reached via loopback IP
     'https://localhost:3000',         // Loopback over https dev servers
-    'https://admin.jambhakti.com',   // Production admin panel
+    'https://music.jambhbhakti.com',   // Production admin panel
     'https://countdown-rocket-hatred.ngrok-free.dev', // ngrok reserved domain
 ];
 

@@ -4,7 +4,7 @@ import { pageMeta } from "@/lib/site/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Your Profile",
-  description: "Your Jambhakti account, listening stats and saved music.",
+  description: "Your Jambh Bhakti account, listening stats and saved music.",
   path: "/profile",
   noIndex: true,
 });
