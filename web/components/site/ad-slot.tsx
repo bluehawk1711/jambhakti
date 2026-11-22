@@ -3,33 +3,36 @@
 /**
  * AdSense slot.
  *
- * Replaces the old "Sponsored" mock card: this renders a real `<ins
- * class="adsbygoogle">` unit and pushes it once the Google loader is on the
- * page. Configuration is env-driven so no keys live in the repo:
+ * Renders a real `<ins class="adsbygoogle">` unit and pushes it once Google's
+ * loader has defined `window.adsbygoogle`. The loader itself is rendered by
+ * app/(site)/layout.tsx so it is present in the initial HTML (site
+ * verification + Auto Ads); this component only waits for it.
  *
- *   NEXT_PUBLIC_ADSENSE_CLIENT   → data-ad-client (defaults to Google's
- *                                  public sample/test publisher id so a dev
- *                                  build shows test creatives, never a
- *                                  real paying campaign)
- *   NEXT_PUBLIC_ADSENSE_TEST     → "true" (default) marks the unit as test
- *                                  traffic via data-adtest
- *   NEXT_PUBLIC_ADSENSE_SLOT_*   → per-placement data-ad-slot
- *      (_SIDEBAR | _BANNER | _RAIL | _MOBILE)
+ * Configuration lives in lib/site/ads.ts:
+ *   NEXT_PUBLIC_ADSENSE_CLIENT / _PUBLISHER_ID → publisher
+ *   NEXT_PUBLIC_ADSENSE_TEST                  → test creatives (dev default)
+ *   NEXT_PUBLIC_ADSENSE_SLOT_*                → per-placement unit ids
  *
- * A slot with no configured id falls back to the sample unit while test mode
- * is on, and renders nothing once `NEXT_PUBLIC_ADSENSE_TEST=false` — a fake
- * placeholder is worse than no ad.
- *
- * `adsEnabled` (NEXT_PUBLIC_ADS_ENABLED, toggleable in the UI store) still
- * hides every slot instantly.
+ * A placement renders only when ads are active AND that placement has a unit
+ * id (adSlotReady): a box with nothing configured can never be filled by
+ * Google, so it is simply not rendered — an empty white rectangle is worse
+ * than no ad. `adsEnabled` (NEXT_PUBLIC_ADS_ENABLED, toggleable in the UI
+ * store) still hides every slot instantly.
  */
 
 import { useEffect, useRef } from "react";
 
-import { cn } from "@/lib/utils";
+import {
+  ADSENSE_CLIENT,
+  ADSENSE_SLOT_IDS,
+  ADSENSE_TEST,
+  adSlotReady,
+  type AdVariant,
+} from "@/lib/site/ads";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
+import { cn } from "@/lib/utils";
 
-export type AdVariant = "sidebar" | "banner" | "rail" | "mobile";
+export type { AdVariant };
 
 interface AdSlotProps {
   variant: AdVariant;
@@ -39,28 +42,6 @@ interface AdSlotProps {
   hint?: string;
   className?: string;
 }
-
-/** Google's public sample publisher id — used for test traffic by default. */
-const TEST_CLIENT = "ca-pub-3940256099942544";
-
-/**
- * Google's AdSense sample slot. Only used while ADSENSE_TEST is on, so the
- * site shows a real (test) creative instead of nothing before the AdSense
- * account is approved and real slot ids exist. It is never charged.
- */
-const TEST_SLOT = "1234567890";
-
-const ADSENSE_CLIENT =
-  process.env.NEXT_PUBLIC_ADSENSE_CLIENT || TEST_CLIENT;
-
-const ADSENSE_TEST = (process.env.NEXT_PUBLIC_ADSENSE_TEST ?? "true") !== "false";
-
-const SLOT_BY_VARIANT: Record<AdVariant, string | undefined> = {
-  sidebar: process.env.NEXT_PUBLIC_ADSENSE_SLOT_SIDEBAR,
-  banner: process.env.NEXT_PUBLIC_ADSENSE_SLOT_BANNER,
-  rail: process.env.NEXT_PUBLIC_ADSENSE_SLOT_RAIL,
-  mobile: process.env.NEXT_PUBLIC_ADSENSE_SLOT_MOBILE,
-};
 
 /** Slot heights per placement — keeps layout identical to the old card. */
 const VARIANT_CLASSES: Record<AdVariant, string> = {
@@ -79,23 +60,51 @@ const VARIANT_SIZE: Record<AdVariant, string> = {
 
 let loaderPromise: Promise<void> | null = null;
 
-/** Inject the AdSense loader exactly once per page. */
-function loadAdsense(client: string): Promise<void> {
+/**
+ * Resolve once the AdSense loader has defined `window.adsbygoogle`.
+ *
+ * The normal path is the server-rendered script from the site layout, which
+ * may still be downloading when the first slot mounts — resolving on the
+ * script tag alone used to push too early and leave the unit blank. If the
+ * tag is somehow absent, inject it once as a fallback.
+ */
+function waitForAdsense(client: string): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
+  if (window.adsbygoogle) return Promise.resolve();
   if (loaderPromise) return loaderPromise;
-  if (document.querySelector('script[src*="adsbygoogle.js"]')) {
-    loaderPromise = Promise.resolve();
-    return loaderPromise;
-  }
+
   loaderPromise = new Promise<void>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.async = true;
-    script.crossOrigin = "anonymous";
-    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("AdSense loader failed"));
-    document.head.appendChild(script);
+    let timer = 0;
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src*="adsbygoogle.js"]',
+    );
+
+    if (!existing) {
+      const script = document.createElement("script");
+      script.async = true;
+      script.crossOrigin = "anonymous";
+      script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${client}`;
+      script.onerror = () => {
+        window.clearInterval(timer);
+        loaderPromise = null;
+        reject(new Error("AdSense loader failed"));
+      };
+      document.head.appendChild(script);
+    }
+
+    let attempts = 0;
+    timer = window.setInterval(() => {
+      if (window.adsbygoogle) {
+        window.clearInterval(timer);
+        resolve();
+      } else if (++attempts >= 100) {
+        window.clearInterval(timer);
+        loaderPromise = null;
+        reject(new Error("AdSense loader timed out"));
+      }
+    }, 100);
   });
+
   return loaderPromise;
 }
 
@@ -109,18 +118,31 @@ export function AdSlot({ variant, label, hint, className }: AdSlotProps) {
   const adsEnabled = useSiteUi((s) => s.adsEnabled);
   const insRef = useRef<HTMLModElement | null>(null);
   const pushedRef = useRef(false);
-  const slot = SLOT_BY_VARIANT[variant] ?? (ADSENSE_TEST ? TEST_SLOT : undefined);
+  const inFlightRef = useRef(false);
 
-  const visible = adsEnabled && Boolean(slot);
+  const slot = ADSENSE_SLOT_IDS[variant]?.trim() || undefined;
+
+  // adSlotReady: no AdSense env, or no unit id for this placement → no box.
+  const visible = adsEnabled && adSlotReady(variant);
 
   useEffect(() => {
-    if (!visible || pushedRef.current || !insRef.current) return;
-    pushedRef.current = true;
+    if (!visible) {
+      // Toggling ads off then on remounts the <ins>; it needs a fresh push.
+      pushedRef.current = false;
+      return;
+    }
+    if (pushedRef.current || inFlightRef.current || !insRef.current) return;
 
-    loadAdsense(ADSENSE_CLIENT)
+    inFlightRef.current = true;
+    let cancelled = false;
+
+    waitForAdsense(ADSENSE_CLIENT)
       .then(() => {
+        inFlightRef.current = false;
+        if (cancelled || !insRef.current) return;
         try {
           (window.adsbygoogle = window.adsbygoogle || []).push({});
+          pushedRef.current = true;
         } catch {
           // Blocked by an extension or an unapproved domain — the slot just
           // stays empty; never surface an ad error to the listener.
@@ -128,8 +150,13 @@ export function AdSlot({ variant, label, hint, className }: AdSlotProps) {
         }
       })
       .catch(() => {
-        pushedRef.current = false;
+        inFlightRef.current = false;
       });
+
+    return () => {
+      cancelled = true;
+      inFlightRef.current = false;
+    };
   }, [visible]);
 
   if (!visible) return null;

@@ -3,6 +3,7 @@ import { Geist_Mono, Outfit } from "next/font/google"
 
 import "./globals.css"
 import { Providers } from "@/components/providers"
+import { ADSENSE_CLIENT } from "@/lib/site/ads"
 import { SITE_URL } from "@/lib/site/seo"
 import { cn } from "@/lib/utils";
 
@@ -35,6 +36,10 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
   },
+  // Site-ownership signal for AdSense; harmless when no publisher is set.
+  ...(ADSENSE_CLIENT
+    ? { other: { "google-adsense-account": ADSENSE_CLIENT } }
+    : {}),
 }
 
 export default function RootLayout({
