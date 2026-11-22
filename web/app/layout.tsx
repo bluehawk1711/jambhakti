@@ -36,6 +36,16 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
   },
+  // Official favicon set in /brand. app/favicon.ico carries the same bytes so
+  // the classic /favicon.ico route (file convention) matches these <link>s —
+  // without them the browser fell back to the default Vercel icon.
+  icons: {
+    icon: [
+      { url: "/brand/favicon.svg", type: "image/svg+xml" },
+      { url: "/brand/favicon-96x96.png", sizes: "96x96", type: "image/png" },
+    ],
+    apple: "/brand/apple-touch-icon.png",
+  },
   // Site-ownership signal for AdSense; harmless when no publisher is set.
   ...(ADSENSE_CLIENT
     ? { other: { "google-adsense-account": ADSENSE_CLIENT } }
