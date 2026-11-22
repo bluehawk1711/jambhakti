@@ -267,7 +267,7 @@ export function PushComposer() {
                 id="push-link"
                 value={externalLink}
                 onChange={(e) => setExternalLink(e.target.value)}
-                placeholder="https://jambhakti.com/…"
+                placeholder="https://music.jambhbhakti.com/…"
                 inputMode="url"
               />
               <p className="text-xs text-muted-foreground">

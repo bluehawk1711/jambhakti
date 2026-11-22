@@ -2,7 +2,7 @@
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 /**
- * Jambhakti Database Seed Script
+ * Jambh Bhakti Database Seed Script
  * 
  * Seeds the database with test data for local development.
  * Usage: php seed.php [--users-only]
@@ -45,7 +45,7 @@ $seedDbUser = $user;
 $seedDbPass = $pass;
 $seedDbName = $dbname;
 
-echo "=== Jambhakti Database Seed Script ===\n\n";
+echo "=== Jambh Bhakti Database Seed Script ===\n\n";
 
 // Connect to MySQL (without database)
 $mysqli = new mysqli($host, $user, $pass);
@@ -356,20 +356,20 @@ foreach ($push_tokens as $token) {
 }
 echo "[OK] Seeded 2 push tokens\n";
 
-// --- Settings (update for Jambhakti) — content mode only ---
+// --- Settings (update for Jambh Bhakti) — content mode only ---
 if (!$usersOnly) {
 $mysqli->query("UPDATE tbl_settings SET 
-    package_name = 'com.jambhakti.app',
-    app_name = 'Jambhakti',
+    package_name = 'com.jambhbhakti.app',
+    app_name = 'Jambh Bhakti',
     app_logo = 'jambhakti-logo.png',
-    app_email = 'info@jambhakti.com',
+    app_email = 'info@jambhbhakti.com',
     app_version = '1.0.0',
-    app_author = 'Jambhakti Team',
+    app_author = 'Jambh Bhakti Team',
     api_latest_limit = 15,
     api_cat_order_by = 'category_name',
     api_cat_post_order_by = 'DESC'
 WHERE id = 1");
-echo "[OK] Updated settings for Jambhakti (logo: jambhakti-logo.png)\n";
+echo "[OK] Updated settings for Jambh Bhakti (logo: jambhakti-logo.png)\n";
 }
 
 // ===========================================

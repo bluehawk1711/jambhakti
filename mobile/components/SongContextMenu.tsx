@@ -87,7 +87,7 @@ export function SongContextMenu({
   };
 
   const handleShare = async () => {
-    const message = `Listen to "${song.title}" by ${song.artist} on Jambhakti`;
+    const message = `Listen to "${song.title}" by ${song.artist} on Jambh Bhakti`;
     try {
       const { Share } = await import('react-native');
       await Share.share({ message, title: song.title });

@@ -58,7 +58,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"form">)
     >
       <FieldGroup>
         <div className="flex flex-col items-center gap-1 text-center">
-          <h1 className="text-2xl font-bold">Jambhakti Admin</h1>
+          <h1 className="text-2xl font-bold">Jambh Bhakti Admin</h1>
           <p className="text-sm text-balance text-muted-foreground">
             Sign in to manage bhajans, listeners and everything in between
           </p>

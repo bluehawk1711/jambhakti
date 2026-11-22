@@ -5,6 +5,11 @@
  * phone + optional new password (empty keeps the old one per backend
  * user_profile_update). On success the persisted session is updated too, so
  * the topbar chip and profile card reflect the new name immediately.
+ *
+ * The stored phone number lives only in the database (login never returns
+ * it), so the form waits for `user_profile` and seeds every field from that
+ * row — mounting first would show a blank phone field, and saving it would
+ * write an empty number over the one on file.
  */
 
 import { useRouter } from "next/navigation";
@@ -20,18 +25,42 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { SiteApiError } from "@/lib/site/api";
 import { useTranslation } from "@/lib/site/i18n";
-import { useSiteProfileUpdate } from "@/lib/site/queries";
+import { useSiteProfile, useSiteProfileUpdate } from "@/lib/site/queries";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Field-row placeholder while the server profile is loading. */
+function ProfileSkeleton() {
+  return (
+    <div className="mx-auto max-w-lg space-y-5 pb-6" aria-busy>
+      <div className="space-y-2">
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-7 w-44" />
+        <Skeleton className="h-4 w-64" />
+      </div>
+      <div className="space-y-4 rounded-2xl border border-hairline bg-elevated p-5 sm:p-6">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="space-y-2">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-9 w-full rounded-lg" />
+          </div>
+        ))}
+        <Skeleton className="h-9 w-32 rounded-full" />
+      </div>
+    </div>
+  );
+}
+
 export default function EditProfilePage() {
   const user = useSiteUser((s) => s.user);
   const hydrated = useSiteUser((s) => s.hydrated);
   const openAuth = useSiteUi((s) => s.openAuth);
+  const profile = useSiteProfile(user?.userId);
 
   if (hydrated && !user) {
     return (
@@ -47,21 +76,40 @@ export default function EditProfilePage() {
     );
   }
 
-  // Key on userId: the form mounts (and prefills from state) only once the
-  // session exists — no effect needed to copy user → field values.
+  // Key on userId: the form mounts (and prefills from the values passed in)
+  // only once the session exists and the server row has arrived — no effect
+  // needed to copy profile → field values.
   if (!user) return null;
-  return <EditProfileForm key={user.userId} user={user} />;
+
+  // The phone number only exists server-side, so hold the form until the row
+  // lands. A failed read (e.g. a stale session) falls back to the session
+  // values below rather than blocking the whole screen.
+  if (profile.isPending) return <ProfileSkeleton />;
+
+  const initial = {
+    name: profile.data?.name || user.name,
+    email: profile.data?.email || user.email,
+    phone: profile.data?.phone ?? "",
+  };
+
+  return <EditProfileForm key={user.userId} user={user} initial={initial} />;
 }
 
-function EditProfileForm({ user }: { user: { userId: number; name: string; email: string } }) {
+function EditProfileForm({
+  user,
+  initial,
+}: {
+  user: { userId: number; name: string; email: string; avatarUrl?: string };
+  initial: { name: string; email: string; phone: string };
+}) {
   const router = useRouter();
   const { t } = useTranslation();
   const signIn = useSiteUser((s) => s.signIn);
   const update = useSiteProfileUpdate();
 
-  const [name, setName] = useState(user.name ?? "");
-  const [email, setEmail] = useState(user.email ?? "");
-  const [phone, setPhone] = useState("");
+  const [name, setName] = useState(initial.name);
+  const [email, setEmail] = useState(initial.email);
+  const [phone, setPhone] = useState(initial.phone);
   const [password, setPassword] = useState("");
   const [touched, setTouched] = useState(false);
 
@@ -93,6 +141,11 @@ function EditProfileForm({ user }: { user: { userId: number; name: string; email
             userId: user.userId,
             name: name.trim(),
             email: email.trim(),
+            // The update response has no row; keep the Google photo already
+            // held by the session instead of replacing it with undefined,
+            // and carry the phone we just saved so it stays visible.
+            avatarUrl: user.avatarUrl,
+            phone: phone.trim(),
           });
           setPassword("");
           setTouched(false);

@@ -42,7 +42,7 @@ export default function GlobalError({
               margin: 0,
             }}
           >
-            Jambhakti
+            Jambh Bhakti
           </p>
           <h1
             style={{

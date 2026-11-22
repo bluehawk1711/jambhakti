@@ -91,7 +91,7 @@ export default function PlaylistsPage() {
       </section>
 
       <h2 className="mb-3 text-sm font-black tracking-tight text-ink">
-        Jambhakti picks
+        Jambh Bhakti picks
       </h2>
       <CardGrid>
         {items.map((playlist) => (

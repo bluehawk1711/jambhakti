@@ -1,6 +1,6 @@
 <?php
 /**
- * Jambhakti Backend Functions
+ * Jambh Bhakti Backend Functions
  * Security-hardened: all SQL uses prepared statements via helpers.
  * Removed: LicenseBox, envato tracking, verify_data_on_server.
  */

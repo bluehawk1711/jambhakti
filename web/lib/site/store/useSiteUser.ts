@@ -16,6 +16,13 @@ export interface SiteUser {
   email: string;
   /** Google profile photo (https URL); absent for password accounts. */
   avatarUrl?: string;
+  /**
+   * Stored phone number. The login response does not carry it, so it is
+   * filled in from `user_profile` when the edit form loads and written back
+   * after a successful save — the field must never start blank for a user
+   * who already has one on file.
+   */
+  phone?: string;
 }
 
 interface SiteUserState {

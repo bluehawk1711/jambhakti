@@ -1,4 +1,4 @@
-# Jambhakti Mobile App
+# Jambh Bhakti Mobile App
 
 An [Expo](https://expo.dev) app built with [BNA UI](https://ui.ahmedbna.com) —
 Expo Router, light/dark theming, and a set of components already wired up.

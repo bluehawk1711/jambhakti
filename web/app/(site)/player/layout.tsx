@@ -4,7 +4,7 @@ import { pageMeta } from "@/lib/site/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Now Playing",
-  description: "The full-screen Jambhakti player.",
+  description: "The full-screen Jambh Bhakti player.",
   path: "/player",
   noIndex: true,
 });

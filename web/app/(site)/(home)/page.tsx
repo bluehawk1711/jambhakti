@@ -27,6 +27,7 @@ import { ErrorState } from "@/components/site/ab/states";
 import { AdSlot } from "@/components/site/ad-slot";
 import { FeaturedBannerSlider, PlaylistOfDayCard } from "@/components/site/hero-card";
 import {
+  AllBhajansSection,
   AlbumPreview,
   ArtistPreview,
   PREVIEW_ROWS,
@@ -41,6 +42,7 @@ import { EmptyState } from "@/components/site/media-strip";
 import { PlaylistRow } from "@/components/site/playlist-row";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RightRail } from "@/components/site/right-rail";
+import { ADSENSE_ACTIVE } from "@/lib/site/ads";
 import {
   formatDurationLabel,
   toPlayableTrack,
@@ -86,8 +88,12 @@ function HomeSkeleton() {
         </div>
       </div>
 
-      {/* Inline feed ad — same footprint as AdSlot's banner unit. */}
-      <div className="h-16 w-full animate-pulse rounded-xl border border-hairline bg-elevated" />
+      {/* Inline feed ad — same footprint as AdSlot's banner unit. Skipped
+          when no AdSense unit is configured: an empty white box is worse
+          than a gap. */}
+      {ADSENSE_ACTIVE && (
+        <div className="h-16 w-full animate-pulse rounded-xl border border-hairline bg-elevated" />
+      )}
 
       {/* Quick access — four tiles with an icon and two text lines. */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -101,6 +107,20 @@ function HomeSkeleton() {
           </div>
         ))}
       </div>
+
+      {/* All bhajans preview — header + the first rows of the catalogue. */}
+      <section className="blur-panel p-4 sm:p-5">
+        <div className="flex items-end justify-between gap-4 border-b border-hairline pb-2.5">
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-3 w-44" />
+          </div>
+          <Skeleton className="h-3 w-14" />
+        </div>
+        <div className="pt-4">
+          <RowSkeletons count={4} />
+        </div>
+      </section>
 
       {/* Bento content — browse panel 70% + rail cards 30%. */}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
@@ -146,7 +166,9 @@ function HomeSkeleton() {
             </div>
           </section>
           {/* Sponsored rail card — the third block in RightRail. */}
-          <div className="h-24 rounded-xl border border-hairline bg-elevated" />
+          {ADSENSE_ACTIVE && (
+            <div className="h-24 rounded-xl border border-hairline bg-elevated" />
+          )}
         </aside>
       </div>
     </div>
@@ -260,6 +282,10 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
 
         <QuickAccess />
 
+        {/* All bhajans — the complete library, previewed here; /bhajans
+            appends the rest one page at a time as you scroll. */}
+        <AllBhajansSection />
+
         {/* Bento content — browse panel (2/3) + side content below the hero. */}
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
           <section
@@ -306,10 +332,10 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
 
         {/* Contextual link to the About page (not just site chrome). */}
         <p className="px-1 text-xs leading-relaxed text-ink3">
-          Jambhakti is a free devotional music library for bhajans, aartis,
+          Jambh Bhakti is a free devotional music library for bhajans, aartis,
           stotras and mantras.{" "}
           <Link href="/about" className="font-semibold text-accent hover:underline">
-            Learn more about Jambhakti
+            Learn more about Jambh Bhakti
           </Link>
           .
         </p>
@@ -325,7 +351,7 @@ export default function SiteHomePage() {
   return (
     <>
       <h1 className="sr-only">
-        Jambhakti — stream bhajans, aartis and devotional songs free
+        Jambh Bhakti — stream bhajans, aartis and devotional songs free
       </h1>
       <Suspense fallback={<HomeSkeleton />}>
         <HomeEntry />

@@ -29,7 +29,7 @@ concurrency:
 env:
   NODE_VERSION: "22"
   JAVA_VERSION: "17"
-  PACKAGE_ID: "com.jambhakti.app"
+  PACKAGE_ID: "com.jambhbhakti.app"
 
 jobs:
   build:
@@ -122,7 +122,7 @@ jobs:
           echo "Writing mobile/.env (values withheld from the log):"
           add EXPO_PUBLIC_API_URL "$EXPO_PUBLIC_API_URL"
           add EXPO_PUBLIC_SALT_KEY "$EXPO_PUBLIC_SALT_KEY"
-          add EXPO_PUBLIC_PACKAGE_NAME "${EXPO_PUBLIC_PACKAGE_NAME:-com.jambhakti.app}"
+          add EXPO_PUBLIC_PACKAGE_NAME "${EXPO_PUBLIC_PACKAGE_NAME:-com.jambhbhakti.app}"
           add EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING "$EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING"
           add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID "$EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID"
           add EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID "$EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID"

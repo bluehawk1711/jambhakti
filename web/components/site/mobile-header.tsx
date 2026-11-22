@@ -58,7 +58,7 @@ export function MobileHeader({ pathname }: { pathname?: string }) {
         </span>
         <span className="flex min-w-0 flex-col items-start leading-tight">
           <span className="truncate text-sm font-black tracking-tight">
-            Jambhakti
+            Jambh Bhakti
           </span>
           <span className="truncate text-[10px] font-semibold text-subtle">
             {routeLabel(pathname)}

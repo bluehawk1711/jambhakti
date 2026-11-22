@@ -5,7 +5,7 @@ import { pageMeta } from "@/lib/site/seo";
 export const metadata: Metadata = pageMeta({
   title: "Search Bhajans, Artists & Albums",
   description:
-    "Search the Jambhakti library by song, artist, album or deity — bhajans, aartis, stotras and mantras.",
+    "Search the Jambh Bhakti library by song, artist, album or deity — bhajans, aartis, stotras and mantras.",
   path: "/search",
   noIndex: true,
 });

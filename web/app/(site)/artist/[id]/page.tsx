@@ -88,7 +88,7 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
             {artist?.artist_name ?? (loading ? "Loading…" : "Artist")}
           </h1>
           <p className="mt-1 text-xs text-ink3">
-            {items.length} song{items.length === 1 ? "" : "s"} on Jambhakti
+            {items.length} song{items.length === 1 ? "" : "s"} on Jambh Bhakti
           </p>
 
           <button

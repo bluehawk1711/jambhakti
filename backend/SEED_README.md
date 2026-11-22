@@ -44,7 +44,7 @@ you changed later.
 
 | Username | Password | Notes |
 |----------|----------|-------|
-| `admin` | `Jambhakti@2026` | Change it after the first sign-in |
+| `admin` | `Jambh Bhakti@2026` | Change it after the first sign-in |
 
 Reset paths:
 

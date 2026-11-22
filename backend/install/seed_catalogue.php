@@ -1,6 +1,6 @@
 <?php
 /**
- * Jambhakti — curated devotional catalogue.
+ * Jambh Bhakti — curated devotional catalogue.
  *
  * One source of truth for the seed data used by seed.php and by the
  * generated install/seed.sql, so both seeds always describe the same

@@ -1,6 +1,6 @@
-# Jambhakti — Complete Setup & Production Guide
+# Jambh Bhakti — Complete Setup & Production Guide
 
-Everything required to take Jambhakti from a fresh machine to a fully wired
+Everything required to take Jambh Bhakti from a fresh machine to a fully wired
 production stack: Google OAuth, Firebase, OneSignal push, AdMob + ads.txt,
 database migration, and every GitHub Actions secret / environment variable.
 
@@ -176,7 +176,7 @@ is never trusted.
 ### 3.1 Create the Google Cloud project
 
 1. Go to <https://console.cloud.google.com/> → project dropdown → **New
-   Project** → name `Jambhakti` → **Create**. (Using an existing project is
+   Project** → name `Jambh Bhakti` → **Create**. (Using an existing project is
    fine — every step below is per-project.)
 2. No APIs need enabling: token verification only fetches Google's public
    JWKS (`https://www.googleapis.com/oauth2/v3/certs`) over HTTPS.
@@ -185,7 +185,7 @@ is never trusted.
 
 1. **APIs & Services → OAuth consent screen** → User type **External** →
    **Create**.
-2. App information: App name `Jambhakti`, user support email = yours, developer
+2. App information: App name `Jambh Bhakti`, user support email = yours, developer
    contact = yours.
 3. **Scopes → Add/remove scopes** → add exactly `openid`, `email`, `profile`
    (these are what the flow requests).
@@ -202,7 +202,7 @@ Application type: Web application.**
 
 | Field | Value |
 |-------|-------|
-| Name | `Jambhakti Web` |
+| Name | `Jambh Bhakti Web` |
 | **Authorized JavaScript origins** | `https://jambhbhakti.com`, `https://www.jambhbhakti.com` (production), `http://localhost:3000` (local web) |
 | **Authorized redirect URIs** | Not required for the ID-token flows used here (Google Identity Services uses the page origin; Expo's native flow uses the app scheme). Anything entered here is unused by this app. |
 
@@ -227,7 +227,7 @@ Copy the client ID: `YOUR-….apps.googleusercontent.com`.
 
 | Field | Value |
 |-------|-------|
-| Package name | `com.jambhakti.app` (must equal `android.package` in `mobile/app.json`) |
+| Package name | `com.jambhbhakti.app` (must equal `android.package` in `mobile/app.json`) |
 | **SHA-1 fingerprint** | from the keystore that **signs the build you are testing** (see below) |
 
 **Why there can be more than one Android client:** the SHA-1 must match the
@@ -272,13 +272,13 @@ Then create **one Android OAuth client per SHA-1 you actually build with**
 backend allow-list (§3.6); the *mobile* env var picks the right one per
 environment (§8.4).
 
-#### Exact console steps (release client, package `com.jambhakti.app`)
+#### Exact console steps (release client, package `com.jambhbhakti.app`)
 
-1. <https://console.cloud.google.com/apis/credentials> → project `Jambhakti`
+1. <https://console.cloud.google.com/apis/credentials> → project `Jambh Bhakti`
    → **Create credentials → OAuth client ID**.
 2. Application type **Android**.
-3. **Name**: `Jambhakti Android (Play)`.
-4. **Package name**: `com.jambhakti.app` — must match `expo.android.package`.
+3. **Name**: `Jambh Bhakti Android (Play)`.
+4. **Package name**: `com.jambhbhakti.app` — must match `expo.android.package`.
 5. **SHA-1 certificate fingerprint**:
    `A3:99:EF:5C:04:AC:8F:B4:1F:D4:7D:F6:1C:5E:70:0B:F9:1D:57:DB` (the upload
    keystore above — the key that signs the AAB). Create a second client with
@@ -317,7 +317,7 @@ means no Android OAuth client matches this package + SHA-1.
 
 | Field | Value |
 |-------|-------|
-| Bundle ID | `com.jambhakti.app` (must equal `ios.bundleIdentifier`) |
+| Bundle ID | `com.jambhbhakti.app` (must equal `ios.bundleIdentifier`) |
 | Team ID | your Apple Developer Team ID (same one used in §8.5) |
 
 Resulting client ID looks like `YOUR-….apps.googleusercontent.com` — this
@@ -394,13 +394,13 @@ own credentials Android push silently never arrives.
 ### 4.1 Create the Firebase project
 
 1. <https://console.firebase.google.com/> → **Add project** → name
-   `Jambhakti` → Google Analytics: your choice (not required for push; if you
+   `Jambh Bhakti` → Google Analytics: your choice (not required for push; if you
    enable it, link it later for AdMob attribution) → **Create project**.
 2. **Project settings → General → Your apps → Add app → Android:**
-   - Package name: `com.jambhakti.app` (exact)
-   - Nickname: `Jambhakti Android`
+   - Package name: `com.jambhbhakti.app` (exact)
+   - Nickname: `Jambh Bhakti Android`
    - (Optional, recommended) register the iOS app too: bundle id
-     `com.jambhakti.app`. OneSignal iOS uses **APNs directly**, not FCM, so
+     `com.jambhbhakti.app`. OneSignal iOS uses **APNs directly**, not FCM, so
      this is only needed if you later use Firebase on iOS.
 3. **Do not download `google-services.json` yet unless you take the optional
    path in §4.4.**
@@ -445,7 +445,7 @@ shared sender). To own the registration path yourself:
    `firebase-messaging ≥ 25.1.2`, minSdk 23).
 2. Firebase console → Project settings → General → your Android app →
    **Download `google-services.json`** → place it at `mobile/google-services.json`.
-   The client entry must match `com.jambhakti.app` **exactly** or prebuild
+   The client entry must match `com.jambhbhakti.app` **exactly** or prebuild
    fails with `No matching client found for package name`.
 3. Add to `mobile/app.json`:
    ```json
@@ -471,7 +471,7 @@ shared sender). To own the registration path yourself:
 ### 5.1 Account & app
 
 - Sign up at <https://onesignal.com> → **New App/Website** → name
-  `Jambhakti` → platforms: **Android, iOS** (Web only if you later add web
+  `Jambh Bhakti` → platforms: **Android, iOS** (Web only if you later add web
   push) → target SDK: **React Native / Expo**.
 - Existing production values (already wired in this repo):
   - **OneSignal App ID** (public, safe in the binary):
@@ -500,7 +500,7 @@ Google Android). Nothing else: no server key, no legacy FCM API.
    - **Sandbox/Development** only for development-signed device builds. The
      iOS workflow's dev build is a **simulator** build (no push), so keep
      Production in practice.
-3. The bundle id `com.jambhakti.app` must have the **Push Notifications
+3. The bundle id `com.jambhbhakti.app` must have the **Push Notifications
    capability** (automatic once a push-enabled profile exists — §8.5).
 
 ### 5.4 Backend wiring (sending)
@@ -565,7 +565,7 @@ stops at that step by design.
      -H "Authorization: key=YOUR_REST_KEY" \
      -d '{"app_id":"6ea62e6d-a9a4-4d98-953f-682192b5ad96",
           "included_segments":["All"],
-          "headings":{"en":"Jambhakti test"},"contents":{"en":"ping"}}'
+          "headings":{"en":"Jambh Bhakti test"},"contents":{"en":"ping"}}'
    ```
    Expect `{"id":"…"}` (or `{"errors":["All players are not subscribed"]}`
    when no device registered — which still proves auth worked).
@@ -599,8 +599,8 @@ Three different Google ad identities exist — keep them straight:
    AdMob Terms (publisher account created; **payments profile** required
    before first payout: address + tax info; Google mails a PIN to verify the
    address — earnings are held until verified).
-2. **Apps → Add app** → platform **Android** → name `Jambhakti` → package
-   name `com.jambhakti.app` → *Is the app published?* → answer truthfully
+2. **Apps → Add app** → platform **Android** → name `Jambh Bhakti` → package
+   name `com.jambhbhakti.app` → *Is the app published?* → answer truthfully
    (not yet) → **Add**. Note the **App ID**.
 3. Repeat for platform **iOS** (same bundle id) → second App ID.
 4. While in development keep using **Google's test App/Unit IDs** (already
@@ -675,7 +675,7 @@ the inventory**; ad crawlers read it to verify you own `ca-pub-…`.
    it appears at `https://YOUR-DOMAIN/ads.txt`):
 
    ```
-   # Google AdSense (Jambhakti website)
+   # Google AdSense (Jambh Bhakti website)
    google.com, ca-pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
    ```
 
@@ -709,7 +709,7 @@ listing):
    `web/public/app-ads.txt`):
 
    ```
-   # Google AdMob (Jambhakti Android + iOS apps)
+   # Google AdMob (Jambh Bhakti Android + iOS apps)
    google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
    ```
 
@@ -812,7 +812,7 @@ mysql -u root -p --default-character-set=utf8mb4 online_mp3_app_buyer < backend/
 
 ```sql
 -- The API rejects any other package name ("Invalid package name")
-UPDATE tbl_settings SET package_name='com.jambhakti.app' WHERE id=1;
+UPDATE tbl_settings SET package_name='com.jambhbhakti.app' WHERE id=1;
 -- Push: set the OneSignal ids (or leave blank to fall back to backend/.env)
 UPDATE tbl_settings SET onesignal_app_id='6ea62e6d-a9a4-4d98-953f-682192b5ad96' WHERE id=1;
 -- Optional: your AdMob publisher id (§6.3)
@@ -845,7 +845,7 @@ SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS
  WHERE TABLE_SCHEMA='online_mp3_app_buyer' AND INDEX_NAME<>'PRIMARY';
 
 -- 4. package gate
-SELECT package_name FROM tbl_settings WHERE id=1;    -- com.jambhakti.app
+SELECT package_name FROM tbl_settings WHERE id=1;    -- com.jambhbhakti.app
 ```
 
 Then the PHP harnesses:
@@ -971,7 +971,7 @@ in §3.4.
 | `IOS_CERTIFICATE_BASE64` | ios (manual mode) | Apple **Distribution** `.p12` |
 | `IOS_CERTIFICATE_PASSWORD` | ios (manual mode) | export password of the `.p12` |
 | `IOS_PROVISIONING_PROFILE_BASE64` | ios (manual) | main app `.mobileprovision` |
-| `IOS_PROVISIONING_PROFILE_WIDGET_BASE64` | ios (manual) | **widget target** profile (`com.jambhakti.app.ExpoWidgetsTarget`) |
+| `IOS_PROVISIONING_PROFILE_WIDGET_BASE64` | ios (manual) | **widget target** profile (`com.jambhbhakti.app.ExpoWidgetsTarget`) |
 | `IOS_ASC_KEY_ID`, `IOS_ASC_ISSUER_ID`, `IOS_ASC_KEY_P8_BASE64` | ios (automatic mode + export) | App Store Connect API key |
 
 ### 8.4 What goes in which scope
@@ -1012,7 +1012,7 @@ gh secret set EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID  --env dev -b "debug-client-i
 # production environment
 gh secret set EXPO_PUBLIC_API_URL                   --env production -b "https://jambhbhakti.wasmer.app/api.php"
 gh secret set EXPO_PUBLIC_SALT_KEY                  --env production -b "<same as API_SALT_KEY>"
-gh secret set EXPO_PUBLIC_PACKAGE_NAME              --env production -b "com.jambhakti.app"
+gh secret set EXPO_PUBLIC_PACKAGE_NAME              --env production -b "com.jambhbhakti.app"
 gh secret set EXPO_PUBLIC_ONESIGNAL_APP_ID          --env production -b "6ea62e6d-a9a4-4d98-953f-682192b5ad96"
 gh secret set EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID  --env production -b "release-client-id.apps.googleusercontent.com"
 gh secret set ANDROID_KEYSTORE_BASE64               --env production -b "$(base64 -w0 upload-keystore.jks)"
@@ -1047,9 +1047,9 @@ either way.
    Distribution** (App Store / ad-hoc) → upload CSR → download `distribution.cer`
    → double-click to import into the login keychain → Keychain → find it →
    **Export** as `distribution.p12` **with a password**.
-3. **App ID:** Identifiers → `+` → App IDs → Bundle ID `com.jambhakti.app` →
+3. **App ID:** Identifiers → `+` → App IDs → Bundle ID `com.jambhbhakti.app` →
    enable **Push Notifications** (and the capabilities you ship). The widget
-   extension gets its own App ID: `com.jambhakti.app.ExpoWidgetsTarget`.
+   extension gets its own App ID: `com.jambhbhakti.app.ExpoWidgetsTarget`.
 4. **Profiles** (two!): Profiles → `+` → **Ad Hoc** (for `export_method:
    ad-hoc`; register device UDIDs first, or **App Store** profile when
    exporting `app-store`) → select each App ID → download → `.mobileprovision`
@@ -1096,7 +1096,7 @@ SHA256: FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:
 ```
 
 Register this SHA-1 on a **debug/development** Android OAuth client
-(package `com.jambhakti.app`) and use its client id in the `dev` environment.
+(package `com.jambhbhakti.app`) and use its client id in the `dev` environment.
 The release AAB needs a **separate** Android client built from the upload
 keystore's SHA-1 (§3.4, `A3:99:EF:…:DB`) — the secrets for that key are now
 on the `production` environment, so the AAB build signs correctly.
@@ -1142,7 +1142,7 @@ excluded — it must already exist on the host and is never overwritten.
 | `DB_HOST` | `sqlNNN.infinityfree.com` | from the hosting client area — **never `localhost`**; `includes/env.php` reports *"must be sqlNNN.infinityfree.com"* if wrong |
 | `DB_USER` / `DB_PASSWORD` / `DB_NAME` | hosting-provided | DB password ≠ hosting login password |
 | `API_SALT_KEY` | **same value as `EXPO_PUBLIC_SALT_KEY`** | request signing; mismatch = every call rejected |
-| `API_PACKAGE_NAME` | `com.jambhakti.app` | must equal `tbl_settings.package_name` and the built app |
+| `API_PACKAGE_NAME` | `com.jambhbhakti.app` | must equal `tbl_settings.package_name` and the built app |
 | `GOOGLE_CLIENT_IDS` | all four+ client ids, comma-separated (§3.6) | **empty = Google sign-in OFF** |
 | `STREAM_SECRET` | `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` | **no fallback** — `stream.php`/`api.php` fail loudly if unset (the old value was committed once; never reuse it) |
 | `TRUSTED_PROXIES` | empty (or your CDN/proxy IPs) | only these may set `X-Forwarded-For`; empty + direct access = correct. **Not** ngrok unless ngrok is genuinely in front |
@@ -1151,7 +1151,7 @@ excluded — it must already exist on the host and is never overwritten.
 | `ONESIGNAL_APP_ID` | `6ea62e6d-a9a4-4d98-953f-682192b5ad96` | fallback if `tbl_settings` blank |
 | `ONESIGNAL_REST_KEY` | your REST API key (§5.1) | **server-only secret** |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_ENCRYPTION` | e.g. `smtp.gmail.com` / `587` / your address / **Gmail app password** / `tls` | needed for admin forgot-password (005) + user emails; also stored in `tbl_smtp_settings` |
-| `APP_NAME` | `Jambhakti` | |
+| `APP_NAME` | `Jambh Bhakti` | |
 | `APP_URL` | `https://YOUR-DOMAIN` | canonical/links |
 | `FILE_MANAGER_ACCESS_KEY` | **leave empty** (disabled) | never expose the file manager in production |
 
@@ -1183,7 +1183,7 @@ platform's **environment variables** (and locally in `web/.env.local`):
 |-----|------------------|---------|
 | `API_URL` / `NEXT_PUBLIC_API_URL` | `https://jambhbhakti.wasmer.app/api.php` | catalogue/player/auth calls (this is now the code default) |
 | `ADMIN_API_URL` / `NEXT_PUBLIC_API_BASE` | `https://jambhbhakti.wasmer.app/admin_api.php` | admin BFF calls (also the code default) |
-| `NEXT_PUBLIC_SITE_URL` | `https://YOUR-DOMAIN` | canonical/OG/sitemap (defaults to `https://jambhakti.com` if unset!) |
+| `NEXT_PUBLIC_SITE_URL` | `https://YOUR-DOMAIN` | canonical/OG/sitemap (defaults to `https://music.jambhbhakti.com` if unset!) |
 | `NEXT_PUBLIC_ADS_ENABLED` | `true` | build-time ad master switch |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | the **Web** OAuth client id (§3.3) | empty hides the Google button |
 | `NEXT_PUBLIC_ADSENSE_CLIENT` | your `ca-pub-…` (§6.5) | currently Google's **sample** id |
@@ -1226,7 +1226,7 @@ a first-time setup: 3–5 hours.
 - [ ] `php backend/tests/google_auth_test.php` green
 
 **C. Firebase (§4)**
-- [ ] Firebase project + Android app `com.jambhakti.app`
+- [ ] Firebase project + Android app `com.jambhbhakti.app`
 - [ ] Service account JSON → **OneSignal** (D2)
 - [ ] (Optional) `google-services.json` path (§4.4) incl. `.gitignore` + CI
       materialization
@@ -1283,7 +1283,7 @@ a first-time setup: 3–5 hours.
 | “Invalid audience” / token rejected | client id not in `GOOGLE_CLIENT_IDS`, or `.env` not updated on server | §3.6, §9 |
 | Google *signature does not match* | SHA-1 mismatch | §3.4 (debug vs release client per env) |
 | 429 on sign-in | 30/15min/IP limiter | wait; fix `TRUSTED_PROXIES` if proxied |
-| “Invalid package name” from API | whitespace/padded secret or mismatched `package_name` | secrets are trimmed by CI — check `tbl_settings.package_name`, `API_PACKAGE_NAME`, `EXPO_PUBLIC_PACKAGE_NAME` are all `com.jambhakti.app` |
+| “Invalid package name” from API | whitespace/padded secret or mismatched `package_name` | secrets are trimmed by CI — check `tbl_settings.package_name`, `API_PACKAGE_NAME`, `EXPO_PUBLIC_PACKAGE_NAME` are all `com.jambhbhakti.app` |
 | Every API call unauthorized | `EXPO_PUBLIC_SALT_KEY` ≠ `API_SALT_KEY`, or migration 004 missing | §9, §7.3 |
 | Push: Android never receives | FCM service account not uploaded / wrong Firebase project / Expo Go build | §4.2, §5.7 |
 | Push: iOS release blocked by build | `aps-environment` = `development` (expo-widgets mod) | §5.6 — build-ios fails on purpose |

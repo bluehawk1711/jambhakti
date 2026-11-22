@@ -3,6 +3,7 @@ import { Geist_Mono, Outfit } from "next/font/google"
 
 import "./globals.css"
 import { Providers } from "@/components/providers"
+import { ADSENSE_CLIENT } from "@/lib/site/ads"
 import { SITE_URL } from "@/lib/site/seo"
 import { cn } from "@/lib/utils";
 
@@ -21,20 +22,34 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default:
-      "Jambhakti — devotional music, bhajans & stotras to stream free",
-    template: "%s · Jambhakti",
+      "Jambh Bhakti — devotional music, bhajans & stotras to stream free",
+    template: "%s · Jambh Bhakti",
   },
   description:
     "Stream bhajans, stotras, aartis and mantras. Browse albums, artists, playlists and categories — free, on web and mobile.",
-  applicationName: "Jambhakti",
+  applicationName: "Jambh Bhakti",
   openGraph: {
     type: "website",
-    siteName: "Jambhakti",
+    siteName: "Jambh Bhakti",
     locale: "en_IN",
   },
   twitter: {
     card: "summary_large_image",
   },
+  // Official favicon set in /brand. app/favicon.ico carries the same bytes so
+  // the classic /favicon.ico route (file convention) matches these <link>s —
+  // without them the browser fell back to the default Vercel icon.
+  icons: {
+    icon: [
+      { url: "/brand/favicon.svg", type: "image/svg+xml" },
+      { url: "/brand/favicon-96x96.png", sizes: "96x96", type: "image/png" },
+    ],
+    apple: "/brand/apple-touch-icon.png",
+  },
+  // Site-ownership signal for AdSense; harmless when no publisher is set.
+  ...(ADSENSE_CLIENT
+    ? { other: { "google-adsense-account": ADSENSE_CLIENT } }
+    : {}),
 }
 
 export default function RootLayout({

@@ -145,7 +145,7 @@ export const hi = {
   'profile.eyebrow': 'प्राथमिकताएँ',
   'profile.preferences': 'प्राथमिकताएँ',
   'profile.statListened': 'सुना',
-  'profile.logoutAll': 'Jambhakti से लॉग आउट करें!',
+  'profile.logoutAll': 'Jambh Bhakti से लॉग आउट करें!',
 
   // Edit profile
   'edit.title': 'प्रोफ़ाइल संपादित करें',
@@ -175,7 +175,7 @@ export const hi = {
   'settings.supportCommunity': 'सहायता और समुदाय',
   'settings.accountSummary': '{favorites} पसंदीदा • {playlists} प्लेलिस्ट',
   'settings.edit': 'संपादित करें',
-  'settings.logoutAll': 'Jambhakti से लॉग आउट करें!',
+  'settings.logoutAll': 'Jambh Bhakti से लॉग आउट करें!',
   'settings.latest': 'नवीनतम',
   'settings.appearance': 'दिखावट',
   'settings.theme': 'थीम',

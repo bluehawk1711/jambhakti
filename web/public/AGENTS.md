@@ -1,11 +1,11 @@
-# AGENTS.md — Jambhakti website
+# AGENTS.md — Jambh Bhakti website
 
 This file describes the public website for automated agents. It is not the
 repository's contributor guide.
 
 ## What this site is
 
-jambhakti.com is a free devotional music streaming site: bhajans, aartis,
+music.jambhbhakti.com is a free devotional music streaming site: bhajans, aartis,
 stotras and mantras, organised into albums, artists, playlists and a full song
 index. The catalogue is read through a JSON API at `/api/site`.
 
@@ -25,4 +25,4 @@ index. The catalogue is read through a JSON API at `/api/site`.
   `noindex` and require a signed-in session to show account data.
 - Song playback requires a browser session; audio URLs are not permanent public
   links and must not be scraped or hot-linked.
-- Contact for corrections: info@jambhakti.com.
+- Contact for corrections: info@jambhbhakti.com.

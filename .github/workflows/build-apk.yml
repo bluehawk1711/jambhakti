@@ -125,7 +125,7 @@ jobs:
           echo "Writing mobile/.env (values withheld from the log):"
           add EXPO_PUBLIC_API_URL "$API_URL"
           add EXPO_PUBLIC_SALT_KEY "$SALT_KEY"
-          add EXPO_PUBLIC_PACKAGE_NAME "${PACKAGE_NAME:-com.jambhakti.app}"
+          add EXPO_PUBLIC_PACKAGE_NAME "${PACKAGE_NAME:-com.jambhbhakti.app}"
           add EXPO_PUBLIC_ADMOB_ANDROID_APP_ID "$ADMOB_ANDROID_APP_ID"
           add EXPO_PUBLIC_ADMOB_ANDROID_BANNER "$ADMOB_ANDROID_BANNER"
           add EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL "$ADMOB_ANDROID_INTERSTITIAL"

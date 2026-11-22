@@ -15,7 +15,7 @@
 # 2. Create database & seed
 C:\xampp\mysql\bin\mysql.exe -u root -e "CREATE DATABASE IF NOT EXISTS online_mp3_app_buyer;"
 C:\xampp\mysql\bin\mysql.exe -u root online_mp3_app_buyer < backend\install\database.sql
-C:\xampp\mysql\bin\mysql.exe -u root online_mp3_app_buyer -e "UPDATE tbl_settings SET package_name='com.jambhakti.app' WHERE id=1;"
+C:\xampp\mysql\bin\mysql.exe -u root online_mp3_app_buyer -e "UPDATE tbl_settings SET package_name='com.jambhbhakti.app' WHERE id=1;"
 
 # 3. MANDATORY: apply migrations
 #    install/database.sql ships PRIMARY KEYs only, so every WHERE/ORDER BY
@@ -128,7 +128,7 @@ All API calls use POST with Base64-encoded JSON in the `data` field:
 {
   "method_name": "home",
   "user_id": "1",
-  "package_name": "com.jambhakti.app",
+  "package_name": "com.jambhbhakti.app",
   "salt": "<random_string>",
   "sign": "<md5('jambhakti' + salt)>"
 }

@@ -41,21 +41,23 @@ function apiPattern() {
   }
 }
 
+/**
+ * Allowed image hosts. The env-derived pattern above is the primary source,
+ * but artwork URLs are built by the backend from its own request host — a
+ * local PHP server (or another deployment) can therefore emit a host the env
+ * never saw. next/image throws at render time for an undeclared host and
+ * takes the whole page down with it, so the common hosts are listed here as
+ * a safety net regardless of env.
+ */
 const remotePatterns = [
   apiPattern(),
-  { protocol: "https" as const, hostname: "jambhakti.com" },
+  { protocol: "https" as const, hostname: "app.jambhbhakti.com" },
+  // Any protocol, any port — the local PHP backend runs on :8000.
+  { hostname: "localhost" },
+  { hostname: "127.0.0.1" },
+  { protocol: "https" as const, hostname: "jambhbhakti.wasmer.app" },
+  { protocol: "https" as const, hostname: "jambhbhakti.com" },
 ].filter((pattern) => pattern !== null);
-
-/**
- * Next refuses to optimize images from private IPs unless this escape hatch is
- * on — which is exactly the local PHP backend (http://localhost:8000). Enable
- * it only when the configured image host is itself local; a deployed backend on
- * a public host keeps the SSRF guard on.
- */
-const LOCAL_IMAGE_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
-const allowLocalImages = remotePatterns.some((pattern) =>
-  LOCAL_IMAGE_HOSTS.has(pattern.hostname),
-);
 
 const nextConfig: NextConfig = {
   // Cache Components (Next 16): routes prerender as static shells; server
@@ -67,7 +69,9 @@ const nextConfig: NextConfig = {
 
   images: {
     remotePatterns,
-    dangerouslyAllowLocalIP: allowLocalImages,
+    // Always on: localhost is a legitimate artwork host (local PHP backend),
+    // and the guard would otherwise refuse exactly what remotePatterns allows.
+    dangerouslyAllowLocalIP: true,
     // Backend images carry no Cache-Control of their own (PHP serves the files
     // directly), so the optimizer is the cache. One month matches Lighthouse's
     // "efficient cache lifetime" bar and keeps replaced artwork reasonably fresh.

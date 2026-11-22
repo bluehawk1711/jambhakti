@@ -11,7 +11,7 @@ export function SiteFooter() {
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink3">
         {/* No dynamic year: `new Date()` in a server component breaks
             cacheComponents prerendering (next-prerender-current-time). */}
-        <p>© Jambhakti · Devotional music, free to stream.</p>
+        <p>© Jambh Bhakti · Devotional music, free to stream.</p>
         <nav aria-label="Company and legal" className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Link href="/about" className="transition hover:text-accent">
             About

@@ -1,5 +1,5 @@
 /**
- * Jambhakti mark — stylized lotus/aura petals in a rounded badge.
+ * Jambh Bhakti mark — stylized lotus/aura petals in a rounded badge.
  * Inherits color from `currentColor` so it themes with the navbar.
  */
 export default function LogoIcon({ className }: { className?: string }) {

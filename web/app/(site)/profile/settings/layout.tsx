@@ -4,7 +4,7 @@ import { pageMeta } from "@/lib/site/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Account Settings",
-  description: "Manage your Jambhakti account and preferences.",
+  description: "Manage your Jambh Bhakti account and preferences.",
   path: "/profile/settings",
   noIndex: true,
 });
