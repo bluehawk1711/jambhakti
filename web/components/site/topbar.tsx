@@ -22,6 +22,7 @@ export function routeLabel(pathname?: string): string {
   const path = pathname ?? "/";
   const map: Array<[string, string]> = [
     ["/search", "Search"],
+    ["/bhajans", "All Bhajans"],
     ["/popular", "Popular"],
     ["/recent", "Recently Played"],
     ["/library/favourites", "Favourites"],

@@ -74,6 +74,7 @@ interface NavEntry {
 /** Their MAIN block, minus Live Radio (we don't ship radio). */
 const MAIN: NavEntry[] = [
   { label: "Discover", href: "/", icon: Home },
+  { label: "All Bhajans", href: "/bhajans", icon: ListMusic },
   { label: "Search", href: "/search", icon: Search },
   { label: "Your Library", href: "/library", icon: Library },
   { label: "Popular", href: "/popular", icon: BarChart3 },

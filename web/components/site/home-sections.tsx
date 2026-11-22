@@ -7,14 +7,17 @@
  */
 
 import Link from "next/link";
-import { ChevronRight, Clock, Heart, ListMusic, Mic } from "lucide-react";
+import { ChevronRight, Clock, Heart, ListMusic, Mic, Music2 } from "lucide-react";
 
 import { Chip } from "@/components/site/ab/ui";
 import { EmptyState } from "@/components/site/media-strip";
 import { ListRow } from "@/components/site/list-row";
+import { SongList } from "@/components/site/song-list";
 import { TrackRow } from "@/components/site/track-row";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toPlayableTrack } from "@/lib/site/mappers";
+import { useAllSongsInfinite } from "@/lib/site/queries";
+import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import type { ApiAlbum, ApiArtist, ApiSong } from "@/lib/site/types";
 import { cn } from "@/lib/utils";
 
@@ -90,6 +93,90 @@ export function QuickAccess() {
         );
       })}
     </nav>
+  );
+}
+
+// ------------------------------------------------------------- all bhajans
+
+/**
+ * "All bhajans" — the home entry point to /bhajans.
+ *
+ * Shares the infinite query's first page with the full list, so tapping
+ * through from here costs no extra request. Only the first PREVIEW_ROWS
+ * tracks render: the home grid must never download the whole library —
+ * /bhajans appends the rest one page at a time as the listener scrolls.
+ */
+export function AllBhajansSection() {
+  const userId = useSiteUser((s) => s.user?.userId);
+  const query = useAllSongsInfinite(userId);
+
+  const firstPage = query.data?.pages[0];
+  const total = firstPage?.total ?? 0;
+  const songs = (firstPage?.items ?? []).slice(0, PREVIEW_ROWS);
+
+  const countLine = query.isPending
+    ? "Loading the library…"
+    : query.isError
+      ? "The library didn't load"
+      : total > 0
+        ? `${total.toLocaleString()} track${total === 1 ? "" : "s"} in one list`
+        : "The complete library in one list";
+
+  return (
+    <section aria-label="All bhajans" className="blur-panel p-4 sm:p-5">
+      <div className="flex items-end justify-between gap-4 border-b border-line pb-2.5">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-lg font-black tracking-tight text-ink">
+            <Music2 className="h-5 w-5 text-accent" aria-hidden />
+            <span className="text-balance leading-tight">All bhajans</span>
+          </h2>
+          <p className="mt-1 text-xs text-ink3">{countLine}</p>
+        </div>
+        <Link
+          href="/bhajans"
+          className="hidden shrink-0 items-center gap-1 pb-1 text-xs font-semibold text-ink3 transition-colors duration-200 hover:text-accent focus-ring sm:flex"
+        >
+          View all
+          <ChevronRight className="size-3.5" />
+        </Link>
+      </div>
+
+      <div className="pt-4">
+        {query.isPending ? (
+          <RowSkeletons count={PREVIEW_ROWS} />
+        ) : query.isError ? (
+          <p className="py-5 text-center text-xs text-subtle">
+            Couldn&apos;t reach the library.{" "}
+            <button
+              type="button"
+              onClick={() => void query.refetch()}
+              className="font-semibold text-accent hover:underline focus-ring"
+            >
+              Try again
+            </button>
+          </p>
+        ) : songs.length === 0 ? (
+          <EmptyState
+            title="No bhajans yet"
+            hint="Tracks show up here as soon as they're published."
+          />
+        ) : (
+          <>
+            <SongList songs={songs} />
+            <div className="pt-4 text-center">
+              <Link
+                href="/bhajans"
+                className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-line px-4 py-2 text-xs font-bold text-ink transition-colors duration-200 hover:border-accent hover:text-accent"
+              >
+                View all {total > 0 ? `${total.toLocaleString()} ` : ""}
+                bhajans
+                <ChevronRight className="size-3.5" />
+              </Link>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 

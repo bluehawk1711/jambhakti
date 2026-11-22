@@ -8,7 +8,12 @@
  */
 
 import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import {
@@ -42,6 +47,8 @@ export const siteQueryKeys = {
   home: (userId: number) => ["site", "home", userId] as const,
   latest: (page: number, userId: number) => ["site", "latest", page, userId] as const,
   allSongs: (page: number, userId: number) => ["site", "all-songs", page, userId] as const,
+  allSongsInfinite: (userId: number) =>
+    ["site", "all-songs", "infinite", userId] as const,
   categories: (page: number) => ["site", "categories", page] as const,
   categorySongs: (catId: number, page: number, userId: number) =>
     ["site", "category-songs", catId, page, userId] as const,
@@ -128,6 +135,37 @@ export function useAllSongs(page: number, userId?: number) {
     { user_id: uid },
     page,
   );
+}
+
+/**
+ * The whole catalogue, one page at a time — the /bhajans list.
+ *
+ * Same endpoint as `useAllSongs`, but with an infinite cursor so the page
+ * appends the next page only as the listener scrolls. The catalogue is the
+ * entire library: loading it in one request would hand the browser hundreds
+ * of rows (and their artwork) before anybody asked for them.
+ */
+export function useAllSongsInfinite(userId?: number) {
+  const uid = userParam(userId);
+  return useInfiniteQuery({
+    queryKey: siteQueryKeys.allSongsInfinite(uid),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }) => {
+      const data = await siteApi("all_songs", { user_id: uid, page: pageParam });
+      const items = extractList<ApiSong>(data);
+      const first = items[0] as { total_records?: string | number } | undefined;
+      const total = Number(first?.total_records ?? items.length);
+      return { items, total };
+    },
+    getNextPageParam: (lastPage, allPages) => {
+      const loaded = allPages.reduce((sum, page) => sum + page.items.length, 0);
+      // Stop when the server has nothing left: every page carries
+      // total_records on its first row, and a short page means the end too.
+      const more = loaded < lastPage.total && lastPage.items.length > 0;
+      return more ? allPages.length + 1 : undefined;
+    },
+    staleTime: FRESH,
+  });
 }
 
 export function useCategories(page = 1) {
@@ -383,6 +421,50 @@ export function useSiteRegister() {
         type: "Normal",
         phone: "",
       }).then((data) => unwrapAuth<ApiUser>(data)),
+  });
+}
+
+/** The listener's server-side profile row (api.php `user_profile`). */
+export interface SiteProfile {
+  user_id: number;
+  name: string;
+  email: string;
+  phone: string;
+  avatar_url: string;
+}
+
+/**
+ * The signed-in listener's row as the database holds it.
+ *
+ * The persisted session only carries id / name / email / avatar, so the phone
+ * number lives here: without this read the edit form always started blank and
+ * saving would have written an empty phone over the stored one.
+ */
+export function useSiteProfile(userId?: number) {
+  const uid = userParam(userId);
+  return useQuery({
+    queryKey: ["site", "profile", uid],
+    queryFn: async () => {
+      const data = await siteApi("user_profile", { user_id: uid });
+      const row = unwrapAuth<{
+        success?: string | number;
+        msg?: string;
+        user_id?: number | string;
+        name?: string;
+        email?: string;
+        phone?: string;
+        avatar_url?: string;
+      }>(data);
+      return {
+        user_id: Number(row.user_id ?? uid),
+        name: String(row.name ?? ""),
+        email: String(row.email ?? ""),
+        phone: String(row.phone ?? ""),
+        avatar_url: String(row.avatar_url ?? ""),
+      } satisfies SiteProfile;
+    },
+    staleTime: FRESH,
+    enabled: uid > 0,
   });
 }
 

@@ -5,6 +5,7 @@ import { SITE_URL } from "@/lib/site/seo";
 /** Public, indexable routes. Personal pages and /search are intentionally out. */
 const PUBLIC_PATHS: Array<{ path: string; priority: number }> = [
   { path: "/", priority: 1 },
+  { path: "/bhajans", priority: 0.9 },
   { path: "/popular", priority: 0.9 },
   { path: "/library", priority: 0.8 },
   { path: "/library/songs", priority: 0.8 },
