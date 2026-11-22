@@ -108,6 +108,8 @@ export interface ApiUser {
   name: string;
   email: string;
   phone?: string;
+  /** Google profile photo URL; absent for password accounts. */
+  avatar_url?: string;
   /**
    * Session token from user_login / user_register. Must be sent back on
    * every call that carries a user_id — the backend rejects a user_id with

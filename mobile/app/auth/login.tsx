@@ -128,6 +128,7 @@ export default function LoginScreen() {
             id: String(result.user_id),
             name: result.name || '',
             email: result.email || email,
+            avatarUrl: result.avatar_url || undefined,
           },
           // The session token, not the user id. Passing the id here used to
           // make `token` meaningless — identity rode on user_id alone.

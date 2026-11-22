@@ -14,6 +14,8 @@ export interface SiteUser {
   userId: number;
   name: string;
   email: string;
+  /** Google profile photo (https URL); absent for password accounts. */
+  avatarUrl?: string;
 }
 
 interface SiteUserState {
