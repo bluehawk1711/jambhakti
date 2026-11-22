@@ -56,7 +56,7 @@ export function LegalPage({
           <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
             <Icon className="size-4" />
           </span>
-          Jambhakti · Last updated {updated}
+          Jambh Bhakti · Last updated {updated}
         </p>
 
         <h1 className="text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">
@@ -99,7 +99,7 @@ export function LegalPage({
           className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-all duration-200 ease-house hover:brightness-110 active:scale-95 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
         >
           <ArrowLeft className="size-4" />
-          Back to Jambhakti
+          Back to Jambh Bhakti
         </button>
       </footer>
     </article>

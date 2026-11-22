@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Jambhakti",
+    "name": "Jambh Bhakti",
     "slug": "jambhakti",
     "scheme": "jambhakti",
     "version": "1.0.0",
@@ -10,7 +10,7 @@
     "extra": {
       "apiUrl": "http://localhost:8000/api.php",
       "saltKey": "jambhakti1212",
-      "packageName": "com.jambhakti.app",
+      "packageName": "com.jambhbhakti.app",
       "ngrokSkipBrowserWarning": "true",
       "admobAndroidAppId": "ca-app-pub-3940256099942544~3347511713",
       "admobAndroidBanner": "ca-app-pub-3940256099942544/6300978111",
@@ -22,7 +22,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.jambhakti.app",
+      "bundleIdentifier": "com.jambhbhakti.app",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio",
@@ -40,7 +40,7 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "monochromeImage": "./assets/images/monochrome-icon.png"
       },
-      "package": "com.jambhakti.app",
+      "package": "com.jambhbhakti.app",
       "predictiveBackGestureEnabled": true,
       "permissions": [
         "FOREGROUND_SERVICE",
@@ -91,7 +91,7 @@
       [
         "expo-widgets",
         {
-          "groupIdentifier": "group.com.jambhakti.app",
+          "groupIdentifier": "group.com.jambhbhakti.app",
           "widgets": [
             {
               "name": "NowPlayingWidget",

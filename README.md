@@ -1,4 +1,4 @@
-# Jambhakti - Bhakti Music App
+# Jambh Bhakti - Bhakti Music App
 
 Full-stack music streaming app for devotional content (bhajans, aartis, mantras, kathas).
 
@@ -185,7 +185,7 @@ File: `mobile/lib/api/apiConfig.ts` (reads from `mobile/app.json` `extra`)
 export const API_CONFIG = {
   baseUrl: process.env.EXPO_PUBLIC_API_URL,   // mobile/.env
   saltKey: process.env.EXPO_PUBLIC_SALT_KEY,  // NOT a secret — see below
-  packageName: 'com.jambhakti.app',
+  packageName: 'com.jambhbhakti.app',
 };
 ```
 

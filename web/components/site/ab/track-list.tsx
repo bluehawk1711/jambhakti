@@ -1,7 +1,7 @@
 /**
  * AuraBeats track components — ported from their src/components/TrackList.tsx.
  *
- * Adapted to the Jambhakti stack:
+ * Adapted to the Jambh Bhakti stack:
  *  - Track = our PlayableTrack (+ optional source/playCount metadata)
  *  - playNow → our auth-gated useSitePlayer.play
  *  - hearts → useIsFavourite / useToggleFavourite (server-synced)
@@ -458,7 +458,7 @@ export function HeroCard({
               {isCurrent && isPlaying ? "Playing" : "Play now"}
             </button>
             <span className="rounded-full border border-line px-3 py-1.5 text-[11px] text-ink3">
-              {track.isLive ? "Live stream" : formatTime(track.duration)} • Jambhakti
+              {track.isLive ? "Live stream" : formatTime(track.duration)} • Jambh Bhakti
             </span>
           </div>
         </div>

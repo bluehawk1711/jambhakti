@@ -21,7 +21,7 @@ interface BrandMarkProps {
 }
 
 /**
- * The one place that renders the Jambhakti logo.
+ * The one place that renders the Jambh Bhakti logo.
  *
  * Order: the logo configured in settings → the bundled copy in
  * `web/public/brand/app-logo.webp` → the inline SVG mark. That means a missing
@@ -45,7 +45,7 @@ export function BrandMark({ logoUrl, imgClassName, fallbackClassName }: BrandMar
     // backend logo too (originals are 300 KB+ with no cache headers).
     <Image
       src={src}
-      alt="Jambhakti"
+      alt="Jambh Bhakti"
       width={160}
       height={160}
       className={imgClassName}

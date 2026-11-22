@@ -1,6 +1,6 @@
 <?php
 /**
- * Jambhakti Admin REST API (Phase A — see admin-plan.md)
+ * Jambh Bhakti Admin REST API (Phase A — see admin-plan.md)
  *
  * Thin JSON layer in front of the existing MySQL schema so the new
  * Next.js + shadcn admin panel (web/) never touches PHP sessions.
@@ -333,7 +333,7 @@ if ($action === 'forgot_password') {
         $mysqli->query("DELETE FROM tbl_admin_password_resets WHERE expires_at < " . ($now - 86400));
 
         require_once __DIR__ . '/smtp_email.php';
-        $appName = defined('APP_NAME') && APP_NAME !== '' ? APP_NAME : 'Jambhakti';
+        $appName = defined('APP_NAME') && APP_NAME !== '' ? APP_NAME : 'Jambh Bhakti';
         $subject = $appName . ' — admin password reset code';
         $message = '<div style="font-family:system-ui,sans-serif;max-width:520px;margin:0 auto;padding:24px">'
             . '<h2 style="margin:0 0 12px">Password reset code</h2>'

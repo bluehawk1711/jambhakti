@@ -27,7 +27,7 @@ if ($resolved_package_name === '' && function_exists('app_env')) {
     $resolved_package_name = trim((string) app_env('API_PACKAGE_NAME', ''));
 }
 if ($resolved_package_name === '') {
-    $resolved_package_name = 'com.jambhakti.app';
+    $resolved_package_name = 'com.jambhbhakti.app';
 }
 define('PACKAGE_NAME', $resolved_package_name);
 

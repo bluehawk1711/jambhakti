@@ -1,6 +1,6 @@
 <?php
 /**
- * Jambhakti API smoke test (CLI).
+ * Jambh Bhakti API smoke test (CLI).
  *
  * Exercises the live api.php over HTTP with correctly signed payloads and
  * asserts that every endpoint returns the ONLINE_MP3 envelope with no
@@ -71,7 +71,7 @@ function get_package_name()
             }
         }
     }
-    return 'com.jambhakti.app';
+    return 'com.jambhbhakti.app';
 }
 
 $PACKAGE_NAME = get_package_name();

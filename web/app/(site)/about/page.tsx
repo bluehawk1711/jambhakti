@@ -5,9 +5,9 @@ import { HeartHandshake, Music2, Smartphone } from "lucide-react";
 import { pageMeta } from "@/lib/site/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "About Jambhakti — Devotional Music",
+  title: "About Jambh Bhakti — Devotional Music",
   description:
-    "Jambhakti is a free devotional music app and website for bhajans, aartis, stotras and mantras — built for daily puja, festivals and quiet listening.",
+    "Jambh Bhakti is a free devotional music app and website for bhajans, aartis, stotras and mantras — built for daily puja, festivals and quiet listening.",
   path: "/about",
 });
 
@@ -26,7 +26,7 @@ export default function AboutPage() {
           Devotional music, free for everyone
         </h1>
         <p className="text-sm leading-relaxed text-ink2 sm:text-base">
-          Jambhakti is a listening library for bhajans, aartis, stotras and
+          Jambh Bhakti is a listening library for bhajans, aartis, stotras and
           mantras. It exists for the everyday moments of practice — the lamp lit
           at dawn, the aarti bell at dusk, the long drive to a temple town — and
           for anyone who simply wants these songs within reach.
@@ -43,7 +43,7 @@ export default function AboutPage() {
           {
             icon: Smartphone,
             title: "Web and app",
-            body: "The same library on jambhakti.com and in the Android app, with favourites and playlists that follow your account.",
+            body: "The same library on music.jambhbhakti.com and in the Android app, with favourites and playlists that follow your account.",
           },
           {
             icon: HeartHandshake,
@@ -95,14 +95,14 @@ export default function AboutPage() {
       <section className="space-y-3">
         <h2 className="text-xl font-bold tracking-tight text-ink">Who we are</h2>
         <p className="text-sm leading-relaxed text-ink2">
-          Jambhakti is an independent project run by a small team of listeners and
+          Jambh Bhakti is an independent project run by a small team of listeners and
           engineers in India. We work directly with the recordings already
           published in the app catalogue, and we credit artists and albums on
           every song page. If a track is credited incorrectly, tell us and we
           will correct it.
         </p>
         <p className="text-sm leading-relaxed text-ink2">
-          Jambhakti runs at jambhakti.com and as an Android app. One account works
+          Jambh Bhakti runs at music.jambhbhakti.com and as an Android app. One account works
           on both: favourites, playlists and recently played items synchronise as
           soon as you connect, while the audio itself streams on demand, so
           nothing has to be stored on your device. New recordings are added to
@@ -123,16 +123,16 @@ export default function AboutPage() {
           __html: JSON.stringify({
             "@context": "https://schema.org",
             "@type": "AboutPage",
-            name: "About Jambhakti",
-            url: "https://jambhakti.com/about",
+            name: "About Jambh Bhakti",
+            url: "https://music.jambhbhakti.com/about",
             mainEntity: {
               "@type": "Organization",
-              "@id": "https://jambhakti.com/#organization",
-              name: "Jambhakti",
-              url: "https://jambhakti.com",
+              "@id": "https://music.jambhbhakti.com/#organization",
+              name: "Jambh Bhakti",
+              url: "https://music.jambhbhakti.com",
               description:
                 "A free devotional music service for bhajans, aartis, stotras and mantras on the web and Android.",
-              email: "info@jambhakti.com",
+              email: "info@jambhbhakti.com",
               telephone: "+91-9227777522",
               areaServed: "IN",
             },

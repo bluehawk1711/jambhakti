@@ -39,7 +39,7 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     title: "App profile",
     description: "Name, version and contact details shown in the app and store listings",
     fields: [
-      { name: "app_name", label: "App name", placeholder: "Jambhakti" },
+      { name: "app_name", label: "App name", placeholder: "Jambh Bhakti" },
       { name: "app_version", label: "Version", placeholder: "1.0.0" },
       { name: "app_description", label: "Description", type: "textarea", full: true },
       { name: "app_author", label: "Author" },

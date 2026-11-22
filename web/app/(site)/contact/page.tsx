@@ -7,7 +7,7 @@ import { pageMeta } from "@/lib/site/seo";
 export const metadata: Metadata = pageMeta({
   title: "Contact",
   description:
-    "Contact the Jambhakti team about the catalogue, a wrongly credited bhajan, your account, advertising or partnerships. Email or call us directly.",
+    "Contact the Jambh Bhakti team about the catalogue, a wrongly credited bhajan, your account, advertising or partnerships. Email or call us directly.",
   path: "/contact",
 });
 
@@ -20,7 +20,7 @@ export default function ContactPage() {
           Contact
         </p>
         <h1 className="text-3xl font-black tracking-tight text-balance text-ink sm:text-4xl">
-          Talk to the Jambhakti team
+          Talk to the Jambh Bhakti team
         </h1>
         <p className="text-sm leading-relaxed text-ink2 sm:text-base">
           We read every message. For catalogue corrections, include the song or
@@ -39,10 +39,10 @@ export default function ContactPage() {
           <div className="min-w-0">
             <p className="text-sm font-bold text-ink">Email</p>
             <a
-              href="mailto:info@jambhakti.com"
+              href="mailto:info@jambhbhakti.com"
               className="mt-1 block truncate text-sm text-ink2 transition hover:text-accent"
             >
-              info@jambhakti.com
+              info@jambhbhakti.com
             </a>
             <p className="mt-1 text-xs text-ink3">
               Best for detailed requests · replies within 2 working days
@@ -100,20 +100,20 @@ export default function ContactPage() {
           __html: JSON.stringify({
             "@context": "https://schema.org",
             "@type": "ContactPage",
-            name: "Contact Jambhakti",
-            url: "https://jambhakti.com/contact",
+            name: "Contact Jambh Bhakti",
+            url: "https://music.jambhbhakti.com/contact",
             mainEntity: {
               "@type": "Organization",
-              "@id": "https://jambhakti.com/#organization",
-              name: "Jambhakti",
-              url: "https://jambhakti.com",
-              email: "info@jambhakti.com",
+              "@id": "https://music.jambhbhakti.com/#organization",
+              name: "Jambh Bhakti",
+              url: "https://music.jambhbhakti.com",
+              email: "info@jambhbhakti.com",
               telephone: "+91-9227777522",
               contactPoint: [
                 {
                   "@type": "ContactPoint",
                   contactType: "customer support",
-                  email: "info@jambhakti.com",
+                  email: "info@jambhbhakti.com",
                   telephone: "+91-9227777522",
                   availableLanguage: ["en", "hi"],
                 },

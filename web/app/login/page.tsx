@@ -43,7 +43,7 @@ export default function LoginPage() {
                 fallbackClassName="size-5 text-primary"
               />
             </span>
-            Jambhakti
+            Jambh Bhakti
           </div>
         </div>
         <div className="flex flex-1 items-center justify-center">

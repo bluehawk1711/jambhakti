@@ -189,7 +189,7 @@ export default function LoginScreen() {
               source={require('../../assets/images/icon.png')}
               style={styles.heroLogo}
               contentFit="contain"
-              accessibilityLabel="Jambhakti"
+              accessibilityLabel="Jambh Bhakti"
             />
           </View>
           <Text style={styles.heroTitle}>{t('auth.signIn')}</Text>

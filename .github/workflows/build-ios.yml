@@ -1,6 +1,6 @@
 name: Build iOS IPA
 
-# iOS build for Jambhakti.
+# iOS build for Jambh Bhakti.
 #
 # Adapted from the promptSeen repo's build-ios.yml, which has NEVER run and
 # contains three defects we do not inherit:
@@ -22,7 +22,7 @@ name: Build iOS IPA
 #   export_method ad-hoc (default) or app-store
 #
 # Why two signing paths: the expo-widgets plugin generates a SECOND target,
-# com.jambhakti.app.ExpoWidgetsTarget, plus app group group.com.jambhakti.app.
+# com.jambhbhakti.app.ExpoWidgetsTarget, plus app group group.com.jambhbhakti.app.
 # A signed archive must cover the main app, the widget target and the shared
 # app group. Automatic signing lets Xcode resolve all three; manual signing
 # needs a profile for each bundle ID.
@@ -197,7 +197,7 @@ jobs:
           echo "Writing mobile/.env (values withheld from the log):"
           add EXPO_PUBLIC_API_URL "$EXPO_PUBLIC_API_URL"
           add EXPO_PUBLIC_SALT_KEY "$EXPO_PUBLIC_SALT_KEY"
-          add EXPO_PUBLIC_PACKAGE_NAME "${EXPO_PUBLIC_PACKAGE_NAME:-com.jambhakti.app}"
+          add EXPO_PUBLIC_PACKAGE_NAME "${EXPO_PUBLIC_PACKAGE_NAME:-com.jambhbhakti.app}"
           add EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING "$EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING"
           add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID "$EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID"
           add EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID "$EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID"

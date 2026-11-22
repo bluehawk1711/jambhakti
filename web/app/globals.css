@@ -64,7 +64,7 @@
     --color-apple: var(--apple);
 }
 
-/* Jambhakti tokens — mirrors mobile/theme/colors.ts (saffron brand, iOS neutrals) */
+/* Jambh Bhakti tokens — mirrors mobile/theme/colors.ts (saffron brand, iOS neutrals) */
 :root {
     /* ---- Light theme (rebalanced: warm paper, hairline borders, deep saffron
            so orange text/buttons keep AA contrast on white) ---- */

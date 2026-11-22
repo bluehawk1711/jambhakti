@@ -61,7 +61,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenu className="min-w-0 flex-1">
             <SidebarMenuItem>
               <SidebarMenuButton
-                tooltip="Jambhakti Admin"
+                tooltip="Jambh Bhakti Admin"
                 className="data-[slot=sidebar-menu-button]:p-1.5!"
                 render={<Link href="/dashboard" />}
               >
@@ -69,7 +69,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   imgClassName="size-5! object-contain"
                   fallbackClassName="size-5! text-primary"
                 />
-                <span className="text-base font-semibold">Jambhakti</span>
+                <span className="text-base font-semibold">Jambh Bhakti</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>

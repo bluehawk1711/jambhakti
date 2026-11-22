@@ -251,7 +251,7 @@ const PORTFOLIO_URL = "https://gaurav-dadhich-portfolio.vercel.app/";
 
 /**
  * Shared footer: just the tappable "Developed by Gaurav Dadhich" credit
- * line. The "Jambhakti ♥ Made with devotion" brand pill was removed here on
+ * line. The "Jambh Bhakti ♥ Made with devotion" brand pill was removed here on
  * the owner's request (way too big on the profile screens).
  */
 export function AppFooter() {

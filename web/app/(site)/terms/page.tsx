@@ -10,7 +10,7 @@ import { LegalPage, TERMS_ICON, type LegalSection } from "@/components/site/lega
 const SECTIONS: LegalSection[] = [
   {
     heading: "Acceptance of Terms",
-    body: 'By accessing or using Jambhakti (the "App"), you agree to be bound by these Terms & Conditions. If you do not agree with any part of these terms, please do not use the App.',
+    body: 'By accessing or using Jambh Bhakti (the "App"), you agree to be bound by these Terms & Conditions. If you do not agree with any part of these terms, please do not use the App.',
   },
   {
     heading: "Use License",
@@ -48,7 +48,7 @@ export default function TermsPage() {
       title="Terms & Conditions"
       icon={TERMS_ICON}
       intro={
-        'By accessing or using Jambhakti (the "App"), you agree to be bound by these Terms & Conditions. If you do not agree with any part of these terms, please do not use the App.'
+        'By accessing or using Jambh Bhakti (the "App"), you agree to be bound by these Terms & Conditions. If you do not agree with any part of these terms, please do not use the App.'
       }
       sections={SECTIONS}
     />

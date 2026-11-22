@@ -43,7 +43,7 @@ function apiPattern() {
 
 const remotePatterns = [
   apiPattern(),
-  { protocol: "https" as const, hostname: "jambhakti.com" },
+  { protocol: "https" as const, hostname: "app.jambhbhakti.com" },
 ].filter((pattern) => pattern !== null);
 
 /**

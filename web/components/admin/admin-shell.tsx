@@ -184,7 +184,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               {children}
             </main>
             <footer className="px-4 pb-28 text-center text-xs text-muted-foreground lg:px-6">
-              Jambhakti Admin
+              Jambh Bhakti Admin
             </footer>
             <BottomPlayer />
           </SidebarInset>

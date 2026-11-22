@@ -145,7 +145,7 @@ export const en = {
   'profile.eyebrow': 'Preferences',
   'profile.preferences': 'Preferences',
   'profile.statListened': 'Listened',
-  'profile.logoutAll': 'Log out from Jambhakti!',
+  'profile.logoutAll': 'Log out from Jambh Bhakti!',
 
   // Edit profile
   'edit.title': 'Edit Profile',
@@ -175,7 +175,7 @@ export const en = {
   'settings.supportCommunity': 'Support & Community',
   'settings.accountSummary': '{favorites} Favorites • {playlists} Playlists',
   'settings.edit': 'Edit',
-  'settings.logoutAll': 'Log out from Jambhakti!',
+  'settings.logoutAll': 'Log out from Jambh Bhakti!',
   'settings.latest': 'Latest',
   'settings.appearance': 'Appearance',
   'settings.theme': 'Theme',
@@ -308,7 +308,7 @@ export const en = {
   'musicList.noSongs': 'No songs found',
 
   // Onboarding
-  'onboarding.welcome': 'Welcome to Jambhakti',
+  'onboarding.welcome': 'Welcome to Jambh Bhakti',
   'onboarding.welcomeDesc': 'Your devotional music companion for soulful bhajans and prayers',
   'onboarding.bhajans': 'Listen to Bhajans',
   'onboarding.bhajansDesc': 'Stream hundreds of devotional songs from renowned artists',
@@ -341,7 +341,7 @@ export const en = {
   'legal.lastUpdated': 'Last updated',
   'legal.acceptance': 'Acceptance of Terms',
   'legal.acceptanceBody':
-    'By accessing or using Jambhakti (the "App"), you agree to be bound by these Terms & Conditions. If you do not agree with any part of these terms, please do not use the App.',
+    'By accessing or using Jambh Bhakti (the "App"), you agree to be bound by these Terms & Conditions. If you do not agree with any part of these terms, please do not use the App.',
   'legal.useLicense': 'Use License',
   'legal.useLicenseBody':
     'Permission is granted to temporarily use the App for personal, non-commercial streaming of devotional content. This is the grant of a license, not a transfer of title, and under this license you may not: modify or copy the materials; use the materials for any commercial purpose; attempt to reverse engineer any software contained in the App; or remove any copyright or other proprietary notations.',
@@ -364,7 +364,7 @@ export const en = {
   'legal.contactBody':
     'If you have questions about these Terms, please contact us through the support email listed in Settings.',
   'legal.privacyIntro':
-    'Your privacy is important to us. This Privacy Policy explains how Jambhakti collects, uses, and protects your information when you use our App.',
+    'Your privacy is important to us. This Privacy Policy explains how Jambh Bhakti collects, uses, and protects your information when you use our App.',
   'legal.infoWeCollect': 'Information We Collect',
   'legal.infoWeCollectBody':
     'We collect information you provide directly: your name, email address, and phone number when you create an account. We also collect usage data such as songs you play, favorites, and playlists to personalize your experience.',

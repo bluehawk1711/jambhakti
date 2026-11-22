@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Jambhakti — stream bhajans, aartis and stotras free";
+export const alt = "Jambh Bhakti — stream bhajans, aartis and stotras free";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -45,7 +45,7 @@ export default function OpengraphImage() {
             </div>
           </div>
           <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 44, fontWeight: 800, letterSpacing: -1 }}>Jambhakti</div>
+            <div style={{ fontSize: 44, fontWeight: 800, letterSpacing: -1 }}>Jambh Bhakti</div>
             <div
               style={{
                 fontSize: 20,
@@ -70,7 +70,7 @@ export default function OpengraphImage() {
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 26, color: "#fdba74" }}>
-          <div>jambhakti.com</div>
+          <div>music.jambhbhakti.com</div>
           <div>Playlists · Albums · Artists</div>
         </div>
       </div>

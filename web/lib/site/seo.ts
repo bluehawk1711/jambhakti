@@ -9,13 +9,13 @@ import type { Metadata } from "next";
  * canonical host, never at localhost).
  */
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://jambhakti.com"
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://music.jambhbhakti.com"
 ).replace(/\/$/, "");
 
 /** Route of app/opengraph-image.tsx — the site-wide social card. */
 const OG_IMAGE_PATH = "/opengraph-image";
 const OG_IMAGE_ALT =
-  "Jambhakti — stream bhajans, aartis and stotras free";
+  "Jambh Bhakti — stream bhajans, aartis and stotras free";
 
 interface PageMetaInput {
   title: string;
@@ -45,7 +45,7 @@ export function pageMeta({
       title,
       description,
       url: path,
-      siteName: "Jambhakti",
+      siteName: "Jambh Bhakti",
       type: "website",
       locale: "en_IN",
       images: [{ url: OG_IMAGE_PATH, width: 1200, height: 630, alt: OG_IMAGE_ALT }],

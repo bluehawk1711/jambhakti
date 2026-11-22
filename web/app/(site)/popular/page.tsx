@@ -48,8 +48,8 @@ export default function PopularPage() {
         </h1>
         <p className="mt-1 text-xs text-ink3">
           {songs.length > 0
-            ? `${songs.length} tracks playing across Jambhakti`
-            : "The most played tracks on Jambhakti"}
+            ? `${songs.length} tracks playing across Jambh Bhakti`
+            : "The most played tracks on Jambh Bhakti"}
         </p>
       </header>
 

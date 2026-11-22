@@ -21,15 +21,15 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default:
-      "Jambhakti — devotional music, bhajans & stotras to stream free",
-    template: "%s · Jambhakti",
+      "Jambh Bhakti — devotional music, bhajans & stotras to stream free",
+    template: "%s · Jambh Bhakti",
   },
   description:
     "Stream bhajans, stotras, aartis and mantras. Browse albums, artists, playlists and categories — free, on web and mobile.",
-  applicationName: "Jambhakti",
+  applicationName: "Jambh Bhakti",
   openGraph: {
     type: "website",
-    siteName: "Jambhakti",
+    siteName: "Jambh Bhakti",
     locale: "en_IN",
   },
   twitter: {

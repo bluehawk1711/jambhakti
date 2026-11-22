@@ -318,7 +318,7 @@ export default function SettingsScreen() {
         />
 
         {/* Footer */}
-        <AppFooter brandName={appDetails?.app_name || 'Jambhakti'} />
+        <AppFooter brandName={appDetails?.app_name || 'Jambh Bhakti'} />
       </ScrollView>
 
       {/* Language picker */}

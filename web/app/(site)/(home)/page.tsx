@@ -306,10 +306,10 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
 
         {/* Contextual link to the About page (not just site chrome). */}
         <p className="px-1 text-xs leading-relaxed text-ink3">
-          Jambhakti is a free devotional music library for bhajans, aartis,
+          Jambh Bhakti is a free devotional music library for bhajans, aartis,
           stotras and mantras.{" "}
           <Link href="/about" className="font-semibold text-accent hover:underline">
-            Learn more about Jambhakti
+            Learn more about Jambh Bhakti
           </Link>
           .
         </p>
@@ -325,7 +325,7 @@ export default function SiteHomePage() {
   return (
     <>
       <h1 className="sr-only">
-        Jambhakti — stream bhajans, aartis and devotional songs free
+        Jambh Bhakti — stream bhajans, aartis and devotional songs free
       </h1>
       <Suspense fallback={<HomeSkeleton />}>
         <HomeEntry />

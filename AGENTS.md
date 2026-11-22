@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**Jambhakti** is a full-stack devotional music streaming app.
+**Jambh Bhakti** is a full-stack devotional music streaming app.
 
 - **Backend:** PHP 7.4 + MySQL + OneSignal 
 - **Mobile:** React Native 0.86 + Expo SDK 57 (TypeScript)
@@ -107,7 +107,7 @@ Skills live in `.agents/skills/`. **Project AGENTS.md locks always override any 
 // lib/api/apiConfig.ts
 API_CONFIG.baseUrl = process.env.EXPO_PUBLIC_API_URL;
 API_CONFIG.saltKey = process.env.EXPO_PUBLIC_SALT_KEY;
-API_CONFIG.packageName = "com.jambhakti.app";
+API_CONFIG.packageName = "com.jambhbhakti.app";
 ```
 
 ### Request Format
