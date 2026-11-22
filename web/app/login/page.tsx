@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
@@ -8,6 +7,7 @@ import { ForgotPasswordDialog } from "@/components/admin/forgot-password-dialog"
 import { BrandMark } from "@/components/brand-mark";
 import { LoginForm } from "@/components/login-form";
 import { hasSession } from "@/lib/api";
+import { navigateAfterAuth } from "@/lib/admin-navigation";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,7 +18,7 @@ export default function LoginPage() {
     let active = true;
     hasSession()
       .then((signedIn) => {
-        if (active && signedIn) router.replace("/dashboard");
+        if (active && signedIn) navigateAfterAuth(router);
       })
       .catch(() => {
         // Backend unreachable: stay on the form so the visitor can retry.
@@ -31,8 +31,12 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
       <div className="flex flex-col gap-4 p-6 md:p-10">
+        {/* The brand mark is deliberately NOT a link: a <Link href="/dashboard">
+            here would be prefetched while the visitor is signed out, and the
+            proxy's redirect to /login would be cached under /dashboard — the
+            stale entry then swallowed the post-login navigation. */}
         <div className="flex justify-center gap-2 md:justify-start">
-          <Link href="/dashboard" className="flex items-center gap-2 font-medium">
+          <div className="flex items-center gap-2 font-medium">
             <span className="flex size-8 items-center justify-center overflow-hidden rounded-lg bg-primary/10">
               <BrandMark
                 imgClassName="size-8 rounded-lg object-contain"
@@ -40,7 +44,7 @@ export default function LoginPage() {
               />
             </span>
             Jambhakti
-          </Link>
+          </div>
         </div>
         <div className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-sm md:max-w-md">

@@ -11,6 +11,7 @@ import { Field, FieldGroup, FieldLabel, FieldSeparator } from "@/components/ui/f
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { ApiError } from "@/lib/api";
+import { navigateAfterAuth } from "@/lib/admin-navigation";
 import { useLogin } from "@/lib/queries";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 
@@ -31,7 +32,10 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"form">)
           // client only keeps the profile for display.
           signIn(data.admin);
           toast.success(`Welcome back, ${data.admin.username}`);
-          router.replace("/dashboard");
+          // Navigate after the sign-in. navigateAfterAuth falls back to a hard
+          // navigation if the client router does not land, so a stale
+          // prefetched route can never strand the admin on this screen.
+          navigateAfterAuth(router);
         },
         onError: (error) => {
           const message =

@@ -141,6 +141,32 @@ function isAdminPath(pathname: string): boolean {
   );
 }
 
+/**
+ * Is this a route prefetch rather than a real navigation?
+ *
+ * Next sends `next-router-prefetch: 1` (and `purpose: prefetch`) when it
+ * warms the client-side route cache for a <Link>.
+ *
+ * Prefetches must NOT be redirected. A signed-out prefetch of /dashboard is
+ * answered with a 307 to /login?next=/dashboard, and Next then caches that
+ * redirected payload under the /dashboard key with the redirect target as its
+ * canonical URL. The next `router.replace("/dashboard")` replays the cached
+ * redirect and lands back on /login — which is why a successful admin login
+ * showed its toast but never opened the dashboard (a refresh worked, because
+ * a document request is never served from the client cache).
+ *
+ * Admin pages render no server-side data (everything is fetched through the
+ * BFF with the HttpOnly cookie), so letting a prefetch through is safe: the
+ * client-side AuthGuard still refuses to paint anything without a valid
+ * session.
+ */
+function isPrefetchRequest(request: NextRequest): boolean {
+  return (
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("purpose") === "prefetch"
+  );
+}
+
 function buildCsp(): string {
   return [
     "default-src 'self'",
@@ -179,10 +205,13 @@ export default function proxy(request: NextRequest): NextResponse {
   }
 
   const signedIn = request.cookies.has(TOKEN_COOKIE);
+  const isPrefetch = isPrefetchRequest(request);
 
   // Signed out → login (remember the destination for after sign-in).
+  // Prefetches are let through so the client route cache never stores a
+  // redirect under an admin route (see isPrefetchRequest).
   if (!signedIn) {
-    if (pathname === "/login") {
+    if (pathname === "/login" || isPrefetch) {
       return seal(NextResponse.next());
     }
     const url = request.nextUrl.clone();
@@ -208,8 +237,16 @@ export default function proxy(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  // Run on page routes only — never on static assets or data fetches.
+  // Run on page routes only — never on static assets, data fetches or the
+  // API routes.
+  //
+  // /api is excluded on purpose: Next buffers the request body when a proxy
+  // is in the chain (experimental.proxyClientMaxBodySize, 10 MB by default)
+  // and hands the route handler only the buffered prefix. For a 10 MB upload
+  // that means a silently truncated multipart body — the backend would then
+  // reject a file that was never actually broken. The API routes do their own
+  // auth and need no CSP.
   matcher: [
-    "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?)$).*)",
+    "/((?!api/|_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?)$).*)",
   ],
 };

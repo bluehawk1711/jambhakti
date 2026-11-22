@@ -3,10 +3,17 @@
 import * as React from "react";
 
 export interface Song {
+  /** Catalogue row id — used to tell which card is "now playing". */
+  id?: number;
   name: string;
   artists: Array<string>;
   album: { name: string; image: string };
   duration: number; // Duration in seconds
+  /**
+   * Playable URL. Empty/undefined means there is nothing to play (missing
+   * file, or the row was never given a source).
+   */
+  url?: string;
 }
 
 // Helper function to format time from seconds to MM:SS
@@ -33,84 +40,169 @@ export interface UseMusicPlayerReturn {
   formattedDuration: string;
   isShuffling: boolean;
   repeatMode: RepeatMode;
+  /** Set when the track could not be played (missing, corrupt, blocked). */
+  error: string | null;
   togglePlayPause: () => void;
   handleSliderChange: (value: number | readonly number[]) => void;
+  seekTo: (seconds: number) => void;
   toggleShuffle: () => void;
   toggleRepeat: () => void;
   setIsPlaying: React.Dispatch<React.SetStateAction<boolean>>;
   setCurrentTime: React.Dispatch<React.SetStateAction<number>>;
 }
 
+const PLAYBACK_ERROR =
+  "This track can’t be played — the audio file is missing or corrupt.";
+
+/**
+ * The admin panel's player.
+ *
+ * It used to be a simulation: a setInterval that advanced a progress bar
+ * without any audio behind it, so every song "played" (silently) and broken
+ * files looked fine. This drives a real HTMLAudioElement instead — the URL
+ * comes from the admin API (a signed, expiring stream link for local files),
+ * so the browser does the decoding, and `onError` reports what went wrong.
+ */
 export function useMusicPlayer({
   song,
 }: UseMusicPlayerProps): UseMusicPlayerReturn {
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [currentTime, setCurrentTime] = React.useState(0);
+  const [duration, setDuration] = React.useState(song?.duration ?? 0);
   const [isShuffling, setIsShuffling] = React.useState(false);
   const [repeatMode, setRepeatMode] = React.useState<RepeatMode>("off");
+  const [error, setError] = React.useState<string | null>(null);
 
-  const songDuration = song?.duration ?? 0;
-
-  // Effect to handle song playback timing
+  // The ended handler needs the current repeat mode without re-creating the
+  // audio element on every change.
+  const repeatModeRef = React.useRef<RepeatMode>(repeatMode);
   React.useEffect(() => {
-    if (!isPlaying || songDuration === 0) return;
+    repeatModeRef.current = repeatMode;
+  }, [repeatMode]);
 
-    const interval = setInterval(() => {
-      setCurrentTime((prevTime) => {
-        if (prevTime < songDuration - 1) {
-          return prevTime + 1;
-        }
-        if (repeatMode === "track") {
-          return 0; // Restart track
-        } else {
-          // For "off" and "context", we'd normally move to next song or stop.
-          // For now, just stop and set to duration.
-          // "context" repeat would be handled by a playlist manager.
-          setIsPlaying(false);
-          return songDuration;
-        }
-      });
-    }, 1000);
+  const url = song?.url ?? "";
+
+  // One element for the whole panel; the track changes by swapping `src`.
+  React.useEffect(() => {
+    const audio = new Audio();
+    audio.preload = "metadata";
+    audioRef.current = audio;
+
+    const onTimeUpdate = () => setCurrentTime(audio.currentTime);
+    const onLoadedMetadata = () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        setDuration(audio.duration);
+      }
+    };
+    // The element is the source of truth for "is it playing": the events
+    // cover autoplay, the pause button and a track that stops on its own.
+    const onPlay = () => setIsPlaying(true);
+    const onPause = () => setIsPlaying(false);
+    const onEnded = () => {
+      if (repeatModeRef.current === "track") {
+        audio.currentTime = 0;
+        void audio.play().catch(() => setIsPlaying(false));
+        return;
+      }
+      setCurrentTime(audio.duration || 0);
+    };
+    const onError = () => {
+      setError(PLAYBACK_ERROR);
+    };
+
+    audio.addEventListener("timeupdate", onTimeUpdate);
+    audio.addEventListener("loadedmetadata", onLoadedMetadata);
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("ended", onEnded);
+    audio.addEventListener("error", onError);
 
     return () => {
-      clearInterval(interval);
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      audio.removeEventListener("timeupdate", onTimeUpdate);
+      audio.removeEventListener("loadedmetadata", onLoadedMetadata);
+      audio.removeEventListener("play", onPlay);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("error", onError);
+      audioRef.current = null;
     };
-  }, [isPlaying, songDuration, repeatMode]);
+  }, []);
 
+  // Load the new track (and try to start it).
   React.useEffect(() => {
-    if (song) {
-      setCurrentTime(0); // Reset to beginning when song changes
-      setIsPlaying(true); // Autoplay new song
-    } else {
-      // No song, reset state
-      setCurrentTime(0);
-      setIsPlaying(false);
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    setError(null);
+    setCurrentTime(0);
+    setDuration(song?.duration ?? 0);
+
+    if (!song || !url) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      return;
     }
-  }, [song]);
+
+    if (audio.getAttribute("src") !== url) {
+      audio.src = url;
+      audio.load();
+    }
+
+    // The audition click is a user gesture, so the browser normally allows
+    // this; when it does not (autoplay policy), say so instead of leaving a
+    // silent "playing" state.
+    void audio.play().catch(() => {
+      setError("Press play to start this track.");
+    });
+  }, [song, url]);
 
   const togglePlayPause = React.useCallback(() => {
-    if (!song) return;
+    const audio = audioRef.current;
+    if (!audio || !url) return;
 
-    if (currentTime >= songDuration && !isPlaying && songDuration > 0) {
-      setCurrentTime(0);
-      setIsPlaying(true);
+    if (audio.paused) {
+      setError(null);
+      void audio.play().catch(() => {
+        setError(PLAYBACK_ERROR);
+      });
     } else {
-      setIsPlaying((prevIsPlaying) => !prevIsPlaying);
+      audio.pause();
     }
-  }, [currentTime, songDuration, isPlaying, song]);
+  }, [url]);
 
-  const handleSliderChangeExternal = (value: number | readonly number[]) => {
-    if (!song) return;
+  const seekTo = React.useCallback(
+    (seconds: number) => {
+      const audio = audioRef.current;
+      if (!audio || !url) return;
+      const total = Number.isFinite(audio.duration) ? audio.duration : duration;
+      const target = Math.max(0, Math.min(seconds, total || seconds));
+      audio.currentTime = target;
+      setCurrentTime(target);
+    },
+    [url, duration],
+  );
+
+  const handleSliderChange = (value: number | readonly number[]) => {
+    const audio = audioRef.current;
+    if (!audio || !url) return;
     const v = typeof value === "number" ? value : value[0];
-    const newTime = Math.floor((v / 100) * songDuration);
+    const total = duration || 0;
+    if (!total) return;
+    const newTime = (v / 100) * total;
+    audio.currentTime = newTime;
     setCurrentTime(newTime);
-    if (!isPlaying && newTime < songDuration) {
-      setIsPlaying(true);
+    if (audio.paused) {
+      void audio.play().catch(() => setError(PLAYBACK_ERROR));
     }
   };
 
   const progressPercentage =
-    songDuration > 0 ? (currentTime / songDuration) * 100 : 0;
+    duration > 0 ? (currentTime / duration) * 100 : 0;
 
   const toggleShuffle = React.useCallback(() => {
     setIsShuffling((prev) => !prev);
@@ -127,14 +219,16 @@ export function useMusicPlayer({
   return {
     isPlaying,
     currentTime,
-    duration: songDuration,
+    duration,
     progressPercentage,
     formattedCurrentTime: formatTime(currentTime),
-    formattedDuration: formatTime(songDuration),
+    formattedDuration: formatTime(duration),
     isShuffling,
     repeatMode,
+    error,
     togglePlayPause,
-    handleSliderChange: handleSliderChangeExternal,
+    handleSliderChange: handleSliderChange,
+    seekTo,
     toggleShuffle,
     toggleRepeat,
     setIsPlaying, // Exposing these if direct manipulation is needed

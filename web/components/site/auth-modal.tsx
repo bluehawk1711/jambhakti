@@ -48,6 +48,28 @@ const emailOf = (user: ApiUser) => String(user.email ?? "");
 const nameOf = (user: ApiUser, fallback: string) => String(user.name ?? fallback);
 const idOf = (user: ApiUser) => Number(user.user_id ?? 0);
 
+/**
+ * Turn the backend's terse rejection into something a listener can act on.
+ *
+ * The API answers with strings like "Email is not found !". The panel used
+ * to swallow those and show "Sign-in failed — the API returned no user id",
+ * which told the visitor nothing. Admin accounts live in a different table,
+ * so signing in with one has to read as "account not found", too.
+ */
+function friendlyAuthError(message: string): string {
+  const text = message.trim();
+  if (/not found/i.test(text)) {
+    return "Account not found — check the email address. (Admin accounts sign in through the admin panel.)";
+  }
+  if (/password is invalid|invalid password|wrong password/i.test(text)) {
+    return "Wrong password — please try again.";
+  }
+  if (/suspended|deactive/i.test(text)) {
+    return "This account is suspended. Please contact support.";
+  }
+  return text || "Sign-in failed — please try again.";
+}
+
 export function AuthModal() {
   const open = useSiteUi((s) => s.authOpen);
   const closeAuth = useSiteUi((s) => s.closeAuth);
@@ -74,7 +96,9 @@ export function AuthModal() {
   const completeAuth = (user: ApiUser, welcome: string) => {
     const userId = idOf(user);
     if (!userId) {
-      toast.error("Sign-in failed — the API returned no user id");
+      toast.error(
+        "Account not found — the server did not return an account for this email.",
+      );
       return;
     }
     signIn({ userId, name: nameOf(user, email), email: emailOf(user) });
@@ -88,7 +112,9 @@ export function AuthModal() {
   };
 
   const errorMessage = (error: unknown) =>
-    error instanceof SiteApiError ? error.message : "Something went wrong — please retry";
+    error instanceof SiteApiError
+      ? friendlyAuthError(error.message)
+      : "Something went wrong — please retry";
 
   const handleLogin = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();

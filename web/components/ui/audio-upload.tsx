@@ -4,6 +4,7 @@ import { useId, useState, type DragEvent } from "react"
 import { AudioLines, Check, Music, Upload, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { MAX_AUDIO_UPLOAD_BYTES, fileSizeError } from "@/lib/upload-limits"
 import { cn } from "@/lib/utils"
 
 interface AudioUploadProps {
@@ -16,6 +17,8 @@ interface AudioUploadProps {
   accept?: string
   /** Formats line under the dropzone prompt. */
   hint?: string
+  /** Largest file this picker accepts. Over-sized files are refused here. */
+  maxBytes?: number
   className?: string
 }
 
@@ -28,6 +31,10 @@ function formatSize(bytes: number): string {
  * Drag & drop audio picker: dashed dropzone with a Browse button, and a file
  * row (name, size, status, remove) once a track is selected — the audio
  * counterpart of the image dropzone.
+ *
+ * The size limit is enforced here, at pick time: the deployment rejects an
+ * oversized upload with a bare 413 after the whole file has travelled over the
+ * wire, so the admin is told before that happens.
  */
 export function AudioUpload({
   file,
@@ -35,6 +42,7 @@ export function AudioUpload({
   currentFile,
   accept = ".mp3,.wav,.ogg,.m4a,.aac,.flac",
   hint = "MP3, WAV, OGG, M4A, AAC or FLAC.",
+  maxBytes = MAX_AUDIO_UPLOAD_BYTES,
   className,
 }: AudioUploadProps) {
   const inputId = useId()
@@ -52,6 +60,11 @@ export function AudioUpload({
       setError(
         `Unsupported format — use ${extensions.join(", ").toUpperCase()}`
       )
+      return
+    }
+    const tooLarge = fileSizeError(picked, maxBytes, "audio file")
+    if (tooLarge) {
+      setError(tooLarge)
       return
     }
     setError(null)
@@ -107,7 +120,9 @@ export function AudioUpload({
                   ? "Drop it here"
                   : "Choose a file or drag & drop it here"}
               </p>
-              <p className="text-xs text-muted-foreground">{hint}</p>
+              <p className="text-xs text-muted-foreground">
+                {hint} Up to {formatSize(maxBytes)}.
+              </p>
             </div>
             <Button
               type="button"

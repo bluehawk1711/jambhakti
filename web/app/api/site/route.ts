@@ -214,6 +214,17 @@ export async function POST(request: Request): Promise<Response> {
     const first = inner[0];
     if (typeof first === "object" && first !== null) {
       const row = { ...(first as Record<string, unknown>) };
+      const success = Number(row.success ?? 1);
+
+      // A rejected sign-in (unknown email, wrong password, suspended
+      // account) answers with success:"0" and a message. For the auth
+      // methods that IS a failure, so report it as one: the client then
+      // shows "Account not found" instead of treating the rejection row as
+      // a user object with no id.
+      if (Number.isFinite(success) && success < 1) {
+        return failure(String(row.msg ?? "Authentication failed"), 200, success);
+      }
+
       const token = typeof row.token === "string" ? row.token : "";
 
       if (token) {

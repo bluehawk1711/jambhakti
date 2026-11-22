@@ -78,6 +78,17 @@ async function request<T>(
   // password" as "Session expired".
   if (res.status === 401 && action !== "login") handleUnauthorized();
 
+  // 413: the file is bigger than the deployment accepts. Vercel rejects
+  // request bodies over 4.5 MB before the route handler runs and answers with
+  // an HTML error page, so the JSON envelope never arrives — without this
+  // branch the admin only saw "Unexpected response (HTTP 413)".
+  if (res.status === 413) {
+    throw new ApiError(
+      "That file is too large for this deployment (the limit is 4 MB). Compress the audio (96–128 kbps is plenty for a bhajan) or host it elsewhere and paste the URL under “Hosted URL”.",
+      413,
+    );
+  }
+
   let payload: { success?: number; data?: T; msg?: string };
   try {
     payload = await res.json();

@@ -26,6 +26,10 @@ import {
   loadSongDraft,
   saveSongDraft,
 } from "@/lib/song-draft"
+import {
+  MAX_IMAGE_UPLOAD_BYTES,
+  fileSizeError,
+} from "@/lib/upload-limits"
 
 /**
  * Dedicated song-upload page with localStorage draft autosave:
@@ -88,6 +92,23 @@ export default function NewSongPage() {
     if (values.mp3_type === "local" && !audio) {
       toast.error("Pick an audio file for server-stored songs")
       return
+    }
+    // Second size gate (the picker refuses over-sized files too): the
+    // deployment answers an oversized upload with a bare 413 after the whole
+    // file has travelled over the wire.
+    if (values.mp3_type === "local" && audio) {
+      const tooLarge = fileSizeError(audio)
+      if (tooLarge) {
+        toast.error(tooLarge)
+        return
+      }
+    }
+    if (thumbnail) {
+      const tooLarge = fileSizeError(thumbnail, MAX_IMAGE_UPLOAD_BYTES, "image")
+      if (tooLarge) {
+        toast.error(tooLarge)
+        return
+      }
     }
     if (values.mp3_type === "server_url" && !values.mp3_url.trim()) {
       toast.error("Audio URL is required")

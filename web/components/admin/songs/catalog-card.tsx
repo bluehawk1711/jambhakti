@@ -38,6 +38,16 @@ export function CatalogCard({
   onDelete: () => void
   onInspect: () => void
 }) {
+  // A row can be listed but not playable: unpublished songs are not streamed,
+  // and a local file may be gone from the server. Say so on the card instead
+  // of handing out a play button that does nothing.
+  const canPlay = song.status === 1 && song.audio_ok
+  const playHint = song.status !== 1
+    ? "Publish this song to audition it"
+    : song.audio_ok
+      ? `Audition ${song.mp3_title}`
+      : song.audio_note || "This song has no playable audio file"
+
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-foreground/10 transition-all hover:shadow-md">
       {active && (
@@ -86,15 +96,27 @@ export function CatalogCard({
           {song.mp3_duration || "—"}
         </span>
 
+        {!song.audio_ok ? (
+          <span
+            className="absolute top-2 left-1/2 -translate-x-1/2 rounded-md bg-destructive/90 px-2 py-0.5 text-[0.625rem] font-bold uppercase text-white backdrop-blur-sm"
+            title={song.audio_note}
+          >
+            File missing
+          </span>
+        ) : null}
+
         <button
           type="button"
           onClick={onAudition}
-          aria-label={`Audition ${song.mp3_title}`}
+          disabled={!canPlay}
+          aria-label={playHint}
+          title={playHint}
           className={cn(
             "absolute inset-0 m-auto flex size-12 items-center justify-center justify-self-center rounded-full bg-primary text-primary-foreground shadow-lg transition-all",
             active
               ? "opacity-100"
-              : "scale-90 opacity-0 group-hover:scale-100 group-hover:opacity-100"
+              : "scale-90 opacity-0 group-hover:scale-100 group-hover:opacity-100",
+            !canPlay && "cursor-not-allowed bg-muted text-muted-foreground"
           )}
         >
           {active ? (

@@ -31,6 +31,10 @@ export interface Song {
   mp3_title: string;
   mp3_url: string;
   stream_url: string;
+  /** Is there anything playable behind this row? (false = file missing) */
+  audio_ok: boolean;
+  /** Why the row cannot be played, when audio_ok is false. */
+  audio_note: string;
   mp3_thumbnail: string;
   thumbnail: string;
   thumbnail_thumb: string;

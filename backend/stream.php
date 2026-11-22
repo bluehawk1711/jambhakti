@@ -117,6 +117,12 @@ if (!$token_data) {
 $user_id = $token_data['user_id'];
 $song_id = $token_data['song_id'];
 
+// user_id -1 marks an admin audition (minted by admin_api.php). The link is
+// still signed, but it is not a listener session: no account lookup and no
+// download count, so previewing a track in the admin panel never inflates the
+// catalogue stats.
+$is_admin_preview = ($user_id === -1);
+
 // The token proves the URL was minted by us. For a signed-in listener,
 // additionally confirm the account is still active so a deactivated user's
 // outstanding links stop working.
@@ -197,12 +203,16 @@ if ($song['mp3_type'] === 'local') {
 // ===========================================
 // INCREMENT DOWNLOAD COUNT (async would be better)
 // ===========================================
-
-$update_stmt = $mysqli->prepare("UPDATE tbl_mp3 SET total_download = total_download + 1 WHERE id = ?");
-if ($update_stmt) {
-    $update_stmt->bind_param("i", $song_id);
-    $update_stmt->execute();
-    $update_stmt->close();
+//
+// Admin auditions are previews, not downloads: they must not move the
+// catalogue numbers.
+if (!$is_admin_preview) {
+    $update_stmt = $mysqli->prepare("UPDATE tbl_mp3 SET total_download = total_download + 1 WHERE id = ?");
+    if ($update_stmt) {
+        $update_stmt->bind_param("i", $song_id);
+        $update_stmt->execute();
+        $update_stmt->close();
+    }
 }
 
 // ===========================================
