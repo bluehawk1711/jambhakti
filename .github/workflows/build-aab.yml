@@ -149,11 +149,19 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${GOOGLE_SERVICES_JSON_B64:-}" ]; then
-            echo "::error::GOOGLE_SERVICES_JSON_B64 is not set. Android builds need mobile/google-services.json for FCM."
+            echo "::error::Set GOOGLE_SERVICES_JSON_B64 in GitHub Actions secrets to the base64-encoded Firebase config for this Android app."
             exit 1
           fi
           printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > google-services.json
-          node -e "const c=require('./google-services.json'); const p=c.client[0].client_info.android_client_info.package_name; if(p!=='com.jambhbhakti.app'){console.error('google-services.json package is '+p+', expected com.jambhbhakti.app'); process.exit(1)}"
+          node <<'NODE'
+          const { package: expected } = require('./app.json').expo.android;
+          const { client } = require('./google-services.json');
+          const packages = (client ?? []).map(entry => entry.client_info?.android_client_info?.package_name).filter(Boolean);
+          if (!packages.includes(expected)) {
+            console.error(`::error::Firebase config lists ${packages.join(', ') || 'no Android packages'}. Register ${expected} in Firebase and replace GOOGLE_SERVICES_JSON_B64 with the downloaded config.`);
+            process.exit(1);
+          }
+          NODE
 
       # Read the intended versionCode from app.json BEFORE prebuild, so the
       # guard below can prove the generated Gradle file actually matched it.
