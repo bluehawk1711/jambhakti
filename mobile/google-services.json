@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "706656216501",
+    "project_id": "jambhakti-7644c",
+    "storage_bucket": "jambhakti-7644c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:706656216501:android:eda40caafa6d701e9665fc",
+        "android_client_info": {
+          "package_name": "com.Jambhakti.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyApJ7iHtpdgZINF8WdCNmpRY90M0jGaqqM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
