@@ -229,7 +229,7 @@ $tests = [
     ['get_favourite_post', ['user_id' => 1, 'page' => 1, 'type' => 'song'],           false],
     ['get_recent_songs',   ['user_id' => 1, 'songs_ids' => '13,14,15', 'page' => 1],   true],
     ['app_details',        [],                                                      true],
-    ['save_push_token',    ['user_id' => 1, 'player_id' => 'smoke-test-player-id', 'platform' => 'android'], false],
+    ['save_push_token',    ['user_id' => 1, 'token' => 'smoke-test-device-token', 'platform' => 'android'], false],
     ['song_download',      ['song_id' => 20],                                       false],
 ];
 

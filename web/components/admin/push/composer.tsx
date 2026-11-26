@@ -154,7 +154,9 @@ export function PushComposer() {
         if ("dry_run" in result) return;
         setLastResult(result);
         toast.success(
-          `Push sent to ${result.recipients.toLocaleString()} device${result.recipients === 1 ? "" : "s"}`,
+          result.failed > 0
+            ? `${result.recipients.toLocaleString()} delivered, ${result.failed.toLocaleString()} failed`
+            : `Push sent to ${result.recipients.toLocaleString()} device${result.recipients === 1 ? "" : "s"}`,
         );
         setTitle("");
         setMessage("");
@@ -202,7 +204,7 @@ export function PushComposer() {
 
           {/* Target */}
           <div className="space-y-2">
-            <Label htmlFor="push-target-type">Audience</Label>
+            <Label htmlFor="push-target-type">Target (deep link)</Label>
             <div className="flex flex-wrap gap-1.5">
               {TARGET_TYPES.map((t) => (
                 <button
@@ -222,6 +224,10 @@ export function PushComposer() {
                 </button>
               ))}
             </div>
+            <p className="text-xs text-muted-foreground">
+              Broadcasts go to every registered device. This choice sets the
+              notification label and deep link only.
+            </p>
           </div>
 
           {targetType !== "all" && targetType !== "link" && (
@@ -282,7 +288,7 @@ export function PushComposer() {
             <ImageUpload
               file={image}
               onChange={setImage}
-              hint="Recommended 600×293 · PNG or JPG"
+              hint="Recommended 600×293 · PNG or JPG (Android; iOS needs a Notification Service Extension)"
             />
           </div>
 

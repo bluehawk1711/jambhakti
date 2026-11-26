@@ -339,16 +339,16 @@ echo "[OK] Seeded 3 song suggestions\n";
 
 // --- Push Tokens (test) ---
 // Columns must match the live table (created by migrations/add_indexes.sql) and
-// what api.php's save_push_token writes: user_id, player_id, platform enum,
+// what api.php's save_push_token writes: user_id, token, platform enum,
 // created_at, updated_at. This used to insert a `push_token` column that does
 // not exist AND omit the two NOT NULL timestamps, so it failed on every run.
 $push_tokens = [
-    [1, 'test_player_id_001', 'android'],
-    [2, 'test_player_id_002', 'ios'],
+    [1, 'test_fcm_token_001', 'android'],
+    [2, 'test_apns_token_002', 'ios'],
 ];
 foreach ($push_tokens as $token) {
     $now = strtotime(date('d-m-Y h:i:s A'));
-    $sql = "INSERT INTO tbl_push_tokens (user_id, player_id, platform, created_at, updated_at)
+    $sql = "INSERT INTO tbl_push_tokens (user_id, token, platform, created_at, updated_at)
             VALUES ({$token[0]}, '{$token[1]}', '{$token[2]}', '{$now}', '{$now}')";
     if (!$mysqli->query($sql)) {
         die("[ERROR] push token seed failed: " . $mysqli->error . "\n");

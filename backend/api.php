@@ -3073,6 +3073,9 @@ HTML;
         $row['app_contact'] = $data['app_contact'];
         $row['app_email'] = $data['app_email'];
         $row['app_website'] = $data['app_website'];
+        // Store links may be absent until migration 009 has run.
+        $row['play_store_url'] = $data['play_store_url'] ?? '';
+        $row['app_store_url'] = $data['app_store_url'] ?? '';
         $row['app_description'] = stripslashes($data['app_description']);
         $row['app_developed_by'] = $data['app_developed_by'];
 
@@ -3080,10 +3083,6 @@ HTML;
 
         $row['package_name'] = $data['package_name'];
         $row['publisher_id'] = $data['publisher_id'];
-
-        // The mobile client reads this to initialise OneSignal. It was never
-        // emitted, so push registration was silently skipped in every build.
-        $row['onesignal_app_id'] = $data['onesignal_app_id'];
 
         $row['interstital_ad'] = $data['interstital_ad'];
         $row['interstital_ad_type'] = $data['interstital_ad_type'];
@@ -3131,10 +3130,10 @@ HTML;
     die();
 } elseif ($get_method['method_name'] == 'save_push_token') {
     $user_id = intval($get_method['user_id']);
-    $player_id = addslashes(trim($get_method['player_id']));
-    $platform = strtolower(trim($get_method['platform']));
+    $token = trim((string)($get_method['token'] ?? ''));
+    $platform = strtolower(trim((string)($get_method['platform'] ?? '')));
 
-    if ($user_id <= 0 || $player_id == '') {
+    if ($user_id <= 0 || $token === '' || strlen($token) > 255) {
         $set['ONLINE_MP3'][] = [
             'msg' => 'Invalid parameters !',
             'success' => '0',
@@ -3154,49 +3153,44 @@ HTML;
         die();
     }
 
-    // Upsert: if player_id exists, update user_id and platform
-    $check = mysqli_query(
-        $mysqli,
-        "SELECT id FROM tbl_push_tokens WHERE player_id = '" .
-            $player_id .
-            "' LIMIT 1"
+    $now = time();
+    $stmt = $mysqli->prepare(
+        "INSERT INTO tbl_push_tokens (user_id, token, platform, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE user_id = VALUES(user_id),
+                                 platform = VALUES(platform),
+                                 updated_at = VALUES(updated_at)"
     );
-    if (mysqli_num_rows($check) > 0) {
-        $now = strtotime(date('d-m-Y h:i:s A'));
-        mysqli_query(
-            $mysqli,
-            "UPDATE tbl_push_tokens SET user_id = '" .
-                $user_id .
-                "', platform = '" .
-                $platform .
-                "', updated_at = '" .
-                $now .
-                "' WHERE player_id = '" .
-                $player_id .
-                "'"
-        );
+    if (!$stmt) {
+        $set['ONLINE_MP3'][] = ['msg' => 'Could not save token', 'success' => '0'];
     } else {
-        $now = strtotime(date('d-m-Y h:i:s A'));
-        mysqli_query(
-            $mysqli,
-            "INSERT INTO tbl_push_tokens (user_id, player_id, platform, created_at, updated_at) VALUES ('" .
-                $user_id .
-                "', '" .
-                $player_id .
-                "', '" .
-                $platform .
-                "', '" .
-                $now .
-                "', '" .
-                $now .
-                "')"
-        );
+        $stmt->bind_param('issii', $user_id, $token, $platform, $now, $now);
+        $ok = $stmt->execute();
+        $stmt->close();
+        $set['ONLINE_MP3'][] = $ok
+            ? ['msg' => 'Push token saved successfully...', 'success' => '1']
+            : ['msg' => 'Could not save token', 'success' => '0'];
     }
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($set);
+    die();
+} elseif ($get_method['method_name'] == 'delete_push_token') {
+    $user_id = intval($get_method['user_id']);
+    $token = trim((string)($get_method['token'] ?? ''));
 
-    $set['ONLINE_MP3'][] = [
-        'msg' => 'Push token saved successfully...',
-        'success' => '1',
-    ];
+    if ($user_id <= 0 || $token === '') {
+        $set['ONLINE_MP3'][] = ['msg' => 'Invalid parameters !', 'success' => '0'];
+    } else {
+        $stmt = $mysqli->prepare('DELETE FROM tbl_push_tokens WHERE user_id = ? AND token = ?');
+        if ($stmt) {
+            $stmt->bind_param('is', $user_id, $token);
+            $stmt->execute();
+            $stmt->close();
+            $set['ONLINE_MP3'][] = ['msg' => 'Push token removed', 'success' => '1'];
+        } else {
+            $set['ONLINE_MP3'][] = ['msg' => 'Could not remove token', 'success' => '0'];
+        }
+    }
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($set);
     die();

@@ -6,15 +6,16 @@ import { useTranslation } from '@/lib/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { playbackController } from '@/lib/player/playbackController';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
 import { MenuItem } from '@/components/MenuItem';
+import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SectionHeading } from '@/components/SectionHeading';
 import { AppFooter } from '@/components/AppFooter';
@@ -30,6 +31,7 @@ import {
   ListMusic,
   LogOut,
   Mic,
+  Music2,
   Pencil,
   Settings,
 } from 'lucide-react-native';
@@ -52,20 +54,25 @@ export default function ProfileScreen() {
   const logoutDialog = useAlertDialog();
   const queryClient = useQueryClient();
   const appDetails = useConfigStore((s) => s.appDetails);
+  const { contentBottomPadding } = useTabBarLayout();
 
   // Real, user-owned counts only. The old "Songs" stat showed the backend's
   // whole catalogue size — meaningless on a personal profile — and playlists
   // was a hardcoded ∞.
   const [playlistCount, setPlaylistCount] = useState(0);
   const [listenedSeconds, setListenedSeconds] = useState(0);
-  useEffect(() => {
-    getAllPlaylists()
-      .then((rows) => setPlaylistCount(rows.length))
-      .catch(() => {});
-    getListeningStats()
-      .then((stats) => setListenedSeconds(stats.seconds))
-      .catch(() => {});
-  }, []);
+  // Counts change on other screens (create/delete playlist) and on the web.
+  // Refresh on focus so the profile never shows a stale library size.
+  useFocusEffect(
+    useCallback(() => {
+      getAllPlaylists()
+        .then((rows) => setPlaylistCount(rows.length))
+        .catch(() => {});
+      getListeningStats()
+        .then((stats) => setListenedSeconds(stats.seconds))
+        .catch(() => {});
+    }, [])
+  );
 
   const background = useColor('background');
   const card = useColor('card');
@@ -217,6 +224,13 @@ export default function ProfileScreen() {
           style={[styles.menuCard, { backgroundColor: card, borderColor: border }]}
         >
           <MenuItem
+            icon={Music2}
+            color={orange}
+            label={t('profile.allBhajans', 'All Bhajans')}
+            subtext={t('profile.allBhajansSub', 'The complete catalogue')}
+            onPress={() => nav('/(tabs)/(home)/bhajans' as Href)}
+          />
+          <MenuItem
             icon={Heart}
             color={primary}
             label={t('profile.favorites')}
@@ -274,7 +288,7 @@ export default function ProfileScreen() {
         <LogoutBannerButton label={t('profile.logoutAll')} onPress={handleLogout} />
         <AppFooter brandName={appDetails?.app_name || 'Jambh Bhakti'} />
 
-        <View style={{ height: 120 }} />
+        <View style={{ height: contentBottomPadding }} />
       </ScrollView>
 
       <AlertDialog

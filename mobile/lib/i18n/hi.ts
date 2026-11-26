@@ -32,7 +32,6 @@ export const hi = {
   'common.logout': 'लॉग आउट',
   'common.logoutTitle': 'लॉग आउट',
   'common.logoutMsg': 'क्या आप वाकई लॉग आउट करना चाहते हैं?',
-  'credit.madeBy': 'द्वारा',
   'common.guest': 'अतिथि',
   'common.notSignedIn': 'साइन इन नहीं',
   'common.songs': 'गाने',
@@ -83,6 +82,21 @@ export const hi = {
   'home.noTrending': 'अभी कोई ट्रेंडिंग गाना नहीं',
   'home.noCategory': 'इस श्रेणी में कोई गाना नहीं',
   'home.noSongs': 'अभी कोई गाना नहीं',
+
+  // All Bhajans
+  'bhajans.title': 'सभी भजन',
+  'bhajans.eyebrow': 'पूरी लाइब्रेरी',
+  'bhajans.count': 'एक सूची में {count} ट्रैक',
+  'bhajans.viewAll': 'सभी भजन देखें',
+  'bhajans.viewAllCount': 'सभी {count} भजन देखें',
+  'bhajans.recent': 'हाल में सुने गए',
+  'bhajans.loading': 'लाइब्रेरी लोड हो रही है…',
+  'bhajans.error': 'लाइब्रेरी लोड नहीं हुई',
+  'bhajans.empty': 'अभी कोई भजन नहीं',
+  'bhajans.emptySub': 'पूरी लाइब्रेरी एक सूची में',
+  'bhajans.playAll': 'सभी भजन चलाएँ',
+  'bhajans.end': 'बस इतने ही — {count} भजन',
+
   'playlists.myTitle': 'मेरी प्लेलिस्ट',
   'playlists.mySub': 'आपके बनाए हुए प्लेलिस्ट',
   'profile.myPlaylists': 'मेरी प्लेलिस्ट',
@@ -121,6 +135,8 @@ export const hi = {
   // Profile
   'profile.title': 'प्रोफ़ाइल',
   'profile.edit': 'प्रोफ़ाइल संपादित करें',
+  'profile.allBhajans': 'सभी भजन',
+  'profile.allBhajansSub': 'पूरा संग्रह',
   'profile.favorites': 'मेरे पसंदीदा',
   'profile.favoritesSub': 'पसंदीदा गाने',
   'profile.playlists': 'प्लेलिस्ट',
@@ -183,6 +199,8 @@ export const hi = {
   'settings.language': 'भाषा',
   'settings.languageSub': 'ऐप की प्रदर्शन भाषा',
   'settings.player': 'प्लेयर',
+  'settings.dockedTabBar': 'डॉक्ड टैब बार',
+  'settings.dockedTabBarSub': 'मिनी प्लेयर के साथ पूरी चौड़ाई वाली टैब बार (रीलॉन्च की ज़रूरत नहीं)',
   'settings.miniPlayerAuto': 'मिनी प्लेयर स्वतः विस्तारित करें',
   'settings.miniPlayerAutoSub': 'टैब बार छिपने पर इसे विस्तारित करें',
   'settings.app': 'ऐप',
@@ -206,7 +224,6 @@ export const hi = {
   'settings.isAvailable': 'उपलब्ध है',
   'settings.notConfigured': 'कॉन्फ़िगर नहीं',
   'settings.madeWith': 'भक्ति से बनाया गया',
-  'settings.developedBy': 'द्वारा विकसित',
   'settings.notifications': 'सूचनाएँ',
   'settings.notificationsSub': 'पुश और रिमाइंडर',
 
@@ -308,8 +325,20 @@ export const hi = {
   'musicList.noSongs': 'कोई गाना नहीं मिला',
 
   // Onboarding
-  'onboarding.welcome': 'जम्भक्ति में आपका स्वागत है',
-  'onboarding.welcomeDesc': 'भक्ति गीतों और प्रार्थनाओं के लिए आपका संगीत साथी',
+  'onboarding.eyebrowListen': 'सुनने का शांत तरीका',
+  'onboarding.welcome': 'हर भजन, जब आपको ज़रूरत हो',
+  'onboarding.welcomeDesc':
+    'आपके पसंदीदा कलाकारों की आरतियाँ, भजन और मंत्र — पूरा संग्रह मुफ़्त स्ट्रीम करें, बिना किसी रुकावट के।',
+  'onboarding.eyebrowYours': 'आपकी लाइब्रेरी',
+  'onboarding.library': 'जो प्रार्थनाएँ मन को छू जाएँ, उन्हें सहेजें',
+  'onboarding.libraryDesc':
+    'भजन पसंद करें, पूजा या शांत शाम के लिए प्लेलिस्ट बनाएँ, और हाल में सुने भजन एक टैप में फिर पाएँ।',
+  'onboarding.madeForYou': 'आपके लिए',
+  'onboarding.featureAll': 'सभी भजन',
+  'onboarding.featureArtists': 'कलाकार और एल्बम',
+  'onboarding.featureFavourites': 'पसंदीदा',
+  'onboarding.featurePlaylists': 'आपकी प्लेलिस्ट',
+  'onboarding.featureRecent': 'हाल में सुने',
   'onboarding.bhajans': 'भजन सुनें',
   'onboarding.bhajansDesc': 'प्रसिद्ध कलाकारों के सैकड़ों भक्ति गीत स्ट्रीम करें',
   'onboarding.playlists': 'प्लेलिस्ट बनाएँ',

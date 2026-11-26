@@ -248,6 +248,8 @@ Returns app settings including ads configuration, version info, and privacy poli
       "app_contact": "1234567890",
       "app_email": "email@example.com",
       "app_website": "http://example.com",
+      "play_store_url": "https://play.google.com/store/apps/details?id=com.example.app",
+      "app_store_url": "",
       "app_description": "Description HTML",
       "app_developed_by": "Developer",
       "app_privacy_policy": "Privacy Policy HTML",
@@ -276,6 +278,7 @@ Returns app settings including ads configuration, version info, and privacy poli
 ```
 
 **Field Descriptions:**
+- `play_store_url` / `app_store_url`: public store listings. Empty means not configured; the website hides its mobile-app card when both are empty.
 - `interstital_ad`: 1=enabled, 0=disabled
 - `interstital_ad_type`: `admob` or `facebook`
 - `interstital_ad_click`: Show ad after N song plays
@@ -1613,7 +1616,7 @@ Returns JSON data for Select2 dropdowns in admin panel.
 
 | File | Method | Description | Form Fields |
 |------|--------|-------------|-------------|
-| `settings.php` | GET/POST | App settings | **Tab 1 - App Settings:** `app_name`, `app_logo`, `app_description`, `app_version`, `app_author`, `app_contact`, `app_email`, `app_website`, `app_developed_by`<br>**Tab 2 - Download:** `song_download`<br>**Tab 3 - Admob:** `publisher_id`, `banner_ad`, `banner_ad_type`, `banner_ad_id`, `banner_facebook_id`, `interstital_ad`, `interstital_ad_type`, `interstital_ad_id`, `interstital_facebook_id`, `interstital_ad_click`, `native_ad`, `native_ad_type`, `native_ad_id`, `native_facebook_id`, `native_position`<br>**Tab 4 - API:** `api_latest_limit`, `api_cat_order_by`, `api_cat_post_order_by`<br>**Tab 5 - Privacy Policy:** `app_privacy_policy`<br>**Tab 6 - App Update:** `app_update_status`, `app_new_version`, `app_update_desc`, `app_redirect_url`, `cancel_update_status` |
+| `settings.php` | GET/POST | App settings | **Tab 1 - App Settings:** `app_name`, `app_logo`, `app_description`, `app_version`, `app_author`, `app_contact`, `app_email`, `app_website`, `play_store_url`, `app_store_url`, `app_developed_by`<br>**Tab 2 - Download:** `song_download`<br>**Tab 3 - Admob:** `publisher_id`, `banner_ad`, `banner_ad_type`, `banner_ad_id`, `banner_facebook_id`, `interstital_ad`, `interstital_ad_type`, `interstital_ad_id`, `interstital_facebook_id`, `interstital_ad_click`, `native_ad`, `native_ad_type`, `native_ad_id`, `native_facebook_id`, `native_position`<br>**Tab 4 - API:** `api_latest_limit`, `api_cat_order_by`, `api_cat_post_order_by`<br>**Tab 5 - Privacy Policy:** `app_privacy_policy`<br>**Tab 6 - App Update:** `app_update_status`, `app_new_version`, `app_update_desc`, `app_redirect_url`, `cancel_update_status` |
 | `smtp_settings.php` | GET/POST | SMTP email configuration | **Gmail:** `smtp_host[]`, `smtp_email[]`, `smtp_password[]`, `smtp_secure[]`, `port_no[]`<br>**Server:** `smtp_host[]`, `smtp_email[]`, `smtp_password[]`, `smtp_secure[]`, `port_no[]` |
 | `profile.php` | GET/POST | Admin profile management | `username`, `password`, `email` |
 | `privacy_policy.php` | GET/POST | Privacy policy content | `app_privacy_policy` |
@@ -1623,7 +1626,6 @@ Returns JSON data for Select2 dropdowns in admin panel.
 | File | Method | Description | Actions |
 |------|--------|-------------|---------|
 | `processData.php` | POST | Handle bulk actions | See processData Actions below |
-| `send_notification.php` | GET/POST | Send push notifications | **Settings:** `onesignal_app_id`, `onesignal_rest_key`<br>**Send:** `notification_title`, `notification_msg`, `big_picture`, `cat_id`, `artist_id`, `album_id`, `song_id`, `external_link` |
 
 ### Import
 
@@ -1812,14 +1814,14 @@ registered_on, status
 **tbl_settings:**
 ```
 id, app_name, app_logo, app_version, app_author, app_contact,
-app_email, app_website, app_description, app_developed_by,
+app_email, app_website, play_store_url, app_store_url,
+app_description, app_developed_by,
 app_privacy_policy, package_name, publisher_id,
 interstital_ad, interstital_ad_type, interstital_ad_id,
 interstital_facebook_id, interstital_ad_click,
 banner_ad, banner_ad_type, banner_ad_id, banner_facebook_id,
 native_ad, native_ad_type, native_ad_id, native_facebook_id,
 native_position, song_download, email_from,
-onesignal_app_id, onesignal_rest_key,
 app_update_status, app_new_version, app_update_desc,
 app_redirect_url, cancel_update_status,
 api_latest_limit, api_cat_order_by, api_cat_post_order_by,
@@ -1908,301 +1910,27 @@ Never add an endpoint that trusts `user_id` from the request body alone.
 
 ---
 
-## Compulsory API Changes (Required Before App Launch)
-
-The following changes MUST be implemented in the backend before the mobile app can function properly.
-
-### Priority 1: Critical (Blocks Core Functionality)
-
-#### 1. Add Push Token Storage Endpoint
-
-**New Method:** `save_push_token`
-
-The backend uses OneSignal (`onesignal_app_id`, `onesignal_rest_key` in `tbl_settings`). A new endpoint is required to store OneSignal player IDs for targeted notifications.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `user_id` | int | Yes | User ID |
-| `player_id` | string | Yes | OneSignal player ID |
-| `platform` | string | Yes | `android` or `ios` |
-
-**Response:**
-```json
-{
-  "ONLINE_MP3": [
-    {
-      "msg": "Push token saved",
-      "success": "1"
-    }
-  ]
-}
-```
-
-**New Table Required:** `tbl_push_tokens`
-```sql
-CREATE TABLE tbl_push_tokens (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  user_id INT NOT NULL,
-  player_id VARCHAR(500) NOT NULL,
-  platform ENUM('android', 'ios') NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY unique_player (player_id)
-);
-```
-
-**PHP Implementation:** Add to `api.php`:
-```php
-else if($get_method['method_name'] == "save_push_token")
-{
-    $user_id = $get_method['user_id'];
-    $player_id = $get_method['player_id'];
-    $platform = $get_method['platform'];
-
-    $sql = "INSERT INTO tbl_push_tokens (user_id, player_id, platform) 
-            VALUES ('$user_id', '$player_id', '$platform')
-            ON DUPLICATE KEY UPDATE user_id='$user_id', updated_at=NOW()";
-    $result = mysqli_query($mysqli, $sql);
-
-    $set['ONLINE_MP3'][] = array("msg" => "Push token saved", "success" => "1");
-    header('Content-Type: application/json; charset=utf-8');
-    echo json_encode($set, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
-    die();
-}
-```
-
----
-
-#### 2. OneSignal Push Notifications (Already Configured)
-
-**Status:** Backend already has OneSignal configured:
-- `onesignal_app_id` in `tbl_settings`
-- `onesignal_rest_key` in `tbl_settings`
-- `send_notification.php` handles sending
-
-**Mobile Integration Required:**
-1. Install `react-native-onesignal` package
-2. Initialize OneSignal in `app/_layout.tsx` with App ID from settings
-3. Store player ID on server after login via `save_push_token` endpoint
-4. Handle notification clicks (deep linking to songs/playlists)
-        $message = [
-            'token' => $token,
-            'notification' => [
-                'title' => $title,
-                'body' => $body,
-            ],
-            'data' => $data,
-        ];
-
-        $ch = curl_init();
-        curl_setopt_array($ch, [
-            CURLOPT_URL => $url,
-            CURLOPT_POST => true,
-            CURLOPT_HTTPHEADER => [
-                'Authorization: Bearer ' . $serverKey,
-                'Content-Type: application/json',
-            ],
-            CURLOPT_POSTFIELDS => json_encode(['message' => $message]),
-            CURLOPT_RETURNTRANSFER => true,
-        ]);
-        $results[] = curl_exec($ch);
-        curl_close($ch);
-    }
-    return $results;
-}
-?>
-```
-
-**Settings Table Addition:**
-```sql
-ALTER TABLE tbl_settings ADD COLUMN fcm_server_key VARCHAR(500) DEFAULT NULL;
-ALTER TABLE tbl_settings ADD COLUMN fcm_project_id VARCHAR(255) DEFAULT NULL;
-```
-
----
-
-#### 3. Add AdMob Config to App Settings
-
-**Modify:** `settings.php` and `tbl_settings`
-
-Add new columns for AdMob configuration (replacing the existing admob fields with proper AdMob fields):
-
-```sql
-ALTER TABLE tbl_settings ADD COLUMN admob_app_id_android VARCHAR(255) DEFAULT NULL;
-ALTER TABLE tbl_settings ADD COLUMN admob_app_id_ios VARCHAR(255) DEFAULT NULL;
-ALTER TABLE tbl_settings ADD COLUMN admob_banner_id_android VARCHAR(255) DEFAULT NULL;
-ALTER TABLE tbl_settings ADD COLUMN admob_banner_id_ios VARCHAR(255) DEFAULT NULL;
-ALTER TABLE tbl_settings ADD COLUMN admob_interstitial_id_android VARCHAR(255) DEFAULT NULL;
-ALTER TABLE tbl_settings ADD COLUMN admob_interstitial_id_ios VARCHAR(255) DEFAULT NULL;
-ALTER TABLE tbl_settings ADD COLUMN admob_rewarded_id_android VARCHAR(255) DEFAULT NULL;
-ALTER TABLE tbl_settings ADD COLUMN admob_rewarded_id_ios VARCHAR(255) DEFAULT NULL;
-```
-
-**Modify:** `api.php` `app_details` method to return new AdMob fields.
-
----
-
-#### 4. Fix Search Endpoint
-
-**Current Issue:** `song_search` method uses `search_text` parameter but the frontend API service expects `search`.
-
-**Current:** `$get_method['search_text']`
-**Required:** Support both `search_text` and `search` for compatibility.
-
-**Modify:** `api.php` `song_search` method:
-```php
-$search_text = isset($get_method['search']) ? $get_method['search'] : $get_method['search_text'];
-```
-
----
-
-#### 5. Add CORS Headers
-
-**Current Issue:** API has no CORS headers. Mobile app requests will be blocked.
-
-**Modify:** `api.php` add at top:
-```php
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Authorization");
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit();
-}
-```
-
----
-
-### Priority 2: Important (Required for Full Features)
-
-#### 6. Add Device Tracking Endpoint
-
-**New Method:** `register_device`
-
-Track active devices for analytics and notification targeting.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `user_id` | int | Yes | User ID |
-| `device_id` | string | Yes | Unique device identifier |
-| `device_name` | string | No | Device model name |
-| `os_version` | string | No | OS version |
-| `app_version` | string | No | App version |
-
-**New Table:** `tbl_devices`
-```sql
-CREATE TABLE tbl_devices (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  user_id INT NOT NULL,
-  device_id VARCHAR(255) NOT NULL,
-  device_name VARCHAR(255) DEFAULT NULL,
-  os_version VARCHAR(50) DEFAULT NULL,
-  app_version VARCHAR(20) DEFAULT NULL,
-  last_active TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY unique_device (device_id)
-);
-```
-
----
-
-#### 7. Add Song Streaming Endpoint (Optional)
-
-**New Method:** `stream_song`
-
-For tracking plays without downloading. Increments view count and returns stream URL.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `song_id` | int | Yes | Song ID |
-| `user_id` | int | No | User ID |
-
-**Response:**
-```json
-{
-  "ONLINE_MP3": [
-    {
-      "stream_url": "http://domain/backend/uploads/song.mp3",
-      "mp3_type": "local"
-    }
-  ]
-}
-```
-
----
-
-#### 8. Add Batch Song Details Endpoint
-
-**New Method:** `batch_songs`
-
-Fetch multiple songs by IDs in one request (for playlist sync).
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `song_ids` | string | Yes | Comma-separated IDs (e.g., "1,2,3") |
-| `user_id` | int | No | User ID for favourite status |
-
-**Response:** Array of song objects.
-
----
-
-### Priority 3: Security Hardening
-
-#### 9. Replace MD5 Password Hashing
-
-**Current:** `md5($password)` in `function.php:28`
-**Required:** `password_hash($password, PASSWORD_BCRYPT)` / `password_verify()`
-
-**Files to modify:**
-- `includes/function.php:28` - Registration
-- `login_db.php:23` - Login
-- `backend/user_profile.php` - Profile update
-
-**Migration:** Existing MD5 passwords must be migrated on next login (check if password is MD5, re-hash with bcrypt).
-
----
-
-#### 10. Add Rate Limiting
-
-**Current:** No rate limiting on any endpoint.
-**Required:** Add rate limiting to prevent abuse.
-
-```php
-function checkRateLimit($user_id, $endpoint, $max_requests = 60, $window = 60) {
-    global $mysqli;
-    $ip = $_SERVER['REMOTE_ADDR'];
-    $sql = "SELECT COUNT(*) as count FROM tbl_rate_limits 
-            WHERE user_id='$user_id' AND endpoint='$endpoint' 
-            AND created_at > DATE_SUB(NOW(), INTERVAL {$window} SECOND)";
-    $result = mysqli_query($mysqli, $sql);
-    $row = mysqli_fetch_assoc($result);
-    if ($row['count'] >= $max_requests) {
-        return false;
-    }
-    $sql = "INSERT INTO tbl_rate_limits (user_id, endpoint, ip) VALUES ('$user_id', '$endpoint', '$ip')";
-    mysqli_query($mysqli, $sql);
-    return true;
-}
-```
-
----
-
-### Summary of Required Changes
-
-| # | Change | Priority | Files Affected | Status |
-|---|--------|----------|----------------|--------|
-| 1 | Save push token endpoint | **CRITICAL** | `api.php`, new table `tbl_push_tokens` | Pending |
-| 2 | OneSignal integration | **CRITICAL** | Mobile app setup, `save_push_token` endpoint | Pending |
-| 3 | AdMob config fields | **CRITICAL** | `settings.php`, `tbl_settings`, `api.php` | Pending |
-| 4 | Fix search parameter | **CRITICAL** | `api.php` (song_search method) | Pending |
-| 5 | Add CORS headers | **CRITICAL** | `api.php` (top of file) | Pending |
-| 6 | Device tracking | Important | `api.php`, new table `tbl_devices` | Pending |
-| 7 | Song streaming endpoint | Important | `api.php` | Pending |
-| 8 | Batch song details | Important | `api.php` | Pending |
-| 9 | Replace MD5 hashing | Security | `function.php`, `login_db.php` | Pending |
-| 10 | Add rate limiting | Security | `function.php`, new table `tbl_rate_limits` | Pending |
-
----
-
-**Document Generated:** 2026-09-08  
-**Last Updated:** 2026-09-08  
-**Source:** `backend/api.php`, `backend/api_urls.php`, `backend/processData.php`, `backend/getData.php`, `backend/check_count.php`, `backend/home.php`, `backend/settings.php`, `backend/smtp_settings.php`, `includes/function.php`
+## Implemented API Changes
+
+The pre-launch items below are now implemented in the backend. The mobile app can rely on them.
+
+| # | Change | Files | Status |
+|---|--------|-------|--------|
+| 1 | Native push token storage (`save_push_token`, `delete_push_token`) | `api.php`, `tbl_push_tokens` | Implemented |
+| 2 | Direct FCM HTTP v1 + APNs token delivery | `includes/push_service.php`, `includes/admin_push.php` | Implemented |
+| 3 | Admin push settings, credential upload, send + history | `admin_api.php` (`push_settings`, `push_send`, `push_history`), web admin `/push` | Implemented |
+| 4 | AdMob config fields | `settings.php`, `tbl_settings`, `api.php` | Implemented |
+| 5 | Search parameter fix | `api.php` (`song_search`) | Implemented |
+| 6 | CORS headers | `api.php` | Implemented |
+| 7 | Song streaming endpoint | `stream.php` | Implemented |
+| 8 | Batch song details | `api.php` (`song_details`) | Implemented |
+| 9 | Rate limiting | `includes/rate_limit.php` | Implemented |
+
+### Push contract
+
+- `save_push_token` accepts `user_id`, `token`, `platform` (`android`|`ios`) and upserts the token.
+- `delete_push_token` accepts `user_id`, `token` and removes the device on logout.
+- Tokens are stored in `tbl_push_tokens` with `token` (not `player_id`) and are only usable by FCM/APNs.
+- Admin sends are broadcasts to every registered device. Category/artist/album/song/link selection sets notification data and a deep link; it does not filter the audience.
+- FCM uses a Firebase service account JSON. APNs uses a `.p8` key with Key ID, Team ID, and bundle ID. Credentials live in `backend/storage/push/` (deny-all `.htaccess`) or the env paths documented in `backend/.env.example`.
+- iOS rich notification images require a Notification Service Extension and are not shipped yet; text/tap payloads work without it.

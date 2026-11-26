@@ -4,7 +4,6 @@ import { Heart } from 'lucide-react-native';
 import { useColor } from '@/hooks/useColor';
 import { useTranslation } from '@/lib/i18n';
 import { Text } from '@/components/ui/text';
-import { CreditLine } from '@/components/CreditLine';
 
 interface AppFooterProps {
   /** Brand name shown in the pill; defaults to "Jambh Bhakti". */
@@ -13,8 +12,7 @@ interface AppFooterProps {
 
 /**
  * Shared Profile / Settings footer: a pill with the brand + "Made with
- * devotion", and the tappable "Developed by …" credit underneath (opens the
- * author's portfolio — see CreditLine).
+ * devotion".
  */
 export function AppFooter({ brandName = 'Jambh Bhakti' }: AppFooterProps) {
   const card = useColor('card');
@@ -35,8 +33,6 @@ export function AppFooter({ brandName = 'Jambh Bhakti' }: AppFooterProps) {
           • {t('settings.madeWith')}
         </Text>
       </View>
-
-      <CreditLine label={t('settings.developedBy')} size={11} />
     </View>
   );
 }

@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useColor } from '@/hooks/useColor';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
+import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { getRecentPlays, clearRecentPlays } from '@/lib/db/database';
 import { MusicList } from '@/components/MusicList';
 import { ScreenHeader } from '@/components/ScreenHeader';
@@ -25,6 +26,7 @@ export default function RecentScreen() {
   const destructive = useColor('destructive');
   const { t } = useTranslation();
   const { onScrollWorklet } = useTabBarScrollSync();
+  const { contentBottomPadding } = useTabBarLayout();
 
   const [songs, setSongs] = useState<Song[]>([]);
   const [loading, setLoading] = useState(true);
@@ -110,7 +112,7 @@ export default function RecentScreen() {
           showDuration={false}
           showArtist
           onScroll={onScrollWorklet}
-          contentContainerStyle={{ paddingBottom: 120 }}
+          contentContainerStyle={{ paddingBottom: contentBottomPadding }}
         />
       )}
     </View>

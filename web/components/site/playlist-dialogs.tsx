@@ -10,7 +10,7 @@
  */
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ListMusic, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -18,6 +18,8 @@ import { useRouter } from "next/navigation";
 import { Modal } from "@/components/site/ab/ui";
 import { PlaylistNameDialog } from "@/components/site/playlist-name-dialog";
 import { usePlaylistUi } from "@/lib/site/store/usePlaylistUi";
+import { useSiteUi } from "@/lib/site/store/useSiteUi";
+import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import {
   useSitePlaylists,
   playlistCover,
@@ -32,6 +34,17 @@ export function PlaylistUiHost() {
   const closeAddTo = usePlaylistUi((s) => s.closeAddTo);
   const create = useSitePlaylists((s) => s.create);
   const addTracks = useSitePlaylists((s) => s.addTracks);
+  const user = useSiteUser((s) => s.user);
+  const openAuth = useSiteUi((s) => s.openAuth);
+
+  // Creation is account-backed. A signed-out visitor clicking “New playlist”
+  // should get the sign-in sheet, not a dialog that can only fail on submit.
+  useEffect(() => {
+    if (user || (!createOpen && addToTracks === null)) return;
+    usePlaylistUi.getState().closeCreate();
+    usePlaylistUi.getState().closeAddTo();
+    openAuth();
+  }, [addToTracks, createOpen, openAuth, user]);
 
   const handleCreate = async (name: string) => {
     try {

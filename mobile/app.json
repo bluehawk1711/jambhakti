@@ -17,8 +17,7 @@
       "admobAndroidInterstitial": "ca-app-pub-3940256099942544/1033173712",
       "admobIosAppId": "ca-app-pub-3940256099942544~1458002511",
       "admobIosBanner": "ca-app-pub-3940256099942544/2934735716",
-      "admobIosInterstitial": "ca-app-pub-3940256099942544/4411468910",
-      "onesignalAppId": "6ea62e6d-a9a4-4d98-953f-682192b5ad96"
+      "admobIosInterstitial": "ca-app-pub-3940256099942544/4411468910"
     },
     "ios": {
       "supportsTablet": true,
@@ -41,6 +40,7 @@
         "monochromeImage": "./assets/images/monochrome-icon.png"
       },
       "package": "com.jambhbhakti.app",
+      "googleServicesFile": "./google-services.json",
       "predictiveBackGestureEnabled": true,
       "permissions": [
         "FOREGROUND_SERVICE",
@@ -54,10 +54,10 @@
     },
     "plugins": [
       [
-        "onesignal-expo-plugin",
+        "expo-notifications",
         {
-          "mode": "production",
-          "disableLocation": true
+          "icon": "./assets/images/monochrome-icon.png",
+          "color": "#E07A2E"
         }
       ],
       [

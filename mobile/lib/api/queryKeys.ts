@@ -13,6 +13,8 @@ export const queryKeys = {
 
   allSongs: (page: number, userId?: string) =>
     ['allSongs', page, userId ?? 'guest'] as const,
+  allSongsInfinite: (userId?: string) =>
+    ['allSongs', 'infinite', userId ?? 'guest'] as const,
 
   favorites: (userId: string) => ['favorites', userId] as const,
 

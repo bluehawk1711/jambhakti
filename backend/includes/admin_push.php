@@ -1,56 +1,72 @@
 <?php
 /**
- * Push composer API (Phase F of admin-plan.md) — manual sends only.
+ * Push composer API — manual sends only.
  *
- * Actions (all authenticated; dispatched from admin_api.php after auth):
- *   GET  push_settings            -> {app_id, rest_key_set, rest_key_preview}
- *   POST push_settings            {onesignal_app_id?, onesignal_rest_key?} (blank key = keep old)
- *   GET  push_history             -> paged rows from tbl_notifications_log
- *   POST push_send                {title, message, cat_id?, artist_id?, album_id?, song_id?,
- *                                  external_link?, image?(file), dry_run?}
+ * Actions:
+ *   GET  push_settings -> FCM/APNs status + device counts
+ *   POST push_settings {apns_key_id?, apns_team_id?, apns_bundle_id?,
+ *                       apns_environment?, fcm_service_account?(file),
+ *                       apns_key?(file)}
+ *   GET  push_history  -> paged tbl_notifications_log
+ *   POST push_send     {title, message, cat_id?, artist_id?, album_id?, song_id?,
+ *                       external_link?, image?(file), dry_run?}
  *
- * No scheduling, no automation — every send is an explicit admin action and is
- * written to tbl_notifications_log (migration 003).
- *
- * Payload contract with the mobile app (mobile/providers/onesignal-provider.tsx):
- *   - contents/headings: {en: ...}
- *   - data.url: absolute http(s) URL opened on notification tap
- *   - data.cat_id / artist_id / album_id / song_id kept for legacy deep links
+ * Delivery is direct FCM HTTP v1 (Android) and APNs token auth (iOS); see
+ * includes/push_service.php. No third-party relay and no Expo push service.
  */
 
-// env.php (app_env) normally arrives via connection.php — load it defensively
-// so credential fallback works however this file is included.
 if (!function_exists('app_env')) {
     require_once __DIR__ . '/env.php';
 }
+require_once __DIR__ . '/push_service.php';
 
-/**
- * OneSignal credentials: tbl_settings first (set via Settings / push_settings),
- * falling back to backend/.env (ONESIGNAL_APP_ID / ONESIGNAL_REST_KEY) when the
- * settings row is empty — a fresh install ships both keys there.
- *
- * @return array{0:string,1:string,2:string} [app_id, rest_key, source]
- *         source: 'settings' = both from tbl_settings,
- *                 'env'      = at least one value came from .env,
- *                 ''         = incomplete (cannot send)
- */
-function admin_push_credentials($mysqli): array
+/** Add columns to an older log table when migration 008 has not run yet. */
+function admin_push_ensure_log_columns($mysqli): void
 {
-    $dbAppId = $dbRestKey = '';
-    if ($res = mysqli_query($mysqli, "SELECT onesignal_app_id, onesignal_rest_key FROM tbl_settings WHERE id = '1'")) {
-        if ($row = mysqli_fetch_assoc($res)) {
-            $dbAppId = trim((string)$row['onesignal_app_id']);
-            $dbRestKey = trim((string)$row['onesignal_rest_key']);
+    $wanted = [
+        'provider' => "varchar(20) NOT NULL DEFAULT ''",
+        'message_id' => "varchar(64) NOT NULL DEFAULT ''",
+        'failed' => "int(11) NOT NULL DEFAULT 0",
+    ];
+    foreach ($wanted as $column => $definition) {
+        $res = $mysqli->query("SHOW COLUMNS FROM tbl_notifications_log LIKE '" . $column . "'");
+        if ($res && $res->num_rows > 0) continue;
+        $mysqli->query("ALTER TABLE tbl_notifications_log ADD COLUMN `$column` $definition");
+    }
+}
+
+function admin_push_settings_payload($mysqli): array
+{
+    $config = push_config($mysqli);
+    $counts = ['total' => 0, 'android' => 0, 'ios' => 0];
+    if ($res = $mysqli->query("SELECT platform, COUNT(*) AS c FROM tbl_push_tokens GROUP BY platform")) {
+        while ($row = $res->fetch_assoc()) {
+            $count = intval($row['c'] ?? 0);
+            $platform = strtolower((string)($row['platform'] ?? ''));
+            $counts['total'] += $count;
+            if ($platform === 'android' || $platform === 'ios') $counts[$platform] = $count;
         }
     }
-    $appId = $dbAppId !== '' ? $dbAppId : trim(app_env('ONESIGNAL_APP_ID'));
-    $restKey = $dbRestKey !== '' ? $dbRestKey : trim(app_env('ONESIGNAL_REST_KEY'));
 
-    $source = '';
-    if ($appId !== '' && $restKey !== '') {
-        $source = ($dbAppId !== '' && $dbRestKey !== '') ? 'settings' : 'env';
-    }
-    return [$appId, $restKey, $source];
+    return [
+        'fcm' => [
+            'configured' => (bool)$config['fcm']['configured'],
+            'project_id' => (string)$config['fcm']['project_id'],
+            'client_email' => (string)$config['fcm']['client_email'],
+            'source' => (string)$config['fcm']['source'],
+            'service_account_set' => $config['fcm']['service_account'] !== null,
+        ],
+        'apns' => [
+            'configured' => (bool)$config['apns']['configured'],
+            'key_id' => (string)$config['apns']['key_id'],
+            'team_id' => (string)$config['apns']['team_id'],
+            'bundle_id' => (string)$config['apns']['bundle_id'],
+            'environment' => (string)$config['apns']['environment'],
+            'source' => (string)$config['apns']['source'],
+            'key_set' => (string)$config['apns']['key_pem'] !== '',
+        ],
+        'devices' => $counts,
+    ];
 }
 
 /** Dispatch table — returns true when the action was handled (echoes + exits). */
@@ -68,41 +84,64 @@ function admin_api_push_action($mysqli, string $action, string $method): bool
     }
 
     // ------------------------------------------------------------------
-    // push_settings — read/update OneSignal credentials in tbl_settings.
-    // The REST key is write-mostly: GET only reveals a masked preview.
+    // push_settings — non-secret metadata + credential uploads.
     // ------------------------------------------------------------------
     if ($action === 'push_settings') {
         if ($isPost) {
             $body = admin_api_body();
             $fields = [];
-            if (isset($body['onesignal_app_id'])) {
-                $fields['onesignal_app_id'] = trim((string)$body['onesignal_app_id']);
+
+            foreach (['apns_key_id', 'apns_team_id', 'apns_bundle_id'] as $key) {
+                if (isset($body[$key])) {
+                    $fields[$key] = substr(trim((string)$body[$key]), 0, 190);
+                }
             }
-            if (isset($body['onesignal_rest_key']) && trim((string)$body['onesignal_rest_key']) !== '') {
-                // Blank means "keep the existing key" — never overwrite with empty.
-                $fields['onesignal_rest_key'] = trim((string)$body['onesignal_rest_key']);
+            if (isset($body['apns_environment'])) {
+                $env = strtolower(trim((string)$body['apns_environment']));
+                $fields['apns_environment'] = $env === 'sandbox' ? 'sandbox' : 'production';
             }
-            if ($fields) {
-                $set = implode(', ', array_map(fn($c) => "`$c` = ?", array_keys($fields)));
-                $stmt = $mysqli->prepare("UPDATE tbl_settings SET $set WHERE id = '1'");
-                if (!$stmt) admin_api_err('Update failed', 500);
-                $types = str_repeat('s', count($fields));
-                $stmt->bind_param($types, ...array_values($fields));
-                $ok = $stmt->execute();
+
+            if (!empty($_FILES['fcm_service_account']['name'])) {
+                $error = push_store_credential($_FILES['fcm_service_account'], 'fcm');
+                if ($error !== '') admin_api_err($error, 422);
+                $stored = push_validate_service_account_file(
+                    push_storage_dir() . '/fcm-service-account.json'
+                );
+                if ($stored) {
+                    $fields['fcm_project_id'] = substr((string)$stored['project_id'], 0, 190);
+                    $fields['fcm_client_email'] = substr((string)$stored['client_email'], 0, 190);
+                }
+            }
+
+            if (!empty($_FILES['apns_key']['name'])) {
+                $error = push_store_credential($_FILES['apns_key'], 'apns');
+                if ($error !== '') admin_api_err($error, 422);
+            }
+
+            if ($fields || !empty($_FILES['fcm_service_account']['name']) || !empty($_FILES['apns_key']['name'])) {
+                push_ensure_settings_table($mysqli);
+                $fields['updated_at'] = time();
+                $columns = array_keys($fields);
+                $values = array_values($fields);
+                $placeholders = implode(',', array_fill(0, count($columns), '?'));
+                $updates = implode(', ', array_map(function ($column) {
+                    return "`$column` = VALUES(`$column`)";
+                }, $columns));
+
+                $sql = "INSERT INTO tbl_push_settings (`id`, `" . implode('`,`', $columns) . "`)
+                        VALUES (1, $placeholders)
+                        ON DUPLICATE KEY UPDATE $updates";
+                $stmt = $mysqli->prepare($sql);
+                if (!$stmt) admin_api_err('Could not save push settings', 500);
+                $stmt->bind_param(str_repeat('s', count($values)), ...$values);
+                if (!$stmt->execute()) admin_api_err('Could not save push settings', 500);
                 $stmt->close();
-                if (!$ok) admin_api_err('Update failed', 500);
+            } elseif (!$_FILES) {
+                admin_api_err('Nothing to save', 422);
             }
         }
 
-        [$appId, $restKey, $source] = admin_push_credentials($mysqli);
-        admin_api_ok([
-            'onesignal_app_id' => $appId,
-            'rest_key_set' => $restKey !== '',
-            'rest_key_preview' => $restKey === '' ? '' : substr($restKey, 0, 4) . str_repeat('•', 12),
-            'configured' => $appId !== '' && $restKey !== '',
-            // 'settings' = saved in the admin panel, 'env' = read from backend/.env.
-            'source' => $source,
-        ]);
+        admin_api_ok(admin_push_settings_payload($mysqli));
     }
 
     // ------------------------------------------------------------------
@@ -127,6 +166,8 @@ function admin_api_push_action($mysqli, string $action, string $method): bool
                 'target_label' => $r['target_label'],
                 'external_link' => $r['external_link'],
                 'recipients' => intval($r['recipients']),
+                'failed' => intval($r['failed'] ?? 0),
+                'provider' => (string)($r['provider'] ?? ''),
                 'status' => $r['status'],
                 'error' => $r['error'],
                 'sent_at' => intval($r['sent_at']),
@@ -136,8 +177,7 @@ function admin_api_push_action($mysqli, string $action, string $method): bool
     }
 
     // ------------------------------------------------------------------
-    // push_send — broadcast to all users (manual, confirmed in the UI).
-    // dry_run=1 validates + previews the payload without calling OneSignal.
+    // push_send — one explicit broadcast to every registered device.
     // ------------------------------------------------------------------
     if ($action === 'push_send') {
         $body = admin_api_body();
@@ -158,19 +198,17 @@ function admin_api_push_action($mysqli, string $action, string $method): bool
             admin_api_err('External link must start with http:// or https://', 422);
         }
 
-        // Optional big-picture upload (mirrors legacy send_notification.php).
         $image = '';
         if (!empty($_FILES['image'])) {
             $image = admin_store_image($_FILES['image'], 'push') ?? '';
         }
+        $imageUrl = $image !== '' ? admin_abs_url('images/' . $image) : '';
 
-        // Deep link: external URL wins; mobile opens data.url on tap.
         $url = $externalLink;
         if ($url === '' && $songId > 0) {
-            $url = admin_abs_url('song/' . $songId); // legacy web route; app ignores non-http taps gracefully
+            $url = admin_abs_url('song/' . $songId);
         }
 
-        // Resolve labels for the log + legacy data fields.
         $targetType = 'all';
         $targetLabel = 'All users';
         $lookup = function ($mysqli, string $sql, int $id): string {
@@ -202,112 +240,94 @@ function admin_api_push_action($mysqli, string $action, string $method): bool
         }
 
         $data = [
-            'cat_id' => $catId, 'artist_id' => $artistId,
-            'album_id' => $albumId, 'song_id' => $songId,
+            'cat_id' => $catId,
+            'artist_id' => $artistId,
+            'album_id' => $albumId,
+            'song_id' => $songId,
             'external_link' => $externalLink,
         ];
         if ($url !== '') $data['url'] = $url;
 
-        // Resolve credentials (tbl_settings first, backend/.env fallback) —
-        // used for both the payload and the send authorization.
-        [$pushAppId, $pushRestKey, $pushSource] = admin_push_credentials($mysqli);
-
-        $fields = [
-            'app_id' => $pushAppId,
-            'included_segments' => ['All'],
-            'headings' => ['en' => $title],
-            'contents' => ['en' => $message],
+        $payload = [
+            'title' => $title,
+            'body' => $message,
+            'image' => $imageUrl,
             'data' => $data,
         ];
-        if ($image !== '') $fields['big_picture'] = admin_abs_url('images/' . $image);
 
-        // Dry run: return the exact payload, log nothing, send nothing.
+        $tokens = push_token_rows($mysqli);
+        if (empty($tokens)) {
+            admin_api_err('No registered devices yet. Open the updated app and allow notifications first.', 422);
+        }
+
+        $config = push_config($mysqli);
+        $hasAndroid = false;
+        $hasIos = false;
+        foreach ($tokens as $row) {
+            if ($row['platform'] === 'android') $hasAndroid = true;
+            if ($row['platform'] === 'ios') $hasIos = true;
+        }
+        if (($hasAndroid && !$config['fcm']['configured']) || ($hasIos && !$config['apns']['configured'])) {
+            admin_api_err(
+                'Push credentials are incomplete for one or more platforms. Configure FCM and/or APNs in Settings.',
+                422
+            );
+        }
+
         if ($dryRun) {
             admin_api_ok([
                 'dry_run' => true,
-                'payload' => $fields,
+                'payload' => [
+                    'notification' => ['title' => $title, 'body' => $message, 'image' => $imageUrl],
+                    'data' => $data,
+                ],
+                'devices' => [
+                    'total' => count($tokens),
+                    'android' => $hasAndroid,
+                    'ios' => $hasIos,
+                ],
                 'target' => ['type' => $targetType, 'label' => $targetLabel],
-                'source' => $pushSource,
             ]);
         }
 
-        if ($pushAppId === '' || $pushRestKey === '') {
-            admin_api_err('OneSignal is not configured — set the App ID and REST key in Settings (or backend/.env)', 422);
-        }
+        $result = push_dispatch($mysqli, $payload);
+        $ok = $result['sent'] > 0;
+        $status = $ok ? 'sent' : 'failed';
+        $error = implode('; ', array_slice($result['errors'], 0, 3));
+        if (mb_strlen($error) > 500) $error = mb_substr($error, 0, 500);
 
-        // Fire the broadcast (Basic auth = current OneSignal v1 convention).
-        $ch = curl_init();
-        curl_setopt_array($ch, [
-            CURLOPT_URL => 'https://onesignal.com/api/v1/notifications',
-            CURLOPT_POST => true,
-            CURLOPT_HTTPHEADER => [
-                'Content-Type: application/json; charset=utf-8',
-                'Authorization: Basic ' . $pushRestKey,
-            ],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 20,
-            CURLOPT_POSTFIELDS => json_encode($fields),
-        ]);
-        $response = curl_exec($ch);
-        $curlErr = curl_error($ch);
-        curl_close($ch);
-
-        $logId = 0;
-        $ok = false;
-        $recipients = 0;
-        $oneSignalId = '';
-        $error = '';
-
-        if ($response === false || $response === '') {
-            $error = 'Network error: ' . ($curlErr ?: 'no response');
-        } else {
-            $parsed = json_decode($response, true);
-            if (!is_array($parsed)) {
-                $error = 'Invalid response from OneSignal';
-            } elseif (!empty($parsed['errors'])) {
-                $error = 'OneSignal: ' . implode(', ', array_map('strval', $parsed['errors']));
-            } else {
-                $ok = true;
-                $recipients = intval($parsed['recipients'] ?? 0);
-                $oneSignalId = substr((string)($parsed['id'] ?? ''), 0, 64);
-            }
-        }
-
-        // Always record the attempt.
+        admin_push_ensure_log_columns($mysqli);
         $stmt = $mysqli->prepare(
             'INSERT INTO tbl_notifications_log
                 (admin_id, title, message, image, target_type, target_id, target_label,
-                 external_link, onesignal_id, recipients, status, error, sent_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                 external_link, provider, message_id, recipients, failed, status, error, sent_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
+        $logId = 0;
         if ($stmt) {
-            // admin_id is stashed by admin_api.php after auth (admin_api_require_auth).
             $adminId = intval($GLOBALS['admin_api_admin_id'] ?? 0);
             $targetId = $catId ?: ($artistId ?: ($albumId ?: $songId));
-            $status = $ok ? 'sent' : 'failed';
+            $provider = ($hasAndroid && $hasIos) ? 'fcm+apns' : ($hasAndroid ? 'fcm' : 'apns');
             $sentAt = time();
-            // types: i a-min d i n   => adminId, title, message, image, targetType,
-            //        targetId, targetLabel, externalLink, oneSignalId, recipients, status, error, sentAt
             $stmt->bind_param(
-                'issssisssissi',
+                'issssissssiissi',
                 $adminId, $title, $message, $image, $targetType,
-                $targetId, $targetLabel, $externalLink, $oneSignalId,
-                $recipients, $status, $error, $sentAt
+                $targetId, $targetLabel, $externalLink, $provider,
+                $result['message_id'], $result['sent'], $result['failed'],
+                $status, $error, $sentAt
             );
-            if (!$stmt->execute()) {
-                $error = $error !== '' ? $error : 'Could not write send log';
-            } else {
-                $logId = intval($stmt->insert_id);
-            }
+            if ($stmt->execute()) $logId = intval($stmt->insert_id);
             $stmt->close();
         }
 
-        if (!$ok) admin_api_err($error !== '' ? $error : 'Send failed', 502);
+        if (!$ok) {
+            admin_api_err($error !== '' ? $error : 'Push could not be delivered', 502);
+        }
 
         admin_api_ok([
             'log_id' => $logId,
-            'recipients' => $recipients,
-            'onesignal_id' => $oneSignalId,
+            'recipients' => $result['sent'],
+            'failed' => $result['failed'],
             'target' => ['type' => $targetType, 'label' => $targetLabel],
         ]);
     }

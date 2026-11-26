@@ -32,7 +32,7 @@ change (noted with reason).
 | ID | Issue | Status |
 |----|-------|--------|
 | P2-1 | Theme preference persisted in SecureStore (keystore read for a non-secret value). | Fixed — theme now persists via AsyncStorage. Existing installs fall back to the system theme once. |
-| P2-2 | A developer-facing OneSignal alert ("Your OneSignal SDK integration is complete!") was shown to users before the push prompt. | Fixed — localized rationale with Allow / Not now. |
+| P2-2 | A developer-facing SDK alert ("Your SDK integration is complete!") was shown to users before the push prompt. | Fixed — localized rationale with Allow / Not now. |
 | P2-3 | Force-update compared versions with `!==`, so downgrades and non-semver strings triggered the blocking modal. | Fixed — semver comparison, only newer remote versions block. |
 | P2-4 | `MusicListItem` artwork had no `cachePolicy`/`recyclingKey`; the home avatar was a request to `ui-avatars.com` carrying theme colors. | Fixed — cached keyed artwork; local avatar placeholder. |
 | P2-5 | Dead offline-downloads feature: Downloads tab, `file-picker.tsx` (528 lines, `expo-file-system`), download columns. | Fixed — tab and unused picker removed; legacy columns kept to avoid a destructive migration. |

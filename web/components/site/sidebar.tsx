@@ -13,8 +13,8 @@
  * - Collapsed rail: tooltips (ab Tooltip) on every icon.
  * - Below md the panel is hidden — the phone keeps MobileTabBar/drawer.
  *
- * User playlists live in useSitePlaylists (localStorage — the web twin of
- * the app's local SQLite playlists); editorial ones stay server-side.
+ * User playlists live in useSitePlaylists (account-backed and shared with the
+ * mobile app); editorial ones stay in the curated catalogue.
  */
 
 import Link from "next/link";
@@ -397,7 +397,7 @@ function PlaylistSection({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div className="space-y-0.5">
-        {/* User-created playlists (localStorage), newest first. */}
+        {/* Account playlists, newest first. */}
         <AnimatePresence initial={false}>
           {userPlaylists.map((playlist) => (
             <motion.div

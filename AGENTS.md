@@ -4,7 +4,7 @@
 
 **Jambh Bhakti** is a full-stack devotional music streaming app.
 
-- **Backend:** PHP 7.4 + MySQL + OneSignal 
+- **Backend:** PHP 7.4 + MySQL + FCM/APNs
 - **Mobile:** React Native 0.86 + Expo SDK 57 (TypeScript)
 - **Active Project:** `mobile/` (BNA UI)
 
@@ -178,7 +178,7 @@ refactor: extract API service layer
 - [x] Songs play from streaming URLs
 - [x] Search returns results
 - [x] Favorites sync with server
-- [x] Push notifications received 
+- [x] Push notifications received
 - [x] Ads display correctly
 
 
@@ -201,7 +201,6 @@ Create `.env` in `mobile/`:
 EXPO_PUBLIC_API_URL=http://localhost:8000/api.php
 EXPO_PUBLIC_ADMOB_ANDROID_APP_ID=ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy
 EXPO_PUBLIC_ADMOB_IOS_APP_ID=ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy
-EXPO_PUBLIC_ONESIGNAL_APP_ID=your_onesignal_app_id
 ```
 
 ---
@@ -226,7 +225,7 @@ App Launch → Check stored token
 
 ### Auth Storage
 - Store `user_id`, `user_name`, `user_email` in Zustand (persisted to AsyncStorage)
-- Store OneSignal push token on server after login
+- Store the native FCM/APNs device token on the server after login
 - Clear all data on logout
 
 ---
@@ -238,7 +237,7 @@ App Launch → Check stored token
 3. **Never commit** `node_modules/` or build artifacts
 4. **Always use** test ad IDs in development
 5. **Always use** test ad IDs in development
-6. **Always use** test OneSignal credentials in development
+6. **Always use** test Firebase/APNs credentials in development
 7. **Rotate** any exposed keys immediately
 
 ---
@@ -275,8 +274,8 @@ App Launch → Check stored token
 - Check network permissions in `app.json`
 
 **Push notifications not working:**
-- Ensure OneSignal App ID is configured in backend settings
-- Check OneSignal REST API key in backend settings
+- Ensure FCM/APNs credentials are configured in the admin push settings
+- Check the Firebase service account and APNs `.p8` key
 - Test with Expo push notification tool
 
 ---
@@ -336,7 +335,7 @@ App Launch → Check stored token
 |----------|--------|------|
 | Active project: `mobile/` | LOCKED | 2026-09-08 |
 | Package manager: `npm` | LOCKED | 2026-09-08 |
-| Push notifications: OneSignal | LOCKED | 2026-09-08 |
+| Push notifications: FCM + APNs | LOCKED | 2026-11-24 |
 | Ads: AdMob | LOCKED | 2026-09-08 |
 | State management: Zustand | LOCKED | 2026-09-08 |
 | Navigation: Expo Router | LOCKED | 2026-09-08 |

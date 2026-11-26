@@ -30,6 +30,7 @@ import { Search, Music, Play, Mic, Disc, ChevronRight, X } from "lucide-react-na
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTranslation } from "@/lib/i18n";
 import { useTabBarScrollSync } from "@/hooks/useTabBarScrollSync";
+import { useTabBarLayout } from "@/lib/navigation/tabBarLayout";
 
 const SEARCH_TABS = ["Songs", "Artists", "Albums"] as const;
 type SearchTab = (typeof SEARCH_TABS)[number];
@@ -52,6 +53,7 @@ export default function SearchScreen() {
   const { searchText, setSearchText } = useSearch();
   const { t } = useTranslation();
   const { onScrollWorklet } = useTabBarScrollSync();
+  const { contentBottomPadding } = useTabBarLayout();
   const scrollHandler = useAnimatedScrollHandler((event) => {
     onScrollWorklet(event);
   });
@@ -351,7 +353,7 @@ export default function SearchScreen() {
           data={results}
           renderItem={renderItem}
           keyExtractor={resultKey}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: contentBottomPadding }]}
           showsVerticalScrollIndicator={false}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
@@ -422,7 +424,6 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingBottom: 100,
   },
   footer: { paddingVertical: 20 },
   songCard: {

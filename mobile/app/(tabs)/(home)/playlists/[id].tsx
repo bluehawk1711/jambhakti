@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColor } from '@/hooks/useColor';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
+import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { MusicList } from '@/components/MusicList';
 import { Text } from '@/components/ui/text';
 import { BackButton } from '@/components/ui/back-button';
@@ -58,6 +59,7 @@ export default function PlaylistDetailScreen() {
   const feedback = useHaptics();
   const deleteDialog = useAlertDialog();
   const { onScrollWorklet } = useTabBarScrollSync();
+  const { contentBottomPadding } = useTabBarLayout();
 
   const [songs, setSongs] = useState<Song[]>([]);
   // "u-…" ids are the listener's own playlist (rename/delete/reorder/remove
@@ -303,7 +305,7 @@ export default function PlaylistDetailScreen() {
           data={songs}
           listItemHeight={REORDER_SLOT_HEIGHT}
           onDragEnd={handleDragEnd}
-          contentContainerStyle={styles.reorderList}
+          contentContainerStyle={[styles.reorderList, { paddingBottom: contentBottomPadding }]}
           showsVerticalScrollIndicator={false}
           backgroundItem={
             <View
@@ -324,7 +326,7 @@ export default function PlaylistDetailScreen() {
           onScroll={onScrollWorklet}
           onRemoveSong={isUserPlaylist ? (song) => void handleRemoveSong(song) : undefined}
           removeSongLabel={t('playlists.removeSong', 'Remove from playlist')}
-          contentContainerStyle={{ paddingBottom: 120 }}
+          contentContainerStyle={{ paddingBottom: contentBottomPadding }}
         />
       )}
 

@@ -19,6 +19,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { Text } from '@/components/ui/text';
 import { ErrorState } from '@/components/ui/skeleton';
 import { useTranslation } from '@/lib/i18n';
+import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 
 const { width } = Dimensions.get('window');
 const CARD_GAP = 16;
@@ -33,6 +34,7 @@ export default function ArtistsScreen() {
   const primaryForeground = useColor('primaryForeground');
   const border = useColor('border');
   const { t } = useTranslation();
+  const { contentBottomPadding } = useTabBarLayout();
 
   const artistsQuery = useArtistsInfinite();
   const artists = useMemo(
@@ -112,7 +114,7 @@ export default function ArtistsScreen() {
           renderItem={renderArtist}
           numColumns={2}
           columnWrapperStyle={styles.column}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: contentBottomPadding }]}
           showsVerticalScrollIndicator={false}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
@@ -141,7 +143,7 @@ const styles = StyleSheet.create({
   loadingText: { fontSize: 14 },
   errorState: { flex: 1, justifyContent: 'center' },
   footer: { paddingVertical: 20 },
-  listContent: { paddingHorizontal: 20, paddingBottom: 120 },
+  listContent: { paddingHorizontal: 20 },
   column: { gap: CARD_GAP, marginBottom: CARD_GAP },
   artistCard: { alignSelf: 'flex-start' },
   artistImageContainer: {

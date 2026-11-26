@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * Playlists directory — user-created playlists (localStorage) lead, the
- * admin-curated grid follows via the shared ListPage + MediaCard.
+ * Playlists directory — account playlists lead, the admin-curated grid
+ * follows via the shared ListPage + MediaCard.
  */
 
 import { useState } from "react";
@@ -41,7 +41,7 @@ export default function PlaylistsPage() {
       emptyTitle="No playlists yet"
       emptyHint="Create your first playlist, or play one of the curated mixes."
     >
-      {/* User-created playlists — the web twin of the app's local lists. */}
+      {/* Account playlists — shared with the mobile app. */}
       <section className="mb-8 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-black tracking-tight text-ink">
@@ -68,8 +68,8 @@ export default function PlaylistsPage() {
             <span className="flex size-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
               <ListMusic className="size-5" />
             </span>
-            Create your first playlist — it stays on this device, just like in
-            the app.
+            Create your first playlist — it is saved to your account and
+            appears in the app too.
           </button>
         ) : (
           <CardGrid>

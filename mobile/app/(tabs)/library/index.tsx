@@ -8,6 +8,7 @@ import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
 import { useOffline } from '@/hooks/useOffline';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
+import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { useFavorites, usePlaylists } from '@/lib/api/queries';
 import { getRecentPlays } from '@/lib/db/database';
 import { useTranslation } from '@/lib/i18n';
@@ -33,6 +34,7 @@ export default function LibraryScreen() {
   const { t } = useTranslation();
   const isOffline = useOffline();
   const { onScrollWorklet } = useTabBarScrollSync();
+  const { contentBottomPadding } = useTabBarLayout();
   const listScrollHandler = useAnimatedScrollHandler((event) => {
     onScrollWorklet(event);
   });
@@ -123,7 +125,7 @@ export default function LibraryScreen() {
       showDuration
       showArtist
       onScroll={onScrollWorklet}
-      contentContainerStyle={styles.listFill}
+      contentContainerStyle={[styles.listFill, { paddingBottom: contentBottomPadding }]}
     />
   );
 
@@ -249,7 +251,7 @@ export default function LibraryScreen() {
                   }
                 />
               ))}
-              <View style={styles.bottomSpacer} />
+              <View style={{ height: contentBottomPadding }} />
             </Animated.ScrollView>
           )
         ) : selectedTab === 'Liked Songs' ? (
@@ -339,15 +341,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     flexGrow: 1,
     justifyContent: 'flex-start',
-    paddingBottom: 120,
   },
   stateFill: {
     flex: 1,
     justifyContent: 'center',
     paddingBottom: 80,
-  },
-  bottomSpacer: {
-    height: 120,
   },
   srLoading: {
     position: 'absolute',

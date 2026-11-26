@@ -17,6 +17,8 @@ interface UseAutoExpandMiniPlayerParams {
   /** Route + track identity: manual ownership resets when either changes. */
   pathname: string;
   track: QueueItem | null;
+  /** Docked mode keeps the bar expanded already; ignore floating-bar signals. */
+  autoExpandEnabled?: boolean;
 }
 
 /**
@@ -43,13 +45,15 @@ export function useAutoExpandMiniPlayer({
   setExpanded,
   pathname,
   track,
+  autoExpandEnabled = true,
 }: UseAutoExpandMiniPlayerParams) {
   // Pref read here so the bar only consumes the returned callback.
   // `?? true`: installs persisted before the key existed lack it (persist's
   // shallow merge replaces the whole settings object).
-  const enabled = usePlayerStore(
+  const prefEnabled = usePlayerStore(
     (s) => s.settings.autoExpandMiniPlayer ?? true
   );
+  const enabled = prefEnabled && autoExpandEnabled;
   const { visible: tabBarVisible } = useTabBarVisibility();
 
   //  - expandedRef: current visual state for the JS-side handler;

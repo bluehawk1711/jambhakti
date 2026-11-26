@@ -1,7 +1,7 @@
 # Jambh Bhakti — Complete Setup & Production Guide
 
 Everything required to take Jambh Bhakti from a fresh machine to a fully wired
-production stack: Google OAuth, Firebase, OneSignal push, AdMob + ads.txt,
+production stack: Google OAuth, Firebase, direct FCM/APNs push, AdMob + ads.txt,
 database migration, and every GitHub Actions secret / environment variable.
 
 **Audience:** the maintainer setting this up on a new machine, a new GitHub
@@ -19,8 +19,8 @@ client IDs, package names, app IDs are not secrets).
 1. [System map & prerequisites](#1--system-map--prerequisites)
 2. [Configuration model (read this first)](#2--configuration-model-read-this-first)
 3. [Google Cloud project & OAuth clients](#3--google-cloud-project--oauth-clients)
-4. [Firebase project & service account](#4--firebase-project--service-account)
-5. [OneSignal — full push configuration](#5--onesignal--full-push-configuration)
+4. [Firebase (Android FCM) — project, files & upload](#4--firebase-android-fcm--project-files--upload)
+5. [Push delivery — APNs, admin sending & device verification](#5--push-delivery--apns-admin-sending--device-verification)
 6. [AdMob — full setup, ads.txt & publisher ID](#6--admob--full-setup-adstxt--publisher-id)
 7. [Database — fresh install & migrating an existing DB](#7--database--fresh-install--migrating-an-existing-db)
 8. [GitHub Actions — environments & every secret](#8--github-actions--environments--every-secret)
@@ -44,21 +44,18 @@ client IDs, package names, app IDs are not secrets).
                     └──────────────┬───────────────────────────────┘
                                    │ ID tokens (audience check)
    ┌────────────┐   user_google_login  ┌──────────────────────────┐
-   │  Mobile    │ ───────────────────► │  PHP backend (InfinityFree)│
-   │  (Expo)    │  api.php (32+ methods│  htdocs/ + backend/.env   │
-   └─────┬──────┘   + save_push_token) └──────────┬───────────────┘
-         │                                        │
-         │ OneSignal SDK                MySQL (InfinityFree phpMyAdmin)
-         │ • App ID (public)            tbl_settings (runtime config:
-         │ • external id = user id       ads, push ids, package_name)
-         │ • push token → save_push_token│
-         ▼                                │ REST key (server-side only)
-   ┌──────────────────┐                   ▼
-   │    OneSignal     │ ◄── Firebase service account JSON    ┌─────────────┐
-   │  (push delivery) │ ◄── APNs .p8 key (iOS)               │   Firebase  │
-   └──────────────────┘                                     │ (FCM creds) │
-                                                            └─────────────┘
-   ┌────────────┐  NEXT_PUBLIC_*   ┌──────────────┐
+   │  Mobile    │ ───────────────────► │  PHP backend              │
+   │  (Expo)    │  api.php + push APIs │  htdocs/ + backend/.env   │
+   └─────┬──────┘                      └──────┬───────────────────┘
+         │                                    │
+         │ expo-notifications                 │ MySQL (tbl_push_tokens,
+         │ native FCM / APNs token            │ tbl_push_settings, send log)
+         ▼                                    ▼
+   ┌──────────────────┐   FCM HTTP v1   ┌──────────────┐
+   │ Firebase / APNs  │ ◄────────────── │ Push service │
+   │ (delivery only)  │   APNs HTTP/2   │ (PHP)        │
+   └──────────────────┘                 └──────────────┘
+   ┌────────────┐  EXPO_PUBLIC_*   ┌──────────────┐
    │  AdMob     │ ◄── unit ids ─── │ GitHub Actions│  build-apk / build-aab /
    │  (in-app)  │                  │  (3 build +    │  build-ios / deploy-backend
    └────────────┘                  │   1 deploy)    │
@@ -67,14 +64,15 @@ client IDs, package names, app IDs are not secrets).
    │  (website) │  ads.txt in web/public  ▼
    └────────────┘                  Next.js site (web/) — deployed separately
 ```
+```
 
-### 1.2 The four things you will create externally
+### 1.2 The things you will create externally
 
 | # | Account | Created in | Feeds |
 |---|---------|-----------|-------|
 | 1 | **Google Cloud project** + OAuth consent + 3 client IDs | console.cloud.google.com | Google sign-in (web/mobile) |
-| 2 | **Firebase project** + **service account JSON** | console.firebase.google.com | OneSignal Android push (FCM) |
-| 3 | **OneSignal app** + FCM/APNs credentials | onesignal.com | Push notifications |
+| 2 | **Firebase project** + Android `google-services.json` + service account JSON | console.firebase.google.com | Android FCM push |
+| 3 | **Apple Developer key** (APNs `.p8`, Key ID, Team ID) | developer.apple.com | iOS push |
 | 4 | **AdMob account** + apps + ad units (+ AdSense for the site) | admob.google.com | In-app ads, website ads, ads.txt |
 
 ### 1.3 Prerequisites
@@ -84,7 +82,7 @@ client IDs, package names, app IDs are not secrets).
 - **GitHub account** with admin access to `bluehawk1711/jambhakti` (for
   Settings → Secrets and environments)
 - **Apple Developer Program** ($99/yr) — required for iOS signing/push
-- **Google account(s)** for Cloud Console, Firebase, AdMob, OneSignal
+- **Google account(s)** for Cloud Console, Firebase, AdMob
 - `gh` CLI authenticated (`gh auth status`) — used for all secret commands
   below; the web UI path is given alongside each one
 
@@ -120,22 +118,25 @@ Two scopes exist (Settings → Secrets and variables → Actions):
 Read by `includes/env.php` on every request. **Never deployed by CI** —
 `deploy-backend.yml` explicitly excludes `**/.env` from the FTP push, so you
 create it manually on the host (§9). Contains the real secrets:
-`DB_PASSWORD`, `STREAM_SECRET`, `ONESIGNAL_REST_KEY`, `SMTP_PASSWORD`.
+`DB_PASSWORD`, `STREAM_SECRET`, `SMTP_PASSWORD`, and optional FCM/APNs credential paths.
 
 ### Tier 3 — Database `tbl_settings` row `id=1` (runtime, admin-editable)
 
-Wins over `.env` for the keys it holds (see `includes/admin_push.php`: a
-non-blank `tbl_settings.onesignal_app_id` beats `ONESIGNAL_APP_ID` from
-`.env`). Holds: `package_name`, `onesignal_app_id`, `onesignal_rest_key`,
-every AdMob column (§6), privacy policy, update prompts. Edited from the web
-admin (settings cards) or the legacy PHP admin (`settings.php` tabs).
+Holds app-wide, non-secret settings: `package_name`, every AdMob column (§6),
+privacy policy, update prompts. Push credentials do **not** live here: FCM/APNs
+files are stored under `backend/storage/push/` and their non-secret metadata
+(project id, Key ID, Team ID, bundle id, environment) in `tbl_push_settings`.
+Edited from the web admin (`/push` and settings cards) or the legacy PHP admin
+(`settings.php` tabs).
 
 ### Tier 4 — Committed app config (`mobile/app.json`)
 
-Public, version-controlled fallbacks: `extra.*` (OneSignal app id, test AdMob
-ids, salt), plugin config (`react-native-google-mobile-ads` app ids —
-**baked into the native manifest**), entitlements, plugin list. Env vars
-override `extra` where the code reads `env.X || extra.X`.
+Public, version-controlled fallbacks: `extra.*` (test AdMob ids, salt),
+plugin config (`react-native-google-mobile-ads` app ids and
+`expo-notifications` — **baked into the native manifest**), entitlements,
+plugin list. Env vars override `extra` where the code reads `env.X || extra.X`.
+The Firebase `google-services.json` is referenced by
+`android.googleServicesFile` but is never committed.
 
 ### Tier 5 — Local dev `.env` files (never committed; `.gitignore` covers `.env`)
 
@@ -151,9 +152,9 @@ override `extra` where the code reads `env.X || extra.X`.
    equal `API_SALT_KEY` (backend `.env`); `EXPO_PUBLIC_PACKAGE_NAME` must
    equal `API_PACKAGE_NAME` (`.env`) **and** `tbl_settings.package_name`.
 2. Per-environment values (API URL!) go in **environment** secrets, not repo.
-3. True secrets (`REST key`, `STREAM_SECRET`, keystores, `.p8`, service
-   account JSON) live only in Tier 2 / GitHub secrets — never in Tiers 1/4/5
-   committed files.
+3. True secrets (`STREAM_SECRET`, keystores, `.p8`, service account JSON,
+   `google-services.json`) live only in Tier 2 / GitHub secrets or
+   `backend/storage/push/` — never in committed files.
 4. A secret with a trailing newline gets it stripped by the workflows
    (`tr -d '[:space:]'`), but **pad nothing** — paste values exactly.
 
@@ -376,212 +377,319 @@ Failure messages you may see and what they mean:
 
 ---
 
-## 4 — Firebase project & service account
+## 4 — Firebase (Android FCM) — project, files & upload
 
-**Why:** OneSignal delivers Android push over **FCM (Firebase Cloud
-Messaging)**. OneSignal's server needs *your* Firebase project's **service
-account** to obtain an OAuth token that can message your app's FCM tokens.
-New OneSignal apps **cannot** use OneSignal's shared sender — without your
-own credentials Android push silently never arrives.
 
-> Two different files, do not confuse them:
+
+**Why:** Android push is sent directly to **FCM HTTP v1**. The backend signs a
+
+Google OAuth assertion with your Firebase **service account**, and the app
+
+registers its native FCM token through `expo-notifications`.
+
+
+
+> Three different artifacts — do not mix them up:
+
 >
-> | File | Goes to | Purpose |
-> |------|---------|---------|
-> | **Service account JSON** (`service-account-….json`) | **OneSignal dashboard only** | server-side FCM authorization |
-> | **`google-services.json`** | **your app repo/build** (never OneSignal) | tells the SDK which Firebase project/Sender ID to register with |
 
-### 4.1 Create the Firebase project
+> | File | Goes where | Purpose |
+
+> |------|-----------|---------|
+
+> | **Service account JSON** | **web admin → Push → Credentials** (stored in `backend/storage/push/`) | server-side FCM authorization |
+
+> | **`google-services.json`** | **`mobile/google-services.json` at build time** (never committed) | tells the Android app which Firebase project to register with |
+
+> | **APNs `.p8`** | **web admin → Push → Credentials** | iOS delivery (§5) |
+
+
+
+### 4.1 Create the Firebase project and Android app
+
+
 
 1. <https://console.firebase.google.com/> → **Add project** → name
-   `Jambh Bhakti` → Google Analytics: your choice (not required for push; if you
-   enable it, link it later for AdMob attribution) → **Create project**.
-2. **Project settings → General → Your apps → Add app → Android:**
-   - Package name: `com.jambhbhakti.app` (exact)
+
+   `Jambh Bhakti` → Google Analytics optional → **Create project**.
+
+2. **Project settings → General → Your apps → Add app → Android**:
+
+   - Package name: `com.jambhbhakti.app` (**exact**)
+
    - Nickname: `Jambh Bhakti Android`
-   - (Optional, recommended) register the iOS app too: bundle id
-     `com.jambhbhakti.app`. OneSignal iOS uses **APNs directly**, not FCM, so
-     this is only needed if you later use Firebase on iOS.
-3. **Do not download `google-services.json` yet unless you take the optional
-   path in §4.4.**
 
-### 4.2 Create and upload the service account (the critical step)
+3. **Download `google-services.json`** from the Android app card.
 
-1. Firebase console → **Project settings → Service accounts** tab →
-   **Generate new private key** → confirm. A `project-id-xxxxx.json` file
-   downloads **once**.
-2. Treat it as a password: **never commit it, never paste it in chat, never
-   put it in `mobile/`.** Store it in your password manager.
-3. OneSignal dashboard → your app → **Settings → Platforms → Google Android
-   (FCM)** → **Upload your Firebase Service Account Key JSON** → select the
-   file → **Save**.
-   - Dashboard wording varies by version; the same upload also appears under
-     **Settings → Keys & IDs → Firebase credentials** or during the *Add
-     platform* wizard. Look for “Service Account”, not “Server key” (the
-     legacy `key=…` FCM API is dead).
-4. Confirm the platform shows **enabled/green** with your Firebase project id.
+4. Place it at `mobile/google-services.json` for local native builds.
 
-**Rotation:** re-generate the key in Firebase and re-upload to OneSignal
-whenever a key is exposed or annually as hygiene. Old keys stay valid until
-explicitly deleted in Firebase (delete rotated keys there).
+   `app.json` already references `./google-services.json` and
+
+   `mobile/.gitignore` excludes it.
+
+
+
+**CI builds:** the file must exist before `expo prebuild`. Store it once as a
+
+base64 secret and let the workflows materialize it:
+
+
+
+```bash
+
+gh secret set GOOGLE_SERVICES_JSON_B64 -b "$(base64 -w0 mobile/google-services.json)"
+
+# workflows decode it into mobile/google-services.json before prebuild
+
+```
+
+
+
+If the package in the JSON does not match `com.jambhbhakti.app`, prebuild
+
+fails with `No matching client found for package name`.
+
+
+
+### 4.2 Create and upload the service account
+
+
+
+1. Firebase console → **Project settings → Service accounts** →
+
+   **Generate new private key** → confirm. The JSON downloads **once**.
+
+2. Treat it as a password: never commit it, never put it in `mobile/`.
+
+3. Web admin → **Push → Credentials → Firebase service account** → upload the
+
+   JSON. The backend validates it, stores it at
+
+   `backend/storage/push/fcm-service-account.json` (mode `0600`, deny-all
+
+   `.htaccess`), and records `project_id` / `client_email` in
+
+   `tbl_push_settings`.
+
+4. The card must show **FCM configured** with the right project id.
+
+
+
+If the admin upload is not possible, the backend falls back to
+
+`FCM_SERVICE_ACCOUNT_PATH` (and optional `FCM_PROJECT_ID`) in
+
+`backend/.env`; see `backend/.env.example`. Uploaded credentials win.
+
+
+
+**Rotation:** generate a new key in Firebase, upload it in the same card, then
+
+delete the old key in Firebase. Rotate immediately if a key is exposed.
+
+
 
 ### 4.3 Verify FCM end-to-end
 
-1. §5.7 sends a test notification from the OneSignal dashboard.
-2. If it fails: platform not enabled → wrong project (service account from a
-   *different* Firebase project than the one the device registers with) →
-   device has no Google Play Services → app never registered (§5.5).
 
-### 4.4 Optional but recommended: ship `google-services.json`
 
-Today `mobile` runs **react-native-onesignal 5.5.12**. OneSignal's
-`googleServicesFile` support requires **≥ 5.5.16** — on the installed
-version the file is *safe but inert* (the SDK registers through OneSignal's
-shared sender). To own the registration path yourself:
+Real delivery requires a physical Android device with Google Play Services and
 
-1. `cd mobile && npm install react-native-onesignal@latest` (and
-   `onesignal-expo-plugin@latest` if you want the Firebase Installation ID
-   flag — note its `enableFirebaseInstallationId` also needs
-   `firebase-messaging ≥ 25.1.2`, minSdk 23).
-2. Firebase console → Project settings → General → your Android app →
-   **Download `google-services.json`** → place it at `mobile/google-services.json`.
-   The client entry must match `com.jambhbhakti.app` **exactly** or prebuild
-   fails with `No matching client found for package name`.
-3. Add to `mobile/app.json`:
-   ```json
-   "android": { "googleServicesFile": "./google-services.json" }
-   ```
-4. **It must never be committed** — add `mobile/google-services.json` and
-   `google-services.json` to `.gitignore` (they are *not* covered today, see
-   §13), and materialize it in CI from a GitHub secret (base64) before
-   `expo prebuild`, exactly like the `.env` files:
-   ```bash
-   # store: gh secret set GOOGLE_SERVICES_JSON_B64 -b "$(base64 -w0 mobile/google-services.json)"
-   printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > mobile/google-services.json
-   ```
-   *(Add that step to the Android workflows when you adopt this path — the
-   workflows do not have it yet.)*
-5. Rebuild the native project (`npx expo prebuild -p android` locally, or a
-   fresh CI build — CI runs prebuild every time).
+a development/release build (not Expo Go). The quickest check is:
+
+
+
+1. Sign in on the device and allow notifications.
+
+2. Confirm a row appears in `tbl_push_tokens` with `platform='android'`.
+
+3. Web admin → Push → **Dry run** (validates credentials and payload without
+
+   sending), then send a test broadcast to all devices.
+
+4. The history row should show `sent`, `provider=fcm`, and a recipient count.
+
+
+
+If the token row exists but delivery fails, check that the service account and
+
+`google-services.json` come from the **same Firebase project**, and that the
+
+device has Play Services.
+
+
 
 ---
 
-## 5 — OneSignal — full push configuration
 
-### 5.1 Account & app
 
-- Sign up at <https://onesignal.com> → **New App/Website** → name
-  `Jambh Bhakti` → platforms: **Android, iOS** (Web only if you later add web
-  push) → target SDK: **React Native / Expo**.
-- Existing production values (already wired in this repo):
-  - **OneSignal App ID** (public, safe in the binary):
-    `6ea62e6d-a9a4-4d98-953f-682192b5ad96`
-  - **REST API Key** (server-only secret): lives in `backend/.env`
-    (`ONESIGNAL_REST_KEY`) and/or `tbl_settings.onesignal_rest_key`. Find it
-    under **Settings → Keys & IDs**.
-- Keys & IDs page is the source of truth for both.
+## 5 — Push delivery — APNs, admin sending & device verification
 
-### 5.2 Platform: Android (FCM)
 
-Upload the Firebase service account from §4.2 (Settings → Platforms →
-Google Android). Nothing else: no server key, no legacy FCM API.
 
-### 5.3 Platform: iOS (APNs)
+### 5.1 Create the APNs key
+
+
 
 1. Apple Developer → **Certificates, Identifiers & Profiles → Keys** → `+`
-   → name `OneSignal APNs` → check **Apple Push Notifications service
-   (APNs)** → continue → **Download** the `.p8` file (**only downloadable
-   once** — store it in your password manager) → note **Key ID** and your
-   **Team ID**.
-2. OneSignal → Settings → Platforms → **Apple iOS** → upload the `.p8` →
-   enter **Team ID** + **Key ID** → set the environment:
-   - **Production** for App Store **and ad-hoc** builds (ad-hoc installs use
-     the production APNs environment).
-   - **Sandbox/Development** only for development-signed device builds. The
-     iOS workflow's dev build is a **simulator** build (no push), so keep
-     Production in practice.
-3. The bundle id `com.jambhbhakti.app` must have the **Push Notifications
-   capability** (automatic once a push-enabled profile exists — §8.5).
 
-### 5.4 Backend wiring (sending)
+   → name `Jambh Bhakti APNs` → enable **Apple Push Notifications service
 
-- **Precedence** (`includes/admin_push.php`): `tbl_settings` values win when
-  non-blank; `backend/.env` `ONESIGNAL_APP_ID` / `ONESIGNAL_REST_KEY` are the
-  fallback.
-- Edit from the **web admin → Push settings card** (writes via
-  `admin_api` → `push_settings`; a blank REST key keeps the old one) or set
-  the `.env` values directly. `includes/connection.php` also defines
-  `ONESIGNAL_APP_ID` / `ONESIGNAL_REST_KEY` constants from `tbl_settings`.
-- Sending paths:
-  - **Manual composer** (web admin) → `includes/admin_push.php` →
-    `POST https://onesignal.com/api/v1/notifications` with
-    `Authorization: key=…` → every send is appended to
-    `tbl_notifications_log` (003 migration).
-  - **Transactional**: `includes/function.php::send_push()` used by API
-    flows; token registration via API method **`save_push_token`** (stores
-    `player_id` + platform in `tbl_push_tokens`, 001 migration).
-- **The REST key must never reach a client** — it can push to every user.
+   (APNs)** → continue → **Download** the `.p8` (**one download only**) →
 
-### 5.5 Mobile wiring (receiving)
+   note the **Key ID** and your **Team ID**.
+
+2. Ensure the App ID `com.jambhbhakti.app` has the **Push Notifications**
+
+   capability and that your provisioning profile includes it.
+
+3. Web admin → **Push → Credentials → Apple APNs**:
+
+   - upload the `.p8`
+
+   - **Key ID** and **Team ID** from Apple
+
+   - **Bundle ID**: `com.jambhbhakti.app`
+
+   - **Environment**:
+
+     - `production` for App Store and ad-hoc/TestFlight builds
+
+     - `sandbox` only for development-signed device builds
+
+4. The card must show **APNs configured**.
+
+
+
+The key is stored at `backend/storage/push/apns-auth-key.p8` (mode `0600`).
+
+Environment fallback is `APNS_KEY_PATH`, `APNS_KEY_ID`, `APNS_TEAM_ID`,
+
+`APNS_BUNDLE_ID`, `APNS_ENVIRONMENT`.
+
+
+
+### 5.2 How sending works
+
+
+
+- **Web admin composer** → `POST admin_api.php?action=push_send`
+
+  (`includes/admin_push.php`) → `includes/push_service.php` → FCM HTTP v1 for
+
+  Android, APNs HTTP/2 token auth for iOS.
+
+- Every send is logged in `tbl_notifications_log` with provider, message id,
+
+  recipient count, failed count, status, and error.
+
+- **`push_send` is a broadcast** to every registered device. Choosing a
+
+  category/artist/album/song/link sets the notification data and deep link; it
+
+  does **not** filter the audience. Audience selection is metadata only.
+
+- **`push_history`** backs the history table. **`push_settings`** returns
+
+  credential status and device counts; it never returns secret material.
+
+- Failed tokens are deleted automatically when FCM/APNs report them invalid.
+
+
+
+### 5.3 Mobile wiring (receiving)
+
+
 
 | Piece | Location | Notes |
+
 |-------|----------|-------|
-| App ID | `mobile/app.json` → `extra.onesignalAppId` (production value committed — App IDs are public) | `EXPO_PUBLIC_ONESIGNAL_APP_ID` secret overrides it in CI builds |
-| SDK init | `mobile/providers/onesignal-provider.tsx` | `OneSignal.initialize(appId)`; remote `app_details.onesignal_app_id` wins over build-time value |
-| Permission | same file | **one** rationale dialog (`push.*` i18n strings), requested only from its Allow button — never at init |
-| External id | `OneSignal.login(userId)` | ties the subscription to the app `user_id` so targeted sends work |
-| Token upload | `api.savePushToken(uid, playerId, PLATFORM)` | server stores it in `tbl_push_tokens`; retried on subscription change |
-| Taps/deep links | notification opened listener | opens in-app routes |
-| Plugin | `onesignal-expo-plugin` in `app.json` (`mode: "production"`, `disableLocation: true`) | adds iOS NSE + Android manifest bits at prebuild |
-| Permissions | `android.permissions` includes `POST_NOTIFICATIONS`; iOS `UIBackgroundModes` includes `remote-notification` | already set |
 
-> **Push does not work in Expo Go** — a development build (CI APK or
-> `npx expo run:android`) is required.
+| Plugin | `mobile/app.json` → `expo-notifications` | Android notification icon/channel config; `googleServicesFile` points at `./google-services.json` |
 
-### 5.6 Known iOS release blocker (must fix before first release build)
+| Token lifecycle | `mobile/providers/push-provider.tsx` | requests permission with an in-app rationale, gets the native device token, uploads it after login, refreshes on change |
 
-`expo-widgets` ships a `withPushNotifications` mod that writes
-**`aps-environment: development`** to the main entitlements *unconditionally*,
-and its plugin position lets it win over `app.json`'s
-`ios.entitlements: production`. A binary with the sandbox entitlement cannot
-receive production push.
+| Token upload | `api.savePushToken(uid, token, platform)` | stores `token` + platform in `tbl_push_tokens` |
 
-`build-ios.yml` detects this (**Verify push entitlement is production**):
-it **fails release builds** and warns on dev builds. Fix by making the
-production entitlement win — add a config plugin listed **after**
-`expo-widgets` that sets `aps-environment` back to `production` (or reorder
-so `app.json`'s entitlements are applied last). Until then, `build_type=release`
-stops at that step by design.
+| Logout cleanup | `mobile/lib/push/token.ts` + `useAuthStore.logout()` | calls `delete_push_token` before clearing the session |
 
-### 5.7 Verify (in order)
+| Taps/deep links | `push-provider.tsx` | opens the route from notification data (`song_id`, `cat_id`, link) |
 
-1. **Dashboard test:** OneSignal → **Messages → New push** → send to
-   *All subscribers* (or *Custom test device* with the player id from app
-   logs) → device receives it.
-2. **REST smoke test:**
-   ```bash
-   curl -X POST https://onesignal.com/api/v1/notifications \
-     -H "Content-Type: application/json" \
-     -H "Authorization: key=YOUR_REST_KEY" \
-     -d '{"app_id":"6ea62e6d-a9a4-4d98-953f-682192b5ad96",
-          "included_segments":["All"],
-          "headings":{"en":"Jambh Bhakti test"},"contents":{"en":"ping"}}'
-   ```
-   Expect `{"id":"…"}` (or `{"errors":["All players are not subscribed"]}`
-   when no device registered — which still proves auth worked).
-3. **Registration proof:** sign in on a device → the player id appears in
-   `tbl_push_tokens` (phpMyAdmin) and the OneSignal *Audience* view.
-4. **Per-user targeting:** `OneSignal.login(userId)` set → send with
-   `include_external_user_ids: ["<user_id>"]`.
-5. **Android not receiving?** checklist: FCM service account uploaded (§4.2)
-   → correct Firebase project → device has Play Services → app not
-   battery-optimized → POST_NOTIFICATIONS granted → app built as a dev
-   build, not Expo Go.
-6. **iOS not receiving?** checklist: `.p8` uploaded (§5.3) → production
-   environment selected for ad-hoc builds → `aps-environment` is
-   `production` (§5.6) → capability + profile include push.
+| Android permission | manifest via plugin | `POST_NOTIFICATIONS` on Android 13+ |
+
+| iOS capability | entitlements | `aps-environment` must be `production` for release (§5.4) |
+
+
+
+> **Push does not work in Expo Go** — use a development build
+
+> (`npx expo run:android`, `npx expo run:ios`, or a CI build).
+
+
+
+### 5.4 iOS release entitlement (must stay correct)
+
+
+
+`expo-widgets` has a `withPushNotifications` mod that can write
+
+**`aps-environment: development`** unconditionally, overriding `app.json`.
+
+A production/TestFlight binary with the sandbox entitlement cannot receive
+
+production APNs.
+
+
+
+`build-ios.yml` checks this (**Verify push entitlement is production**): it
+
+fails release builds and warns on dev builds. If it fails, make the production
+
+entitlement win — add a config plugin after `expo-widgets` that sets
+
+`aps-environment` back to `production`, or reorder so `app.json` applies last.
+
+
+
+### 5.5 Verify (in order)
+
+
+
+1. **Credentials:** admin Push page shows FCM and/or APNs configured with the
+
+   expected project/Key ID/Team ID.
+
+2. **Registration:** sign in on a physical device → a row appears in
+
+   `tbl_push_tokens` with the native token and the right platform. No row means
+
+   permission denied, Expo Go, or a missing `google-services.json` at build.
+
+3. **Dry run:** validates the payload and credentials without sending.
+
+4. **Real send:** send a test broadcast → history shows `sent`; check device
+
+   receipt with the app backgrounded and foregrounded.
+
+5. **Android not receiving?** service account + `google-services.json` from the
+
+   same project → Play Services present → POST_NOTIFICATIONS granted →
+
+   battery optimization not blocking → dev/release build.
+
+6. **iOS not receiving?** `.p8` Key ID/Team ID/bundle id correct → environment
+
+   matches the build (`sandbox` for dev-signed, `production` for TestFlight/App
+
+   Store) → `aps-environment` is production for release → capability/profile
+
+   include push.
+
+
 
 ---
+
+
 
 ## 6 — AdMob — full setup, ads.txt & publisher ID
 
@@ -758,13 +866,17 @@ runner**. `README.md` / `backend/TESTING.md` document the same procedure.
 | # | File | Creates / changes | Skipped ⇒ | Idempotent? |
 |---|------|-------------------|-----------|-------------|
 | — | `add_indexes.sql` | ~28 secondary indexes on hot paths + creates `tbl_push_tokens` | slow API (full scans) | Yes (MariaDB ≥10.1.4 `CREATE INDEX IF NOT EXISTS`) |
-| 001 | `001_create_tbl_push_tokens.sql` | `tbl_push_tokens` (player_id ↔ user_id) | `save_push_token` fails → no per-user push | Yes (`CREATE TABLE IF NOT EXISTS`) |
+| 001 | `001_create_tbl_push_tokens.sql` | `tbl_push_tokens` (native token ↔ user_id) | `save_push_token` fails → no per-user push | Yes (`CREATE TABLE IF NOT EXISTS`) |
 | 002 | `002_create_tbl_admin_tokens.sql` | `tbl_admin_tokens` (sha256-hashed bearer tokens for the web admin) | web admin login fails (auto-creates on some paths, but apply it) | Yes |
 | 003 | `003_create_tbl_notifications_log.sql` | `tbl_notifications_log` (send history for the push composer) | admin push history fails | Yes |
 | 004 | `004_create_tbl_user_tokens.sql` | `tbl_user_tokens` (session tokens — the real auth) | **every authenticated API call fails** (`checkSignSalt`) | Yes |
 | 005 | `005_create_tbl_admin_password_resets.sql` | admin forgot-password codes (hashed, expiring) | admin password reset unavailable | Yes |
 | 006 | `006_add_tbl_users_google_sub.sql` | `tbl_users.google_sub` (VARCHAR, `UNIQUE`, nullable) + index | **Google sign-in unavailable** — api.php logs `run migrations/006…` and returns *"Google sign-in is not available right now"* | Yes (guarded via `information_schema` — MySQL has no `ADD COLUMN IF NOT EXISTS`) |
 | 007 | `007_create_tbl_user_password_resets.sql` | listener password-reset codes (sha256 hash, expiry, attempts, single use) | **listener OTP reset unavailable** — `forgot_pass` logs `run migrations/007…` and sends no mail | Yes (`CREATE TABLE IF NOT EXISTS`) |
+| 007 | `007_add_tbl_users_avatar_url.sql` | `tbl_users.avatar_url` (nullable) | Google profile avatars unavailable | Yes (guarded via `information_schema`) |
+| 008 | `008_push_fcm_apns.sql` | FCM/APNs metadata (`tbl_push_settings`), renames `player_id` → `token`, clears old relay tokens, adds log columns, drops old settings columns | Native push tokens cannot be stored correctly | Mostly — guarded; token table is truncated only on first run |
+| 009 | `009_add_mobile_store_urls.sql` | `tbl_settings.play_store_url`, `app_store_url` | Web app card stays hidden; mobile Rate has no store target | Yes (guarded via `information_schema`) |
+| 010 | `010_create_tbl_user_playlists.sql` | `tbl_user_playlists`, `tbl_user_playlist_songs` (shared web + mobile playlists) | `CREATE TABLE` fallback runs on first create; apply this so the schema is explicit | Yes (`CREATE TABLE IF NOT EXISTS`) |
 
 > **The 005 rename:** commit `1ae6e93` renamed
 > `005_add_tbl_users_google_sub.sql` → `006_…` because `005_create_tbl_admin_password_resets.sql`
@@ -789,6 +901,11 @@ mysql -u root -p online_mp3_app_buyer < backend/migrations/003_create_tbl_notifi
 mysql -u root -p online_mp3_app_buyer < backend/migrations/004_create_tbl_user_tokens.sql
 mysql -u root -p online_mp3_app_buyer < backend/migrations/005_create_tbl_admin_password_resets.sql
 mysql -u root -p --default-character-set=utf8mb4 online_mp3_app_buyer < backend/migrations/006_add_tbl_users_google_sub.sql
+mysql -u root -p online_mp3_app_buyer < backend/migrations/007_add_tbl_users_avatar_url.sql
+mysql -u root -p online_mp3_app_buyer < backend/migrations/007_create_tbl_user_password_resets.sql
+mysql -u root -p online_mp3_app_buyer < backend/migrations/008_push_fcm_apns.sql
+mysql -u root -p online_mp3_app_buyer < backend/migrations/009_add_mobile_store_urls.sql
+mysql -u root -p online_mp3_app_buyer < backend/migrations/010_create_tbl_user_playlists.sql
 ```
 
 **Option B — phpMyAdmin (production / no shell):**
@@ -813,8 +930,6 @@ mysql -u root -p --default-character-set=utf8mb4 online_mp3_app_buyer < backend/
 ```sql
 -- The API rejects any other package name ("Invalid package name")
 UPDATE tbl_settings SET package_name='com.jambhbhakti.app' WHERE id=1;
--- Push: set the OneSignal ids (or leave blank to fall back to backend/.env)
-UPDATE tbl_settings SET onesignal_app_id='6ea62e6d-a9a4-4d98-953f-682192b5ad96' WHERE id=1;
 -- Optional: your AdMob publisher id (§6.3)
 UPDATE tbl_settings SET publisher_id='pub-XXXXXXXXXXXXXXXX' WHERE id=1;
 ```
@@ -839,12 +954,18 @@ SHOW TABLES LIKE 'tbl_admin_tokens';                 -- 1 row
 SHOW TABLES LIKE 'tbl_notifications_log';            -- 1 row
 SHOW TABLES LIKE 'tbl_user_tokens';                  -- 1 row
 SHOW TABLES LIKE 'tbl_admin_password_resets';        -- 1 row
+SHOW TABLES LIKE 'tbl_push_settings';                -- 1 row
 
--- 3. indexes landed (expect 28 distinct secondary index names)
+-- 3. native token column, old relay columns gone
+SHOW COLUMNS FROM tbl_push_tokens LIKE 'token';       -- 1 row
+SHOW COLUMNS FROM tbl_settings LIKE 'one%';           -- 0 rows (old relay credentials removed)
+SHOW COLUMNS FROM tbl_settings LIKE '%store_url';     -- 2 rows (Play + App Store)
+
+-- 4. indexes landed (expect 28 distinct secondary index names)
 SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS
  WHERE TABLE_SCHEMA='online_mp3_app_buyer' AND INDEX_NAME<>'PRIMARY';
 
--- 4. package gate
+-- 5. package gate
 SELECT package_name FROM tbl_settings WHERE id=1;    -- com.jambhbhakti.app
 ```
 
@@ -937,27 +1058,27 @@ GitHub → Settings → Environments → dev / production
 ### 8.3 Current state (verified with `gh` on 2026-11-19)
 
 **Repository secrets (10):** `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SALT_KEY`,
-`EXPO_PUBLIC_PACKAGE_NAME`, `EXPO_PUBLIC_ONESIGNAL_APP_ID`,
+`EXPO_PUBLIC_PACKAGE_NAME`, `GOOGLE_SERVICES_JSON_B64`,
 `EXPO_PUBLIC_ADMOB_ANDROID_{APP_ID,BANNER,INTERSTITIAL}` (all still Google
 **test** ids), `FTP_{SERVER,USERNAME,PASSWORD}`.
 
-**`dev` environment (9):** the same seven `EXPO_PUBLIC_*` values plus
+**`dev` environment (9):** the same `EXPO_PUBLIC_*` values plus
 `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`.
 
-**`production` environment (10):** `ANDROID_KEYSTORE_BASE64`,
+**`production` environment (9):** `ANDROID_KEYSTORE_BASE64`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS=upload`,
 `ANDROID_KEY_PASSWORD`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`,
 `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`, and (since 2026-11-20)
 `EXPO_PUBLIC_API_URL=https://jambhbhakti.wasmer.app/api.php`,
-`EXPO_PUBLIC_SALT_KEY`, `EXPO_PUBLIC_PACKAGE_NAME`,
-`EXPO_PUBLIC_ONESIGNAL_APP_ID`. Production no longer depends on the
-repository-scope URL. The AAB is signed with the upload key fingerprinted
-in §3.4.
+`EXPO_PUBLIC_SALT_KEY`, `EXPO_PUBLIC_PACKAGE_NAME`. Production no longer
+depends on the repository-scope URL. The AAB is signed with the upload key
+fingerprinted in §3.4.
 
 **Missing entirely (referenced by workflows but not set anywhere):**
 
 | Secret | Needed by | Notes |
 |--------|-----------|-------|
+| `GOOGLE_SERVICES_JSON_B64` | apk, aab | base64 of `mobile/google-services.json`; workflows decode it before prebuild (§4.1) |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | apk, aab, ios | set on `dev` + `production` (web client of project `election-managment`) |
 | `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | apk, aab, ios | **no longer read by the app** (native sign-in identifies the app by package + SHA-1); can be removed once the Android OAuth client exists (§3.4) |
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | apk, aab, ios | same value everywhere → repo scope fine |
@@ -978,7 +1099,7 @@ in §3.4.
 
 | Scope | Secrets | Why |
 |-------|---------|-----|
-| **Repository** | `EXPO_PUBLIC_SALT_KEY`, `EXPO_PUBLIC_PACKAGE_NAME`, `EXPO_PUBLIC_ONESIGNAL_APP_ID`, `EXPO_PUBLIC_ADMOB_ANDROID_*`, `EXPO_PUBLIC_ADMOB_IOS_*`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `FTP_*` | identical for every build |
+| **Repository** | `EXPO_PUBLIC_SALT_KEY`, `EXPO_PUBLIC_PACKAGE_NAME`, `GOOGLE_SERVICES_JSON_B64`, `EXPO_PUBLIC_ADMOB_ANDROID_*`, `EXPO_PUBLIC_ADMOB_IOS_*`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `FTP_*` | identical for every build |
 | **`dev` env** | `EXPO_PUBLIC_API_URL` (ngrok/localhost URL), `EXPO_PUBLIC_NGROK_SKIP_BROWSER_WARNING=true`, `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` (debug-SHA-1 client) | dev-only values |
 | **`production` env** | `EXPO_PUBLIC_API_URL` (**real domain**, e.g. `https://YOUR-DOMAIN/api.php` — never ngrok: it gets baked into the binary), `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` (release-SHA-1 client), `ANDROID_KEYSTORE_*` (×4), `IOS_*` (×8) | production-only values |
 
@@ -998,6 +1119,7 @@ in §3.4.
 
 ```bash
 # Repository scope
+gh secret set GOOGLE_SERVICES_JSON_B64              -b "$(base64 -w0 mobile/google-services.json)"
 gh secret set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID      -b "xxxx.apps.googleusercontent.com"
 gh secret set EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID      -b "yyyy.apps.googleusercontent.com"
 gh secret set EXPO_PUBLIC_ADMOB_IOS_APP_ID          -b "ca-app-pub-REAL~REAL"
@@ -1013,7 +1135,6 @@ gh secret set EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID  --env dev -b "debug-client-i
 gh secret set EXPO_PUBLIC_API_URL                   --env production -b "https://jambhbhakti.wasmer.app/api.php"
 gh secret set EXPO_PUBLIC_SALT_KEY                  --env production -b "<same as API_SALT_KEY>"
 gh secret set EXPO_PUBLIC_PACKAGE_NAME              --env production -b "com.jambhbhakti.app"
-gh secret set EXPO_PUBLIC_ONESIGNAL_APP_ID          --env production -b "6ea62e6d-a9a4-4d98-953f-682192b5ad96"
 gh secret set EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID  --env production -b "release-client-id.apps.googleusercontent.com"
 gh secret set ANDROID_KEYSTORE_BASE64               --env production -b "$(base64 -w0 upload-keystore.jks)"
 gh secret set ANDROID_KEYSTORE_PASSWORD             --env production
@@ -1148,8 +1269,11 @@ excluded — it must already exist on the host and is never overwritten.
 | `TRUSTED_PROXIES` | empty (or your CDN/proxy IPs) | only these may set `X-Forwarded-For`; empty + direct access = correct. **Not** ngrok unless ngrok is genuinely in front |
 | `CORS_ALLOW_LAN_DEV` | `false` | dev only |
 | `APP_DEBUG` | `false` | `true` leaks DB_HOST + env key names |
-| `ONESIGNAL_APP_ID` | `6ea62e6d-a9a4-4d98-953f-682192b5ad96` | fallback if `tbl_settings` blank |
-| `ONESIGNAL_REST_KEY` | your REST API key (§5.1) | **server-only secret** |
+| `FCM_SERVICE_ACCOUNT_PATH` | optional absolute path | fallback when no JSON was uploaded in the admin (§4.2) |
+| `FCM_PROJECT_ID` | optional | override the project id from the service account |
+| `APNS_KEY_PATH` | optional absolute path | fallback when no `.p8` was uploaded in the admin (§5.1) |
+| `APNS_KEY_ID` / `APNS_TEAM_ID` / `APNS_BUNDLE_ID` | optional | APNs token-auth metadata |
+| `APNS_ENVIRONMENT` | `production` or `sandbox` | must match the build’s signing |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_ENCRYPTION` | e.g. `smtp.gmail.com` / `587` / your address / **Gmail app password** / `tls` | needed for admin forgot-password (005) + user emails; also stored in `tbl_smtp_settings` |
 | `APP_NAME` | `Jambh Bhakti` | |
 | `APP_URL` | `https://YOUR-DOMAIN` | canonical/links |
@@ -1227,18 +1351,18 @@ a first-time setup: 3–5 hours.
 
 **C. Firebase (§4)**
 - [ ] Firebase project + Android app `com.jambhbhakti.app`
-- [ ] Service account JSON → **OneSignal** (D2)
-- [ ] (Optional) `google-services.json` path (§4.4) incl. `.gitignore` + CI
-      materialization
+- [ ] `google-services.json` downloaded to `mobile/` (never committed) and
+      `GOOGLE_SERVICES_JSON_B64` set for CI (§4.1)
+- [ ] Service account JSON uploaded in **web admin → Push → Credentials**
+      (or `FCM_SERVICE_ACCOUNT_PATH`) (§4.2)
 
-**D. OneSignal (§5)**
-- [ ] Confirm App id/REST key (§5.1) → REST key into `backend/.env` and/or
-      admin Push card
-- [ ] Android FCM platform green (D2/C2)
-- [ ] iOS `.p8` uploaded, Production selected (§5.3)
-- [ ] Test push received on a real device (§5.7)
+**D. APNs & push delivery (§5)**
+- [ ] APNs `.p8` + Key ID + Team ID + bundle id uploaded, environment matches
+      the build (§5.1)
+- [ ] App ID has the Push Notifications capability and the profile includes it
+- [ ] Test push received on a real Android and iOS device (§5.5)
 - [ ] Fix the `aps-environment` plugin order **before** any iOS release
-      build (§5.6)
+      build (§5.4)
 
 **E. AdMob (§6)**
 - [ ] AdMob account + payments profile
@@ -1257,7 +1381,7 @@ a first-time setup: 3–5 hours.
 - [ ] Confirm the Wasmer deployment is current with `main` (the FTP workflow
       targets InfinityFree, not Wasmer)
 - [ ] `.env` present on Wasmer with `API_SALT_KEY`, `API_PACKAGE_NAME`,
-      `GOOGLE_CLIENT_IDS`, `STREAM_SECRET`, SMTP + OneSignal keys (§9)
+      `GOOGLE_CLIENT_IDS`, `STREAM_SECRET`, SMTP keys, optional FCM/APNs paths (§9)
 - [ ] Migrations applied **on the production DB** (§7.3/§7.5) + backup taken
 - [ ] Health + smoke tests against `https://jambhbhakti.wasmer.app/api.php`
 
@@ -1285,10 +1409,10 @@ a first-time setup: 3–5 hours.
 | 429 on sign-in | 30/15min/IP limiter | wait; fix `TRUSTED_PROXIES` if proxied |
 | “Invalid package name” from API | whitespace/padded secret or mismatched `package_name` | secrets are trimmed by CI — check `tbl_settings.package_name`, `API_PACKAGE_NAME`, `EXPO_PUBLIC_PACKAGE_NAME` are all `com.jambhbhakti.app` |
 | Every API call unauthorized | `EXPO_PUBLIC_SALT_KEY` ≠ `API_SALT_KEY`, or migration 004 missing | §9, §7.3 |
-| Push: Android never receives | FCM service account not uploaded / wrong Firebase project / Expo Go build | §4.2, §5.7 |
-| Push: iOS release blocked by build | `aps-environment` = `development` (expo-widgets mod) | §5.6 — build-ios fails on purpose |
+| Push: Android never receives | FCM service account not uploaded / wrong Firebase project / missing `google-services.json` / Expo Go build | §4.1–4.3, §5.5 |
+| Push: iOS release blocked by build | `aps-environment` = `development` (expo-widgets mod) | §5.4 — build-ios fails on purpose |
 | iOS build: “No provisioning profile for widget” | widget profile secret missing/wrong | §8.6 — both profiles required |
-| iOS build: entitlement guard fails on dev | warning only — expected until §5.6 fixed | fix plugin order |
+| iOS build: entitlement guard fails on dev | warning only — expected until §5.4 fixed | fix plugin order |
 | Ads: SDK not initialized warning | `GADApplicationIdentifier` missing → plugin app id still test/blank | §6.3 Layer A, rebuild native |
 | Ads: banner empty in production | remote `tbl_settings` id invalid, or `banner_ad=false` with a real id | admin AdMob card |
 | Ads: no fill on real ids in dev | normal — dev forces test banner; real ids only matter in release | — |
@@ -1312,10 +1436,11 @@ a first-time setup: 3–5 hours.
 3. `EXPO_PUBLIC_*` values are public by construction — treat them as
    configuration, not secrets; real auth is the session token
    (`tbl_user_tokens`, hash-only).
-4. The OneSignal **REST key** and `STREAM_SECRET` are the two credentials
-   that most damage the backend if leaked — rotate immediately if exposed
-   (OneSignal: Settings → Keys → regenerate; `STREAM_SECRET`: regenerate and
-   redeploy `.env`, all signed stream URLs die).
+4. The **FCM service account**, **APNs `.p8` key**, and `STREAM_SECRET` are
+   the credentials that most damage the backend if leaked — rotate
+   immediately if exposed (push: upload a new credential in the admin and
+   delete the old key upstream; `STREAM_SECRET`: regenerate and redeploy
+   `.env`, all signed stream URLs die).
 
 ### Known gaps at the time of writing (fix as you go)
 
@@ -1325,9 +1450,9 @@ a first-time setup: 3–5 hours.
 | 2 | ~~`EXPO_PUBLIC_API_URL` (repo scope) = ngrok dev tunnel~~ | **fixed 2026-11-20:** `production` env secret = `https://jambhbhakti.wasmer.app/api.php`; AAB build now rejects localhost/ngrok URLs |
 | 3 | `EXPO_PUBLIC_GOOGLE_*` (3) and `EXPO_PUBLIC_ADMOB_IOS_*` (3) secrets **not set** | §8.3/§8.4 |
 | 4 | `mobile/app.json` still carries **test** AdMob App/Unit IDs (plugin + `extra`) | replace with real ids before the production build (§6.3) |
-| 5 | `expo-widgets` clobbers `aps-environment` → **iOS release build fails** until plugin order is fixed | §5.6 |
-| 6 | `.gitignore` does **not** cover `google-services.json`, `*.jks`/`*.keystore`, `*.p8`, `*.mobileprovision` | add entries before adopting §4.4 / §8.6 |
-| 7 | `react-native-onesignal` 5.5.12 < 5.5.16 → `googleServicesFile` inert | upgrade when you take the §4.4 path |
+| 5 | `expo-widgets` clobbers `aps-environment` → **iOS release build fails** until plugin order is fixed | §5.4 |
+| 6 | Root `.gitignore` may not cover `*.jks`/`*.keystore`, `*.p8`, `*.mobileprovision` (mobile push files are covered) | add entries before the first release build |
+| 7 | iOS rich notification images need a Notification Service Extension | add one when image pushes on iOS become a requirement |
 | 8 | `backup.sql` at repo root is empty (0 bytes) | take real backups (§7.4) |
 | 9 | Post-InfinityFree drift: `deploy-backend.yml` still uploads to InfinityFree while the live backend is Wasmer | decide on one target (§9) or add a Wasmer deploy job |
 | 10 | Default admin credentials documented as `admin/admin` in README | change on first production login (forgot-password flow needs SMTP, migration 005) |

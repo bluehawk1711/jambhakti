@@ -18,8 +18,8 @@ export default function PushPage() {
           Push notifications
         </h1>
         <p className="text-sm text-muted-foreground">
-          Send a one-off broadcast to app users via OneSignal. OneSignal
-          credentials are configured in Settings.
+          Send a one-off broadcast to app users through Firebase Cloud Messaging
+          (Android) and APNs (iOS). Credentials are managed in Settings.
         </p>
       </div>
 

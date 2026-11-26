@@ -19,7 +19,7 @@ function admin_settings_sections(): array
     $boolCols = ['banner_ad', 'interstital_ad', 'native_ad', 'app_update_status', 'cancel_update_status'];
     return [
         'app' => [
-            'cols' => ['app_name', 'app_description', 'app_version', 'app_author', 'app_contact', 'app_email', 'app_website', 'app_developed_by'],
+            'cols' => ['app_name', 'app_description', 'app_version', 'app_author', 'app_contact', 'app_email', 'app_website', 'play_store_url', 'app_store_url', 'app_developed_by'],
             'rich' => ['app_description'],
             'bool' => [],
         ],
@@ -151,6 +151,22 @@ function admin_api_settings_action($mysqli, string $action, string $method): boo
             if (is_array($decoded)) $fields = $decoded;
         }
         $fields = (array)$fields;
+
+        // Store links become public hrefs. Only absolute http(s) URLs are
+        // accepted; javascript:/data: values must never reach the web card.
+        if ($section === 'app') {
+            foreach (['play_store_url', 'app_store_url'] as $urlCol) {
+                if (!array_key_exists($urlCol, $fields)) continue;
+                $url = trim((string)$fields[$urlCol]);
+                if ($url === '') continue;
+                $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+                $host = (string)parse_url($url, PHP_URL_HOST);
+                if (($scheme !== 'http' && $scheme !== 'https') || $host === '') {
+                    admin_api_err('Store URLs must start with http:// or https://', 422);
+                }
+            }
+        }
+
         $table = $cfg['table'] ?? 'tbl_settings';
         $secrets = $cfg['secret'] ?? [];
 

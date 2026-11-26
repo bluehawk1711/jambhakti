@@ -63,14 +63,17 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
     <div className="mx-auto max-w-screen-2xl space-y-6 pb-4">
       {/*hero — glass panel, round art, eyebrow/title/meta/Play. */}
       <header className="blur-panel flex flex-col gap-5 p-5 sm:flex-row sm:items-end">
-        <span className="mx-auto size-36 shrink-0 overflow-hidden rounded-full bg-elev shadow-xl ring-1 ring-black/10 sm:mx-0 sm:size-40">
+        {/* `relative` contains next/image's fill layer. The old `static!`
+            workaround disabled the positioning contract and let the image
+            flow outside the circle on some builds. */}
+        <span className="relative mx-auto block size-36 shrink-0 overflow-hidden rounded-full bg-elev shadow-xl ring-1 ring-black/10 sm:mx-0 sm:size-40">
           {artist?.artist_image ? (
             <Image
               src={artist.artist_image}
               alt={artist.artist_name}
               fill
               sizes="(max-width: 640px) 144px, 160px"
-              className="object-cover static!"
+              className="object-cover"
               priority
             />
           ) : (

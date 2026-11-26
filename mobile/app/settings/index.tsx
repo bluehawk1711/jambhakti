@@ -5,11 +5,12 @@ import { getAllPlaylists } from '@/lib/api/userPlaylists';
 import { useTranslation, LANGUAGES, Language } from '@/lib/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { playbackController } from '@/lib/player/playbackController';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -20,7 +21,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModeToggle } from '@/components/ui/mode-toggle';
 import { useToast } from '@/components/ui/toast';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
 import { useConfigStore } from '@/lib/store/slices/configSlice';
@@ -42,6 +43,7 @@ import {
   Info,
   Mail,
   Minimize2,
+  PanelBottom,
   Shield,
   Star,
 } from 'lucide-react-native';
@@ -62,17 +64,22 @@ export default function SettingsScreen() {
   const queryClient = useQueryClient();
   const favorites = useFavorites(user?.id).data ?? [];
   const [playlistCount, setPlaylistCount] = useState(0);
-  useEffect(() => {
-    getAllPlaylists()
-      .then((rows) => setPlaylistCount(rows.length))
-      .catch(() => {});
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      getAllPlaylists()
+        .then((rows) => setPlaylistCount(rows.length))
+        .catch(() => {});
+    }, [])
+  );
   // `?? true`: installs persisted before this key existed lack it (persist's
   // shallow merge replaces the whole settings object).
   const autoExpandMiniPlayer = usePlayerStore(
     (s) => s.settings.autoExpandMiniPlayer ?? true
   );
   const setAutoExpandMiniPlayer = usePlayerStore((s) => s.setAutoExpandMiniPlayer);
+  const tabBarStyle = usePlayerStore((s) => s.settings.tabBarStyle ?? 'floating');
+  const setTabBarStyle = usePlayerStore((s) => s.setTabBarStyle);
+  const dockedTabBar = tabBarStyle === 'docked';
 
   const background = useColor('background');
   const foreground = useColor('foreground');
@@ -108,6 +115,23 @@ export default function SettingsScreen() {
         toast.error(t('common.error'), t('settings.notConfigured'));
       });
     }
+  };
+
+  // Prefer the current platform's listing; fall back to the other one so a
+  // single configured store still makes Rate useful on every device.
+  const storeUrl =
+    (Platform.OS === 'ios' ? appDetails?.app_store_url : appDetails?.play_store_url) ||
+    appDetails?.play_store_url ||
+    appDetails?.app_store_url ||
+    '';
+  const handleRate = () => {
+    if (!/^https?:\/\//i.test(storeUrl)) {
+      toast.info(t('settings.rate'), t('settings.notConfigured'));
+      return;
+    }
+    Linking.openURL(storeUrl).catch(() => {
+      toast.error(t('common.error'), t('settings.notConfigured'));
+    });
   };
 
   // Never sign out on a stray tap — ask first (same dialog as Profile).
@@ -162,7 +186,7 @@ export default function SettingsScreen() {
         <Animated.View entering={FadeInDown.delay(40).duration(400)}>
           <SectionHeading label={t('settings.playerAudio')} inset={0} />
           <View style={[styles.card, { backgroundColor: card, borderColor: border }]}>
-            <View style={[styles.row, { borderBottomWidth: 0 }]}>
+            <View style={styles.row}>
               <View style={[styles.rowIcon, { backgroundColor: `${orange}20` }]}>
                 <Minimize2 size={20} color={orange} />
               </View>
@@ -193,6 +217,36 @@ export default function SettingsScreen() {
                       setAutoExpandMiniPlayer(next);
                     }}
                     testID="toggle-auto-expand-mini-player"
+                  />
+                </Host>
+              </View>
+            </View>
+
+            <View style={[styles.row, { borderBottomWidth: 0 }]}>
+              <View style={[styles.rowIcon, { backgroundColor: `${primary}20` }]}>
+                <PanelBottom size={20} color={primary} />
+              </View>
+              <View style={styles.rowText}>
+                <Text style={[styles.rowLabel, { color: foreground }]}>
+                  {t('settings.dockedTabBar')}
+                </Text>
+                <Text style={[styles.rowSubtext, { color: muted }]}>
+                  {t('settings.dockedTabBarSub')}
+                </Text>
+              </View>
+              <View
+                accessibilityRole="switch"
+                accessibilityState={{ checked: dockedTabBar }}
+                accessibilityLabel={t('settings.dockedTabBar')}
+              >
+                <Host matchContents>
+                  <Switch
+                    value={dockedTabBar}
+                    onValueChange={(next) => {
+                      triggerHaptic(next ? 'toggle-on' : 'toggle-off');
+                      setTabBarStyle(next ? 'docked' : 'floating');
+                    }}
+                    testID="toggle-docked-tab-bar"
                   />
                 </Host>
               </View>
@@ -303,7 +357,8 @@ export default function SettingsScreen() {
               icon={Star}
               color={yellow}
               label={t('settings.rate')}
-              value={t('settings.rateSub')}
+              value={storeUrl ? t('settings.rateSub') : t('settings.notConfigured')}
+              onPress={handleRate}
               chevron
               last
             />

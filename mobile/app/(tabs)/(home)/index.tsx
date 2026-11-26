@@ -8,13 +8,16 @@ import {
   type HomeData,
 } from '@/lib/api/queries';
 import { flattenPages } from '@/lib/api/pagination';
-import { router } from 'expo-router';
+import { getRecentPlays } from '@/lib/db/database';
+import { router, useFocusEffect } from 'expo-router';
 import { HomeHeader } from '@/components/HomeHeader';
 import { CategoryTabs } from '@/components/CategoryTabs';
 import { PlaylistCard } from '@/components/PlaylistCard';
 import { ArtistCircle } from '@/components/ArtistCircle';
 import { MusicList } from '@/components/MusicList';
 import { AdBanner } from '@/components/AdBanner';
+import { AllBhajansPreview } from '@/components/AllBhajansPreview';
+import { RecentBhajanStrip } from '@/components/RecentBhajanStrip';
 import { ParallaxScrollView } from '@/components/ui/parallax-scrollview';
 import { SnapShelf } from '@/components/ui/snap-shelf';
 import {
@@ -22,6 +25,7 @@ import {
   ParallaxCarouselImage,
 } from '@/components/ui/parallax-carousel';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
+import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { Text } from '@/components/ui/text';
 import { ErrorState, SongSkeleton } from '@/components/ui/skeleton';
 import { Song } from '@/types/song';
@@ -31,7 +35,6 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   RefreshControl,
-  StyleSheet,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -39,7 +42,7 @@ import { useColor } from '@/hooks/useColor';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/api/queryKeys';
 import { useTranslation } from '@/lib/i18n';
-import { RADIUS } from '@/theme/globals';
+import { styles } from './homeStyles';
 
 const FALLBACK_CATEGORIES = ['All', 'Trending'];
 
@@ -62,12 +65,13 @@ const MAX_CATEGORY_PAGES = 6;
 /**
  * Section order (visual hierarchy):
  *  1. Header (avatar / greeting / actions) — inside the parallax hero
- *  2. Banner slider — auto-playing curated collections
- *  3. Category pills — drive the song list
- *  4. Trending / category songs — the main content
- *  5. Curated featured card
- *  6. Top daily playlists — horizontal slider + See all
- *  7. Ad
+ *  2. Recently played — personal continuation, hidden when empty
+ *  3. Banner slider — auto-playing curated collections
+ *  4. Category pills — drive the song list
+ *  5. Trending / category songs — the main content
+ *  6. All Bhajans preview
+ *  7. Top daily albums / artists
+ *  8. Ad
  */
 export default function HomeScreen() {
   const { user } = useAuthStore();
@@ -78,6 +82,19 @@ export default function HomeScreen() {
   const categoriesQuery = useCategories();
 
   const [selectedCategory, setSelectedCategory] = useState(0);
+  const [recentSongs, setRecentSongs] = useState<Song[]>([]);
+  const playSong = usePlayerStore((s) => s.playSong);
+
+  // SQLite history is local and can change when the player advances while
+  // Home stays mounted — refresh on every focus, not just at cold start.
+  const loadRecent = useCallback(() => {
+    getRecentPlays(10).then(setRecentSongs).catch(() => {});
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadRecent();
+    }, [loadRecent])
+  );
   const selectedCat = categoriesQuery.data?.[selectedCategory - 1];
   const categorySongsQuery = useCategorySongsInfinite(
     selectedCategory > 0 ? selectedCat?.cid ?? null : null
@@ -108,7 +125,8 @@ export default function HomeScreen() {
       queryClient.refetchQueries({ queryKey: queryKeys.categories() }),
       queryClient.refetchQueries({ queryKey: ['bannerSongsBatch'] }),
     ]);
-  }, [queryClient, user?.id]);
+    loadRecent();
+  }, [queryClient, user?.id, loadRecent]);
 
   const homeBanners = homeQuery.data?.banners ?? EMPTY_BANNERS;
   const latestAlbums = homeQuery.data?.albums ?? EMPTY_ALBUMS;
@@ -170,18 +188,14 @@ export default function HomeScreen() {
   // brings it back — all on the UI thread. The same worklet also triggers
   // `loadMoreSongs` when the scroll nears the bottom.
   const { onScrollWorklet } = useTabBarScrollSync({ onEndReached: loadMoreSongs });
+  const { contentBottomPadding } = useTabBarLayout();
 
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
       <ParallaxScrollView
         headerHeight={HEADER_HEIGHT}
         contentStyle={{ padding: 0, gap: 0 }}
-        contentContainerStyle={{
-          // Clear the floating tab bar (~66px + safe inset): with 20 the last
-          // ad banner rested underneath the bar, so taps meant for a tab hit
-          // the creative.
-          paddingBottom: 140,
-        }}
+        contentContainerStyle={{ paddingBottom: contentBottomPadding }}
         onScrollHandler={onScrollWorklet}
         refreshControl={
           <RefreshControl
@@ -209,7 +223,14 @@ export default function HomeScreen() {
           />
         )}
 
-        {/* 1. Banner slider — parallax cover-flow of curated collections */}
+        {/* 1. Recently played — first content under the hero. This is the
+            fastest way back into a session, so it outranks editorial banners. */}
+        <RecentBhajanStrip
+          songs={recentSongs}
+          onPlay={(song, index) => playSong(song, recentSongs, index)}
+        />
+
+        {/* 2. Banner slider — parallax cover-flow of curated collections */}
         {playlistCards.length > 0 && (
           <View style={styles.bannerSection}>
             <ParallaxCarousel
@@ -267,7 +288,7 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* 2. Category pills — drive the song list below */}
+        {/* 3. Category pills — drive the song list below */}
         <View style={styles.section}>
           <CategoryTabs
             categories={categories.length > 0 ? categoryNames : FALLBACK_CATEGORIES}
@@ -276,7 +297,7 @@ export default function HomeScreen() {
           />
         </View>
 
-        {/* 3. Trending / category songs — the main content */}
+        {/* 4. Trending / category songs — the main content */}
         <View style={styles.section}>
           <Text variant="subtitle" style={styles.sectionTitle}>
             {selectedCategory === 0
@@ -308,10 +329,13 @@ export default function HomeScreen() {
           )}
         </View>
 
+        {/* Complete catalogue preview — shares its query with the full screen */}
+        <AllBhajansPreview />
+
         {/* Ad slot between the song list and the album shelf */}
         <AdBanner style={styles.adBanner} />
 
-        {/* 4. Latest albums — horizontal slider with See all (replaces the
+        {/* 6. Latest albums — horizontal slider with See all (replaces the
             near-identical Curated featured card) */}
         {latestAlbums.length > 0 && (
           <View style={styles.section}>
@@ -351,7 +375,7 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* 5. Artists — horizontal slider, same pattern as albums */}
+        {/* 7. Artists — horizontal slider, same pattern as albums */}
         {artists.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
@@ -387,103 +411,8 @@ export default function HomeScreen() {
           </View>
         )}
 
-        <View style={{ height: 80 }} />
+        <View style={{ height: 24 }} />
       </ParallaxScrollView>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  bannerSection: {
-    marginTop: 4,
-  },
-  bannerCard: {
-    width: '96%',
-    height: 220,
-    borderRadius: RADIUS.xl,
-    overflow: 'hidden',
-  },
-  bannerImage: {
-    width: '100%',
-    height: '100%',
-  },
-  bannerOverlay: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    padding: 16,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-  },
-  adBanner: {
-    marginHorizontal: 16,
-    marginTop: 20,
-  },
-  listFooter: {
-    paddingVertical: 16,
-  },
-  errorState: {
-    marginTop: 8,
-    marginHorizontal: 20,
-  },
-  section: {
-    marginTop: 20,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    paddingHorizontal: 20,
-    marginBottom: 14,
-  },
-  playlistSlide: {
-    width: 150,
-  },
-  artistSlide: {
-    width: 90,
-  },
-  bannerBody: {
-    gap: 4,
-  },
-  bannerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  bannerMeta: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.85)',
-  },
-  bannerPlay: {
-    marginTop: 8,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-  },
-  bannerPlayText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  emptySection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-    gap: 12,
-  },
-  emptyText: {
-    fontSize: 14,
-  },
-  listSkeleton: {
-    paddingHorizontal: 16,
-  },
-});

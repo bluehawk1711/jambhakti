@@ -58,11 +58,6 @@ export const ADMOB_CONFIG = {
     "",
 };
 
-export const ONESIGNAL_CONFIG = {
-  appId:
-    process.env.EXPO_PUBLIC_ONESIGNAL_APP_ID || extra.onesignalAppId || "",
-};
-
 /**
  * Google Sign-In OAuth client ids (public values, not secrets).
  *

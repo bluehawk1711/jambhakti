@@ -279,37 +279,6 @@ function calculate_time_span($post_time, $flag = false)
 }
 
 /**
- * Send push notification via OneSignal.
- */
-function send_notification($player_id, $message, $data = [])
-{
-    if (!defined('ONESIGNAL_APP_ID') || !defined('ONESIGNAL_REST_KEY')) return false;
-    if (ONESIGNAL_APP_ID == '' || ONESIGNAL_REST_KEY == '') return false;
-
-    $content = ["en" => $message];
-    $fields = [
-        'include_player_ids' => [$player_id],
-        'contents' => $content,
-        'data' => $data,
-    ];
-
-    $headers = [
-        'Authorization: key=' . ONESIGNAL_REST_KEY,
-        'Content-Type: application/json',
-    ];
-
-    $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, "https://onesignal.com/api/v1/notifications");
-    curl_setopt($ch, CURLOPT_POST, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($fields));
-    $result = curl_exec($ch);
-    curl_close($ch);
-    return $result;
-}
-
-/**
  * Validate uploaded file: check extension + MIME type.
  * Returns true if valid, false otherwise.
  * Moves file to destination on success.

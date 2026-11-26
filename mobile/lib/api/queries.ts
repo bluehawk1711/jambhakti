@@ -142,9 +142,11 @@ export function useToggleFavorite() {
             key[0] === 'home' ||
             key[0] === 'favorites' ||
             key[0] === 'search' ||
+            key[0] === 'allSongs' ||
             key[0] === 'categorySongs' ||
             key[0] === 'albumSongs' ||
             key[0] === 'artistSongs' ||
+            key[0] === 'playlistSongs' ||
             key[0] === 'bannerSongs'
         );
 
@@ -188,7 +190,19 @@ export function useToggleFavorite() {
             };
           }
           if (Array.isArray(old)) return transform(old as Song[]);
-          // Object payloads (e.g. the home bundle) are left to the refetch.
+          // Playlist detail wraps its songs (`{ detail, songs }`), so flip the
+          // nested list rather than waiting for a refetch.
+          if (
+            old &&
+            typeof old === 'object' &&
+            Array.isArray((old as { songs?: unknown }).songs)
+          ) {
+            return {
+              ...(old as object),
+              songs: transform((old as { songs: Song[] }).songs),
+            };
+          }
+          // Other object payloads (e.g. the home bundle) refetch on settle.
           return old;
         });
       }
@@ -207,6 +221,13 @@ export function useToggleFavorite() {
         // Prefix match, so BOTH the flat favourites query and the paginated
         // `['favorites', 'infinite', userId]` variant are refreshed.
         queryClient.invalidateQueries({ queryKey: ['favorites'] });
+        // Home is an object payload (not a song array), so the optimistic map
+        // above skips it. Refetch it so its heart icons match the new state.
+        queryClient.invalidateQueries({ queryKey: ['home'] });
+        // Keep the complete-catalogue and playlist-detail caches honest even
+        // if their optimistic payload shape changes later.
+        queryClient.invalidateQueries({ queryKey: ['allSongs'] });
+        queryClient.invalidateQueries({ queryKey: ['playlistSongs'] });
       }
       // Keep the player queue's favorite flag in sync (PlayerBar/queue hearts).
       const { queue } = usePlayerStore.getState();
@@ -297,6 +318,22 @@ export function useBannerSongsBatch(
 // These drive list screens with `onEndReached`. Each page is a `makePage`
 // wrapper so `getNextPageParam` can compare against the backend's own row
 // count instead of guessing when the list ends.
+
+export function useAllSongsInfinite(): UseInfiniteQueryResult<
+  InfiniteData<ApiPage<Song>>,
+  Error
+> {
+  return useInfiniteQuery({
+    queryKey: queryKeys.allSongsInfinite(currentUserId()),
+    queryFn: ({ pageParam }) =>
+      api
+        .getAllSongs(pageParam, currentUserId())
+        .then((raw) => makePage(raw, adaptApiSongs, pageParam)),
+    initialPageParam: 1,
+    getNextPageParam: nextPageParam,
+    staleTime: 2 * 60 * 1000,
+  });
+}
 
 export function useFavoritesInfinite(
   userId: string | undefined
