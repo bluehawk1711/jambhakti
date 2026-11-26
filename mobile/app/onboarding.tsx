@@ -3,195 +3,272 @@ import { Text } from '@/components/ui/text';
 import { useColor } from '@/hooks/useColor';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useTranslation } from '@/lib/i18n';
-import { GRADIENTS, SPACING, TOUCH_TARGET } from '@/theme/globals';
+import { GRADIENTS, RADIUS, SPACING, TOUCH_TARGET } from '@/theme/globals';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useRef, useState } from 'react';
 import {
-  Animated,
-  Dimensions,
   FlatList,
+  ScrollView,
   StyleSheet,
   TouchableOpacity,
+  useWindowDimensions,
   View,
+  type ViewToken,
 } from 'react-native';
-import type { ViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight, Headphones, Heart, Music } from 'lucide-react-native';
-
-const { width } = Dimensions.get('window');
+import {
+  ArrowRight,
+  Clock3,
+  Heart,
+  ListMusic,
+  Mic2,
+  Music2,
+  Sparkles,
+} from 'lucide-react-native';
 
 const ONBOARDING_STEPS = [
   {
-    id: '1',
+    id: 'listen',
+    eyebrowKey: 'onboarding.eyebrowListen',
     titleKey: 'onboarding.welcome',
     descKey: 'onboarding.welcomeDesc',
-    icon: Music,
+    features: [
+      { icon: Music2, labelKey: 'onboarding.featureAll' },
+      { icon: Mic2, labelKey: 'onboarding.featureArtists' },
+    ],
   },
   {
-    id: '2',
-    titleKey: 'onboarding.bhajans',
-    descKey: 'onboarding.bhajansDesc',
-    icon: Headphones,
-  },
-  {
-    id: '3',
-    titleKey: 'onboarding.playlists',
-    descKey: 'onboarding.playlistsDesc',
-    icon: Heart,
+    id: 'library',
+    eyebrowKey: 'onboarding.eyebrowYours',
+    titleKey: 'onboarding.library',
+    descKey: 'onboarding.libraryDesc',
+    features: [
+      { icon: Heart, labelKey: 'onboarding.featureFavourites' },
+      { icon: ListMusic, labelKey: 'onboarding.featurePlaylists' },
+      { icon: Clock3, labelKey: 'onboarding.featureRecent' },
+    ],
   },
 ] as const;
 
 type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
-const VIEWABILITY_CONFIG = { viewAreaCoveragePercentThreshold: 50 };
+const VIEWABILITY_CONFIG = { viewAreaCoveragePercentThreshold: 60 };
 
 /**
- * Onboarding — one bold saffron gradient screen (same brand language as the
- * auth heroes), white type, translucent icon halo, inverted white CTA pill.
+ * Two-step welcome. The old three-page version repeated the same icon-halo
+ * layout and never explained what the app actually gives you. This version
+ * leads with the catalogue, then the personal library, on a calmer warm
+ * surface with one saffron stage instead of a full-screen orange wash.
  */
 export default function OnboardingScreen() {
   const { completeOnboarding } = useOnboarding();
+  const { width } = useWindowDimensions();
   const [currentStep, setCurrentStep] = useState(0);
-  const [scrollX] = useState(() => new Animated.Value(0));
   const flatListRef = useRef<FlatList<OnboardingStep>>(null);
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
   const feedback = useHaptics();
 
-  const primaryColor = useColor('primary');
+  const background = useColor('background');
+  const foreground = useColor('foreground');
+  const muted = useColor('mutedForeground');
+  const card = useColor('card');
+  const border = useColor('border');
+  const primary = useColor('primary');
+  const primaryFg = useColor('primaryForeground');
+
+  const isLastStep = currentStep === ONBOARDING_STEPS.length - 1;
+
+  const finish = useCallback(async () => {
+    await completeOnboarding();
+    router.replace('/auth');
+  }, [completeOnboarding]);
 
   const handleNext = () => {
     feedback('tick');
     if (currentStep < ONBOARDING_STEPS.length - 1) {
-      flatListRef.current?.scrollToIndex({ index: currentStep + 1 });
-      setCurrentStep(currentStep + 1);
+      flatListRef.current?.scrollToIndex({ index: currentStep + 1, animated: true });
     } else {
-      handleComplete();
+      void finish();
     }
   };
 
-  const handleComplete = async () => {
-    await completeOnboarding();
-    router.replace('/auth');
-  };
-
-  const handleSkip = async () => {
+  const handleSkip = () => {
     feedback('selection');
-    await completeOnboarding();
-    router.replace('/auth');
+    void finish();
   };
 
   const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken<OnboardingStep>[] }) => {
-      if (viewableItems.length > 0 && viewableItems[0].index != null) {
+      if (viewableItems[0]?.index != null) {
         setCurrentStep(viewableItems[0].index);
       }
     },
     []
   );
 
-  const isLastStep = currentStep === ONBOARDING_STEPS.length - 1;
+  const renderStage = (index: number) => {
+    if (index === 0) {
+      return (
+        <LinearGradient
+          colors={[GRADIENTS.brand[1], GRADIENTS.brand[0], '#9A2E00']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.stage}
+        >
+          <View style={styles.stageGlow} />
+          <View style={styles.heroDisc}>
+            <Music2 size={54} color="#FFFFFF" strokeWidth={1.8} />
+          </View>
+          <View style={[styles.floatPill, styles.floatPillTop]}>
+            <Music2 size={14} color="#7A2E00" />
+            <Text style={styles.floatPillText}>
+              {t('onboarding.featureAll', 'All bhajans')}
+            </Text>
+          </View>
+          <View style={[styles.floatPill, styles.floatPillBottom]}>
+            <Mic2 size={14} color="#7A2E00" />
+            <Text style={styles.floatPillText}>
+              {t('onboarding.featureArtists', 'Artists & albums')}
+            </Text>
+          </View>
+        </LinearGradient>
+      );
+    }
+
+    return (
+      <View style={[styles.stage, styles.stageLibrary, { backgroundColor: card, borderColor: border }]}>
+        <View style={[styles.libraryHeader, { backgroundColor: `${primary}18` }]}>
+          <Sparkles size={15} color={primary} />
+          <Text style={[styles.libraryHeaderText, { color: primary }]}>
+            {t('onboarding.madeForYou', 'MADE FOR YOU')}
+          </Text>
+        </View>
+
+        <View style={styles.featureStack}>
+          {ONBOARDING_STEPS[1].features.map((feature, featureIndex) => (
+            <View
+              key={feature.labelKey}
+              style={[
+                styles.featureCard,
+                { borderColor: border, backgroundColor: background },
+                featureIndex === 1 && styles.featureCardOffset,
+              ]}
+            >
+              <View style={[styles.featureIcon, { backgroundColor: `${primary}18` }]}>
+                <feature.icon size={18} color={primary} />
+              </View>
+              <Text style={[styles.featureLabel, { color: foreground }]}>
+                {t(feature.labelKey)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  };
 
   return (
-    <View style={styles.container}>
-      {/* Bold brand gradient fills the whole screen */}
-      <LinearGradient
-        colors={[GRADIENTS.brandDeep[1], GRADIENTS.brandDeep[0]]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradient}
-      >
-        {/* Skip */}
+    <View style={[styles.container, { backgroundColor: background }]}>
+      {/* Warm ambient light — colour without a full-screen gradient wash. */}
+      <View
+        pointerEvents="none"
+        style={[styles.ambientOrb, { backgroundColor: `${primary}16` }]}
+      />
+
+      <View style={[styles.topBar, { paddingTop: insets.top + SPACING.sm }]}>
+        <View style={styles.brand}>
+          <LinearGradient colors={GRADIENTS.brandDeep} style={styles.brandMark}>
+            <Music2 size={17} color="#FFFFFF" strokeWidth={2.4} />
+          </LinearGradient>
+          <Text style={[styles.brandName, { color: foreground }]}>Jambh Bhakti</Text>
+        </View>
+
         <TouchableOpacity
-          style={[styles.skipButton, { top: insets.top + SPACING.sm }]}
           onPress={handleSkip}
           accessibilityRole="button"
           accessibilityLabel={t('onboarding.skip')}
+          hitSlop={12}
+          style={styles.skipButton}
         >
-          <Text style={styles.skipText}>{t('onboarding.skip')}</Text>
+          <Text style={[styles.skipText, { color: muted }]}>
+            {t('onboarding.skip')}
+          </Text>
         </TouchableOpacity>
+      </View>
 
-        {/* Paged steps */}
-        <Animated.FlatList
-          ref={flatListRef}
-          data={ONBOARDING_STEPS}
-          horizontal
-          pagingEnabled
-          style={styles.pager}
-          showsHorizontalScrollIndicator={false}
-          onScroll={Animated.event(
-            [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-            { useNativeDriver: false }
-          )}
-          onViewableItemsChanged={onViewableItemsChanged}
-          viewabilityConfig={VIEWABILITY_CONFIG}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item, index }) => (
-            <View
-              style={[
-                styles.stepPage,
-                { width, paddingTop: insets.top + TOUCH_TARGET + SPACING.xl },
-              ]}
+      <FlatList
+        ref={flatListRef}
+        data={ONBOARDING_STEPS}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        bounces={false}
+        keyExtractor={(item) => item.id}
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={VIEWABILITY_CONFIG}
+        getItemLayout={(_, index) => ({
+          length: width,
+          offset: width * index,
+          index,
+        })}
+        style={styles.pager}
+        renderItem={({ item, index }) => (
+          <View style={{ width }}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.page}
             >
-              {/* Translucent halo + solid white disc with a brand-colored icon */}
-              <View style={styles.iconHalo}>
-                <View style={[styles.iconCircle, { shadowColor: primaryColor }]}>
-                  <item.icon size={58} color={primaryColor} strokeWidth={2.2} />
-                </View>
+              {renderStage(index)}
+
+              <View style={styles.copy}>
+                <Text style={[styles.eyebrow, { color: primary }]}>
+                  {t(item.eyebrowKey)}
+                </Text>
+                <Text style={[styles.title, { color: foreground }]}>
+                  {t(item.titleKey)}
+                </Text>
+                <Text style={[styles.description, { color: muted }]}>
+                  {t(item.descKey)}
+                </Text>
               </View>
-
-              <Text style={styles.stepTitle}>{t(item.titleKey)}</Text>
-              <Text style={styles.stepDesc}>{t(item.descKey)}</Text>
-            </View>
-          )}
-        />
-
-        {/* Refined dots + inverted CTA */}
-        <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.lg }]}>
-          <View style={styles.paginationContainer}>
-            {ONBOARDING_STEPS.map((_, index) => {
-              const inputRange = [
-                (index - 1) * width,
-                index * width,
-                (index + 1) * width,
-              ];
-              const dotWidth = scrollX.interpolate({
-                inputRange,
-                outputRange: [8, 24, 8],
-                extrapolate: 'clamp',
-              });
-              const opacity = scrollX.interpolate({
-                inputRange,
-                outputRange: [0.35, 1, 0.35],
-                extrapolate: 'clamp',
-              });
-
-              return (
-                <Animated.View
-                  key={index}
-                  style={[styles.dot, { width: dotWidth, opacity }]}
-                />
-              );
-            })}
+            </ScrollView>
           </View>
+        )}
+      />
 
-          <TouchableOpacity
-            style={styles.nextButton}
-            onPress={handleNext}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={
-              isLastStep ? t('onboarding.getStarted') : t('onboarding.next')
-            }
-          >
-            <Text style={styles.nextButtonText}>
-              {isLastStep ? t('onboarding.getStarted') : t('onboarding.next')}
-            </Text>
-            <ArrowRight size={20} color={primaryColor} />
-          </TouchableOpacity>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + SPACING.lg }]}>
+        <View style={styles.dots} accessibilityElementsHidden>
+          {ONBOARDING_STEPS.map((step, index) => (
+            <View
+              key={step.id}
+              style={[
+                styles.dot,
+                {
+                  backgroundColor: index === currentStep ? primary : border,
+                  width: index === currentStep ? 26 : 8,
+                },
+              ]}
+            />
+          ))}
         </View>
-      </LinearGradient>
+
+        <TouchableOpacity
+          onPress={handleNext}
+          activeOpacity={0.88}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isLastStep ? t('onboarding.getStarted') : t('onboarding.next')
+          }
+          style={[styles.nextButton, { backgroundColor: primary }]}
+        >
+          <Text style={[styles.nextButtonText, { color: primaryFg }]}>
+            {isLastStep ? t('onboarding.getStarted') : t('onboarding.next')}
+          </Text>
+          <ArrowRight size={20} color={primaryFg} strokeWidth={2.4} />
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -200,101 +277,213 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  gradient: {
-    flex: 1,
+  ambientOrb: {
+    position: 'absolute',
+    top: -120,
+    right: -90,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    paddingBottom: 8,
+  },
+  brand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  brandMark: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandName: {
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: -0.2,
   },
   skipButton: {
-    position: 'absolute',
-    right: SPACING.md,
-    zIndex: 10,
-    minHeight: TOUCH_TARGET - 4,
+    minHeight: TOUCH_TARGET,
     justifyContent: 'center',
-    paddingHorizontal: SPACING.md,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 8,
   },
   skipText: {
-    color: '#FFFFFF',
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
   },
   pager: {
     flex: 1,
   },
-  stepPage: {
-    flex: 1,
+  page: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
+    paddingTop: 14,
+    paddingBottom: 8,
+    justifyContent: 'center',
+  },
+  stage: {
+    height: 292,
+    borderRadius: 30,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: SPACING.xl,
+    shadowColor: '#7A2E00',
+    shadowOffset: { width: 0, height: 18 },
+    shadowOpacity: 0.22,
+    shadowRadius: 28,
+    elevation: 10,
   },
-  iconHalo: {
-    width: 208,
-    height: 208,
-    borderRadius: 104,
+  stageGlow: {
+    position: 'absolute',
+    top: -70,
+    right: -60,
+    width: 230,
+    height: 230,
+    borderRadius: 115,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  heroDisc: {
+    width: 142,
+    height: 142,
+    borderRadius: 71,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.26)',
   },
-  iconCircle: {
-    width: 148,
-    height: 148,
-    borderRadius: 74,
+  floatPill: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: RADIUS.pill,
+    backgroundColor: '#FFF8F1',
+    shadowColor: '#5A1E00',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  floatPillTop: {
+    top: 36,
+    left: 22,
+  },
+  floatPillBottom: {
+    bottom: 34,
+    right: 18,
+  },
+  floatPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#5A1E00',
+  },
+  stageLibrary: {
+    borderWidth: 1,
+    justifyContent: 'flex-start',
+    paddingTop: 22,
+    paddingHorizontal: 24,
+    shadowOpacity: 0.08,
+  },
+  libraryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    marginBottom: 24,
+  },
+  libraryHeaderText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+  },
+  featureStack: {
+    width: '100%',
+    gap: 10,
+    paddingHorizontal: 4,
+  },
+  featureCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 58,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+  },
+  featureCardOffset: {
+    marginLeft: 22,
+  },
+  featureIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
-    shadowRadius: 20,
-    elevation: 8,
   },
-  stepTitle: {
-    fontSize: 28,
+  featureLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  copy: {
+    paddingTop: 28,
+    paddingHorizontal: 4,
+  },
+  eyebrow: {
+    fontSize: 10,
     fontWeight: '800',
-    color: '#FFFFFF',
-    textAlign: 'center',
-    marginTop: SPACING.xl,
-    marginBottom: SPACING.sm,
+    letterSpacing: 1.5,
+    marginBottom: 10,
   },
-  stepDesc: {
-    fontSize: 16,
-    lineHeight: 24,
-    color: 'rgba(255,255,255,0.9)',
-    textAlign: 'center',
-    maxWidth: 320,
+  title: {
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: '800',
+    letterSpacing: -0.7,
+    marginBottom: 12,
+  },
+  description: {
+    fontSize: 15,
+    lineHeight: 23,
+    maxWidth: 360,
   },
   footer: {
-    paddingHorizontal: SPACING.lg,
+    paddingHorizontal: 24,
+    paddingTop: 14,
   },
-  paginationContainer: {
+  dots: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: SPACING.xl,
+    gap: 7,
+    marginBottom: 20,
   },
   dot: {
     height: 8,
     borderRadius: 4,
-    marginHorizontal: 4,
-    backgroundColor: '#FFFFFF',
   },
   nextButton: {
+    minHeight: 56,
+    borderRadius: 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 56,
-    borderRadius: 28,
-    gap: SPACING.sm,
-    backgroundColor: '#FFFFFF',
-    // Brand-tinted shadow, never pure black on a brand surface.
-    shadowColor: '#7A2E00',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.28,
-    shadowRadius: 14,
-    elevation: 6,
+    gap: 8,
   },
   nextButtonText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FF6B00',
+    fontSize: 16,
+    fontWeight: '800',
   },
 });

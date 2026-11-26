@@ -63,3 +63,5 @@ jobs:
             **/install
             **/install/**
             **/includes/app.default
+            **/storage/push/*.json
+            **/storage/push/*.p8

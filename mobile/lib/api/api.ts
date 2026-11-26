@@ -77,6 +77,11 @@ export async function apiRequest(
   methodName: string,
   params: Record<string, unknown> = {}
 ): Promise<ApiResponse> {
+  // Capture the session now: logout clears the module token immediately after
+  // firing its revoke requests, and signing is async. Reading `authToken`
+  // after the await would send those requests without a token and get a 401.
+  const requestToken = authToken;
+
   const salt = generateSalt();
   const sign = await generateSignature(salt);
 
@@ -90,8 +95,8 @@ export async function apiRequest(
 
   // Attach the session token whenever this call claims a user_id. The
   // backend rejects a user_id that is not backed by a matching token.
-  if (authToken && payload.user_id !== undefined && payload.user_id !== null) {
-    payload.token = authToken;
+  if (requestToken && payload.user_id !== undefined && payload.user_id !== null) {
+    payload.token = requestToken;
   }
 
   // Backend does urldecode(base64_decode($data)) — keep it URL-safe-free

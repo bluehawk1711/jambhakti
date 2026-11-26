@@ -17,7 +17,6 @@ interface AppConfigState {
   nativeAdId: string;
   nativeAdEnabled: boolean;
   nativeAdPosition: number;
-  oneSignalAppId: string;
   songDownloadEnabled: boolean;
 
   // Force update
@@ -43,7 +42,6 @@ export const useConfigStore = create<AppConfigState>((set, get) => ({
   nativeAdId: "",
   nativeAdEnabled: false,
   nativeAdPosition: 5,
-  oneSignalAppId: "",
   songDownloadEnabled: true,
 
   forceUpdateEnabled: false,
@@ -70,7 +68,6 @@ export const useConfigStore = create<AppConfigState>((set, get) => ({
         nativeAdId: details.native_ad_id || "",
         nativeAdEnabled: isEnabledFlag(details.native_ad),
         nativeAdPosition: Number(details.native_position) || 5,
-        oneSignalAppId: details.onesignal_app_id || "",
         songDownloadEnabled: isEnabledFlag(details.song_download, true),
         forceUpdateEnabled: isEnabledFlag(details.app_update_status),
         forceUpdateVersion: String(details.app_new_version || ""),

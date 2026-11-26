@@ -248,7 +248,7 @@ function UserPlaylistContent({ playlistId }: { playlistId: string }) {
         </Link>
         <EmptyState
           title="Playlist not found"
-          hint="It may have been deleted on this device."
+          hint="It may have been deleted from your account."
         />
       </div>
     );

@@ -197,7 +197,7 @@ All API calls use POST with Base64-encoded JSON in the `data` field:
 | 28 | POST | `method_name=user_profile` | Yes | PASS | Get user profile |
 | 29 | POST | `method_name=user_profile_update` | Yes | PASS | Update user profile (params: `name`, `phone`) |
 | 30 | POST | `method_name=forgot_pass` | Yes | PASS | Forgot password (param: `email`) |
-| 31 | POST | `method_name=save_push_token` | Yes | PASS | Save push token (params: `player_id`, `platform`) |
+| 31 | POST | `method_name=save_push_token` | Yes | PASS | Save native push token (params: `token`, `platform`) |
 | 32 | POST | `method_name=app_details` | Yes | PASS | App settings/details |
 
 ### Artists & Albums

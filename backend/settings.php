@@ -18,6 +18,18 @@
 
     if (isset($_POST['submit'])) {
 
+      // Public store links: blank or absolute http(s) only (legacy admin).
+      $valid_store_url = function ($value) {
+        $url = trim((string) $value);
+        if ($url === '') return '';
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        return (($scheme === 'http' || $scheme === 'https') && parse_url($url, PHP_URL_HOST))
+          ? $url
+          : '';
+      };
+      $play_store_url = $valid_store_url($_POST['play_store_url'] ?? '');
+      $app_store_url = $valid_store_url($_POST['app_store_url'] ?? '');
+
       $img_res = mysqli_query($mysqli, "SELECT * FROM tbl_settings WHERE id='1'");
       $img_row = mysqli_fetch_assoc($img_res);
 
@@ -54,6 +66,8 @@
           'app_contact'  =>  cleanInput($_POST['app_contact']),
           'app_email'  =>  cleanInput($_POST['app_email']),
           'app_website'  =>  cleanInput($_POST['app_website']),
+          'play_store_url'  =>  $play_store_url,
+          'app_store_url'  =>  $app_store_url,
           'app_developed_by'  =>  cleanInput($_POST['app_developed_by'])
 
         );
@@ -70,6 +84,8 @@
           'app_contact'  =>  cleanInput($_POST['app_contact']),
           'app_email'  =>  cleanInput($_POST['app_email']),
           'app_website'  =>  cleanInput($_POST['app_website']),
+          'play_store_url'  =>  $play_store_url,
+          'app_store_url'  =>  $app_store_url,
           'app_developed_by'  =>  cleanInput($_POST['app_developed_by'])
 
         );
@@ -272,6 +288,18 @@
                         <label class="col-md-3 control-label">Website :-</label>
                         <div class="col-md-6">
                           <input type="text" name="app_website" id="app_website" value="<?php echo $settings_row['app_website']; ?>" class="form-control">
+                        </div>
+                      </div>
+                      <div class="form-group">
+                        <label class="col-md-3 control-label">Google Play URL :-</label>
+                        <div class="col-md-6">
+                          <input type="url" name="play_store_url" id="play_store_url" value="<?php echo htmlspecialchars($settings_row['play_store_url'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" class="form-control" placeholder="https://play.google.com/store/apps/details?id=...">
+                        </div>
+                      </div>
+                      <div class="form-group">
+                        <label class="col-md-3 control-label">App Store URL :-</label>
+                        <div class="col-md-6">
+                          <input type="url" name="app_store_url" id="app_store_url" value="<?php echo htmlspecialchars($settings_row['app_store_url'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" class="form-control" placeholder="https://apps.apple.com/app/id...">
                         </div>
                       </div>
                       <div class="form-group">

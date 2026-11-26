@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
+import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { useAlbumsInfinite } from '@/lib/api/queries';
 import { flattenPages } from '@/lib/api/pagination';
 import { Disc, Music, Play } from 'lucide-react-native';
@@ -41,6 +42,7 @@ export default function AlbumsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const { t } = useTranslation();
   const { onScrollWorklet } = useTabBarScrollSync();
+  const { contentBottomPadding } = useTabBarLayout();
   const scrollHandler = useAnimatedScrollHandler((event) => {
     onScrollWorklet(event);
   });
@@ -173,7 +175,7 @@ export default function AlbumsScreen() {
           data={gridRows}
           keyExtractor={(item) => item.key}
           renderItem={renderGridItem}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: contentBottomPadding }]}
           showsVerticalScrollIndicator={false}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
@@ -302,7 +304,6 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 20,
-    paddingBottom: 120,
   },
   footer: { paddingVertical: 20 },
   column: {

@@ -130,6 +130,9 @@ export interface ApiAppDetails {
   app_contact: string;
   app_email: string;
   app_website: string;
+  /** Public store links (migration 009); empty when not configured. */
+  play_store_url?: string;
+  app_store_url?: string;
   app_description: string;
   app_developed_by: string;
   app_privacy_policy: string;
@@ -155,5 +158,4 @@ export interface ApiAppDetails {
   app_update_desc: string;
   app_redirect_url: string;
   cancel_update_status: string | number;
-  onesignal_app_id?: string;
 }

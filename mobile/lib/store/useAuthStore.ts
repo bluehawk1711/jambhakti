@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { apiRequest, setApiAuthToken, setAuthExpiredHandler } from "@/lib/api/api";
+import { getCurrentPushToken } from "@/lib/push/token";
 
 /**
  * A real session token is 64 hex chars (bin2hex(random_bytes(32)) server
@@ -122,7 +123,15 @@ export const useAuthStore = create<AuthState>()(
         // state leaves the token usable for its full 30-day TTL, so a token
         // copied off the device survives "Log out". Failure is non-fatal —
         // the local session is cleared either way.
-        const current = useAuthStore.getState().token;
+        const { token: current, userId } = useAuthStore.getState();
+        const pushToken = getCurrentPushToken();
+        if (isSessionToken(current) && userId && pushToken) {
+          // Remove only this device; other devices keep their subscriptions.
+          void apiRequest("delete_push_token", {
+            user_id: userId,
+            token: pushToken,
+          }).catch(() => {});
+        }
         if (isSessionToken(current)) {
           void apiRequest("user_logout", { token: current }).catch(() => {});
         }
@@ -154,7 +163,7 @@ export const useAuthStore = create<AuthState>()(
       // The token must reach the API layer BEFORE any component can observe
       // `userId`. onRehydrateStorage runs after set() and after an awaited
       // AsyncStorage round-trip, which left a window where effects keyed on
-      // userId (e.g. providers/onesignal-provider.tsx) fired with no token
+      // userId (e.g. the push provider) fired with no token
       // attached. merge() runs before set(), so there is no such window.
       merge: (persisted, current) => {
         const s = (persisted ?? {}) as Partial<AuthState>;

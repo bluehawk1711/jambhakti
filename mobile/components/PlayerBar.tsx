@@ -5,6 +5,7 @@ import { Text } from '@/components/ui/text';
 import { View } from '@/components/ui/view';
 import { useColor } from '@/hooks/useColor';
 import { useAutoExpandMiniPlayer } from '@/hooks/useAutoExpandMiniPlayer';
+import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { router, usePathname, useSegments } from 'expo-router';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
@@ -29,6 +30,8 @@ import { useEffect, useRef, useState } from 'react';
  * is shown on a tab screen (tab bar ≈53pt + ~25pt breathing room).
  */
 const TAB_BAR_OFFSET = 78;
+/** Docked bar: 7pt top pad + 48pt row + 6pt bottom pad, before safe inset. */
+const DOCKED_TAB_BAR_OFFSET = 61;
 
 /** Restrained ease-out — springs on this bar read as bouncy/cheap. */
 const EXPAND_EASE = { duration: 260, easing: Easing.out(Easing.cubic) };
@@ -66,6 +69,7 @@ export function PlayerBar() {
   const muted = useColor('mutedForeground');
   const primary = useColor('primary');
   const border = useColor('border');
+  const { docked: dockedPreference } = useTabBarLayout();
 
   // Progress is a shared value, not React state: position ticks arrive ~4×/sec
   // and this bar is mounted at the root, so state here re-rendered the mini
@@ -94,6 +98,11 @@ export function PlayerBar() {
     setExpanded,
     pathname,
     track,
+    // The docked bar never collapses, but tab screens still drive the floating
+    // visibility signal while scrolling. Without this gate, a scroll in docked
+    // mode would silently expand the bar and leak that state onto detail pages
+    // (where the docked tab bar is absent).
+    autoExpandEnabled: !dockedPreference,
   });
 
   // Expanded is a per-screen UI state: navigating (push detail, tab switch,
@@ -132,11 +141,16 @@ export function PlayerBar() {
     playbackState === 'buffering' || playbackState === 'loading';
   const hiddenByRoute = shouldHideOnPath(pathname, segments);
   const onTabs = segments[0] === '(tabs)' && !hiddenByRoute;
-  const bottom = Math.max(insets.bottom, 8) + (onTabs ? TAB_BAR_OFFSET : 8);
+  // Docked mode keeps one conventional mini bar above the bar, always open.
+  const docked = dockedPreference && onTabs;
+  const showExpanded = docked || expanded;
+  const bottom = docked
+    ? Math.max(insets.bottom, 6) + DOCKED_TAB_BAR_OFFSET + 6
+    : Math.max(insets.bottom, 8) + (onTabs ? TAB_BAR_OFFSET : 8);
 
   useEffect(() => {
-    expandProgress.value = withTiming(expanded ? 1 : 0, EXPAND_EASE);
-  }, [expanded, expandProgress]);
+    expandProgress.value = withTiming(showExpanded ? 1 : 0, EXPAND_EASE);
+  }, [showExpanded, expandProgress]);
 
   useEffect(() => {
     if (!isPlaying) {
@@ -174,7 +188,7 @@ export function PlayerBar() {
 
   // Bar stays dismissed for the whole session it was dismissed in; the
   // 'loading' effect above resets the dismissal on the next playSong().
-  const dismissed = track != null && dismissedForSession;
+  const dismissed = !docked && track != null && dismissedForSession;
 
   if (!track || dismissed || hiddenByRoute) return null;
 
@@ -219,7 +233,8 @@ export function PlayerBar() {
 
   return (
     <>
-      {/* Collapsed: rotating cover-art icon */}
+      {/* Collapsed: rotating cover-art icon (floating mode only) */}
+      {!docked && (
       <GestureDetector gesture={dismissGesture}>
       <Animated.View
         entering={FadeIn.duration(220)}
@@ -262,6 +277,7 @@ export function PlayerBar() {
         </Animated.View>
       </Animated.View>
       </GestureDetector>
+      )}
 
       {/* Expanded: full mini bar */}
       <Animated.View
@@ -270,7 +286,7 @@ export function PlayerBar() {
           { bottom, backgroundColor: card, borderColor: border },
           containerStyle,
         ]}
-        pointerEvents={expanded ? 'auto' : 'none'}
+        pointerEvents={showExpanded ? 'auto' : 'none'}
       >
         <Pressable
           style={styles.barPressable}
@@ -364,18 +380,20 @@ export function PlayerBar() {
               <SkipForward size={16} color={foreground} fill={foreground} />
             </Pressable>
 
-            {/* Merged minimize / close: tap = collapse, long-press = dismiss */}
-            <Pressable
-              onPress={minimize}
-              onLongPress={dismiss}
-              delayLongPress={350}
-              style={styles.controlBtnGhost}
-              accessibilityLabel="Minimize mini player"
-              accessibilityHint="Long press to close"
-              hitSlop={8}
-            >
-              <ChevronDown size={18} color={muted} />
-            </Pressable>
+            {/* Floating mode only: docked mode is deliberately always visible. */}
+            {!docked && (
+              <Pressable
+                onPress={minimize}
+                onLongPress={dismiss}
+                delayLongPress={350}
+                style={styles.controlBtnGhost}
+                accessibilityLabel="Minimize mini player"
+                accessibilityHint="Long press to close"
+                hitSlop={8}
+              >
+                <ChevronDown size={18} color={muted} />
+              </Pressable>
+            )}
           </View>
         </Pressable>
       </Animated.View>

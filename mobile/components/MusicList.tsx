@@ -9,6 +9,7 @@ import {
   Text,
   View,
   ViewStyle,
+  type RefreshControlProps,
 } from 'react-native';
 import Animated, {
   useAnimatedScrollHandler,
@@ -47,6 +48,8 @@ interface MusicListProps {
   nestedInScroll?: boolean;
   /** Reanimated scroll worklet for UI-thread scroll syncing (e.g. tab bar hiding). */
   onScroll?: (event: { contentOffset: { y: number } }) => void;
+  /** Optional pull-to-refresh control (FlatList branch only). */
+  refreshControl?: React.ReactElement<RefreshControlProps>;
 }
 
 export function MusicList({
@@ -68,6 +71,7 @@ export function MusicList({
   ListFooterComponent,
   nestedInScroll = false,
   onScroll,
+  refreshControl,
 }: MusicListProps) {
   const [selectedSongs, setSelectedSongs] = useState<Set<string>>(new Set());
   const [isSelectMode, setIsSelectMode] = useState(false);
@@ -276,6 +280,7 @@ export function MusicList({
           showsVerticalScrollIndicator={false}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
+          refreshControl={refreshControl}
         />
       )}
 

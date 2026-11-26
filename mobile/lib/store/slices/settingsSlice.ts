@@ -2,6 +2,7 @@ import type { StateCreator } from 'zustand';
 import type { RootStore } from '../usePlayerStore';
 
 export type RepeatMode = 'off' | 'all' | 'one';
+export type TabBarStyle = 'floating' | 'docked';
 
 export interface SettingsSlice {
   settings: {
@@ -15,6 +16,8 @@ export interface SettingsSlice {
      * otherwise see `undefined`.
      */
     autoExpandMiniPlayer: boolean;
+    /** UI experiment: the existing floating pill or a conventional docked bar. */
+    tabBarStyle: TabBarStyle;
   };
   /** Toggle between 'off' and 'one' (loop the current song). */
   toggleRepeat: () => void;
@@ -25,6 +28,7 @@ export interface SettingsSlice {
   setSleepTimer: (durationMs: number) => void;
   clearSleepTimer: () => void;
   setAutoExpandMiniPlayer: (enabled: boolean) => void;
+  setTabBarStyle: (style: TabBarStyle) => void;
 }
 
 export const createSettingsSlice: StateCreator<
@@ -38,6 +42,7 @@ export const createSettingsSlice: StateCreator<
     shuffle: false,
     sleepTimer: null,
     autoExpandMiniPlayer: true,
+    tabBarStyle: 'floating',
   },
 
   // Shuffle and repeat are mutually exclusive: both active at once makes the
@@ -89,5 +94,10 @@ export const createSettingsSlice: StateCreator<
   setAutoExpandMiniPlayer: (enabled) =>
     set((draft) => {
       draft.settings.autoExpandMiniPlayer = enabled;
+    }),
+
+  setTabBarStyle: (style) =>
+    set((draft) => {
+      draft.settings.tabBarStyle = style;
     }),
 });

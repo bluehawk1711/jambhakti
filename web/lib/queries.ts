@@ -349,11 +349,28 @@ export function usePushSettings() {
   });
 }
 
+export type PushSettingsVars = {
+  apns_key_id?: string;
+  apns_team_id?: string;
+  apns_bundle_id?: string;
+  apns_environment?: "production" | "sandbox";
+  fcm_service_account?: File | null;
+  apns_key?: File | null;
+};
+
 export function useSavePushSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { onesignal_app_id: string; onesignal_rest_key: string }) =>
-      apiPost<PushSettings>("push_settings", vars),
+    mutationFn: (vars: PushSettingsVars) => {
+      const form = new FormData();
+      if (vars.apns_key_id !== undefined) form.set("apns_key_id", vars.apns_key_id);
+      if (vars.apns_team_id !== undefined) form.set("apns_team_id", vars.apns_team_id);
+      if (vars.apns_bundle_id !== undefined) form.set("apns_bundle_id", vars.apns_bundle_id);
+      if (vars.apns_environment) form.set("apns_environment", vars.apns_environment);
+      if (vars.fcm_service_account) form.set("fcm_service_account", vars.fcm_service_account);
+      if (vars.apns_key) form.set("apns_key", vars.apns_key);
+      return apiPost<PushSettings>("push_settings", form);
+    },
     onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.pushSettings }),
   });
 }

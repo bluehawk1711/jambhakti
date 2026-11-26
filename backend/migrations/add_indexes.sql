@@ -109,12 +109,12 @@ CREATE INDEX IF NOT EXISTS idx_active_log_user    ON tbl_active_log (user_id);
 CREATE TABLE IF NOT EXISTS `tbl_push_tokens` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
-  `player_id` varchar(255) NOT NULL,
+  `token` varchar(255) NOT NULL,
   `platform` enum('android','ios') NOT NULL DEFAULT 'android',
   `created_at` int(11) NOT NULL,
   `updated_at` int(11) NOT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `player_id` (`player_id`),
+  UNIQUE KEY `token` (`token`),
   KEY `user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

@@ -500,6 +500,9 @@ export interface SiteAppDetails {
   app_version?: string;
   app_email?: string;
   app_website?: string;
+  /** Public store links; either may be absent/empty (migration 009). */
+  play_store_url?: string;
+  app_store_url?: string;
   app_developed_by?: string;
   /** Stored logo filename (tbl_settings.app_logo). */
   app_logo?: string;

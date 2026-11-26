@@ -34,6 +34,11 @@ yarn-error.*
 .env
 .env*.local
 
+# Firebase / APNs credentials
+google-services.json
+GoogleService-Info.plist
+*.p8
+
 # typescript
 *.tsbuildinfo
 

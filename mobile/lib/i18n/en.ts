@@ -32,7 +32,6 @@ export const en = {
   'common.logout': 'Log out',
   'common.logoutTitle': 'Log out',
   'common.logoutMsg': 'Are you sure you want to log out?',
-  'credit.madeBy': 'Made by',
   'common.guest': 'Guest',
   'common.notSignedIn': 'Not signed in',
   'common.songs': 'songs',
@@ -83,6 +82,21 @@ export const en = {
   'home.noTrending': 'No trending songs yet',
   'home.noCategory': 'No songs in this category',
   'home.noSongs': 'No songs yet',
+
+  // All Bhajans
+  'bhajans.title': 'All Bhajans',
+  'bhajans.eyebrow': 'The whole library',
+  'bhajans.count': '{count} tracks in one list',
+  'bhajans.viewAll': 'View all bhajans',
+  'bhajans.viewAllCount': 'View all {count} bhajans',
+  'bhajans.recent': 'Recently played',
+  'bhajans.loading': 'Loading the library…',
+  'bhajans.error': "The library didn't load",
+  'bhajans.empty': 'No bhajans yet',
+  'bhajans.emptySub': 'The complete library in one list',
+  'bhajans.playAll': 'Play all bhajans',
+  'bhajans.end': "That's all of them — {count} bhajans",
+
   'playlists.myTitle': 'My Playlists',
   'playlists.mySub': 'Playlists you created',
   'profile.myPlaylists': 'My Playlists',
@@ -121,6 +135,8 @@ export const en = {
   // Profile
   'profile.title': 'Profile',
   'profile.edit': 'Edit Profile',
+  'profile.allBhajans': 'All Bhajans',
+  'profile.allBhajansSub': 'The complete catalogue',
   'profile.favorites': 'My Favorites',
   'profile.favoritesSub': 'liked songs',
   'profile.playlists': 'Playlists',
@@ -183,6 +199,8 @@ export const en = {
   'settings.language': 'Language',
   'settings.languageSub': 'App display language',
   'settings.player': 'Player',
+  'settings.dockedTabBar': 'Docked tab bar',
+  'settings.dockedTabBarSub': 'Full-width bar with the mini player above it (relaunch not needed)',
   'settings.miniPlayerAuto': 'Auto-expand mini player',
   'settings.miniPlayerAutoSub': 'Expand it when the tab bar hides',
   'settings.app': 'App',
@@ -206,7 +224,6 @@ export const en = {
   'settings.isAvailable': 'is available',
   'settings.notConfigured': 'Not configured',
   'settings.madeWith': 'Made with devotion',
-  'settings.developedBy': 'Developed by',
   'settings.notifications': 'Notifications',
   'settings.notificationsSub': 'Push & reminders',
 
@@ -308,8 +325,20 @@ export const en = {
   'musicList.noSongs': 'No songs found',
 
   // Onboarding
-  'onboarding.welcome': 'Welcome to Jambh Bhakti',
-  'onboarding.welcomeDesc': 'Your devotional music companion for soulful bhajans and prayers',
+  'onboarding.eyebrowListen': 'A CALMER WAY TO LISTEN',
+  'onboarding.welcome': 'Every bhajan, right when you need it',
+  'onboarding.welcomeDesc':
+    'Aartis, bhajans and mantras from voices you love — stream the full catalogue free, with nothing between you and the music.',
+  'onboarding.eyebrowYours': 'YOUR LIBRARY',
+  'onboarding.library': 'Keep the prayers that move you',
+  'onboarding.libraryDesc':
+    'Heart a bhajan, build playlists for pooja or quiet evenings, and return to recent listens in one tap.',
+  'onboarding.madeForYou': 'MADE FOR YOU',
+  'onboarding.featureAll': 'All bhajans',
+  'onboarding.featureArtists': 'Artists & albums',
+  'onboarding.featureFavourites': 'Favourites',
+  'onboarding.featurePlaylists': 'Your playlists',
+  'onboarding.featureRecent': 'Recent plays',
   'onboarding.bhajans': 'Listen to Bhajans',
   'onboarding.bhajansDesc': 'Stream hundreds of devotional songs from renowned artists',
   'onboarding.playlists': 'Create Playlists',

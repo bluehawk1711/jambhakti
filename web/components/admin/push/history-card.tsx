@@ -59,6 +59,7 @@ export function PushHistory() {
                   <TableHead className="hidden md:table-cell">Audience</TableHead>
                   <TableHead className="hidden lg:table-cell">Message</TableHead>
                   <TableHead className="text-right">Recipients</TableHead>
+                  <TableHead className="text-right">Failed</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
@@ -86,6 +87,9 @@ export function PushHistory() {
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {row.recipients.toLocaleString()}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {row.failed > 0 ? row.failed.toLocaleString() : "—"}
                     </TableCell>
                     <TableCell>
                       <Badge

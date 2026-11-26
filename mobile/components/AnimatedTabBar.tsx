@@ -1,10 +1,11 @@
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
 import { useTranslation } from '@/lib/i18n';
+import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { CollapsibleTabBarContainer, useTabBarVisibility } from '@/providers/tabbar-visibility';
 import { Disc, Home, Library, User, type LucideIcon } from 'lucide-react-native';
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -104,7 +105,105 @@ function TabItem({
   );
 }
 
-export function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
+function tabLabel(routeName: string, t: (key: string) => string): string {
+  switch (routeName) {
+    case '(home)':
+      return t('tab.home');
+    case 'albums':
+      return t('tab.albums');
+    case 'library':
+      return t('tab.library');
+    case 'profile':
+      return t('tab.profile');
+    default:
+      return routeName;
+  }
+}
+
+/**
+ * Conventional docked bar: full-width, sits in the navigator's bottom slot,
+ * never floats over content. The mini player is rendered above it by
+ * PlayerBar and remains visible while scrolling.
+ */
+function DockedTabBar({ state, navigation }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  const card = useColor('card');
+  const border = useColor('border');
+  const primary = useColor('primary');
+  const muted = useColor('mutedForeground');
+  const { t } = useTranslation();
+
+  const visibleRoutes = state.routes.filter((r) => VISIBLE_TABS.includes(r.name));
+
+  return (
+    <View
+      style={[
+        styles.dockedBar,
+        {
+          backgroundColor: card,
+          borderTopColor: border,
+          paddingBottom: Math.max(insets.bottom, 6),
+        },
+      ]}
+    >
+      {visibleRoutes.map((route) => {
+        const tabIndex = state.routes.findIndex((r) => r.key === route.key);
+        const focused = state.index === tabIndex;
+        const Icon = TAB_ICONS[route.name] ?? TAB_ICONS['(home)'];
+        const label = tabLabel(route.name, t);
+        return (
+          <TouchableOpacity
+            key={route.key}
+            style={styles.dockedItem}
+            onPress={() => {
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (!focused && !event.defaultPrevented) {
+                triggerHaptic('selection');
+                navigation.navigate(route.name);
+              }
+            }}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: focused }}
+            accessibilityLabel={label}
+            activeOpacity={0.75}
+          >
+            <Icon
+              size={22}
+              strokeWidth={focused ? 2.4 : 1.8}
+              color={focused ? primary : muted}
+            />
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+              style={[
+                styles.dockedLabel,
+                { color: focused ? primary : muted, fontWeight: focused ? '700' : '500' },
+              ]}
+            >
+              {label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Switches between the existing floating pill and the docked experimental bar. */
+export function AnimatedTabBar(props: BottomTabBarProps) {
+  const tabBarStyle = usePlayerStore((s) => s.settings.tabBarStyle ?? 'floating');
+  return tabBarStyle === 'docked' ? (
+    <DockedTabBar {...props} />
+  ) : (
+    <FloatingTabBar {...props} />
+  );
+}
+
+function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const card = useColor('card');
   const primary = useColor('primary');
@@ -122,20 +221,7 @@ export function AnimatedTabBar({ state, navigation }: BottomTabBarProps) {
   // transition (undefined → key) catches the pop and re-shows the bar.
   const { show } = useTabBarVisibility();
 
-  const labelFor = (routeName: string): string => {
-    switch (routeName) {
-      case '(home)':
-        return t('tab.home');
-      case 'albums':
-        return t('tab.albums');
-      case 'library':
-        return t('tab.library');
-      case 'profile':
-        return t('tab.profile');
-      default:
-        return routeName;
-    }
-  };
+  const labelFor = (routeName: string): string => tabLabel(routeName, t);
 
   const visibleRoutes = state.routes.filter((r) => VISIBLE_TABS.includes(r.name));
   const visibleIndex = visibleRoutes.findIndex((r) => r.key === state.routes[state.index]?.key);
@@ -298,6 +384,23 @@ const styles = StyleSheet.create({
   },
   label: {
     // 10px clipped at large accessibility sizes; 11 is the legibility floor.
+    fontSize: 11,
+    letterSpacing: 0.1,
+  },
+  dockedBar: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 7,
+  },
+  dockedItem: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  dockedLabel: {
     fontSize: 11,
     letterSpacing: 0.1,
   },

@@ -240,10 +240,23 @@ export interface DashboardData {
 }
 
 export interface PushSettings {
-  onesignal_app_id: string;
-  rest_key_set: boolean;
-  rest_key_preview: string;
-  configured: boolean;
+  fcm: {
+    configured: boolean;
+    project_id: string;
+    client_email: string;
+    source: "settings" | "env" | "";
+    service_account_set: boolean;
+  };
+  apns: {
+    configured: boolean;
+    key_id: string;
+    team_id: string;
+    bundle_id: string;
+    environment: "production" | "sandbox";
+    source: "settings" | "env" | "";
+    key_set: boolean;
+  };
+  devices: { total: number; android: number; ios: number };
 }
 
 export interface PushHistoryRow {
@@ -256,6 +269,8 @@ export interface PushHistoryRow {
   target_label: string;
   external_link: string;
   recipients: number;
+  failed: number;
+  provider: string;
   status: "sent" | "failed";
   error: string;
   sent_at: number;
@@ -264,13 +279,14 @@ export interface PushHistoryRow {
 export interface PushSendResult {
   log_id: number;
   recipients: number;
-  onesignal_id: string;
+  failed: number;
   target: { type: string; label: string };
 }
 
 export interface PushDryRunResult {
   dry_run: true;
   payload: Record<string, unknown>;
+  devices: { total: number; android: boolean; ios: boolean };
   target: { type: string; label: string };
 }
 

@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -11,6 +11,7 @@ import Animated, { FadeIn, useAnimatedScrollHandler } from 'react-native-reanima
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
+import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { useToast } from '@/components/ui/toast';
 import {
   getAllPlaylists,
@@ -38,6 +39,7 @@ export default function PlaylistsScreen() {
   const toast = useToast();
   const deleteDialog = useAlertDialog();
   const { onScrollWorklet } = useTabBarScrollSync();
+  const { contentBottomPadding } = useTabBarLayout();
   const scrollHandler = useAnimatedScrollHandler((event) => {
     onScrollWorklet(event);
   });
@@ -58,11 +60,11 @@ export default function PlaylistsScreen() {
     }
   }, []);
 
-  useEffect(() => {
-    void (async () => {
-      await loadPlaylists();
-    })();
-  }, [loadPlaylists]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadPlaylists();
+    }, [loadPlaylists])
+  );
 
   /** Dialog callback: create the playlist, refresh the list, confirm via toast. */
   const handleCreate = (name: string) => {
@@ -224,7 +226,7 @@ export default function PlaylistsScreen() {
           data={playlists}
           keyExtractor={(item) => item.id}
           renderItem={renderPlaylist}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: contentBottomPadding }]}
           showsVerticalScrollIndicator={false}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
@@ -292,7 +294,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 18, fontWeight: '700', marginTop: 8 },
   emptyText: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  listContent: { paddingHorizontal: 20, paddingBottom: 120 },
+  listContent: { paddingHorizontal: 20 },
   item: { marginBottom: 10 },
   itemContent: {
     flexDirection: 'row',

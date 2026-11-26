@@ -159,12 +159,6 @@
 						</a>
 					</li>
 
-					<li <?php if ($currentFile == "send_notification.php") { ?>class="active" <?php } ?>> <a href="send_notification.php">
-							<div class="icon"> <i class="fa fa-bell" aria-hidden="true"></i> </div>
-							<div class="title">Notification</div>
-						</a>
-					</li>
-
 					<li <?php if ($currentFile == "smtp_settings.php") { ?>class="active" <?php } ?>> <a href="smtp_settings.php">
 							<div class="icon"> <i class="fa fa-envelope" aria-hidden="true"></i> </div>
 							<div class="title">SMTP Settings</div>

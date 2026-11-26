@@ -35,6 +35,39 @@ function upl_id_list($value): array
     return $ids;
 }
 
+/**
+ * Older production databases predate the shared playlist feature: the tables
+ * exist only in install/database.sql, not in any migration. Creating them on
+ * the first create request makes a code-only deploy work immediately; the
+ * canonical schema still lives in migrations/010 for planned upgrades.
+ */
+function upl_ensure_tables($mysqli): void
+{
+    $mysqli->query(
+        "CREATE TABLE IF NOT EXISTS `tbl_user_playlists` (
+            `id` int NOT NULL AUTO_INCREMENT,
+            `user_id` int NOT NULL,
+            `playlist_name` varchar(191) NOT NULL,
+            `created_at` int NOT NULL DEFAULT 0,
+            `updated_at` int NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`),
+            KEY `idx_user` (`user_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    );
+    $mysqli->query(
+        "CREATE TABLE IF NOT EXISTS `tbl_user_playlist_songs` (
+            `id` int NOT NULL AUTO_INCREMENT,
+            `playlist_id` int NOT NULL,
+            `song_id` int NOT NULL,
+            `position` int NOT NULL DEFAULT 0,
+            `added_at` int NOT NULL DEFAULT 0,
+            PRIMARY KEY (`id`),
+            KEY `idx_playlist` (`playlist_id`),
+            KEY `idx_song` (`song_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+    );
+}
+
 /** Ownership check — a user may only touch their own playlists. Returns row or null. */
 function upl_owned_playlist($mysqli, int $playlistId, int $userId)
 {
@@ -203,6 +236,7 @@ function handle_user_playlist_method($mysqli, array $get_method, string $file_pa
 
     // ------------------------------------------------------------- create
     if ($method === 'create_user_playlist') {
+        upl_ensure_tables($mysqli);
         $name = trim((string)($get_method['name'] ?? ''));
         if ($name === '') upl_fail('Playlist name is required');
         $now = time();
@@ -265,6 +299,7 @@ function handle_user_playlist_method($mysqli, array $get_method, string $file_pa
                 "INSERT INTO tbl_user_playlist_songs (playlist_id, song_id, position, added_at)
                  VALUES (?, ?, ?, ?)"
             );
+            if (!$stmt) continue;
             $stmt->bind_param('iiii', $playlist_id, $songId, $position, $now);
             if ($stmt->execute()) {
                 $added++;

@@ -57,7 +57,10 @@ function AlbumContent({ params }: { params: Promise<{ id: string }> }) {
     <div className="mx-auto max-w-screen-2xl space-y-6">
       {/* Header */}
       <header className="flex flex-col items-start gap-5 sm:flex-row sm:items-end">
-        <span className="size-40 shrink-0 overflow-hidden rounded-2xl bg-muted ring-1 ring-border/60 sm:size-48">
+        {/* fill needs a positioned box: without `relative`, the absolute image
+            escaped this span and covered the whole page (prod-only layout
+            shift). Keep the frame relative and let object-cover crop inside. */}
+        <span className="relative block size-40 shrink-0 overflow-hidden rounded-2xl bg-muted ring-1 ring-border/60 sm:size-48">
           {artwork ? (
             <Image
               src={artwork}

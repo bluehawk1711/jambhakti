@@ -41,6 +41,7 @@ import {
 import { EmptyState } from "@/components/site/media-strip";
 import { PlaylistRow } from "@/components/site/playlist-row";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MobileAppCard } from "@/components/site/mobile-app-card";
 import { RightRail } from "@/components/site/right-rail";
 import { ADSENSE_ACTIVE } from "@/lib/site/ads";
 import {
@@ -281,6 +282,9 @@ function HomeContent({ initialCategory }: { initialCategory: number }) {
         />
 
         <QuickAccess />
+
+        {/* Conditional: renders only when a store URL is configured. */}
+        <MobileAppCard />
 
         {/* All bhajans — the complete library, previewed here; /bhajans
             appends the rest one page at a time as you scroll. */}

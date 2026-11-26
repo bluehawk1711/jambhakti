@@ -1,7 +1,7 @@
 import { useColorScheme } from '@/hooks/useColorScheme';
 import { ThemeProvider } from '@/providers/theme-provider';
 import { AdMobProvider } from '@/providers/admob-provider';
-import { OneSignalProvider } from '@/providers/onesignal-provider';
+import { PushProvider } from '@/providers/push-provider';
 import { Colors } from '@/theme/colors';
 import { AudioProvider } from '@/lib/player/AudioProvider';
 import { osName } from 'expo-device';
@@ -42,7 +42,7 @@ export default function RootLayout() {
               read on every cold start (SecureStore was used here before). */}
           <ThemeProvider storage={AsyncStorage}>
             <QueryProvider>
-              <OneSignalProvider>
+              <PushProvider>
                 <AdMobProvider>
                   <AudioProvider>
                     <TabBarVisibilityProvider>
@@ -52,7 +52,7 @@ export default function RootLayout() {
                     </TabBarVisibilityProvider>
                   </AudioProvider>
                 </AdMobProvider>
-              </OneSignalProvider>
+              </PushProvider>
             </QueryProvider>
           </ThemeProvider>
         </I18nProvider>

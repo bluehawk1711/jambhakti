@@ -546,16 +546,28 @@ export const api = {
     return extractObject(data) as unknown as { msg: string; success: string };
   },
 
-  // ---------- Push tokens (per api.md compulsory change) ----------
+  // ---------- Push device tokens (FCM / APNs) ----------
   savePushToken: async (
     userId: string,
-    playerId: string,
+    token: string,
     platform: "android" | "ios"
   ): Promise<{ msg: string; success: string }> => {
     const data = await apiRequest("save_push_token", {
       user_id: userId,
-      player_id: playerId,
+      token,
       platform,
+    });
+    return extractObject(data) as unknown as { msg: string; success: string };
+  },
+
+  /** Remove this device before revoking the session on logout. */
+  deletePushToken: async (
+    userId: string,
+    token: string
+  ): Promise<{ msg: string; success: string }> => {
+    const data = await apiRequest("delete_push_token", {
+      user_id: userId,
+      token,
     });
     return extractObject(data) as unknown as { msg: string; success: string };
   },

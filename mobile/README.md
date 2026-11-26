@@ -41,7 +41,7 @@ hooks/               useColor, useColorScheme, useKeyboardHeight, useModeToggle
 theme/               colors.ts, globals.ts, theme-provider.tsx
 providers/
 ├── admob-provider.tsx    AdMob integration (interstitial ads)
-├── onesignal-provider.tsx Push notifications
+├── push-provider.tsx     FCM/APNs notification registration
 └── theme-provider.tsx    Theme provider
 lib/
 ├── api/             API layer (config, signing, methods, adapter)
@@ -60,7 +60,7 @@ widgets/             iOS widgets (NowPlaying, QuickPlay)
 - **State Management:** Zustand 5 with persistence
 - **Database:** SQLite for offline caching
 - **Ads:** AdMob interstitial ads with consent flow
-- **Push Notifications:** OneSignal integration
+- **Push Notifications:** FCM HTTP v1 (Android) + APNs (iOS) via `expo-notifications`
 - **iOS Widgets:** NowPlaying and QuickPlay widgets
 - **Theme System:** BNA UI light/dark theming via `useColor()` hook
 - **Search:** 400ms debounce, min 2 characters
@@ -95,7 +95,6 @@ Create `.env` in `mobile/`:
 EXPO_PUBLIC_API_URL=http://localhost:8000/api.php
 EXPO_PUBLIC_ADMOB_ANDROID_APP_ID=ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy
 EXPO_PUBLIC_ADMOB_IOS_APP_ID=ca-app-pub-xxxxxxxxxxxxxxxx~yyyyyyyyyy
-EXPO_PUBLIC_ONESIGNAL_APP_ID=your_onesignal_app_id
 ```
 
 ## Commands

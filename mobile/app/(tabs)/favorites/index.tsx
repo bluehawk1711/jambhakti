@@ -20,6 +20,7 @@ import { useOffline } from '@/hooks/useOffline';
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
+import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { router } from 'expo-router';
 import { FavoritesHeader } from '@/components/FavoritesHeader';
 import { Text } from '@/components/ui/text';
@@ -75,6 +76,7 @@ export default function FavoritesScreen() {
   // brings it back — all on the UI thread. Pagination now comes from the
   // FlatList itself, so the list is virtualized instead of mapping every row.
   const { onScrollWorklet } = useTabBarScrollSync();
+  const { contentBottomPadding } = useTabBarLayout();
   const scrollHandler = useAnimatedScrollHandler((event) => {
     onScrollWorklet(event);
   });
@@ -232,11 +234,12 @@ export default function FavoritesScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={emptyState}
         ListFooterComponent={
-          favoritesQuery.isFetchingNextPage ? (
-            <ActivityIndicator style={styles.footer} color={primary} />
-          ) : (
-            <View style={styles.footerSpacer} />
-          )
+          <>
+            {favoritesQuery.isFetchingNextPage ? (
+              <ActivityIndicator style={styles.footer} color={primary} />
+            ) : null}
+            <View style={{ height: contentBottomPadding }} />
+          </>
         }
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}

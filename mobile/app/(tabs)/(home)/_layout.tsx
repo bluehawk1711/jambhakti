@@ -9,6 +9,7 @@ export default function HomeLayout() {
     >
       <Stack.Screen name='index' />
       <Stack.Screen name='artists' />
+      <Stack.Screen name='bhajans' />
       <Stack.Screen name='recent' />
       <Stack.Screen name='playlists' />
     </Stack>

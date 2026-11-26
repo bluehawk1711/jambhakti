@@ -121,7 +121,6 @@ jobs:
           ADMOB_ANDROID_APP_ID: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_APP_ID }}
           ADMOB_ANDROID_BANNER: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_BANNER }}
           ADMOB_ANDROID_INTERSTITIAL: ${{ secrets.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL }}
-          ONESIGNAL_APP_ID: ${{ secrets.EXPO_PUBLIC_ONESIGNAL_APP_ID }}
           GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
           GOOGLE_IOS_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID }}
           GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
@@ -145,7 +144,6 @@ jobs:
           add EXPO_PUBLIC_ADMOB_ANDROID_APP_ID "$ADMOB_ANDROID_APP_ID"
           add EXPO_PUBLIC_ADMOB_ANDROID_BANNER "$ADMOB_ANDROID_BANNER"
           add EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL "$ADMOB_ANDROID_INTERSTITIAL"
-          add EXPO_PUBLIC_ONESIGNAL_APP_ID "$ONESIGNAL_APP_ID"
           add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID "$GOOGLE_WEB_CLIENT_ID"
           add EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID "$GOOGLE_IOS_CLIENT_ID"
           add EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID "$GOOGLE_ANDROID_CLIENT_ID"
@@ -157,6 +155,20 @@ jobs:
           npm config set fetch-retries 5
           npm config set fetch-retry-mintimeout 2000
           npm install --prefer-offline --no-audit --no-fund
+
+      # FCM registration requires the Firebase Android config at prebuild time.
+      - name: Materialize google-services.json
+        working-directory: mobile
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON_B64:-}" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON_B64 is not set. Android builds need mobile/google-services.json for FCM."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > google-services.json
+          node -e "const c=require('./google-services.json'); const p=c.client[0].client_info.android_client_info.package_name; if(p!=='com.jambhbhakti.app'){console.error('google-services.json package is '+p+', expected com.jambhbhakti.app'); process.exit(1)}"
 
       # --no-install: dependencies are already installed above.
       - name: Generate native Android project
