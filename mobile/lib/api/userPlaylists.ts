@@ -157,5 +157,6 @@ export async function reorderPlaylistSongs(
     .map((s) => parseInt(s, 10))
     .filter((n) => Number.isFinite(n) && n > 0);
   if (ids.length === 0) return;
-  await api.reorderUserPlaylist(requireUserId(), pid, ids);
+  const result = await api.reorderUserPlaylist(requireUserId(), pid, ids);
+  if (Number(result.success) !== 1) throw new Error(result.msg || 'Could not reorder playlist');
 }

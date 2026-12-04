@@ -8,7 +8,7 @@
  * - desktop (md+): bottom-5, three clusters — now playing (25%), transport
  *   with the seek row underneath, right cluster (queue + volume)
  *
- * Artwork spins as a dashed ring while playing; shuffle/repeat/favourite
+ * The artwork stays in place while playback changes; shuffle/repeat/favourite
  * still raise toasts so every control confirms. Player logic itself is
  * untouched — this is a view over useSitePlayer.
  */
@@ -85,7 +85,7 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
   const track = queue[index];
   if (!track) return null;
 
-  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const progress = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
 
   const handleSeek = (value: number | readonly number[]) => {
     const raw = Array.isArray(value) ? value[0] : value;
@@ -132,54 +132,36 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
           : "bottom-[calc(env(safe-area-inset-bottom)+1rem)] md:bottom-5",
       )}
     >
-      <div className="glass-inset pointer-events-auto relative w-full max-w-[1200px] rounded-[1.6rem] border border-line bg-elev/95 px-4 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+0.55rem)] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)] backdrop-blur-xl md:rounded-[2rem] md:px-6 md:py-3">
-        {/* phone: seek strip pinned to the pill's top edge (tap to seek) */}
-        <div
-          className="absolute top-0 right-0 left-0 h-[3px] overflow-hidden rounded-t-[1.6rem] md:hidden"
-          onClick={(e) => {
-            if (duration <= 0) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            const pct = Math.min(
-              1,
-              Math.max(0, (e.clientX - rect.left) / rect.width),
-            );
-            seekTo(pct * duration);
-          }}
-        >
-          <div
-            aria-hidden
-            className="h-full bg-accent shadow-[0_0_10px_var(--c-accent)]"
-            style={{ width: `${progress}%` }}
+      <div className="pointer-events-auto relative w-full max-w-[1200px] rounded-2xl border border-line bg-elev px-3 pb-2.5 pt-2 shadow-lg md:px-5 md:py-3">
+        <div className="absolute inset-x-3 -top-3 md:hidden">
+          <Slider
+            value={[progress]}
+            min={0}
+            max={100}
+            step={0.1}
+            thumbLabel="Seek"
+            disabled={duration <= 0}
+            onValueChange={handleSeek}
+            className="[&_[data-slot=slider-control]]:h-6 [&_[data-slot=slider-track]]:h-0.5 [&_[data-slot=slider-thumb]]:opacity-0 focus-within:[&_[data-slot=slider-thumb]]:opacity-100"
           />
         </div>
 
-        <div className="mt-2 flex items-center gap-3 md:mt-0 md:gap-4">
+        <div className="flex items-center gap-2 md:gap-4">
           {/* ---- left: now playing + heart (heart is a sibling — a button
               inside the open-player button navigated away on like) ---- */}
           <div className="flex min-w-0 flex-1 items-center gap-1 md:w-[25%] md:flex-none md:gap-2">
             <button
               type="button"
               onClick={openPlayer}
+              aria-label={`Open player for ${track.title}`}
               className="focus-ring group flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
             >
-            <div className="relative h-10 w-10 shrink-0 sm:h-12 sm:w-12">
-              <span className="pointer-events-none absolute inset-0 rounded-full bg-white/[0.05] blur-[6px]" />
               <Artwork
                 src={track.artwork}
-                alt={track.title}
-                className={cn(
-                  "h-full w-full",
-                  isPlaying && "shadow-[0_0_20px_-4px_var(--c-accent)]",
-                )}
-                rounded={isPlaying ? "rounded-full" : "rounded-lg"}
+                alt=""
+                className="size-10 shrink-0 sm:size-12"
+                rounded="rounded-lg"
               />
-              {isPlaying && (
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute -inset-[2px] animate-spin-med rounded-full border border-dashed border-accent/40"
-                />
-              )}
-            </div>
 
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-bold text-ink sm:text-sm">
@@ -193,7 +175,7 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
 
             <FavButton
               songId={track.id}
-              className="shrink-0 text-ink3 opacity-40 hover:opacity-100"
+              className="hidden shrink-0 text-ink3 hover:text-ink sm:inline-flex"
               favedClassName="text-accent opacity-100"
               iconClassName="h-3.5 w-3.5 sm:h-4 sm:w-4"
             />
@@ -218,6 +200,7 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
                 onClick={prev}
                 aria-label="Previous track"
                 tooltip="Previous"
+                className="hidden sm:inline-flex"
               >
                 <SkipBack className="h-4 w-4 fill-current" />
               </IconButton>
@@ -225,13 +208,9 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
               <button
                 type="button"
                 onClick={toggle}
-                aria-label={isPlaying ? "Pause" : "Play"}
-                className={cn(
-                  "relative flex h-9 w-9 items-center justify-center rounded-full transition-all duration-200 hover:scale-105 active:scale-95 focus-ring sm:h-11 sm:w-11",
-                  isPlaying
-                    ? "bg-accent text-background shadow-[0_0_20px_-4px_var(--c-accent)]"
-                    : "bg-foreground text-background",
-                )}
+                aria-label={isPlaying ? "Pause" : "Resume"}
+                title={isPlaying ? "Pause" : "Resume"}
+                className="focus-ring flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-background transition-opacity hover:opacity-90"
               >
                 {isPlaying ? (
                   <Pause className="h-4 w-4 fill-current sm:h-5 sm:w-5" />
@@ -245,6 +224,7 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
                 onClick={next}
                 aria-label="Next track"
                 tooltip="Next"
+                className="hidden sm:inline-flex"
               >
                 <SkipForward className="h-4 w-4 fill-current" />
               </IconButton>
@@ -275,7 +255,8 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
                 min={0}
                 max={100}
                 step={0.1}
-                aria-label="Seek"
+                thumbLabel="Seek"
+                disabled={duration <= 0}
                 onValueChange={handleSeek}
                 className="flex-1"
               />
@@ -317,13 +298,13 @@ export function PlayerBar({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
               {/* Fixed-width wrapper: the Slider root's `data-horizontal:w-full`
                   wins over a width utility, which collapses it inside a
                   shrink-to-fit flex cluster. */}
-              <div className="w-20 shrink-0 lg:w-28">
+              <div className="hidden w-20 shrink-0 lg:block xl:w-28">
                 <Slider
                   value={[volume.muted ? 0 : volume.volume]}
                   min={0}
                   max={100}
                   step={1}
-                  aria-label="Volume"
+                  thumbLabel="Volume"
                   onValueChange={(value) => {
                     const raw = Array.isArray(value) ? value[0] : value;
                     if (typeof raw === "number") volume.setVolume(raw);

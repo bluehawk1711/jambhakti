@@ -9,7 +9,7 @@ import {
   Trash,
 } from 'lucide-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -70,6 +70,8 @@ export default function PlaylistDetailScreen() {
   const [title, setTitle] = useState(name ?? '');
   const [renameOpen, setRenameOpen] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const saveInFlight = useRef(false);
 
   const playSong = usePlayerStore((s) => s.playSong);
   const setShuffle = usePlayerStore((s) => s.setShuffle);
@@ -126,29 +128,32 @@ export default function PlaylistDetailScreen() {
     [id, feedback, toast, t]
   );
 
-  const handleDragEnd = useCallback(
-    (positions: Positions) => {
-      // positions: oldIndex → pixel offset. Sorted by offset = new order.
-      const order = Object.entries(positions)
-        .map(([index, y]) => ({ index: Number(index), y }))
-        .sort((a, b) => a.y - b.y)
-        .map((entry) => entry.index);
-
+  const saveOrder = useCallback(
+    async (order: number[]) => {
+      if (saveInFlight.current || order.length !== songs.length) return;
       const next = order.map((i) => songs[i]);
-      const prevOrder = songs.map((s) => s.id).filter(Boolean) as string[];
-
+      const ids = next.flatMap((song) => song?.id ? [song.id] : []);
+      if (ids.length !== songs.length || next.every((song, i) => song === songs[i])) return;
+      saveInFlight.current = true;
+      setSavingOrder(true);
       feedback('tick');
-      // Optimistic: flip locally, persist the full permutation, roll back on failure.
       setSongs(next);
-      const nextIds = next.map((s) => s.id).filter(Boolean) as string[];
-      reorderPlaylistSongs(id, nextIds).catch(() => {
-        setSongs(songs);
-        reorderPlaylistSongs(id, prevOrder).catch(() => {});
+      try {
+        await reorderPlaylistSongs(id, ids);
+      } catch {
+        setSongs((current) => current === next ? songs : current);
         toast.error(t('common.error'), t('playlists.reorderError', "Couldn't save the new order"));
-      });
+      } finally {
+        saveInFlight.current = false;
+        setSavingOrder(false);
+      }
     },
     [songs, id, feedback, toast, t]
   );
+
+  const handleDragEnd = (positions: Positions) => {
+    void saveOrder(Object.entries(positions).sort((a, b) => a[1] - b[1]).map(([i]) => Number(i)));
+  };
 
   /** Dialog callback: persist the new name and update the header. */
   const handleRename = (value: string) => {
@@ -171,8 +176,26 @@ export default function PlaylistDetailScreen() {
   }, [id, feedback]);
 
   /** Reorder row: same visual as the queue sheet — whole row is draggable. */
-  const renderReorderRow = ({ item }: { item: Song; index: number }) => (
-    <View style={[styles.reorderRow, { borderColor: border }]}>
+  const renderReorderRow = ({ item, index }: { item: Song; index: number }) => (
+    <View
+      style={[styles.reorderRow, { borderColor: border }]}
+      accessible
+      accessibilityLabel={item.title}
+      accessibilityState={{ disabled: savingOrder }}
+      accessibilityActions={savingOrder ? [] : [
+        ...(index > 0 ? [{ name: 'moveUp', label: t('queue.moveUp', 'Move up') }] : []),
+        ...(index < songs.length - 1 ? [{ name: 'moveDown', label: t('queue.moveDown', 'Move down') }] : []),
+      ]}
+      onAccessibilityAction={({ nativeEvent: { actionName } }) => {
+        if (actionName !== 'moveUp' && actionName !== 'moveDown') return;
+        const target = index + (actionName === 'moveUp' ? -1 : 1);
+        if (target < 0 || target >= songs.length) return;
+        const order = songs.map((_, position) => position);
+        order.splice(index, 1);
+        order.splice(target, 0, index);
+        void saveOrder(order);
+      }}
+    >
       {item.coverArt ? (
         <Image
           source={{ uri: item.coverArt }}
@@ -261,8 +284,9 @@ export default function PlaylistDetailScreen() {
               isReordering && { backgroundColor: `${primary}1A` },
             ]}
             accessibilityRole="button"
-            accessibilityState={{ selected: isReordering }}
-            accessibilityLabel={t('queue.reorder', 'Reorder queue')}
+            disabled={savingOrder}
+            accessibilityState={{ selected: isReordering, disabled: savingOrder }}
+            accessibilityLabel={t('playlists.reorder', 'Reorder playlist')}
           >
             <ArrowUpDown size={16} color={isReordering ? primary : muted} />
           </TouchableOpacity>
@@ -305,7 +329,9 @@ export default function PlaylistDetailScreen() {
           data={songs}
           listItemHeight={REORDER_SLOT_HEIGHT}
           onDragEnd={handleDragEnd}
-          contentContainerStyle={[styles.reorderList, { paddingBottom: contentBottomPadding }]}
+          disabled={savingOrder}
+          bottomPadding={contentBottomPadding}
+          contentContainerStyle={styles.reorderList}
           showsVerticalScrollIndicator={false}
           backgroundItem={
             <View

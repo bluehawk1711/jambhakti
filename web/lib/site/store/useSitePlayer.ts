@@ -40,6 +40,7 @@ interface SitePlayerState {
   addToQueue: (track: PlayableTrack) => void;
   /** Insert directly after the current track (AuraBeats "Play next"). */
   playNext: (track: PlayableTrack) => void;
+  moveQueueTrack: (from: number, to: number, expectedQueue: PlayableTrack[]) => void;
   toggle: () => void;
   pause: () => void;
   next: () => void;
@@ -153,6 +154,22 @@ export const useSitePlayer = create<SitePlayerState>()((set, get) => {
     },
 
     pause: () => set({ isPlaying: false }),
+
+    moveQueueTrack: (from, to, expectedQueue) => {
+      const { queue, index } = get();
+      if (queue !== expectedQueue || from === to || !queue[from] || !queue[to]) return;
+      const reordered = [...queue];
+      const [moved] = reordered.splice(from, 1);
+      reordered.splice(to, 0, moved);
+      const current = index === from
+        ? to
+        : from < index && index <= to
+          ? index - 1
+          : to <= index && index < from
+            ? index + 1
+            : index;
+      set({ queue: reordered, index: current });
+    },
 
     next: () => {
       const { queue, index, shuffle } = get();

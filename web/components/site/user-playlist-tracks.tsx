@@ -8,8 +8,11 @@
 
 import Image from "next/image";
 import { Pause, Play, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Equalizer } from "@/components/site/ab/ui";
+import { SortableTrack, TrackSort } from "@/components/site/sortable-track";
 import { formatTime } from "@/lib/site/mappers";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSitePlaylists } from "@/lib/site/store/useSitePlaylists";
@@ -24,19 +27,40 @@ export function UserPlaylistTracks({
   tracks: PlayableTrack[];
 }) {
   const removeTrack = useSitePlaylists((s) => s.removeTrack);
+  const reorderTracks = useSitePlaylists((s) => s.reorderTracks);
+  const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
+  const ids = tracks.map((track) => String(track.id));
+  const move = async (from: number, to: number) => {
+    if (pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    try {
+      await reorderTracks(playlistId, from, to, tracks);
+    } catch {
+      toast.error("Couldn't save the new playlist order");
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  };
 
   return (
-    <div role="list" aria-label="Playlist songs" className="space-y-1.5">
-      {tracks.map((track, index) => (
-        <UserTrackRow
-          key={`${track.id}-${index}`}
-          track={track}
-          tracks={tracks}
-          index={index}
-          onRemove={() => removeTrack(playlistId, track.id)}
-        />
-      ))}
-    </div>
+    <TrackSort ids={ids} titles={tracks.map((track) => track.title)} move={move}>
+      <div role="list" aria-label="Playlist songs" aria-busy={saving} className="space-y-1.5">
+        {tracks.map((track, index) => (
+          <UserTrackRow
+            key={track.id}
+            track={track}
+            tracks={tracks}
+            index={index}
+            saving={saving}
+            move={move}
+            onRemove={() => removeTrack(playlistId, track.id)}
+          />
+        ))}
+      </div>
+    </TrackSort>
   );
 }
 
@@ -45,33 +69,42 @@ function UserTrackRow({
   tracks,
   index,
   onRemove,
+  saving,
+  move,
 }: {
   track: PlayableTrack;
   tracks: PlayableTrack[];
   index: number;
   onRemove: () => void;
+  saving: boolean;
+  move: (from: number, to: number) => void;
 }) {
-  const { queue, index: currentIndex, isPlaying, play, pause } = useSitePlayer();
-  const isCurrent = queue[currentIndex]?.id === track.id;
+  const isCurrent = useSitePlayer((state) => state.queue[state.index]?.id === track.id);
+  const isPlaying = useSitePlayer((state) => state.isPlaying);
 
   const handlePlay = () => {
     if (isCurrent) {
-      pause();
+      useSitePlayer.getState().toggle();
       return;
     }
-    play(track, tracks, index);
+    useSitePlayer.getState().play(track, tracks, index);
   };
 
   return (
-    <div
-      role="listitem"
+    <SortableTrack
+      id={String(track.id)}
+      title={track.title}
+      index={index}
+      count={tracks.length}
+      move={move}
+      disabled={saving}
       className={cn(
-        "group flex h-14 items-center gap-3 rounded-xl border border-transparent px-2 transition-colors duration-200 ease-house",
+        "group h-14 gap-1 rounded-xl border border-transparent px-2 transition-colors duration-200 ease-house sm:gap-3",
         "bg-elevated/40 hover:border-hairline hover:bg-elevated focus-within:bg-elevated",
         isCurrent && "border-hairline bg-elevated",
       )}
     >
-      <span className="flex w-6 shrink-0 justify-center text-xs tabular-nums text-subtle">
+      <span className="hidden w-6 shrink-0 justify-center text-xs tabular-nums text-subtle sm:flex">
         {isCurrent && isPlaying ? (
           <Equalizer active />
         ) : (
@@ -122,12 +155,13 @@ function UserTrackRow({
       <button
         type="button"
         onClick={onRemove}
+        disabled={saving}
         aria-label={`Remove ${track.title} from this playlist`}
         className="flex size-8 shrink-0 items-center justify-center rounded-full text-subtle transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
       >
         <Trash2 className="size-4" />
       </button>
-    </div>
+    </SortableTrack>
   );
 }
 
