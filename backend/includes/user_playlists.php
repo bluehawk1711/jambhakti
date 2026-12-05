@@ -69,12 +69,13 @@ function upl_ensure_tables($mysqli): void
 }
 
 /** Ownership check — a user may only touch their own playlists. Returns row or null. */
-function upl_owned_playlist($mysqli, int $playlistId, int $userId)
+function upl_owned_playlist($mysqli, int $playlistId, int $userId, bool $lock = false)
 {
     $row = null;
     $stmt = $mysqli->prepare(
         "SELECT id, user_id, playlist_name, created_at, updated_at
-         FROM tbl_user_playlists WHERE id = ? AND user_id = ? LIMIT 1"
+         FROM tbl_user_playlists WHERE id = ? AND user_id = ? LIMIT 1" .
+        ($lock ? " FOR UPDATE" : "")
     );
     if (!$stmt) return null;
     $stmt->bind_param('ii', $playlistId, $userId);
@@ -86,17 +87,23 @@ function upl_owned_playlist($mysqli, int $playlistId, int $userId)
 }
 
 /** Song ids of a playlist in position order. */
-function upl_song_ids($mysqli, int $playlistId): array
+function upl_song_ids($mysqli, int $playlistId, bool $throwOnFailure = false): array
 {
     $ids = [];
     $stmt = $mysqli->prepare(
         "SELECT song_id FROM tbl_user_playlist_songs
          WHERE playlist_id = ? ORDER BY position ASC, id ASC"
     );
-    if (!$stmt) return $ids;
+    if (!$stmt) {
+        if ($throwOnFailure) throw new RuntimeException('Could not prepare playlist song lookup');
+        return $ids;
+    }
     $stmt->bind_param('i', $playlistId);
-    $stmt->execute();
-    $res = $stmt->get_result();
+    $res = $stmt->execute() ? $stmt->get_result() : false;
+    if (!$res && $throwOnFailure) {
+        $stmt->close();
+        throw new RuntimeException('Could not read playlist songs');
+    }
     while ($r = $res ? $res->fetch_assoc() : null) {
         $ids[] = intval($r['song_id']);
     }
@@ -341,34 +348,40 @@ function handle_user_playlist_method($mysqli, array $get_method, string $file_pa
 
     // ----------------------------------------------------------- reorder
     if ($method === 'reorder_user_playlist') {
-        if (!upl_owned_playlist($mysqli, $playlist_id, $user_id)) upl_fail('Playlist not found');
         $order = upl_id_list($get_method['order'] ?? []);
-        $existing = upl_song_ids($mysqli, $playlist_id);
-        if (empty($existing)) upl_ok('Reordered', ['playlist_id' => $playlist_id]);
-        // Keep only ids still in the playlist, then append anything the client
-        // didn't mention (never drop songs because a client raced an edit).
-        $known = array_flip($existing);
-        $final = [];
-        foreach ($order as $id) {
-            if (isset($known[$id]) && !in_array($id, $final, true)) $final[] = $id;
-        }
-        foreach ($existing as $id) {
-            if (!in_array($id, $final, true)) $final[] = $id;
-        }
-        foreach ($final as $i => $id) {
-            $pos = $i + 1;
+        try {
+            if (!$mysqli->begin_transaction()) throw new RuntimeException('Could not start playlist reorder');
+            // Serialize reorders on the same playlist before looking up the song order.
+            if (!upl_owned_playlist($mysqli, $playlist_id, $user_id, true)) {
+                $mysqli->rollback();
+                upl_fail('Playlist not found');
+            }
+            $existing = upl_song_ids($mysqli, $playlist_id, true);
+            // Keep only songs still present and append songs omitted by the client.
+            $final = array_values(array_unique(array_merge(array_intersect($order, $existing), $existing)));
             $stmt = $mysqli->prepare(
                 "UPDATE tbl_user_playlist_songs SET position = ? WHERE playlist_id = ? AND song_id = ?"
             );
+            if (!$stmt) throw new RuntimeException('Could not prepare playlist reorder');
+            $pos = $id = 0;
             $stmt->bind_param('iii', $pos, $playlist_id, $id);
-            $stmt->execute();
+            foreach ($final as $i => $id) {
+                $pos = $i + 1;
+                if (!$stmt->execute()) throw new RuntimeException('Could not update playlist position');
+            }
             $stmt->close();
+            $now = time();
+            $upd = $mysqli->prepare("UPDATE tbl_user_playlists SET updated_at = ? WHERE id = ?");
+            if (!$upd) throw new RuntimeException('Could not prepare playlist timestamp');
+            $upd->bind_param('ii', $now, $playlist_id);
+            if (!$upd->execute()) throw new RuntimeException('Could not update playlist timestamp');
+            $upd->close();
+            if (!$mysqli->commit()) throw new RuntimeException('Could not commit playlist reorder');
+        } catch (Throwable $error) {
+            $mysqli->rollback();
+            error_log('Playlist reorder failed: ' . $error->getMessage());
+            upl_fail('Could not reorder playlist');
         }
-        $now = time();
-        $upd = $mysqli->prepare("UPDATE tbl_user_playlists SET updated_at = ? WHERE id = ?");
-        $upd->bind_param('ii', $now, $playlist_id);
-        $upd->execute();
-        $upd->close();
         upl_ok('Reordered', ['playlist_id' => $playlist_id]);
     }
 

@@ -43,6 +43,7 @@ interface SitePlaylistsState {
   /** Append tracks (server dedupes); returns how many were added. */
   addTracks: (id: string, tracks: PlayableTrack[]) => Promise<number>;
   removeTrack: (id: string, songId: number) => Promise<void>;
+  reorderTracks: (id: string, from: number, to: number, expectedTracks: PlayableTrack[]) => Promise<void>;
 }
 
 /** Server row from user_playlists (includes its songs). */
@@ -57,6 +58,7 @@ interface ApiUserPlaylist {
 
 const LEGACY_STORAGE_KEY = "jambhakti_site_playlists";
 const MIGRATED_FLAG_KEY = "jambhakti_site_playlists_migrated";
+const pendingReorders = new Set<string>();
 
 function normaliseName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
@@ -299,6 +301,40 @@ export const useSitePlaylists = create<SitePlaylistsState>()((set, get) => ({
       }));
     }
     return added;
+  },
+
+  reorderTracks: async (id, from, to, expectedTracks) => {
+    const pid = serverPlaylistId(id);
+    const userId = currentUserId();
+    const tracks = get().playlists.find((playlist) => playlist.id === id)?.tracks;
+    const key = `${userId}:${id}`;
+    if (!pid || userId <= 0 || tracks !== expectedTracks || pendingReorders.has(key)
+      || from === to || !tracks[from] || !tracks[to]) return;
+
+    const ordered = [...tracks];
+    const [moved] = ordered.splice(from, 1);
+    ordered.splice(to, 0, moved);
+    const ids = ordered.map((track) => track.id);
+    pendingReorders.add(key);
+    try {
+      unwrapMutation(await siteApi("reorder_user_playlist", {
+        user_id: userId,
+        playlist_id: pid,
+        order: ids.join(","),
+      }));
+      if (currentUserId() !== userId) return;
+      const ranks = new Map(ids.map((songId, rank) => [songId, rank]));
+      set((state) => ({
+        playlists: state.playlists.map((playlist) => playlist.id === id ? {
+          ...playlist,
+          tracks: [...playlist.tracks].sort((a, b) =>
+            (ranks.get(a.id) ?? ids.length) - (ranks.get(b.id) ?? ids.length)),
+          updatedAt: Date.now(),
+        } : playlist),
+      }));
+    } finally {
+      pendingReorders.delete(key);
+    }
   },
 
   removeTrack: async (id, songId) => {

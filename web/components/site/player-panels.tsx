@@ -15,6 +15,7 @@
 import { X } from "lucide-react";
 
 import { Artwork, IconButton } from "@/components/site/ab/ui";
+import { SortableTrack, TrackSort } from "@/components/site/sortable-track";
 import { formatTime } from "@/lib/site/mappers";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,14 @@ export function QueuePanel({ onClose }: { onClose?: () => void }) {
   const isPlaying = useSitePlayer((s) => s.isPlaying);
 
   const upcoming = queue.slice(index + 1);
+  const occurrences = new Map<number, number>();
+  const ids = queue.map((track) => {
+    const occurrence = (occurrences.get(track.id) ?? 0) + 1;
+    occurrences.set(track.id, occurrence);
+    return `${track.id}-${occurrence}`;
+  });
+  const move = (from: number, to: number) =>
+    useSitePlayer.getState().moveQueueTrack(from, to, queue);
 
   return (
     <>
@@ -78,57 +87,60 @@ export function QueuePanel({ onClose }: { onClose?: () => void }) {
         </div>
       </div>
 
-      <ol className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2 scroll-area">
-        {queue.map((item, itemIndex) => {
-          const current = itemIndex === index;
-          return (
-            <li key={`${item.id}-${itemIndex}`}>
-              <button
-                type="button"
-                onClick={() =>
-                  useSitePlayer.getState().play(item, queue, itemIndex)
-                }
-                className={cn(
-                  "focus-ring flex w-full items-center gap-3 rounded-xl p-1.5 text-left transition hover:bg-white/10",
-                  current && "bg-accent/15",
-                )}
-              >
-                <span className="w-5 shrink-0 text-center text-[11px] tabular-nums text-white/40">
-                  {current && isPlaying ? "▶" : itemIndex + 1}
-                </span>
-                <Artwork
-                  src={item.artwork}
-                  alt={item.title}
-                  className="h-9 w-9 shrink-0"
-                  rounded="rounded-lg"
-                />
-                <span className="min-w-0 flex-1">
-                  <span
-                    className={cn(
-                      "block truncate text-xs font-semibold text-white/90",
-                      current && "text-accent",
-                    )}
-                  >
-                    {item.title}
+      <TrackSort ids={ids} titles={queue.map((track) => track.title)} move={move}>
+        <ol className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 pb-2 scroll-area">
+          {queue.map((item, itemIndex) => {
+            const current = itemIndex === index;
+            return (
+              <SortableTrack as="li" key={ids[itemIndex]} id={ids[itemIndex]}
+                title={item.title} index={itemIndex} count={queue.length} move={move}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    useSitePlayer.getState().play(item, queue, itemIndex)
+                  }
+                  className={cn(
+                    "focus-ring flex min-w-0 flex-1 items-center gap-2 rounded-xl p-1.5 text-left transition hover:bg-white/10",
+                    current && "bg-accent/15",
+                  )}
+                >
+                  <span className="w-5 shrink-0 text-center text-[11px] tabular-nums text-white/40">
+                    {current && isPlaying ? "▶" : itemIndex + 1}
                   </span>
-                  <span className="block truncate text-[11px] text-white/45">
-                    {item.artist}
+                  <Artwork
+                    src={item.artwork}
+                    alt={item.title}
+                    className="h-9 w-9 shrink-0"
+                    rounded="rounded-lg"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={cn(
+                        "block truncate text-xs font-semibold text-white/90",
+                        current && "text-accent",
+                      )}
+                    >
+                      {item.title}
+                    </span>
+                    <span className="block truncate text-[11px] text-white/45">
+                      {item.artist}
+                    </span>
                   </span>
-                </span>
-                <span className="shrink-0 text-[11px] tabular-nums text-white/40">
-                  {item.duration > 0 ? formatTime(item.duration) : ""}
-                </span>
-              </button>
-            </li>
-          );
-        })}
+                  <span className="shrink-0 text-[11px] tabular-nums text-white/40">
+                    {item.duration > 0 ? formatTime(item.duration) : ""}
+                  </span>
+                </button>
+              </SortableTrack>
+            );
+          })}
 
-        {queue.length === 0 && (
-          <li className="p-6 text-center text-xs text-white/50">
-            Queue is empty — press play on any list to start.
-          </li>
-        )}
-      </ol>
+          {queue.length === 0 && (
+            <li className="p-6 text-center text-xs text-white/50">
+              Queue is empty — press play on any list to start.
+            </li>
+          )}
+        </ol>
+      </TrackSort>
     </>
   );
 }

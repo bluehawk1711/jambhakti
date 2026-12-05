@@ -115,7 +115,7 @@ function ShellBody({
 
       {mode === "standalone" && (
         <div className="min-h-svh bg-background">
-          <main id="site-scroll" className="pb-28">
+          <main id="site-scroll" className={hasTrack ? "pb-28" : undefined}>
             {children}
             {footer ? <div className="px-5 sm:px-8">{footer}</div> : null}
           </main>
