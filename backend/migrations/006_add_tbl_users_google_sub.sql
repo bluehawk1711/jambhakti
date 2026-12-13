@@ -22,7 +22,7 @@ SET @has_column := (
     AND TABLE_NAME = 'tbl_users'
     AND COLUMN_NAME = 'google_sub'
 );
-
+ 
 SET @sql := IF(
   @has_column = 0,
   'ALTER TABLE `tbl_users` ADD COLUMN `google_sub` varchar(64) DEFAULT NULL AFTER `auth_id`',
