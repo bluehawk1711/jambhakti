@@ -70,6 +70,24 @@ export const siteQueryKeys = {
 /** Favourite status varies by user — key on it so login refetches fresh. */
 const userParam = (userId?: number) => userId ?? 0;
 
+/**
+ * Total row count of a paged response. The backend does not name this field
+ * the same way everywhere: most lists send `total_records`, but `all_songs`,
+ * `get_favourite_post` and search send `total_songs` / `total_data`. Reading
+ * only one name made those lists report a total of 10 (page 1) and stop.
+ */
+function readTotal(row: unknown, fallback: number): number {
+  if (!row || typeof row !== "object") return fallback;
+  const record = row as Record<string, unknown>;
+  for (const key of ["total_records", "total_songs", "total_data"] as const) {
+    const value = record[key];
+    if (value === undefined || value === null || value === "") continue;
+    const parsed = Number(value);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return fallback;
+}
+
 // ------------------------------------------------------------------ home
 
 /** One call for the whole home payload (banners/trending/albums/artists). */
@@ -94,7 +112,8 @@ export function useHome(userId?: number) {
 
 /**
  * Paged list reader shared by every list endpoint. The first row of each
- * page carries `total_records`, which drives hasMore + the skeleton count.
+ * page carries the row total (see readTotal), which drives hasMore + the
+ * skeleton count.
  */
 function usePagedList<T>(
   key: readonly unknown[],
@@ -108,8 +127,7 @@ function usePagedList<T>(
     queryFn: async () => {
       const data = await siteApi(method, { ...params, page });
       const items = extractList<T>(data);
-      const first = items[0] as { total_records?: string | number } | undefined;
-      const total = Number(first?.total_records ?? items.length);
+      const total = readTotal(items[0], items.length);
       return { items, total };
     },
     staleTime: FRESH,
@@ -153,14 +171,13 @@ export function useAllSongsInfinite(userId?: number) {
     queryFn: async ({ pageParam }) => {
       const data = await siteApi("all_songs", { user_id: uid, page: pageParam });
       const items = extractList<ApiSong>(data);
-      const first = items[0] as { total_records?: string | number } | undefined;
-      const total = Number(first?.total_records ?? items.length);
+      const total = readTotal(items[0], items.length);
       return { items, total };
     },
     getNextPageParam: (lastPage, allPages) => {
       const loaded = allPages.reduce((sum, page) => sum + page.items.length, 0);
-      // Stop when the server has nothing left: every page carries
-      // total_records on its first row, and a short page means the end too.
+      // Stop when the server has nothing left: every page carries the row
+      // total on its first row (readTotal), and a short page means the end too.
       const more = loaded < lastPage.total && lastPage.items.length > 0;
       return more ? allPages.length + 1 : undefined;
     },
@@ -230,7 +247,7 @@ export function usePlaylistSongs(pid: number, page: number, userId?: number) {
       });
       const detail = extractObject<ApiPlaylistDetail>(data);
       const songs = detail.songs_list ?? [];
-      const total = Number(songs[0]?.total_records ?? songs.length);
+      const total = readTotal(songs[0], songs.length);
       return { detail, songs, total };
     },
     staleTime: FRESH,
@@ -258,9 +275,7 @@ export function useSongSearch(
         page,
       });
       const items = extractList<ApiSong & { artist_name?: string; aid?: number }>(data);
-      const first = items[0] as { total_data?: string | number; total_records?: string | number }
-        | undefined;
-      const total = Number(first?.total_data ?? first?.total_records ?? items.length);
+      const total = readTotal(items[0], items.length);
       return { items, total };
     },
     staleTime: 15_000,
