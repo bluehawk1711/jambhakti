@@ -232,11 +232,10 @@
                 <textarea name="mp3_description" id="mp3_description" class="form-control"></textarea>
 
                 <script>
-                  CKEDITOR.replace('mp3_description',{
-                    filebrowserBrowseUrl : 'filemanager/dialog.php?type=2&editor=ckeditor&fldr=&akey=<?php echo rawurlencode(app_env('FILE_MANAGER_ACCESS_KEY', '')); ?>',
-                    filebrowserUploadUrl : 'filemanager/dialog.php?type=2&editor=ckeditor&fldr=&akey=<?php echo rawurlencode(app_env('FILE_MANAGER_ACCESS_KEY', '')); ?>',
-                    filebrowserImageBrowseUrl : 'filemanager/dialog.php?type=1&editor=ckeditor&fldr=&akey=<?php echo rawurlencode(app_env('FILE_MANAGER_ACCESS_KEY', '')); ?>'
-                  });
+                  // The legacy Responsive FileManager (filemanager/) was removed from the
+                  // server: it was broken on PHP 8.3 and its 2021 build has known
+                  // upload/RCE flaws. CKEditor no longer offers a server file browser.
+                  CKEDITOR.replace('mp3_description');
                 </script>
 
               </div>
