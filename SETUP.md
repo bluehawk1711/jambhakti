@@ -232,8 +232,9 @@ Copy the client ID: `YOUR-….apps.googleusercontent.com`.
 | **SHA-1 fingerprint** | from the keystore that **signs the build you are testing** (see below) |
 
 **Why there can be more than one Android client:** the SHA-1 must match the
-signature on the installed APK. Two distinct keys cover the four build
-flavours:
+signature on the installed APK. The workflows currently use separate debug
+and upload signing keys; register every additional signing certificate used
+by a build or distribution channel as a separate Android OAuth client:
 
 | Build | Signed with | Get its SHA-1 with |
 |-------|-------------|--------------------|
@@ -280,12 +281,18 @@ environment (§8.4).
 2. Application type **Android**.
 3. **Name**: `Jambh Bhakti Android (Play)`.
 4. **Package name**: `com.jambhbhakti.app` — must match `expo.android.package`.
-5. **SHA-1 certificate fingerprint**:
-   `A3:99:EF:5C:04:AC:8F:B4:1F:D4:7D:F6:1C:5E:70:0B:F9:1D:57:DB` (the upload
-   keystore above — the key that signs the AAB). Create a second client with
-   the debug SHA-1
-   `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25` for local/CI
-   debug APKs.
+5. **SHA-1 certificate fingerprint**: create a separate Android OAuth client
+   for each certificate used to sign an app you will test or distribute. The
+   known fingerprints are:
+   - Classic: `DD:73:72:77:71:58:5B:E3:F4:80:D2:0B:ED:76:F2:D9:3B:4A:C1:E3`
+   - Post-quantum: `47:54:1E:47:82:B8:08:47:24:89:06:87:82:B0:7B:E1:D6:02:86:2A`
+   - Additional certificate: `35:DD:CA:B7:41:28:35:56:EB:E2:40:E0:F2:72:B6:0C:91:0B:2E:A5`
+   - Release/upload keystore (AAB):
+     `A3:99:EF:5C:04:AC:8F:B4:1F:D4:7D:F6:1C:5E:70:0B:F9:1D:57:DB`
+   - CI debug key (also used by the current release APK workflow):
+     `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`
+   Add the Play App Signing SHA-1 as another client when distributing through
+   Google Play, if it differs from these certificates.
 6. **Create** → copy the client ID (`….apps.googleusercontent.com`). No
    redirect URI and no “Custom URI scheme” are needed: the app now uses the
    **native Google Sign-In SDK** (`@react-native-google-signin/google-signin`),

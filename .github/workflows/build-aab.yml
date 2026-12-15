@@ -12,9 +12,8 @@ name: Build Production App Bundle
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
 #   ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #
-# versionCode is read from mobile/app.json — bump it there before each
-# release. It must never decrease: Android refuses to install an APK/AAB
-# whose versionCode is lower than the installed one.
+# versionCode is app.json's baseline plus this workflow's run number minus 1.
+# New dispatches always advance it; reruns keep the same code for safe retries.
 
 on:
   workflow_dispatch:
@@ -163,25 +162,44 @@ jobs:
           }
           NODE
 
-      # Read the intended versionCode from app.json BEFORE prebuild, so the
-      # guard below can prove the generated Gradle file actually matched it.
-      - name: Read versionCode from app.json
+      # Derive a monotonic versionCode from the app.json baseline and this
+      # workflow's unique run number, then write it before Expo prebuild.
+      - name: Set versionCode for this production build
         id: version
         run: |
           set -euo pipefail
-          VERSION_CODE=$(node -p "require('./mobile/app.json').expo.android.versionCode ?? ''")
-          VERSION=$(node -p "require('./mobile/app.json').expo.version ?? ''")
-          if ! [[ "$VERSION_CODE" =~ ^[0-9]+$ ]] || [ "$VERSION_CODE" -lt 1 ]; then
-            echo "::error::expo.android.versionCode in mobile/app.json must be a positive integer (got '$VERSION_CODE'). Play Store requires a monotonically increasing versionCode — set it before every release."
-            exit 1
-          fi
-          if [ -z "$VERSION" ]; then
-            echo "::error::expo.version in mobile/app.json is missing."
-            exit 1
-          fi
-          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Building versionName=$VERSION / versionCode=$VERSION_CODE"
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = 'mobile/app.json';
+          const app = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const baseline = app.expo?.android?.versionCode;
+          const runNumber = Number(process.env.GITHUB_RUN_NUMBER);
+          const version = app.expo?.version;
+
+          if (!Number.isSafeInteger(baseline) || baseline < 1) {
+            console.error(`::error::expo.android.versionCode must be a positive integer (got '${baseline}').`);
+            process.exit(1);
+          }
+          if (!Number.isSafeInteger(runNumber) || runNumber < 1) {
+            console.error(`::error::Invalid GitHub workflow run number '${process.env.GITHUB_RUN_NUMBER}'.`);
+            process.exit(1);
+          }
+          if (typeof version !== 'string' || version.length === 0) {
+            console.error('::error::expo.version in mobile/app.json is missing.');
+            process.exit(1);
+          }
+
+          const versionCode = baseline + runNumber - 1;
+          if (!Number.isSafeInteger(versionCode) || versionCode > 2100000000) {
+            console.error(`::error::Generated Android versionCode is out of range: ${versionCode}.`);
+            process.exit(1);
+          }
+
+          app.expo.android.versionCode = versionCode;
+          fs.writeFileSync(path, `${JSON.stringify(app, null, 2)}\n`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `code=${versionCode}\nversion=${version}\n`);
+          console.log(`Building versionName=${version} / versionCode=${versionCode} (baseline ${baseline}, run ${runNumber})`);
+          NODE
 
       - name: Generate native Android project
         working-directory: mobile
@@ -413,5 +431,5 @@ jobs:
             echo "### Before uploading to Play Console"
             echo "1. Confirm \`EXPO_PUBLIC_API_URL\` points at the **production** backend, not a local/ngrok tunnel — it is baked into this binary and cannot be changed after release."
             echo "2. Confirm \`EXPO_PUBLIC_SALT_KEY\` is the production value."
-            echo "3. Bump \`expo.android.versionCode\` in \`mobile/app.json\` **before** building the next release."
+            echo "3. versionCode = app.json baseline + workflow run number - 1; dispatch a new run for the next release (reruns keep the same code)."
           } >> "$GITHUB_STEP_SUMMARY"

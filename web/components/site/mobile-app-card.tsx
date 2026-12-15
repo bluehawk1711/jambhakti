@@ -9,6 +9,7 @@
 import Image from "next/image";
 import { ArrowUpRight, Smartphone } from "lucide-react";
 
+import { withBrandRevision } from "@/components/brand-mark";
 import { useAppDetails } from "@/lib/site/queries";
 
 function safeStoreUrl(value: string | undefined): string | null {
@@ -31,6 +32,7 @@ export function MobileAppCard() {
 
   const name = data?.app_name?.trim() || "Jambh Bhakti";
   const logo = data?.app_logo_url?.trim();
+  const versionedLogo = logo ? withBrandRevision(logo) : null;
 
   return (
     <section
@@ -49,9 +51,9 @@ export function MobileAppCard() {
       <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-4">
           <span className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[linear-gradient(140deg,#ff8c33,#ff6b00_55%,#c2410c)] text-white shadow-[0_14px_30px_-12px_rgba(255,107,0,0.65)]">
-            {logo ? (
+            {versionedLogo ? (
               <Image
-                src={logo}
+                src={versionedLogo}
                 alt=""
                 fill
                 sizes="64px"

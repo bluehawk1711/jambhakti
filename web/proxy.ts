@@ -247,6 +247,6 @@ export const config = {
   // reject a file that was never actually broken. The API routes do their own
   // auth and need no CSP.
   matcher: [
-    "/((?!api/|_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?)$).*)",
+    "/((?!api/|_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|css|js|woff2?|webmanifest)$).*)",
   ],
 };

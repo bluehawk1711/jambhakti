@@ -119,7 +119,7 @@ export function NotchNavbar({
               <div className="flex justify-center shrink-0 mx-2 md:mx-4 mt-1">
                 {logo === null ? null : (logo ?? (
                   <Link href="/dashboard" className="flex items-center justify-center relative group">
-                    <LogoIcon className="w-7 h-7 text-primary rotate-180 hover:scale-105 transition-transform relative z-10" />
+                    <LogoIcon className="w-7 h-7 hover:scale-105 transition-transform relative z-10" />
                   </Link>
                 ))}
               </div>

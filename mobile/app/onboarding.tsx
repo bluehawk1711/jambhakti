@@ -6,6 +6,7 @@ import { useTranslation } from '@/lib/i18n';
 import { GRADIENTS, RADIUS, SPACING, TOUCH_TARGET } from '@/theme/globals';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   FlatList,
@@ -180,7 +181,12 @@ export default function OnboardingScreen() {
       <View style={[styles.topBar, { paddingTop: insets.top + SPACING.sm }]}>
         <View style={styles.brand}>
           <LinearGradient colors={GRADIENTS.brandDeep} style={styles.brandMark}>
-            <Music2 size={17} color="#FFFFFF" strokeWidth={2.4} />
+            <Image
+              source={require('../assets/images/monochrome-icon.png')}
+              style={styles.brandMonogram}
+              contentFit="contain"
+              accessibilityLabel="Jambh Bhakti"
+            />
           </LinearGradient>
           <Text style={[styles.brandName, { color: foreground }]}>Jambh Bhakti</Text>
         </View>
@@ -303,6 +309,11 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  brandMonogram: {
+    width: 22,
+    height: 22,
+    tintColor: '#FFFFFF',
   },
   brandName: {
     fontSize: 15,

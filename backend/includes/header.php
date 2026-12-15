@@ -29,7 +29,7 @@
 	<meta http-equiv="Content-Type" content="text/html;charset=UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title><?php echo (isset($page_title)) ? $page_title.' | '.APP_NAME : APP_NAME; ?></title>
-	<link rel="icon" href="images/<?php echo APP_LOGO;?>" sizes="16x16">
+	<link rel="icon" href="images/jambhakti-favicon.png" sizes="32x32" type="image/png">
 	<link rel="stylesheet" type="text/css" href="assets/css/vendor.css">
 	<link rel="stylesheet" type="text/css" href="assets/css/flat-admin.css">
 
