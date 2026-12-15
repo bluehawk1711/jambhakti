@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { ImageUpload } from "@/components/ui/image-upload"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
+import { withBrandRevision } from "@/components/brand-mark"
 import { ApiError } from "@/lib/api"
 import { useSaveSettings, useSettings, useSmtpTest } from "@/lib/queries"
 import type {
@@ -163,7 +164,11 @@ export default function SettingsPage() {
                 <ImageUpload
                   file={logo}
                   onChange={setLogo}
-                  existingUrl={drafts.app?.app_logo_url || undefined}
+                  existingUrl={
+                    drafts.app?.app_logo_url
+                      ? withBrandRevision(drafts.app.app_logo_url)
+                      : undefined
+                  }
                   hint="PNG or JPG — shown as the app icon"
                 />
               </div>

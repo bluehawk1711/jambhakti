@@ -29,6 +29,8 @@ backend/uploads/*
 !backend/uploads/.htaccess
 backend/images/*
 !backend/images/.htaccess
+!backend/images/jambhakti-logo.png
+!backend/images/jambhakti-favicon.png
 !backend/images/thumbs/
 backend/images/thumbs/*
 !backend/images/thumbs/.htaccess
@@ -56,3 +58,4 @@ stitch_ui
 admin.md
 
 wasmer-backend
+/.secrets/

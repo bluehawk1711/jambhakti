@@ -28,6 +28,7 @@ export const metadata: Metadata = {
   description:
     "Stream bhajans, stotras, aartis and mantras. Browse albums, artists, playlists and categories — free, on web and mobile.",
   applicationName: "Jambh Bhakti",
+  manifest: "/brand/site.webmanifest",
   openGraph: {
     type: "website",
     siteName: "Jambh Bhakti",
@@ -41,10 +42,13 @@ export const metadata: Metadata = {
   // without them the browser fell back to the default Vercel icon.
   icons: {
     icon: [
-      { url: "/brand/favicon.svg", type: "image/svg+xml" },
-      { url: "/brand/favicon-96x96.png", sizes: "96x96", type: "image/png" },
+      { url: "/brand/favicon-20261215.svg", type: "image/svg+xml" },
+      { url: "/brand/favicon-20261215.ico", sizes: "any", type: "image/x-icon" },
+      { url: "/brand/favicon-16x16-20261215.png", sizes: "16x16", type: "image/png" },
+      { url: "/brand/favicon-32x32-20261215.png", sizes: "32x32", type: "image/png" },
+      { url: "/brand/favicon-96x96-20261215.png", sizes: "96x96", type: "image/png" },
     ],
-    apple: "/brand/apple-touch-icon.png",
+    apple: "/brand/apple-touch-icon-20261215.png",
   },
   // Site-ownership signal for AdSense; harmless when no publisher is set.
   ...(ADSENSE_CLIENT
