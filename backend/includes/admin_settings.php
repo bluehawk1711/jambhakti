@@ -270,6 +270,12 @@ function admin_api_settings_action($mysqli, string $action, string $method): boo
         $host = $isGmail ? ($row['smtp_ghost'] ?? '') : ($row['smtp_host'] ?? '');
         $user = $isGmail ? ($row['smtp_gemail'] ?? '') : ($row['smtp_email'] ?? '');
         $pass = $isGmail ? ($row['smtp_gpassword'] ?? '') : ($row['smtp_password'] ?? '');
+        // Same rule as smtp_email.php: a .env SMTP_PASSWORD for this mailbox wins.
+        $envPass = function_exists('app_env') ? app_env('SMTP_PASSWORD') : '';
+        $envUser = function_exists('app_env') ? trim(app_env('SMTP_USER')) : '';
+        if ($envPass !== '' && ($envUser === '' || strcasecmp($envUser, trim((string)$user)) === 0)) {
+            $pass = $envPass;
+        }
         $secure = $isGmail ? ($row['smtp_gsecure'] ?? '') : ($row['smtp_secure'] ?? '');
         $port = intval($isGmail ? ($row['gport_no'] ?? 0) : ($row['port_no'] ?? 0));
         $from = $to !== '' ? $to : $user;
@@ -292,7 +298,10 @@ function admin_api_settings_action($mysqli, string $action, string $method): boo
             $mail->Subject = APP_NAME . ' — SMTP test';
             $mail->Body = '<p>SMTP is configured correctly for <strong>' . APP_NAME . '</strong>.</p>'
                 . '<p>Sent at ' . date('Y-m-d H:i:s T') . '</p>';
-            $mail->send();
+            // Exceptions are off, so send() reports failure by returning false.
+            if (!$mail->send()) {
+                admin_api_err('SMTP test failed: ' . substr($mail->ErrorInfo, 0, 300), 502);
+            }
         } catch (Throwable $e) {
             admin_api_err('SMTP test failed: ' . substr($mail->ErrorInfo ?: $e->getMessage(), 0, 300), 502);
         }

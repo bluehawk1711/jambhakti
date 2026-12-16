@@ -33,6 +33,24 @@ else{
     define("PORT_NO",$smtp_row['port_no']);
 }
 
+// SMTP_PASSWORD in .env wins over the copy stored in tbl_smtp_settings, so
+// the mailbox password can live with the other secrets. Only the password:
+// host/port/email still come from the admin panel, because .env.example
+// ships Gmail defaults for SMTP_HOST/PORT that would silently override a
+// working Hostinger setup. If SMTP_USER is set it must name the same mailbox.
+function smtp_effective_password(): string
+{
+    if (function_exists('app_env')) {
+        $envPass = app_env('SMTP_PASSWORD');
+        $envUser = trim(app_env('SMTP_USER'));
+        if ($envPass !== ''
+            && ($envUser === '' || strcasecmp($envUser, trim((string)SMTP_EMAIL)) === 0)) {
+            return $envPass;
+        }
+    }
+    return (string)SMTP_PASSWORD;
+}
+
 function send_email($recipient_email,$recipient_name,$subject,$message)
 {
 	// Unconfigured SMTP used to reach PHPMailer with an empty host, fail
@@ -51,7 +69,7 @@ function send_email($recipient_email,$recipient_name,$subject,$message)
     $mail->Host = SMTP_HOST;  // Specify main and backup SMTP servers
     $mail->SMTPAuth = true;                               // Enable SMTP authentication
     $mail->Username = SMTP_EMAIL;                 // SMTP username
-    $mail->Password = SMTP_PASSWORD;                           // SMTP password
+    $mail->Password = smtp_effective_password();                        // SMTP password
     $mail->SMTPSecure = SMTP_SECURE;                            // Enable TLS encryption, `ssl` also accepted
     $mail->Port = PORT_NO;                                      // TCP port to connect to
 
