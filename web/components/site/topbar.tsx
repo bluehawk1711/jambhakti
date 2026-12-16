@@ -10,10 +10,9 @@
  */
 
 import { useRouter } from "next/navigation";
-import { ChevronDown, Download, Search, UserRound, Wifi } from "lucide-react";
+import { ChevronDown, Search, UserRound, Wifi } from "lucide-react";
 
 import { ThemeToggle } from "@/components/theme-toggle";
-import { GOOGLE_PLAY_URL } from "@/lib/site/app-links";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { cn } from "@/lib/utils";
@@ -91,15 +90,6 @@ export function SiteTopbar({ pathname }: { pathname?: string }) {
       )}
 
       <div className="ml-auto flex items-center gap-2 sm:gap-2.5">
-        <a
-          href={GOOGLE_PLAY_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="focus-ring inline-flex h-10 items-center gap-2 rounded-full bg-accent px-3 text-xs font-bold text-white transition hover:brightness-110"
-        >
-          <Download className="size-4" aria-hidden />
-          <span>Get it on Google Play</span>
-        </a>
         <ThemeToggle
           className={cn(
             "size-10 rounded-full border border-line text-ink2",

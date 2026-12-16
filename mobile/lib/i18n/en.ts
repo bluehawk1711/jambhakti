@@ -375,56 +375,60 @@ export const en = {
   'legal.termsTitle': 'Terms & Conditions',
   'legal.privacyTitle': 'Privacy Policy',
   'legal.lastUpdated': 'Last updated',
-  'legal.acceptance': 'Acceptance of Terms',
+  'legal.termsIntro': 'These terms explain the rules for using Jambh Bhakti’s website and mobile app.',
+  'legal.acceptance': 'Acceptance of These Terms',
   'legal.acceptanceBody':
-    'By accessing or using Jambh Bhakti (the "App"), you agree to be bound by these Terms & Conditions. If you do not agree with any part of these terms, please do not use the App.',
-  'legal.useLicense': 'Use License',
+    'These Terms & Conditions apply when you use the Jambh Bhakti website or mobile app. By using the service, you agree to these terms and the Privacy Policy. If you do not agree, stop using the service.',
+  'legal.useLicense': 'Personal Use and Restrictions',
   'legal.useLicenseBody':
-    'Permission is granted to temporarily use the App for personal, non-commercial streaming of devotional content. This is the grant of a license, not a transfer of title, and under this license you may not: modify or copy the materials; use the materials for any commercial purpose; attempt to reverse engineer any software contained in the App; or remove any copyright or other proprietary notations.',
-  'legal.userAccounts': 'User Accounts',
+    'You may use Jambh Bhakti for personal, non-commercial listening and create playlists for your own use. Do not copy, extract, redistribute, rebroadcast, or commercially use streamed music or artwork without permission from its rights holder. Do not scrape the catalogue, interfere with the service, bypass access or security controls, or use the service unlawfully. These terms do not restrict rights that cannot be limited by law.',
+  'legal.userAccounts': 'Your Account',
   'legal.userAccountsBody':
-    'You are responsible for safeguarding your account credentials and for all activity that occurs under your account. You must notify us immediately of any unauthorized use of your account.',
-  'legal.content': 'Content & Copyright',
+    'Provide accurate account information and keep your sign-in details secure. You are responsible for activity through your account. Tell us promptly if you believe someone else has accessed it. You can sign out to end the current session. To request account closure, contact us using the details below; account deletion is not currently available in the app or website.',
+  'legal.content': 'Music and Other Content',
   'legal.contentBody':
-    'All devotional music, artwork, and content streamed through the App remain the property of their respective copyright holders. The App is provided for personal listening only. Redistribution or public performance of content without authorization is prohibited.',
-  'legal.subscriptions': 'Payments & Subscriptions',
+    'Bhajans, recordings, lyrics, artwork, and other catalogue material remain owned by Jambh Bhakti or their respective rights holders. Access through the app or website does not transfer ownership or grant rights beyond personal listening. You can use the mobile app report option or contact info@jambhbhakti.com if you believe content is inaccurate or infringes your rights.',
+  'legal.subscriptions': 'Free Service, Advertising and Updates',
   'legal.subscriptionsBody':
-    'Any paid features or subscriptions are billed according to the plan you select. Refunds are handled in accordance with applicable law and the policies of the store from which you downloaded the App.',
-  'legal.liability': 'Limitation of Liability',
+    'The current service does not offer paid features, in-app purchases, or subscriptions. The mobile app may show advertisements. We may change the catalogue, features, or ad placements and may release app updates. For compatibility or security, an older app version may be asked or required to update before continuing.',
+  'legal.availability': 'Internet Access, Third-Party Services and Availability',
+  'legal.availabilityBody':
+    'Streaming requires an internet connection; the current app does not provide offline music downloads. Google sign-in, mobile advertising, notification delivery, app distribution, and other linked services are provided by third parties and may have their own terms and privacy policies. Their services are not controlled by Jambh Bhakti. Access may be interrupted for maintenance, technical issues, security concerns, or circumstances outside our control. We may suspend or restrict an account or app version when needed to protect the service, users, or rights holders, or to meet legal requirements.',
+  'legal.liability': 'Disclaimers and Liability',
   'legal.liabilityBody':
-    'The App is provided on an "as is" and "as available" basis. To the maximum extent permitted by law, we shall not be liable for any indirect, incidental, or consequential damages arising out of your use of the App.',
+    'The service and catalogue are provided as available. To the extent allowed by applicable law, Jambh Bhakti is not responsible for indirect loss arising from interruptions or use of the service. Nothing in these terms excludes a consumer right or liability that cannot legally be excluded.',
   'legal.changes': 'Changes to Terms',
   'legal.changesBody':
-    'We may update these Terms from time to time. Continued use of the App after changes constitutes acceptance of the new Terms. We will notify users of material changes within the App.',
+    'We may revise these terms as the service changes. The latest version and update date will be posted on the website and in the app.',
   'legal.contact': 'Contact Us',
   'legal.contactBody':
-    'If you have questions about these Terms, please contact us through the support email listed in Settings.',
+    'For questions about these Terms, email info@jambhbhakti.com or call +91 82391 03970.',
   'legal.privacyIntro':
-    'Your privacy is important to us. This Privacy Policy explains how Jambh Bhakti collects, uses, and protects your information when you use our App.',
+    'This policy explains what information Jambh Bhakti handles across the website and mobile app, what stays on your device, and the choices available to you.',
   'legal.infoWeCollect': 'Information We Collect',
   'legal.infoWeCollectBody':
-    'We collect information you provide directly: your name, email address, and phone number when you create an account. We also collect usage data such as songs you play, favorites, and playlists to personalize your experience.',
-  'legal.howWeUse': 'How We Use Your Information',
+    'When you register with an email and password, we process your name, email address, password, and any phone number you choose to add to your profile. Passwords are stored as hashes, not readable text. For password resets, we email an eight-character code; the server stores its hash and the code expires after 30 minutes. If you sign in with Google, we receive the Google account identifier and the name, email address, and profile-photo URL Google shares with us. We use this information to create and manage your account.',
+  'legal.howWeUse': 'Account Content and Listening History',
   'legal.howWeUseBody':
-    'We use your information to operate and improve the App, personalize content recommendations, send service notifications, and respond to your support requests. We do not sell your personal data to third parties.',
+    'We use account details to sign you in, provide music streaming, maintain favourites and playlists across the website and mobile app, send password-reset emails, provide support, and protect the service from misuse. Favourites and playlists are saved to your account on our server. If you report a song in the mobile app, we store the report, song ID, and account ID so our team can review it. Recently played tracks are saved only on the device or browser where you listen; they are not uploaded to your account or synced between devices.',
   'legal.dataStorage': 'Data Storage & Security',
   'legal.dataStorageBody':
-    'Your data is stored on secure servers and protected with industry-standard encryption. We retain your account information for as long as your account is active or as needed to provide services.',
+    'We keep account activity needed to operate sign-in, including a last-login timestamp and session records. Session records contain a hash of the session token and expire after 30 days. If you allow notifications in the Android or iOS app, we receive that device’s FCM or APNs push token and platform. Our servers also receive network request information, such as an IP address, and use it for rate limits and abuse prevention. Opening song details can increment aggregate view counts by song; those counters are not tied to your account. The mobile app stores its recent-play list, playback queue, settings, resume position, language, basic profile details, and a cache of public catalogue data locally. The website stores its recent list, language and theme preferences, and a profile display cache (name, email, photo, and phone number when present) in that browser. The website session is held in a Secure, HTTP-only cookie in production. The mobile app uses secure device storage for its session token when available and falls back to app storage if secure storage is unavailable. Clearing app or browser storage removes local history and caches on that device, but does not delete account information stored on our server.',
   'legal.thirdParty': 'Third-Party Services',
   'legal.thirdPartyBody':
-    'The App may integrate third-party services (such as analytics, push notifications, and advertising). These services have their own privacy policies, and we encourage you to review them.',
-  'legal.yourRights': 'Your Rights',
+    'The service uses Google to verify Google sign-ins, Google Mobile Ads in the mobile app, Firebase Cloud Messaging on Android, Apple Push Notification service on iOS, and providers that host the website, API, database, and email delivery. Google Mobile Ads may process device or advertising identifiers and ad request, view, interaction, and diagnostic information. The mobile app may present Google advertising consent choices depending on your region and the status returned by Google consent services. The current app code does not send custom Firebase Analytics events; this does not stop the advertising SDK from processing ad-related events.',
+  'legal.yourRights': 'Retention and Your Choices',
   'legal.yourRightsBody':
-    'You may access, update, or delete your personal information at any time through your profile settings. You may also request a copy of the data we hold about you.',
+    'We keep account details, favourites, and playlists while needed to provide your account and service, and keep other records as long as needed for security, operations, or legal requirements. Passwords are hashed before storage, and the server stores only hashes of session tokens. You can change profile details in the app or website and sign out to revoke the current session. Turn push notifications off in your device settings; advertising consent options may be available in the mobile app. There is no in-app account-deletion control today. To request access to, correction of, or deletion of account information, contact info@jambhbhakti.com or +91 82391 03970. We may ask you to verify account ownership and may retain information where required for legal or security reasons.',
   'legal.children': "Children's Privacy",
   'legal.childrenBody':
-    'The App is not directed to children under 13. We do not knowingly collect personal information from children. If we learn that we have, we will delete it promptly.',
+    'Jambh Bhakti is a general devotional music service and does not provide a separate child account or child-directed profile. A parent or guardian who believes a child has provided personal information can contact us so we can review the request under applicable law.',
   'legal.changesTitle': 'Changes to This Policy',
   'legal.changesPolicyBody':
-    'We may update this Privacy Policy periodically. Material changes will be communicated through the App. Your continued use after changes means you accept the updated policy.',
+    'We may update this policy when the service or its data practices change. The latest version and its update date will appear on the website and in the app. Please review it from time to time.',
   'legal.contactPrivacy': 'Contact Us',
   'legal.contactPrivacyBody':
-    'For questions about this Privacy Policy or your data, contact us via the support email in Settings.',
+    'For questions or requests about this policy or your personal information, email info@jambhbhakti.com or call +91 82391 03970.',
 
   // Player extras (speed / sleep timer)
   'player.speed': 'Playback speed',

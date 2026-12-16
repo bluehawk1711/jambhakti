@@ -193,9 +193,9 @@ function DockedTabBar({ state, navigation }: BottomTabBarProps) {
   );
 }
 
-/** Switches between the existing floating pill and the docked experimental bar. */
+/** Uses the docked bar by default, with the floating pill available in settings. */
 export function AnimatedTabBar(props: BottomTabBarProps) {
-  const tabBarStyle = usePlayerStore((s) => s.settings.tabBarStyle ?? 'floating');
+  const tabBarStyle = usePlayerStore((s) => s.settings.tabBarStyle ?? 'docked');
   return tabBarStyle === 'docked' ? (
     <DockedTabBar {...props} />
   ) : (

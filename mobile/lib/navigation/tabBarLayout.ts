@@ -12,7 +12,7 @@ export const FLOATING_TAB_CONTENT_PADDING = 140;
 export const DOCKED_TAB_CONTENT_PADDING = 86;
 
 export function useTabBarLayout() {
-  const style = usePlayerStore((s) => s.settings.tabBarStyle ?? 'floating');
+  const style = usePlayerStore((s) => s.settings.tabBarStyle ?? 'docked');
   const docked = style === 'docked';
   return {
     style,

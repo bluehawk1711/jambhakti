@@ -83,7 +83,7 @@ export default function SettingsScreen() {
     (s) => s.settings.autoExpandMiniPlayer ?? true
   );
   const setAutoExpandMiniPlayer = usePlayerStore((s) => s.setAutoExpandMiniPlayer);
-  const tabBarStyle = usePlayerStore((s) => s.settings.tabBarStyle ?? 'floating');
+  const tabBarStyle = usePlayerStore((s) => s.settings.tabBarStyle ?? 'docked');
   const setTabBarStyle = usePlayerStore((s) => s.setTabBarStyle);
   const dockedTabBar = tabBarStyle === 'docked';
 

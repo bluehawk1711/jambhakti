@@ -5,8 +5,7 @@
  * chrome (the shell drops the sidebar/header for /terms and /privacy).
  *
  * Standalone treatment per the brief: back button, big heading, then the
- * document body. Copy stays a literal mirror of mobile/lib/i18n/en.ts
- * `legal.*` keys so both platforms read identically.
+ * document body. Keep the website copy aligned with the mobile translations.
  */
 
 import { useRouter } from "next/navigation";
@@ -30,7 +29,7 @@ export function LegalPage({
   icon: Icon,
   intro,
   sections,
-  updated = "2026-01-01",
+  updated = "2026-12-16",
 }: LegalPageProps) {
   const router = useRouter();
 
