@@ -44,7 +44,7 @@ export default function PrivacyScreen() {
               {t('legal.privacyTitle')}
             </Text>
             <Text style={[styles.heroMeta, { color: muted }]}>
-              {t('legal.lastUpdated')}: 2026-01-01
+              {t('legal.lastUpdated')}: 2026-12-16
             </Text>
           </View>
         </Animated.View>

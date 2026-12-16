@@ -1,44 +1,43 @@
 "use client";
 
-/**
- * Terms & Conditions — literal mirror of mobile/app/terms.tsx sections
- * (copy sourced from mobile/lib/i18n/en.ts `legal.*`).
- */
-
 import { LegalPage, TERMS_ICON, type LegalSection } from "@/components/site/legal-page";
 
 const SECTIONS: LegalSection[] = [
   {
-    heading: "Acceptance of Terms",
-    body: 'By accessing or using Jambh Bhakti (the "App"), you agree to be bound by these Terms & Conditions. If you do not agree with any part of these terms, please do not use the App.',
+    heading: "Acceptance of these terms",
+    body: "These Terms & Conditions apply when you use the Jambh Bhakti website or mobile app. By using the service, you agree to these terms and the Privacy Policy. If you do not agree, stop using the service.",
   },
   {
-    heading: "Use License",
-    body: "Permission is granted to temporarily use the App for personal, non-commercial streaming of devotional content. This is the grant of a license, not a transfer of title, and under this license you may not: modify or copy the materials; use the materials for any commercial purpose; attempt to reverse engineer any software contained in the App; or remove any copyright or other proprietary notations.",
+    heading: "Your account",
+    body: "Provide accurate account information and keep your sign-in details secure. You are responsible for activity through your account. Tell us promptly if you believe someone else has accessed it. You may sign out to end the current session. To request account closure, contact us using the details below; account deletion is not currently available in the app or website.",
   },
   {
-    heading: "User Accounts",
-    body: "You are responsible for safeguarding your account credentials and for all activity that occurs under your account. You must notify us immediately of any unauthorized use of your account.",
+    heading: "Personal use and restrictions",
+    body: "You may use Jambh Bhakti for personal, non-commercial listening and to create playlists for your own use. Do not copy, extract, redistribute, rebroadcast or commercially use streamed music or artwork without permission from the rights holder. Do not scrape the catalogue, interfere with the service, bypass access or security controls, or use the service unlawfully. These terms do not restrict rights that cannot be limited by law.",
   },
   {
-    heading: "Content & Copyright",
-    body: "All devotional music, artwork, and content streamed through the App remain the property of their respective copyright holders. The App is provided for personal listening only. Redistribution or public performance of content without authorization is prohibited.",
+    heading: "Music and other content",
+    body: "Bhajans, recordings, lyrics, artwork and other catalogue material remain owned by Jambh Bhakti or their respective rights holders. Access through the app or website does not transfer ownership or grant rights beyond personal listening. You can use the mobile app's report option or contact info@jambhbhakti.com if you believe content is inaccurate or infringes your rights.",
   },
   {
-    heading: "Payments & Subscriptions",
-    body: "Any paid features or subscriptions are billed according to the plan you select. Refunds are handled in accordance with applicable law and the policies of the store from which you downloaded the App.",
+    heading: "Free service, advertising and updates",
+    body: "The current service does not offer paid features, in-app purchases or subscriptions. The mobile app may show advertisements. We may change the catalogue, features or ad placements, and may release app updates. For compatibility or security, an older app version may be asked or required to update before continuing.",
   },
   {
-    heading: "Limitation of Liability",
-    body: 'The App is provided on an "as is" and "as available" basis. To the maximum extent permitted by law, we shall not be liable for any indirect, incidental, or consequential damages arising out of your use of the App.',
+    heading: "Internet access and third-party services",
+    body: "Streaming requires an internet connection; the current app does not provide offline music downloads. Google sign-in, mobile advertising, notification delivery, app distribution and other linked services are provided by third parties and may have their own terms and privacy policies. Their services are not controlled by Jambh Bhakti.",
   },
   {
-    heading: "Changes to Terms",
-    body: "We may update these Terms from time to time. Continued use of the App after changes constitutes acceptance of the new Terms. We will notify users of material changes within the App.",
+    heading: "Availability and account access",
+    body: "We work to keep the service available, but access may be interrupted for maintenance, technical issues, security concerns or circumstances outside our control. We may suspend or restrict an account or app version when needed to protect the service, users or rights holders, or to meet legal requirements. You can stop using the service at any time.",
   },
   {
-    heading: "Contact Us",
-    body: "If you have questions about these Terms, please contact us through the support email listed in Settings.",
+    heading: "Disclaimers and liability",
+    body: "The service and catalogue are provided as available. To the extent allowed by applicable law, Jambh Bhakti is not responsible for indirect loss arising from interruptions or use of the service. Nothing in these terms excludes a consumer right or liability that cannot legally be excluded.",
+  },
+  {
+    heading: "Changes and contact",
+    body: "We may revise these terms as the service changes. The latest version and update date will be posted here. Questions about these terms can be sent to info@jambhbhakti.com or +91 82391 03970.",
   },
 ];
 
@@ -47,9 +46,7 @@ export default function TermsPage() {
     <LegalPage
       title="Terms & Conditions"
       icon={TERMS_ICON}
-      intro={
-        'By accessing or using Jambh Bhakti (the "App"), you agree to be bound by these Terms & Conditions. If you do not agree with any part of these terms, please do not use the App.'
-      }
+      intro="These terms explain the rules for using Jambh Bhakti's website and mobile app."
       sections={SECTIONS}
     />
   );
