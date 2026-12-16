@@ -1,15 +1,15 @@
 "use client";
 
 /**
- * Home "mobile app" card. Rendered only when at least one public store URL is
- * configured in tbl_settings (migration 009), so an app-less deployment never
- * advertises a dead download.
+ * Home "mobile app" card. The Play Store link has a known listing fallback so
+ * the download action remains available before app settings finish loading.
  */
 
 import Image from "next/image";
 import { ArrowUpRight, Smartphone } from "lucide-react";
 
 import { withBrandRevision } from "@/components/brand-mark";
+import { GOOGLE_PLAY_URL } from "@/lib/site/app-links";
 import { useAppDetails } from "@/lib/site/queries";
 
 function safeStoreUrl(value: string | undefined): string | null {
@@ -25,10 +25,8 @@ function safeStoreUrl(value: string | undefined): string | null {
 
 export function MobileAppCard() {
   const { data } = useAppDetails();
-  const playUrl = safeStoreUrl(data?.play_store_url);
+  const playUrl = safeStoreUrl(data?.play_store_url) ?? GOOGLE_PLAY_URL;
   const appStoreUrl = safeStoreUrl(data?.app_store_url);
-
-  if (!playUrl && !appStoreUrl) return null;
 
   const name = data?.app_name?.trim() || "Jambh Bhakti";
   const logo = data?.app_logo_url?.trim();

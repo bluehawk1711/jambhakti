@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GOOGLE_PLAY_URL } from "@/lib/site/app-links";
 
 /**
  * Site footer — the only place the legal and company pages are linked from on
@@ -13,6 +14,14 @@ export function SiteFooter() {
             cacheComponents prerendering (next-prerender-current-time). */}
         <p>© Jambh Bhakti · Devotional music, free to stream.</p>
         <nav aria-label="Company and legal" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <a
+            href={GOOGLE_PLAY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-accent transition hover:brightness-110"
+          >
+            Get it on Google Play
+          </a>
           <Link href="/about" className="transition hover:text-accent">
             About
           </Link>
