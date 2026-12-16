@@ -133,7 +133,7 @@ export default function AboutPage() {
               description:
                 "A free devotional music service for bhajans, aartis, stotras and mantras on the web and Android.",
               email: "info@jambhbhakti.com",
-              telephone: "+91-9227777522",
+              telephone: "+918239103970",
               areaServed: "IN",
             },
           }),

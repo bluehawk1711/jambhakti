@@ -249,6 +249,47 @@ function build_song_row($mysqli, $data, $user_id, $file_path)
 
 $get_method = checkSignSalt($_POST['data']);
 
+// Enforce a locked minimum Android build on API access as well as in the
+// mobile update screen. Keep app_details public to this gate so an older
+// client can still retrieve the store link and update message.
+$client_platform = strtolower(trim((string)($get_method['app_platform'] ?? '')));
+$client_version_code = filter_var(
+    $get_method['app_version_code'] ?? null,
+    FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 0, 'max_range' => 2100000000]]
+);
+$update_settings = $settings_details ?? [];
+$update_mode = strtolower(trim((string)($update_settings['app_update_mode'] ?? '')));
+if (!in_array($update_mode, ['off', 'reminder', 'lock'], true)) {
+    $legacy_update_enabled = in_array(
+        strtolower(trim((string)($update_settings['app_update_status'] ?? 'false'))),
+        ['true', '1'],
+        true
+    );
+    $legacy_cancel_enabled = in_array(
+        strtolower(trim((string)($update_settings['cancel_update_status'] ?? 'false'))),
+        ['true', '1'],
+        true
+    );
+    $update_mode = !$legacy_update_enabled ? 'off' : ($legacy_cancel_enabled ? 'reminder' : 'lock');
+}
+$minimum_version_code = max(1, (int)($update_settings['app_min_version_code'] ?? 0));
+if (
+    $get_method['method_name'] !== 'app_details' &&
+    $client_platform === 'android' &&
+    $update_mode === 'lock' &&
+    $client_version_code !== false &&
+    $client_version_code < $minimum_version_code
+) {
+    http_response_code(426);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ONLINE_MP3' => [[
+        'success' => -4,
+        'msg' => 'This app build is no longer supported. Update the app to continue.',
+    ]]]);
+    exit();
+}
+
 if ($get_method['method_name'] == 'home') {
     $limit = API_LATEST_LIMIT;
 
@@ -3074,7 +3115,11 @@ HTML;
         $row['app_email'] = $data['app_email'];
         $row['app_website'] = $data['app_website'];
         // Store links may be absent until migration 009 has run.
-        $row['play_store_url'] = $data['play_store_url'] ?? '';
+        $play_store_url = trim((string)($data['play_store_url'] ?? ''));
+        if ($play_store_url === '') {
+            $play_store_url = 'https://play.google.com/store/apps/details?id=com.jambhbhakti.app';
+        }
+        $row['play_store_url'] = $play_store_url;
         $row['app_store_url'] = $data['app_store_url'] ?? '';
         $row['app_description'] = stripslashes($data['app_description']);
         $row['app_developed_by'] = $data['app_developed_by'];
@@ -3114,11 +3159,27 @@ HTML;
 
         $row['song_download'] = $data['song_download'];
 
-        $row['app_update_status'] = $data['app_update_status'];
-        $row['app_new_version'] = $data['app_new_version'];
+        $legacy_update_on = in_array(strtolower(trim((string)($data['app_update_status'] ?? 'false'))), ['true', '1'], true);
+        $legacy_cancel_on = in_array(strtolower(trim((string)($data['cancel_update_status'] ?? 'false'))), ['true', '1'], true);
+        $app_update_mode = strtolower(trim((string)($data['app_update_mode'] ?? '')));
+        if (!in_array($app_update_mode, ['off', 'reminder', 'lock'], true)) {
+            $app_update_mode = !$legacy_update_on ? 'off' : ($legacy_cancel_on ? 'reminder' : 'lock');
+        }
+        $has_min_version_code = isset($data['app_min_version_code']);
+        $minimum_version_code = $has_min_version_code
+            ? max(1, (int)$data['app_min_version_code'])
+            : 0;
+        $row['app_update_mode'] = $app_update_mode;
+        $row['app_min_version_code'] = $minimum_version_code;
+        $row['app_update_status'] = $app_update_mode === 'off' ? 'false' : 'true';
+        // Legacy mobile builds compare this field with their version string.
+        // Keep it populated with the configured minimum build code for them.
+        $row['app_new_version'] = $has_min_version_code
+            ? (string)($data['app_version'] ?? '')
+            : (string)($data['app_new_version'] ?? '');
         $row['app_update_desc'] = stripslashes($data['app_update_desc']);
-        $row['app_redirect_url'] = $data['app_redirect_url'];
-        $row['cancel_update_status'] = $data['cancel_update_status'];
+        $row['app_redirect_url'] = trim((string)($data['app_redirect_url'] ?? '')) ?: $play_store_url;
+        $row['cancel_update_status'] = $app_update_mode === 'reminder' ? 'true' : 'false';
 
         array_push($jsonObj, $row);
     }

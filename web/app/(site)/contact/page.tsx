@@ -4,6 +4,9 @@ import { Mail, Phone } from "lucide-react";
 
 import { pageMeta } from "@/lib/site/seo";
 
+const SUPPORT_PHONE = "+91 82391 03970";
+const SUPPORT_PHONE_TEL = "+918239103970";
+
 export const metadata: Metadata = pageMeta({
   title: "Contact",
   description:
@@ -57,10 +60,10 @@ export default function ContactPage() {
           <div className="min-w-0">
             <p className="text-sm font-bold text-ink">Phone</p>
             <a
-              href="tel:+919227777522"
+              href={`tel:${SUPPORT_PHONE_TEL}`}
               className="mt-1 block text-sm text-ink2 transition hover:text-accent"
             >
-              +91 92277 77522
+              {SUPPORT_PHONE}
             </a>
             <p className="mt-1 text-xs text-ink3">
               Monday to Saturday, 10:00–18:00 IST
@@ -108,13 +111,13 @@ export default function ContactPage() {
               name: "Jambh Bhakti",
               url: "https://music.jambhbhakti.com",
               email: "info@jambhbhakti.com",
-              telephone: "+91-9227777522",
+              telephone: SUPPORT_PHONE_TEL,
               contactPoint: [
                 {
                   "@type": "ContactPoint",
                   contactType: "customer support",
                   email: "info@jambhbhakti.com",
-                  telephone: "+91-9227777522",
+                  telephone: SUPPORT_PHONE_TEL,
                   availableLanguage: ["en", "hi"],
                 },
               ],

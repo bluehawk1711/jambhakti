@@ -3,7 +3,7 @@
 /**
  * Shared Profile / Settings furniture — the web mirror of mobile's
  * SectionHeading, MenuItem (colored icon chips), AccountCard,
- * LogoutBannerButton and AppFooter, so both screens match the mockups and
+ * LogoutBannerButton, so both screens match the mockups and
  * neither file grows past the 500-line cap.
  */
 
@@ -244,30 +244,6 @@ export function LogoutBannerButton({
       <LogOut className="size-4.5" />
       {label}
     </button>
-  );
-}
-
-const PORTFOLIO_URL = "https://gaurav-dadhich-portfolio.vercel.app/";
-
-/**
- * Shared footer: just the tappable "Developed by Gaurav Dadhich" credit
- * line. The "Jambh Bhakti ♥ Made with devotion" brand pill was removed here on
- * the owner's request (way too big on the profile screens).
- */
-export function AppFooter() {
-  const { t } = useTranslation();
-  return (
-    <div className="mt-6 flex flex-col items-center pb-2">
-      <a
-        href={PORTFOLIO_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-[11px] text-subtle underline-offset-4 transition-colors duration-200 ease-house hover:text-foreground hover:underline"
-      >
-        {t("settings.developedBy")}{" "}
-        <span className="font-semibold text-foreground/80">Gaurav Dadhich</span>
-      </a>
-    </div>
   );
 }
 

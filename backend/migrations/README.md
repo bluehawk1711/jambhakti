@@ -17,6 +17,7 @@ after 006 is guarded so it can be re-run safely on an existing install.
 | 9 | `008_push_fcm_apns.sql` | FCM/APNs credentials + token schema cutover |
 | 10 | `009_add_mobile_store_urls.sql` | Public Play Store / App Store links |
 | 11 | `010_create_tbl_user_playlists.sql` | Shared web/mobile listener playlists |
+| 12 | `011_app_update_access.sql` | Off / reminder / lock policy, minimum Android versionCode, support phone and Play Store defaults |
 
 Both `007_*` files intentionally share a number: they were written for
 different production deploys and either order is valid. Do not rename an
@@ -30,6 +31,7 @@ mysql -u root -p online_mp3_app_buyer < backend/migrations/001_create_tbl_push_t
 # …continue in the table order above…
 mysql -u root -p online_mp3_app_buyer < backend/migrations/009_add_mobile_store_urls.sql
 mysql -u root -p online_mp3_app_buyer < backend/migrations/010_create_tbl_user_playlists.sql
+mysql -u root -p online_mp3_app_buyer < backend/migrations/011_app_update_access.sql
 ```
 
 `008` clears old relay tokens only when the old `player_id` column exists, so a
@@ -38,3 +40,6 @@ rerun does not wipe native tokens. `009` adds `play_store_url` and
 card stays hidden. `010` creates the shared listener playlist tables. The
 create endpoint also creates them on demand so an older production DB recovers
 on a code deploy, but run the migration so the schema is explicit and auditable.
+`011` preserves the previous update prompt as either Reminder or Lock, then
+adds a minimum Android `versionCode` control. Run it before deploying the
+matching mobile and admin changes.
