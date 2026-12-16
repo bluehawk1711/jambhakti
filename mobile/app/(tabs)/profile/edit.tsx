@@ -30,7 +30,7 @@ export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { t } = useTranslation();
-  const { user, setUser } = useAuthStore();
+  const { user, setUser, login: signIn, logout } = useAuthStore();
 
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
@@ -60,9 +60,15 @@ export default function EditProfileScreen() {
       return;
     }
     // Password is optional: empty keeps the current one.
-    if (newPassword && newPassword.length < MIN_PASSWORD_LENGTH) {
+    const passwordToSave = newPassword.trim();
+    if (
+      passwordToSave &&
+      (passwordToSave.length < MIN_PASSWORD_LENGTH || passwordToSave.length > 200)
+    ) {
       setPasswordError(
-        translateError(t, `validation.passwordMin:${MIN_PASSWORD_LENGTH}`)
+        passwordToSave.length < MIN_PASSWORD_LENGTH
+          ? translateError(t, `validation.passwordMin:${MIN_PASSWORD_LENGTH}`)
+          : 'Password must be no more than 200 characters.'
       );
       toast.error(t('edit.missingInfo'), t('validation.fixFields'));
       return;
@@ -77,18 +83,33 @@ export default function EditProfileScreen() {
         name.trim(),
         email.trim(),
         phone.trim(),
-        newPassword || undefined
+        passwordToSave || undefined
       );
       if (String(result.success) === '1') {
-        setUser({
+        const updatedUser = {
           id: userId,
           name: name.trim(),
           email: email.trim(),
           // user_profile_update does not return the row; keep the photo that
           // was picked up at sign-in instead of dropping it on every save.
           avatarUrl: user?.avatarUrl,
-        });
-        if (newPassword) {
+        };
+        if (passwordToSave) {
+          const freshToken = String(result.token ?? result.auth_id ?? '');
+          if (!/^[0-9a-f]{64}$/.test(freshToken)) {
+            logout();
+            toast.error(
+              t('edit.failed'),
+              'Your password was updated, but the secure session could not be refreshed. Sign in again with your new password.'
+            );
+            router.replace('/auth/login');
+            return;
+          }
+          signIn(updatedUser, freshToken);
+        } else {
+          setUser(updatedUser);
+        }
+        if (passwordToSave) {
           toast.success(t('validation.passwordSaved'), t('validation.passwordSavedSub'));
         } else {
           toast.success(t('edit.saved'), t('edit.savedSub'));

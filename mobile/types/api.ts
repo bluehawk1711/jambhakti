@@ -155,6 +155,10 @@ export interface ApiAppDetails {
   song_download: string | number;
   app_update_status: string | number;
   app_new_version: string;
+  /** off, a dismissible reminder, or a blocking update requirement. */
+  app_update_mode?: string;
+  /** Android versionCode users must install before continuing. */
+  app_min_version_code?: string | number;
   app_update_desc: string;
   app_redirect_url: string;
   cancel_update_status: string | number;

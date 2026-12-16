@@ -23,6 +23,11 @@ export function validatePassword(password: string): string | null {
   return null;
 }
 
+/** Existing accounts can have shorter legacy passwords; login only requires a value. */
+export function validateLoginPassword(password: string): string | null {
+  return password.length === 0 ? 'validation.required' : null;
+}
+
 export function validateName(name: string): string | null {
   if (!name.trim()) return 'validation.required';
   if (name.trim().length < MIN_NAME_LENGTH) {

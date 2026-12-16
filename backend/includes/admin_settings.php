@@ -46,7 +46,7 @@ function admin_settings_sections(): array
             'bool' => [],
         ],
         'update' => [
-            'cols' => ['app_update_status', 'app_new_version', 'app_update_desc', 'app_redirect_url', 'cancel_update_status'],
+            'cols' => ['app_update_mode', 'app_min_version_code', 'app_update_status', 'app_update_desc', 'app_redirect_url', 'cancel_update_status'],
             'rich' => ['app_update_desc'],
             'bool' => ['app_update_status', 'cancel_update_status'],
         ],
@@ -151,6 +151,39 @@ function admin_api_settings_action($mysqli, string $action, string $method): boo
             if (is_array($decoded)) $fields = $decoded;
         }
         $fields = (array)$fields;
+
+        if ($section === 'update') {
+            if (array_key_exists('app_update_mode', $fields)) {
+                $mode = strtolower(trim((string)$fields['app_update_mode']));
+                if (!in_array($mode, ['off', 'reminder', 'lock'], true)) {
+                    admin_api_err('Choose Off, Reminder, or Lock for the update policy', 422);
+                }
+                $fields['app_update_mode'] = $mode;
+                // Keep the old API response fields in sync so installed builds
+                // that predate the new policy still show their update prompt.
+                $fields['app_update_status'] = $mode === 'off' ? 'false' : 'true';
+                $fields['cancel_update_status'] = $mode === 'reminder' ? 'true' : 'false';
+            }
+
+            if (array_key_exists('app_min_version_code', $fields)) {
+                $rawCode = trim((string)$fields['app_min_version_code']);
+                if (!preg_match('/^[1-9][0-9]{0,9}$/', $rawCode) || (int)$rawCode > 2100000000) {
+                    admin_api_err('Minimum Android versionCode must be a whole number from 1 to 2100000000', 422);
+                }
+                $fields['app_min_version_code'] = $rawCode;
+            }
+
+            if (array_key_exists('app_redirect_url', $fields)) {
+                $url = trim((string)$fields['app_redirect_url']);
+                if ($url !== '') {
+                    $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+                    $host = (string)parse_url($url, PHP_URL_HOST);
+                    if (($scheme !== 'http' && $scheme !== 'https') || $host === '') {
+                        admin_api_err('Update links must start with http:// or https://', 422);
+                    }
+                }
+            }
+        }
 
         // Store links become public hrefs. Only absolute http(s) URLs are
         // accepted; javascript:/data: values must never reach the web card.

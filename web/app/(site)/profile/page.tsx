@@ -27,7 +27,6 @@ import {
 import { toast } from "sonner";
 
 import {
-  AppFooter,
   LogoutBannerButton,
   MenuCard,
   MenuRow,
@@ -285,8 +284,6 @@ export default function ProfilePage() {
           onClick={() => setLogoutOpen(true)}
         />
       )}
-
-      <AppFooter />
 
       {/* Never sign out on a stray click — same dialog as Settings. */}
       <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>

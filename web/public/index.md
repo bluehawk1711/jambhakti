@@ -16,6 +16,6 @@ account across devices.
 ## About
 
 - [About Jambh Bhakti](https://music.jambhbhakti.com/about)
-- [Contact](https://music.jambhbhakti.com/contact) — info@jambhbhakti.com, +91 92277 77522
+- [Contact](https://music.jambhbhakti.com/contact) — info@jambhbhakti.com, +91 82391 03970
 - [Privacy policy](https://music.jambhbhakti.com/privacy)
 - [Terms of service](https://music.jambhbhakti.com/terms)

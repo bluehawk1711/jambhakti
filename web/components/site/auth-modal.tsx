@@ -58,13 +58,13 @@ const idOf = (user: ApiUser) => Number(user.user_id ?? 0);
  */
 function friendlyAuthError(message: string): string {
   const text = message.trim();
-  if (/not found/i.test(text)) {
+  if (/^Email is not found\s*!?$/i.test(text)) {
     return "Account not found — check the email address. (Admin accounts sign in through the admin panel.)";
   }
-  if (/password is invalid|invalid password|wrong password/i.test(text)) {
-    return "Wrong password — please try again.";
+  if (/^Password is invalid\s*!?$/i.test(text)) {
+    return "That password does not match this account. Check it and try again, or use Forgot password to reset it.";
   }
-  if (/suspended|deactive/i.test(text)) {
+  if (/^(Sorry\s*!\s*)?Your account is suspended\.?$/i.test(text)) {
     return "This account is suspended. Please contact support.";
   }
   return text || "Sign-in failed — please try again.";
@@ -119,6 +119,8 @@ export function AuthModal() {
   const errorMessage = (error: unknown) =>
     error instanceof SiteApiError
       ? friendlyAuthError(error.message)
+      : error instanceof Error && error.message.trim()
+        ? error.message
       : "Something went wrong — please retry";
 
   const handleLogin = (event: React.FormEvent<HTMLFormElement>) => {
@@ -271,6 +273,7 @@ export function AuthModal() {
                       id="site-reset-password"
                       autoComplete="new-password"
                       minLength={8}
+                      maxLength={200}
                       required
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
@@ -394,7 +397,7 @@ export function AuthModal() {
                   <PasswordInput
                     id="site-register-password"
                     autoComplete="new-password"
-                    minLength={6}
+                    minLength={8}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

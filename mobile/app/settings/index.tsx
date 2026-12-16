@@ -44,11 +44,14 @@ import {
   Mail,
   Minimize2,
   PanelBottom,
+  Phone,
   Shield,
   Star,
 } from 'lucide-react-native';
 
 const APP_VERSION = Constants.expoConfig?.version || '1.0.0';
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.jambhbhakti.app';
+const SUPPORT_PHONE = '+91 82391 03970';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -59,6 +62,9 @@ export default function SettingsScreen() {
   const loading = !useConfigStore((s) => s.isLoaded);
   const forceUpdateEnabled = useConfigStore((s) => s.forceUpdateEnabled);
   const forceUpdateVersion = useConfigStore((s) => s.forceUpdateVersion);
+  const updateMode = useConfigStore((s) => s.updateMode);
+  const minimumVersionCode = useConfigStore((s) => s.minimumVersionCode);
+  const hasVersionCodePolicy = useConfigStore((s) => s.hasVersionCodePolicy);
   const [langOpen, setLangOpen] = useState(false);
   const logoutDialog = useAlertDialog();
   const queryClient = useQueryClient();
@@ -93,11 +99,15 @@ export default function SettingsScreen() {
   const orange = useColor('orange');
   const yellow = useColor('yellow');
 
-  const displayedVersion = appDetails?.app_version || APP_VERSION;
+  const displayedVersion = APP_VERSION;
   // "Latest" only when no forced upgrade is pending — claiming it otherwise
   // would be a lie the update banner immediately contradicts.
-  const hasUpdate =
-    forceUpdateEnabled && !!forceUpdateVersion && forceUpdateVersion !== displayedVersion;
+  const installedVersionCode = Number(
+    Constants.nativeBuildVersion || Constants.expoConfig?.android?.versionCode || 0
+  );
+  const hasUpdate = updateMode !== 'off' && (hasVersionCodePolicy
+    ? Platform.OS === 'android' && installedVersionCode < minimumVersionCode
+    : forceUpdateEnabled && !!forceUpdateVersion && forceUpdateVersion !== displayedVersion);
 
   const handleContact = () => {
     if (appDetails?.app_email) {
@@ -117,13 +127,20 @@ export default function SettingsScreen() {
     }
   };
 
+  const handlePhoneCall = () => {
+    const phone = (appDetails?.app_contact || SUPPORT_PHONE).replace(/[^\d+]/g, '');
+    Linking.openURL(`tel:${phone}`).catch(() => {
+      toast.error(t('common.error'), t('settings.notConfigured'));
+    });
+  };
+
   // Prefer the current platform's listing; fall back to the other one so a
   // single configured store still makes Rate useful on every device.
   const storeUrl =
     (Platform.OS === 'ios' ? appDetails?.app_store_url : appDetails?.play_store_url) ||
     appDetails?.play_store_url ||
     appDetails?.app_store_url ||
-    '';
+    PLAY_STORE_URL;
   const handleRate = () => {
     if (!/^https?:\/\//i.test(storeUrl)) {
       toast.info(t('settings.rate'), t('settings.notConfigured'));
@@ -341,6 +358,14 @@ export default function SettingsScreen() {
               label={t('settings.contact')}
               value={appDetails?.app_email || t('settings.notConfigured')}
               onPress={handleContact}
+              chevron
+            />
+            <SettingRow
+              icon={Phone}
+              color={green}
+              label={t('settings.phone')}
+              value={appDetails?.app_contact || SUPPORT_PHONE}
+              onPress={handlePhoneCall}
               chevron
             />
             {appDetails?.app_website ? (

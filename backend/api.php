@@ -249,6 +249,47 @@ function build_song_row($mysqli, $data, $user_id, $file_path)
 
 $get_method = checkSignSalt($_POST['data']);
 
+// Enforce a locked minimum Android build on API access as well as in the
+// mobile update screen. Keep app_details public to this gate so an older
+// client can still retrieve the store link and update message.
+$client_platform = strtolower(trim((string)($get_method['app_platform'] ?? '')));
+$client_version_code = filter_var(
+    $get_method['app_version_code'] ?? null,
+    FILTER_VALIDATE_INT,
+    ['options' => ['min_range' => 0, 'max_range' => 2100000000]]
+);
+$update_settings = $settings_details ?? [];
+$update_mode = strtolower(trim((string)($update_settings['app_update_mode'] ?? '')));
+if (!in_array($update_mode, ['off', 'reminder', 'lock'], true)) {
+    $legacy_update_enabled = in_array(
+        strtolower(trim((string)($update_settings['app_update_status'] ?? 'false'))),
+        ['true', '1'],
+        true
+    );
+    $legacy_cancel_enabled = in_array(
+        strtolower(trim((string)($update_settings['cancel_update_status'] ?? 'false'))),
+        ['true', '1'],
+        true
+    );
+    $update_mode = !$legacy_update_enabled ? 'off' : ($legacy_cancel_enabled ? 'reminder' : 'lock');
+}
+$minimum_version_code = max(1, (int)($update_settings['app_min_version_code'] ?? 0));
+if (
+    $get_method['method_name'] !== 'app_details' &&
+    $client_platform === 'android' &&
+    $update_mode === 'lock' &&
+    $client_version_code !== false &&
+    $client_version_code < $minimum_version_code
+) {
+    http_response_code(426);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ONLINE_MP3' => [[
+        'success' => -4,
+        'msg' => 'This app build is no longer supported. Update the app to continue.',
+    ]]]);
+    exit();
+}
+
 if ($get_method['method_name'] == 'home') {
     $limit = API_LATEST_LIMIT;
 
@@ -2017,6 +2058,25 @@ if ($get_method['method_name'] == 'home') {
 
     $set = ['ONLINE_MP3' => []];
 
+    // Validate the fields here as well as in each client. Older accounts may
+    // have passwords shorter than today's registration minimum, so sign-in
+    // only requires a non-empty password.
+    $input_error = '';
+    if ($email === '') {
+        $input_error = 'Enter your email address.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
+        $input_error = 'Enter a valid email address (for example, name@example.com).';
+    } elseif ($password === '') {
+        $input_error = 'Enter your password.';
+    }
+
+    if ($input_error !== '') {
+        $set['ONLINE_MP3'][] = ['msg' => $input_error, 'success' => '0'];
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($set, JSON_UNESCAPED_UNICODE);
+        die();
+    }
+
     // Rate limit: 10 failures per email and 30 attempts per IP, 15 min
     // windows. Stops credential stuffing against the song-app accounts.
     $ip = api_client_ip();
@@ -2034,7 +2094,7 @@ if ($get_method['method_name'] == 'home') {
                 'ONLINE_MP3' => [
                     [
                         'msg' =>
-                            'Too many login attempts. Please try again later.',
+                            'Too many sign-in attempts. Please wait 15 minutes before trying again.',
                         'success' => '0',
                     ],
                 ],
@@ -2047,27 +2107,45 @@ if ($get_method['method_name'] == 'home') {
 
     // Prepared statement — $email used to be interpolated straight into
     // the query, which allowed authentication bypass via SQL injection.
-    $avatar_select = user_avatar_column_exists($mysqli)
-        ? ', avatar_url'
-        : '';
-    $stmt = $mysqli->prepare(		"SELECT id, name, email, password, status{$avatar_select} FROM tbl_users
-			 WHERE email = ? AND (`user_type`='Normal' OR `user_type`='normal') AND `id` <> 0
-			 LIMIT 1"
-    );
-    $stmt->bind_param('s', $email);
-    $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
+    try {
+        $avatar_select = user_avatar_column_exists($mysqli)
+            ? ', avatar_url'
+            : '';
+        $stmt = $mysqli->prepare(
+            "SELECT id, name, email, password, status, user_type{$avatar_select} FROM tbl_users
+             WHERE email = ? AND LOWER(user_type) IN ('normal', 'google') AND id <> 0
+             LIMIT 1"
+        );
+        if (!$stmt) {
+            throw new RuntimeException('Could not prepare listener login lookup');
+        }
+        $stmt->bind_param('s', $email);
+        if (!$stmt->execute()) {
+            throw new RuntimeException('Could not execute listener login lookup');
+        }
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+    } catch (Throwable $e) {
+        error_log('[jambhakti] user_login lookup failed: ' . $e->getMessage());
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(503);
+        echo json_encode(
+            ['ONLINE_MP3' => [['msg' => 'Sign-in is temporarily unavailable. Please try again shortly.', 'success' => '0']]],
+            JSON_UNESCAPED_UNICODE
+        );
+        die();
+    }
 
     if (!$row) {
         user_auth_rate_hit($email_key, 900);
         $set['ONLINE_MP3'][] = [
-            'msg' => $app_lang['email_not_found'],
+            'msg' => 'No account was found for this email. Check the address or create an account.',
             'success' => '0',
         ];
     } elseif ($row['status'] != 1) {
+        user_auth_rate_hit($email_key, 900);
         $set['ONLINE_MP3'][] = [
-            'msg' => $app_lang['account_deactive'],
+            'msg' => 'This account is suspended. Please contact support.',
             'success' => '0',
         ];
     } else {
@@ -2075,8 +2153,11 @@ if ($get_method['method_name'] == 'home') {
 
         if (!$pw_verify['ok']) {
             user_auth_rate_hit($email_key, 900);
+            $is_google_account = strtolower((string) ($row['user_type'] ?? '')) === 'google';
             $set['ONLINE_MP3'][] = [
-                'msg' => $app_lang['invalid_password'],
+                'msg' => $is_google_account
+                    ? 'This account was created with Google. Choose Continue with Google to sign in. If you want password sign-in, set a password in Profile after signing in.'
+                    : 'That password does not match this account. Check it and try again, or use Forgot password to reset it.',
                 'success' => '0',
             ];
         } else {
@@ -2087,39 +2168,68 @@ if ($get_method['method_name'] == 'home') {
                 $pw_verify['needs_upgrade'] &&
                 !empty($pw_verify['upgraded_hash'])
             ) {
-                $up = $mysqli->prepare(
-                    'UPDATE tbl_users SET password = ? WHERE id = ?'
-                );
-                $up->bind_param('si', $pw_verify['upgraded_hash'], $user_id);
-                $up->execute();
-                $up->close();
+                try {
+                    $up = $mysqli->prepare(
+                        'UPDATE tbl_users SET password = ? WHERE id = ?'
+                    );
+                    if ($up) {
+                        $up->bind_param('si', $pw_verify['upgraded_hash'], $user_id);
+                        $up->execute();
+                        $up->close();
+                    }
+                } catch (Throwable $e) {
+                    // A legacy hash upgrade is best-effort; the verified
+                    // password still grants this login if the write fails.
+                    error_log('[jambhakti] user_login password upgrade failed: ' . $e->getMessage());
+                }
             }
 
             // Active log (prepared; was string-interpolated).
-            $now = time();
-            $chk = $mysqli->prepare(
-                'SELECT id FROM tbl_active_log WHERE user_id = ? LIMIT 1'
-            );
-            $chk->bind_param('i', $user_id);
-            $chk->execute();
-            $has_log = $chk->get_result()->num_rows > 0;
-            $chk->close();
+            try {
+                $now = time();
+                $chk = $mysqli->prepare(
+                    'SELECT id FROM tbl_active_log WHERE user_id = ? LIMIT 1'
+                );
+                if (!$chk) {
+                    throw new RuntimeException('Could not prepare active log lookup');
+                }
+                $chk->bind_param('i', $user_id);
+                if (!$chk->execute()) {
+                    throw new RuntimeException('Could not execute active log lookup');
+                }
+                $has_log = $chk->get_result()->num_rows > 0;
+                $chk->close();
 
-            if ($has_log) {
-                $lg = $mysqli->prepare(
-                    'UPDATE tbl_active_log SET date_time = ? WHERE user_id = ?'
-                );
-                $lg->bind_param('ii', $now, $user_id);
-            } else {
-                $lg = $mysqli->prepare(
-                    'INSERT INTO tbl_active_log (user_id, date_time) VALUES (?, ?)'
-                );
-                $lg->bind_param('ii', $user_id, $now);
+                if ($has_log) {
+                    $lg = $mysqli->prepare(
+                        'UPDATE tbl_active_log SET date_time = ? WHERE user_id = ?'
+                    );
+                    if (!$lg) {
+                        throw new RuntimeException('Could not prepare active log update');
+                    }
+                    $lg->bind_param('ii', $now, $user_id);
+                } else {
+                    $lg = $mysqli->prepare(
+                        'INSERT INTO tbl_active_log (user_id, date_time) VALUES (?, ?)'
+                    );
+                    if (!$lg) {
+                        throw new RuntimeException('Could not prepare active log insert');
+                    }
+                    $lg->bind_param('ii', $user_id, $now);
+                }
+                $lg->execute();
+                $lg->close();
+            } catch (Throwable $e) {
+                // Analytics/bookkeeping failures must not reject valid login.
+                error_log('[jambhakti] user_login active log failed: ' . $e->getMessage());
             }
-            $lg->execute();
-            $lg->close();
 
-            $token = user_auth_issue($mysqli, $user_id);
+            try {
+                $token = user_auth_issue($mysqli, $user_id);
+            } catch (Throwable $e) {
+                error_log('[jambhakti] user_login token issue failed: ' . $e->getMessage());
+                $token = '';
+            }
 
             // user_auth_issue() returns '' if tbl_user_tokens is missing
             // or the insert failed (e.g. the DB user lacks CREATE on a
@@ -2509,13 +2619,26 @@ if ($get_method['method_name'] == 'home') {
     die();
 } elseif ($get_method['method_name'] == 'user_profile_update') {
     $jsonObj = [];
+    $new_password = trim((string) ($get_method['password'] ?? ''));
 
     $user_id_safe = intval($get_method['user_id']);
     $sql = "SELECT * FROM tbl_users WHERE `id` = '" . $user_id_safe . "'";
     $result = mysqli_query($mysqli, $sql);
     $row = mysqli_fetch_assoc($result);
 
-    if (!filter_var($get_method['email'], FILTER_VALIDATE_EMAIL)) {
+    if (
+        $new_password !== '' &&
+        (strlen($new_password) < 8 || strlen($new_password) > 200)
+    ) {
+        $set['ONLINE_MP3'][] = [
+            'msg' => 'Password must be between 8 and 200 characters.',
+            'success' => '0',
+        ];
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($set, JSON_UNESCAPED_UNICODE);
+        exit();
+    } elseif (!filter_var($get_method['email'], FILTER_VALIDATE_EMAIL)) {
         $set['ONLINE_MP3'][] = [
             'msg' => $app_lang['invalid_email_format'],
             'success' => '0',
@@ -2541,9 +2664,9 @@ if ($get_method['method_name'] == 'home') {
         ];
 
         $password_changed = false;
-        if ($get_method['password'] != '') {
+        if ($new_password !== '') {
             $data = array_merge($data, [
-                'password' => hash_password(trim($get_method['password'])),
+                'password' => hash_password($new_password),
             ]);
             $password_changed = true;
         }
@@ -2565,6 +2688,7 @@ if ($get_method['method_name'] == 'home') {
                 'msg' => $app_lang['update_success'],
                 'token' => $fresh_token,
                 'auth_id' => $fresh_token,
+                'user_id' => (string) $user_id_safe,
                 'success' => '1',
             ];
             header('Content-Type: application/json; charset=utf-8');
@@ -3074,7 +3198,11 @@ HTML;
         $row['app_email'] = $data['app_email'];
         $row['app_website'] = $data['app_website'];
         // Store links may be absent until migration 009 has run.
-        $row['play_store_url'] = $data['play_store_url'] ?? '';
+        $play_store_url = trim((string)($data['play_store_url'] ?? ''));
+        if ($play_store_url === '') {
+            $play_store_url = 'https://play.google.com/store/apps/details?id=com.jambhbhakti.app';
+        }
+        $row['play_store_url'] = $play_store_url;
         $row['app_store_url'] = $data['app_store_url'] ?? '';
         $row['app_description'] = stripslashes($data['app_description']);
         $row['app_developed_by'] = $data['app_developed_by'];
@@ -3114,11 +3242,27 @@ HTML;
 
         $row['song_download'] = $data['song_download'];
 
-        $row['app_update_status'] = $data['app_update_status'];
-        $row['app_new_version'] = $data['app_new_version'];
+        $legacy_update_on = in_array(strtolower(trim((string)($data['app_update_status'] ?? 'false'))), ['true', '1'], true);
+        $legacy_cancel_on = in_array(strtolower(trim((string)($data['cancel_update_status'] ?? 'false'))), ['true', '1'], true);
+        $app_update_mode = strtolower(trim((string)($data['app_update_mode'] ?? '')));
+        if (!in_array($app_update_mode, ['off', 'reminder', 'lock'], true)) {
+            $app_update_mode = !$legacy_update_on ? 'off' : ($legacy_cancel_on ? 'reminder' : 'lock');
+        }
+        $has_min_version_code = isset($data['app_min_version_code']);
+        $minimum_version_code = $has_min_version_code
+            ? max(1, (int)$data['app_min_version_code'])
+            : 0;
+        $row['app_update_mode'] = $app_update_mode;
+        $row['app_min_version_code'] = $minimum_version_code;
+        $row['app_update_status'] = $app_update_mode === 'off' ? 'false' : 'true';
+        // Legacy mobile builds compare this field with their version string.
+        // Keep it populated with the configured minimum build code for them.
+        $row['app_new_version'] = $has_min_version_code
+            ? (string)($data['app_version'] ?? '')
+            : (string)($data['app_new_version'] ?? '');
         $row['app_update_desc'] = stripslashes($data['app_update_desc']);
-        $row['app_redirect_url'] = $data['app_redirect_url'];
-        $row['cancel_update_status'] = $data['cancel_update_status'];
+        $row['app_redirect_url'] = trim((string)($data['app_redirect_url'] ?? '')) ?: $play_store_url;
+        $row['cancel_update_status'] = $app_update_mode === 'reminder' ? 'true' : 'false';
 
         array_push($jsonObj, $row);
     }

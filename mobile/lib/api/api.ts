@@ -1,5 +1,7 @@
 import { Buffer } from "buffer";
 import * as Crypto from "expo-crypto";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
 import { API_CONFIG, getApiUrl, shouldSendNgrokSkipHeader } from "./apiConfig";
 import type {
   ApiResponse,
@@ -91,6 +93,12 @@ export async function apiRequest(
     salt,
     package_name: API_CONFIG.packageName,
     ...params,
+    // The backend uses this metadata to enforce a locked minimum Android
+    // build. app_details remains available so older builds can fetch the
+    // update URL and display the upgrade screen.
+    app_platform: Platform.OS,
+    app_version_code:
+      Constants.nativeBuildVersion || Constants.expoConfig?.android?.versionCode || 0,
   };
 
   // Attach the session token whenever this call claims a user_id. The

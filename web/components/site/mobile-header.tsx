@@ -7,11 +7,12 @@
  */
 
 import { useRouter } from "next/navigation";
-import { Menu, Search, UserRound } from "lucide-react";
+import { Download, Menu, Search, UserRound } from "lucide-react";
 
 import { BrandMark } from "@/components/brand-mark";
 import { routeLabel } from "@/components/site/topbar";
 import { Button } from "@/components/ui/button";
+import { GOOGLE_PLAY_URL } from "@/lib/site/app-links";
 import { useAppDetails } from "@/lib/site/queries";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { useSiteUi } from "@/lib/site/store/useSiteUi";
@@ -67,6 +68,16 @@ export function MobileHeader({ pathname }: { pathname?: string }) {
       </button>
 
       <div className="ml-auto flex items-center gap-1">
+        <a
+          href={GOOGLE_PLAY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Get Jambh Bhakti on Google Play"
+          title="Get it on Google Play"
+          className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-full text-accent transition hover:bg-accent/10"
+        >
+          <Download className="size-4.5" aria-hidden />
+        </a>
         <Button
           variant="ghost"
           size="icon"

@@ -30,7 +30,6 @@ import {
 
 import {
   AccountSummaryCard,
-  AppFooter,
   LogoutBannerButton,
   MenuCard,
   MenuRow,
@@ -248,7 +247,6 @@ export default function SettingsPage() {
         />
       )}
 
-      <AppFooter />
 
       {/* Never sign out on a stray click — same dialog as Profile. */}
       <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>

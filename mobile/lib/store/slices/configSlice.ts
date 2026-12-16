@@ -3,6 +3,15 @@ import type { ApiAppDetails } from "@/types/api";
 import { isEnabledFlag } from "@/lib/flags";
 import { create } from "zustand";
 
+export type AppUpdateMode = "off" | "reminder" | "lock";
+
+function resolveUpdateMode(details: ApiAppDetails): AppUpdateMode {
+  const mode = details.app_update_mode?.trim().toLowerCase();
+  if (mode === "off" || mode === "reminder" || mode === "lock") return mode;
+  if (!isEnabledFlag(details.app_update_status)) return "off";
+  return isEnabledFlag(details.cancel_update_status, true) ? "reminder" : "lock";
+}
+
 interface AppConfigState {
   appDetails: ApiAppDetails | null;
   isLoaded: boolean;
@@ -25,6 +34,9 @@ interface AppConfigState {
   forceUpdateDesc: string;
   forceUpdateUrl: string;
   cancelUpdateAllowed: boolean;
+  updateMode: AppUpdateMode;
+  minimumVersionCode: number;
+  hasVersionCodePolicy: boolean;
 
   fetchAppDetails: () => Promise<void>;
 }
@@ -49,12 +61,21 @@ export const useConfigStore = create<AppConfigState>((set, get) => ({
   forceUpdateDesc: "",
   forceUpdateUrl: "",
   cancelUpdateAllowed: true,
+  updateMode: "off",
+  minimumVersionCode: 0,
+  hasVersionCodePolicy: false,
 
   fetchAppDetails: async () => {
     if (get().isLoaded || get().isLoading) return;
     set({ isLoading: true });
     try {
       const details = await api.getAppDetails();
+      const updateMode = resolveUpdateMode(details);
+      const parsedMinimumVersionCode = Number(details.app_min_version_code);
+      const hasVersionCodePolicy =
+        details.app_min_version_code !== undefined &&
+        Number.isSafeInteger(parsedMinimumVersionCode) &&
+        parsedMinimumVersionCode > 0;
       set({
         appDetails: details,
         interstitialAdId: details.interstital_ad_id || "",
@@ -69,11 +90,14 @@ export const useConfigStore = create<AppConfigState>((set, get) => ({
         nativeAdEnabled: isEnabledFlag(details.native_ad),
         nativeAdPosition: Number(details.native_position) || 5,
         songDownloadEnabled: isEnabledFlag(details.song_download, true),
-        forceUpdateEnabled: isEnabledFlag(details.app_update_status),
+        forceUpdateEnabled: updateMode !== "off",
         forceUpdateVersion: String(details.app_new_version || ""),
         forceUpdateDesc: details.app_update_desc || "",
-        forceUpdateUrl: details.app_redirect_url || "",
-        cancelUpdateAllowed: isEnabledFlag(details.cancel_update_status, true),
+        forceUpdateUrl: details.app_redirect_url || details.play_store_url || "",
+        cancelUpdateAllowed: updateMode !== "lock",
+        updateMode,
+        minimumVersionCode: hasVersionCodePolicy ? parsedMinimumVersionCode : 0,
+        hasVersionCodePolicy,
         isLoaded: true,
         isLoading: false,
       });

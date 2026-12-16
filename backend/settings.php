@@ -13,6 +13,12 @@
     $qry = "SELECT * FROM tbl_settings where id='1'";
     $result = mysqli_query($mysqli, $qry);
     $settings_row = mysqli_fetch_assoc($result);
+    $update_mode_value = (string)($settings_row['app_update_mode'] ?? '');
+    if (!in_array($update_mode_value, ['off', 'reminder', 'lock'], true)) {
+      $legacy_update_on = strtolower((string)($settings_row['app_update_status'] ?? 'false')) === 'true';
+      $legacy_cancel_on = strtolower((string)($settings_row['cancel_update_status'] ?? 'false')) === 'true';
+      $update_mode_value = !$legacy_update_on ? 'off' : ($legacy_cancel_on ? 'reminder' : 'lock');
+    }
 
     $_SESSION['class'] = "success";
 
@@ -163,13 +169,31 @@
     }
     else if(isset($_POST['app_update_popup']))
     {
+      $update_mode = strtolower(trim((string)($_POST['app_update_mode'] ?? 'off')));
+      if (!in_array($update_mode, ['off', 'reminder', 'lock'], true)) {
+        $update_mode = 'off';
+      }
+
+      $min_version_code = trim((string)($_POST['app_min_version_code'] ?? '2'));
+      if (!preg_match('/^[1-9][0-9]{0,9}$/', $min_version_code) || (int)$min_version_code > 2100000000) {
+        $min_version_code = '2';
+      }
+
+      $update_url = trim((string)($_POST['app_redirect_url'] ?? ''));
+      $update_scheme = strtolower((string)parse_url($update_url, PHP_URL_SCHEME));
+      if (!filter_var($update_url, FILTER_VALIDATE_URL)
+          || !in_array($update_scheme, ['http', 'https'], true)
+          || !parse_url($update_url, PHP_URL_HOST)) {
+        $update_url = 'https://play.google.com/store/apps/details?id=com.jambhbhakti.app';
+      }
 
       $data = array(
-        'app_update_status'  =>  ($_POST['app_update_status']) ? 'true' : 'false',
-        'app_new_version'  =>  trim($_POST['app_new_version']),
+        'app_update_mode' => $update_mode,
+        'app_min_version_code' => $min_version_code,
+        'app_update_status' => $update_mode === 'off' ? 'false' : 'true',
         'app_update_desc'  =>  addslashes(trim($_POST['app_update_desc'])),
-        'app_redirect_url'  =>  trim($_POST['app_redirect_url']),
-        'cancel_update_status'  =>  ($_POST['cancel_update_status']) ? 'true' : 'false',
+        'app_redirect_url' => $update_url,
+        'cancel_update_status' => $update_mode === 'reminder' ? 'true' : 'false',
       );
 
 
@@ -588,47 +612,37 @@
                     <div class="section">
                       <div class="section-body">
                         <div class="form-group">
-                          <label class="col-md-3 control-label">App Update Popup Show/Hide:-
-                            <p class="control-label-help" style="color:#F00">You can show/hide update popup from this option</p>
+                          <label class="col-md-3 control-label" for="app_update_mode">Update policy :-
+                            <p class="control-label-help">Choose whether older Android builds get a dismissible reminder or are blocked.</p>
                           </label>
                           <div class="col-md-6">
-                            <div class="row" style="margin-top: 15px">
-                                <input type="checkbox" id="chk_update" name="app_update_status" value="true" class="cbx hidden" <?php if($settings_row['app_update_status']=='true'){ echo 'checked'; }?>/>
-                                <label for="chk_update" class="lbl" style="left:13px;"></label>
-                            </div>
-                          </div>                   
+                            <select name="app_update_mode" id="app_update_mode" class="form-control">
+                              <option value="off" <?php echo $update_mode_value === 'off' ? 'selected' : ''; ?>>Off — allow every build</option>
+                              <option value="reminder" <?php echo $update_mode_value === 'reminder' ? 'selected' : ''; ?>>Reminder — listeners can continue</option>
+                              <option value="lock" <?php echo $update_mode_value === 'lock' ? 'selected' : ''; ?>>Lock older builds — update required</option>
+                            </select>
+                          </div>
                         </div>
                         <div class="form-group">
-                          <label class="col-md-3 control-label">New App Version Code :-
+                          <label class="col-md-3 control-label" for="app_min_version_code">Minimum supported Android versionCode :-
                             <a href="assets/images/android_version_code.png" target="_blank"><p class="control-label-help" style="color:#F00">How to get version code</p></a>
                           </label>
                           <div class="col-md-6">
-                            <input type="number" min="1" name="app_new_version" id="app_new_version" required="" value="<?php echo $settings_row['app_new_version'];?>" class="form-control">
+                            <input type="number" min="1" max="2100000000" step="1" name="app_min_version_code" id="app_min_version_code" required value="<?php echo htmlspecialchars((string)($settings_row['app_min_version_code'] ?? 2), ENT_QUOTES, 'UTF-8');?>" class="form-control">
                           </div>
                         </div>
                         <div class="form-group">
-                          <label class="col-md-3 control-label">Description :-</label>
+                          <label class="col-md-3 control-label">Update message :-</label>
                           <div class="col-md-6">
-                            <textarea name="app_update_desc" class="form-control"><?php echo $settings_row['app_update_desc'];?></textarea>
+                            <textarea name="app_update_desc" class="form-control"><?php echo htmlspecialchars((string)($settings_row['app_update_desc'] ?? ''), ENT_QUOTES, 'UTF-8');?></textarea>
                           </div>
                         </div> 
                         <div class="form-group">
-                          <label class="col-md-3 control-label">App Link :-
-                            <p class="control-label-help">You will be redirect on this link after click on update</p>
+                          <label class="col-md-3 control-label" for="app_redirect_url">Update / Play Store link :-
+                            <p class="control-label-help">Used by the update prompt. The Play Store listing is used when this is blank.</p>
                           </label>
                           <div class="col-md-6">
-                            <input type="text" name="app_redirect_url" id="app_redirect_url" required="" value="<?php echo $settings_row['app_redirect_url'];?>" class="form-control">
-                          </div>
-                        </div>
-                        <div class="form-group">
-                          <label class="col-md-3 control-label">Cancel Option :-
-                            <p class="control-label-help" style="color:#F00">Cancel button option will show in app update popup</p>
-                          </label>
-                          <div class="col-md-6">
-                            <div class="row" style="margin-top: 15px">
-                                <input type="checkbox" id="chk_cancel_update" name="cancel_update_status" value="true" class="cbx hidden" <?php if($settings_row['cancel_update_status']=='true'){ echo 'checked'; }?>/>
-                                <label for="chk_cancel_update" class="lbl" style="left:13px;"></label>
-                            </div>
+                            <input type="url" name="app_redirect_url" id="app_redirect_url" value="<?php echo htmlspecialchars((string)($settings_row['app_redirect_url'] ?? ''), ENT_QUOTES, 'UTF-8');?>" class="form-control">
                           </div>
                         </div>
                         <div class="form-group">

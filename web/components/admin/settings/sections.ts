@@ -43,7 +43,7 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
       { name: "app_version", label: "Version", placeholder: "1.0.0" },
       { name: "app_description", label: "Description", type: "textarea", full: true },
       { name: "app_author", label: "Author" },
-      { name: "app_contact", label: "Contact phone" },
+      { name: "app_contact", label: "Contact phone", placeholder: "+91 82391 03970" },
       { name: "app_email", label: "Support email", type: "text" },
       { name: "app_website", label: "Website", placeholder: "https://…" },
       {
@@ -108,14 +108,35 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
   },
   {
     key: "update",
-    title: "App update prompt",
-    description: "Forces the mobile app to ask users to upgrade",
+    title: "App update access",
+    description: "Choose whether Android listeners can continue on older app builds.",
     fields: [
-      { name: "app_update_status", label: "Prompt for updates", type: "bool" },
-      { name: "cancel_update_status", label: "Allow dismissing the prompt", type: "bool" },
-      { name: "app_new_version", label: "Target version", placeholder: "1.1.0" },
-      { name: "app_redirect_url", label: "Store URL", placeholder: "https://play.google.com/…" },
-      { name: "app_update_desc", label: "What's new", type: "textarea", full: true },
+      {
+        name: "app_update_mode",
+        label: "Update policy",
+        type: "select",
+        options: [
+          { value: "off", label: "Off — allow every build" },
+          { value: "reminder", label: "Reminder — users can continue" },
+          { value: "lock", label: "Lock older builds — update required" },
+        ],
+        full: true,
+      },
+      {
+        name: "app_min_version_code",
+        label: "Minimum supported Android versionCode",
+        type: "number",
+        placeholder: "2",
+        hint: "Builds below this Android versionCode cannot continue when the policy is set to Reminder or Lock.",
+      },
+      {
+        name: "app_redirect_url",
+        label: "Update / Play Store URL",
+        placeholder: "https://play.google.com/store/apps/details?id=com.jambhbhakti.app",
+        hint: "Opens from the update prompt. The app's Play Store listing is used when this field is blank.",
+        full: true,
+      },
+      { name: "app_update_desc", label: "Update message", type: "textarea", full: true },
     ],
   },
 ];

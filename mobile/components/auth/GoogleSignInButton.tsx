@@ -103,18 +103,30 @@ function ConfiguredGoogleSignInButton() {
       try {
         const result = await api.googleLogin(idToken);
         const sessionToken = String(result.token ?? result.auth_id ?? '');
-        if (String(result.success) === '1' && result.user_id && sessionToken) {
+        const userId = String(result.user_id ?? '');
+        if (
+          String(result.success) === '1' &&
+          /^[1-9]\d*$/.test(userId) &&
+          /^[0-9a-f]{64}$/.test(sessionToken)
+        ) {
           login(
             {
-              id: String(result.user_id),
+              id: userId,
               name: result.name || '',
               email: result.email || '',
               avatarUrl: result.avatar_url || undefined,
             },
             sessionToken
           );
-          adoptCacheForUser(String(result.user_id));
+          adoptCacheForUser(userId);
           router.replace('/(tabs)/(home)');
+          return;
+        }
+        if (String(result.success) === '1') {
+          toast.error(
+            t('auth.googleSignInFailed'),
+            'Google verified your account, but the server could not start a secure session. Please try again shortly.'
+          );
           return;
         }
         toast.error(
