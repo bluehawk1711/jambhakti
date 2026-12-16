@@ -281,7 +281,13 @@ export const api = {
     email: string,
     phone: string,
     password?: string
-  ): Promise<{ msg: string; success: string }> => {
+  ): Promise<{
+    msg: string;
+    success: string;
+    token?: string;
+    auth_id?: string;
+    user_id?: string;
+  }> => {
     const data = await apiRequest("user_profile_update", {
       user_id: userId,
       name,
@@ -289,7 +295,13 @@ export const api = {
       phone,
       password: password ?? "",
     });
-    return extractObject(data) as unknown as { msg: string; success: string };
+    return extractObject(data) as unknown as {
+      msg: string;
+      success: string;
+      token?: string;
+      auth_id?: string;
+      user_id?: string;
+    };
   },
 
   /**
