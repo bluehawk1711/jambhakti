@@ -311,6 +311,8 @@ export const hi = {
   'artists.empty': 'अभी कोई कलाकार नहीं',
 
   // Context menu
+  'share.listenOnline': 'यह भजन ऑनलाइन सुनें:',
+  'share.getApp': 'Google Play से जम्भ भक्ति ऐप डाउनलोड करें:',
   'contextMenu.playNext': 'अगला चलाएँ',
   'contextMenu.addToQueue': 'कतार में जोड़ें',
   'contextMenu.addToFavorites': 'पसंदीदा में जोड़ें',

@@ -12,13 +12,9 @@ import {
   View,
 } from 'react-native';
 import { useToast } from '@/components/ui/toast';
+import { buildNativeShareContent, type ShareContent } from '@/lib/shareContent';
 
-export interface ShareContent {
-  message?: string;
-  url?: string;
-  title?: string;
-  subject?: string; // For email sharing on iOS
-}
+export type { ShareContent } from '@/lib/shareContent';
 
 export interface ShareButtonOptions {
   dialogTitle?: string; // Android only
@@ -102,16 +98,7 @@ export function ShareButton({
       onShareStart?.();
 
       // Build share content object
-      const shareContent: any = {};
-
-      const message = content.message || fallbackMessage;
-      if (message) shareContent.message = message;
-      if (content.url) shareContent.url = content.url;
-
-      // `title` is Android-facing per RN's Share API (iOS ignores it)
-      if (Platform.OS === 'android' && content.title) {
-        shareContent.title = content.title;
-      }
+      const shareContent = buildNativeShareContent(content, Platform.OS, fallbackMessage);
 
       // Build share options object
       const shareOptions: ShareOptions = {};
@@ -148,7 +135,7 @@ export function ShareButton({
       } else if (result.action === RNShare.dismissedAction) {
         onShareDismiss?.();
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       const shareError =
         error instanceof Error ? error : new Error(String(error));
       onShareError?.(shareError);
@@ -291,21 +278,16 @@ export function useShare() {
 
   const shareUrl = useCallback(
     (url: string, message?: string, options?: ShareButtonOptions) => {
-      return RNShare.share({ url, message }, options);
+      return RNShare.share(buildNativeShareContent({ url, message }, Platform.OS), options);
     },
     []
   );
 
   const shareContent = useCallback(
     (content: ShareContent, options?: ShareButtonOptions) => {
-      const shareData: any = {};
-      if (content.message) shareData.message = content.message;
-      if (content.url) shareData.url = content.url;
+      const shareData = buildNativeShareContent(content, Platform.OS);
       // `title` is Android-facing, `subject` is iOS-facing and belongs on
       // options (not content) — see RN's Share API docs.
-      if (Platform.OS === 'android' && content.title) {
-        shareData.title = content.title;
-      }
 
       const shareOptions: ShareButtonOptions & Pick<ShareOptions, 'subject'> = {
         ...options,
