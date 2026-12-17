@@ -99,6 +99,9 @@ function CarouselCell({
         <Pressable
           style={styles.cellInner}
           onPress={onPress}
+          // Give the horizontal list time to claim swipe gestures before the
+          // card press activates, especially inside Home's vertical scroll.
+          unstable_pressDelay={120}
           accessibilityRole="button"
         >
           {children}
@@ -161,7 +164,6 @@ export function ParallaxCarousel<T>({
   style,
 }: ParallaxCarouselProps<T>) {
   const primary = useColor('primary');
-  const card = useColor('card');
   const { width: windowWidth } = useWindowDimensions();
   const [viewportWidth, setViewportWidth] = useState(0);
   const reducedMotion = useReducedMotion();
@@ -252,6 +254,8 @@ export function ParallaxCarousel<T>({
         horizontal
         extraData={itemWidth}
         pagingEnabled
+        disableIntervalMomentum
+        directionalLockEnabled
         decelerationRate="fast"
         nestedScrollEnabled
         showsHorizontalScrollIndicator={false}
@@ -264,7 +268,7 @@ export function ParallaxCarousel<T>({
         })}
       />
       {showIndicators && data.length > 1 ? (
-        <View style={[styles.indicators, { backgroundColor: card }]}>
+        <View style={styles.indicators}>
           {data.map((_, index) => {
             const active = index === activeIndex;
             return (
@@ -365,21 +369,20 @@ const styles = StyleSheet.create({
   indicators: {
     alignSelf: 'center',
     flexDirection: 'row',
-    flexWrap: 'wrap',
     justifyContent: 'center',
-    borderRadius: RADIUS.pill,
-    marginTop: 8,
-    marginHorizontal: 20,
+    alignItems: 'center',
+    gap: 2,
+    marginTop: 6,
   },
   indicatorTap: {
-    width: 44,
-    height: 44,
+    width: 18,
+    height: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
   indicator: {
-    width: 8,
-    height: 6,
+    width: 5,
+    height: 5,
     borderRadius: RADIUS.pill,
   },
 });
