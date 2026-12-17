@@ -8,6 +8,8 @@
  * No third-party relay, no Expo push service, no Composer dependencies. PHP 7.4-safe.
  */
 
+require_once __DIR__ . '/push_devices.php';
+
 /** Directory for uploaded push credentials. Denied by .htaccess. */
 function push_storage_dir(): string
 {
@@ -518,12 +520,27 @@ function push_apns_send(array $config, array $tokens, array $payload): array
 /** @return array<int,array{token:string,platform:string}> */
 function push_token_rows($mysqli): array
 {
+    push_ensure_device_table($mysqli);
     $rows = [];
-    if ($res = $mysqli->query("SELECT token, platform FROM tbl_push_tokens")) {
+    $sessions = $mysqli->query("SHOW TABLES LIKE 'tbl_user_tokens'");
+    if (!$sessions) {
+        throw new RuntimeException('Could not check notification registration sessions.');
+    }
+    // Old builds could store a login token on either platform. APNs tokens
+    // are also 64 hex characters, so compare hashes instead of rejecting
+    // every iOS token of that shape. token_hash has a unique index.
+    $sessionFilter = $sessions->num_rows > 0
+        ? " WHERE NOT EXISTS (SELECT 1 FROM tbl_user_tokens s WHERE s.token_hash = SHA2(tbl_push_tokens.token, 256))"
+        : '';
+    $res = $mysqli->query("SELECT token, platform FROM tbl_push_tokens" . $sessionFilter);
+    if (!$res) {
+        throw new RuntimeException('Could not read registered notification devices. Check the push device table.');
+    }
+    if ($res) {
         while ($row = $res->fetch_assoc()) {
             $token = trim((string)($row['token'] ?? ''));
             $platform = strtolower((string)($row['platform'] ?? ''));
-            if ($token !== '' && ($platform === 'android' || $platform === 'ios')) {
+            if (push_is_deliverable_token($token, $platform)) {
                 $rows[] = ['token' => $token, 'platform' => $platform];
             }
         }

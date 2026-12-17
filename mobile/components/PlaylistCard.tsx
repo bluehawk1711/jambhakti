@@ -15,7 +15,7 @@ const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
 interface PlaylistCardProps {
   title: string;
   artist: string;
-  songCount: number;
+  songCount?: number;
   imageUrl?: string;
   songs?: Song[];
  /** Stagger index for entrance animation. */
@@ -60,6 +60,8 @@ export function PlaylistCard({
     if (songs && songs.length > 0) {
       triggerHaptic('impact-light');
       playSong(songs[0], songs);
+    } else {
+      onPress?.();
     }
   };
 
@@ -102,7 +104,7 @@ export function PlaylistCard({
           {title}
         </Text>
         <Text variant="caption" style={[styles.artist, { color: muted }]} numberOfLines={1}>
-          By {artist} • {songCount} Songs
+          {artist}{songCount !== undefined ? ` · ${songCount} ${t('common.songs')}` : ''}
         </Text>
       </View>
     </AnimatedTouchable>
@@ -111,12 +113,11 @@ export function PlaylistCard({
 
 const styles = StyleSheet.create({
   container: {
-    width: 160,
-    marginRight: 16,
+    width: '100%',
   },
   imageContainer: {
-    width: 160,
-    height: 160,
+    width: '100%',
+    aspectRatio: 1,
     borderRadius: 16,
     overflow: 'hidden',
     marginBottom: 10,
@@ -136,9 +137,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 8,
     right: 8,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     shadowOffset: { width: 0, height: 4 },

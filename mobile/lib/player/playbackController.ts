@@ -99,14 +99,13 @@ function loadCurrentTrack(track: QueueItem, startAt = 0): void {
       expoAudioService.seekTo(startAt);
       store.setPosition(startAt);
     }
-    expoAudioService.play();
-    armLoadWatchdog();
-
     expoAudioService.setActiveForLockScreen({
       title: track.title,
       artist: track.artist,
       artworkUrl: track.coverArt,
     });
+    expoAudioService.play();
+    armLoadWatchdog();
   } catch {
     // createAudioPlayer/replace can throw synchronously (malformed URI, etc).
     // `null` message → the player screen shows its localized generic copy.

@@ -32,7 +32,7 @@ export function ArtistCircle({
         triggerHaptic('impact-light');
         onPress();
       }}
-      style={styles.wrap}
+      style={({ pressed }) => [styles.wrap, pressed && { opacity: 0.8, transform: [{ scale: 0.96 }] }]}
       accessibilityRole="button"
       accessibilityLabel={name}
     >

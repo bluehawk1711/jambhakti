@@ -670,7 +670,12 @@ entitlement win — add a config plugin after `expo-widgets` that sets
 
    `tbl_push_tokens` with the native token and the right platform. No row means
 
-   permission denied, Expo Go, or a missing `google-services.json` at build.
+   registration has not completed: check permission, Expo Go, missing
+   `google-services.json`, network access, session authentication, and database
+   errors. The request uses `push_token` for FCM/APNs and `token` for the login
+   session. Deploy the backend and updated mobile build together. Registration
+   retries on app resume and network recovery. Missing token tables are created;
+   legacy `player_id` columns are renamed without deleting existing rows.
 
 3. **Dry run:** validates the payload and credentials without sending.
 
