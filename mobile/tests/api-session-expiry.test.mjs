@@ -137,3 +137,18 @@ test("token is only attached to calls that claim a user_id", async () => {
   assert.equal(home.token, undefined, "public call carries no token");
   assert.equal(profile.token, SESSION_TOKEN, "authenticated call carries the token");
 });
+
+test('an old expired-token response cannot log out a newly rotated session', async () => {
+  let respond;
+  mockBackend({ user_profile: () => new Promise((resolve) => { respond = resolve; }) });
+  useAuthStore.getState().login(USER, SESSION_TOKEN);
+  const pending = api.apiRequest('user_profile', { user_id: USER.id });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const rotated = 'b'.repeat(64);
+  useAuthStore.getState().login(USER, rotated);
+  respond(envelope({ ONLINE_MP3: [{ success: -3, msg: 'Old session expired' }] }, 401));
+  await assert.rejects(pending, (error) => error.success === -3);
+  assert.equal(api.getApiAuthToken(), rotated);
+  assert.equal(useAuthStore.getState().token, rotated);
+  assert.equal(useAuthStore.getState().isAuthenticated, true);
+});

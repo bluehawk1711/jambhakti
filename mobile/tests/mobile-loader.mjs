@@ -22,6 +22,7 @@ const STUBS = path.join(ROOT, "tests", "stubs");
 
 const NATIVE_STUBS = {
   "expo-audio": "expo-audio.mjs",
+  "expo-sqlite": "expo-sqlite.mjs",
   "expo-crypto": "expo-crypto.mjs",
   "expo-constants": "expo-constants.mjs",
   "expo-secure-store": "expo-secure-store.mjs",

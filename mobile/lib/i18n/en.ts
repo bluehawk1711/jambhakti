@@ -319,6 +319,8 @@ export const en = {
   'contextMenu.share': 'Share',
   'contextMenu.report': 'Report',
   'contextMenu.shareError': 'Could not open share sheet',
+  'share.listenOnline': 'Find this bhajan online:',
+  'share.getApp': 'Get Jambh Bhakti on Google Play:',
 
   // Music list
   'musicList.selected': '{count} selected',

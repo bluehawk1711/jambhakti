@@ -1054,27 +1054,38 @@ Get user profile details.
 ### 23. User Profile Update
 **Method:** `user_profile_update`
 
-Update user profile details.
+Update only the profile fields supplied. Omitted fields retain their saved values.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `user_id` | int | Yes | User ID |
-| `name` | string | Yes | Full name |
-| `email` | string | Yes | Email address |
-| `password` | string | No | New password (leave empty to keep current) |
-| `phone` | string | Yes | Phone number |
+| `token` | string | Yes | Authenticated session token for this user |
+| `name` | string | No | Full name, when edited |
+| `email` | string | No | Email address, when edited |
+| `password` | string | No | Exact new password; omitted or empty preserves the current password |
+| `phone` | string | No | Phone number, when edited; send an empty string to clear it |
 
 **Response (Success):**
 ```json
 {
   "ONLINE_MP3": [
     {
-      "msg": "Update successful",
+      "msg": "Profile updated successfully.",
+      "user_id": "7",
+      "name": "Listener",
+      "email": "listener@example.com",
+      "phone": "+91 82391 03970",
+      "avatar_url": "",
+      "password_changed": false,
       "success": "1"
     }
   ]
 }
 ```
+
+An explicit nonempty password also revokes previous sessions and returns a replacement
+`token`/`auth_id`. Password and session changes are committed together; an unsuccessful
+write returns `success: "0"` and preserves the previous password/session state.
 
 **Response (Invalid Email):**
 ```json

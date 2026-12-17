@@ -1,4 +1,4 @@
-import { Song } from '@/types/song';
+import type { Song } from '@/types/song';
 import { create } from 'zustand';
 import { devtools, persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';

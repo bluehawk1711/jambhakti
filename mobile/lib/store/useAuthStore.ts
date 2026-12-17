@@ -15,10 +15,11 @@ function isSessionToken(t: unknown): t is string {
   return typeof t === "string" && /^[0-9a-f]{64}$/.test(t);
 }
 
-interface User {
+export interface User {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   /** Google profile photo (https URL); absent for password accounts. */
   avatarUrl?: string;
 }

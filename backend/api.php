@@ -2606,113 +2606,21 @@ if ($get_method['method_name'] == 'home') {
     );
     die();
 } elseif ($get_method['method_name'] == 'user_profile') {
-    $jsonObj = [];
-
-    $user_id = $get_method['user_id'];
-    $qry = "SELECT * FROM tbl_users WHERE id = '" . intval($user_id) . "'";
-    $result = mysqli_query($mysqli, $qry);
-
-    $row = mysqli_fetch_assoc($result);
-
-    $data['success'] = '1';
-    $data['user_id'] = $row['id'];
-    $data['name'] = $row['name'];
-    $data['email'] = $row['email'] != '' ? $row['email'] : '';
-    $data['phone'] = $row['phone'] != '' ? $row['phone'] : '';
-    $data['avatar_url'] = (string) ($row['avatar_url'] ?? '');
-
-    array_push($jsonObj, $data);
-
-    $set['ONLINE_MP3'] = $jsonObj;
-
+    require_once __DIR__ . '/includes/user_profile.php';
+    try {
+        $profile = user_profile_row($mysqli, (int)($get_method['user_id'] ?? 0));
+        $set['ONLINE_MP3'][] = $profile && (int)$profile['status'] === 1
+            ? user_profile_payload($profile) + ['success' => '1']
+            : ['success' => '0', 'msg' => 'Your account is unavailable. Please sign in again.'];
+    } catch (Throwable $error) {
+        $set['ONLINE_MP3'][] = ['success' => '0', 'msg' => 'Could not load your profile. Please try again.'];
+    }
     header('Content-Type: application/json; charset=utf-8');
-    echo $val = json_encode($set, JSON_UNESCAPED_UNICODE);
+    echo json_encode($set, JSON_UNESCAPED_UNICODE);
     die();
 } elseif ($get_method['method_name'] == 'user_profile_update') {
-    $jsonObj = [];
-    $new_password = trim((string) ($get_method['password'] ?? ''));
-
-    $user_id_safe = intval($get_method['user_id']);
-    $sql = "SELECT * FROM tbl_users WHERE `id` = '" . $user_id_safe . "'";
-    $result = mysqli_query($mysqli, $sql);
-    $row = mysqli_fetch_assoc($result);
-
-    if (
-        $new_password !== '' &&
-        (strlen($new_password) < 8 || strlen($new_password) > 200)
-    ) {
-        $set['ONLINE_MP3'][] = [
-            'msg' => 'Password must be between 8 and 200 characters.',
-            'success' => '0',
-        ];
-
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode($set, JSON_UNESCAPED_UNICODE);
-        exit();
-    } elseif (!filter_var($get_method['email'], FILTER_VALIDATE_EMAIL)) {
-        $set['ONLINE_MP3'][] = [
-            'msg' => $app_lang['invalid_email_format'],
-            'success' => '0',
-        ];
-
-        header('Content-Type: application/json; charset=utf-8');
-        $json = json_encode($set);
-        echo $json;
-        exit();
-    } elseif (
-        $row['email'] == $get_method['email'] and
-        $row['id'] != $user_id_safe
-    ) {
-        $set['ONLINE_MP3'][] = [
-            'msg' => $app_lang['email_exist'],
-            'success' => '0',
-        ];
-    } else {
-        $data = [
-            'name' => cleanInput($get_method['name']),
-            'email' => trim($get_method['email']),
-            'phone' => cleanInput($get_method['phone']),
-        ];
-
-        $password_changed = false;
-        if ($new_password !== '') {
-            $data = array_merge($data, [
-                'password' => hash_password($new_password),
-            ]);
-            $password_changed = true;
-        }
-
-        $user_edit = Update(
-            'tbl_users',
-            $data,
-            "WHERE id = '" . $user_id_safe . "'"
-        );
-
-        // A password change must invalidate every other session, or a
-        // stolen token keeps working for the full 30-day TTL — which is
-        // exactly why someone changes their password. forgot_pass already
-        // does this; this path did not.
-        if ($password_changed) {
-            user_auth_revoke_all($mysqli, $user_id_safe);
-            $fresh_token = user_auth_issue($mysqli, $user_id_safe);
-            $set['ONLINE_MP3'][] = [
-                'msg' => $app_lang['update_success'],
-                'token' => $fresh_token,
-                'auth_id' => $fresh_token,
-                'user_id' => (string) $user_id_safe,
-                'success' => '1',
-            ];
-            header('Content-Type: application/json; charset=utf-8');
-            echo json_encode($set, JSON_UNESCAPED_UNICODE);
-            die();
-        }
-
-        $set['ONLINE_MP3'][] = [
-            'msg' => $app_lang['update_success'],
-            'success' => '1',
-        ];
-    }
-
+    require_once __DIR__ . '/includes/user_profile.php';
+    $set['ONLINE_MP3'][] = user_profile_update($mysqli, (int)($get_method['user_id'] ?? 0), $get_method);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($set, JSON_UNESCAPED_UNICODE);
     die();
