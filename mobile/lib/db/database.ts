@@ -1,5 +1,5 @@
 import * as SQLite from "expo-sqlite";
-import { Song } from "@/types/song";
+import type { Song } from "@/types/song";
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -89,6 +89,11 @@ async function initDatabase(database: SQLite.SQLiteDatabase) {
       key TEXT PRIMARY KEY,
       data TEXT NOT NULL,
       expiresAt INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS listening_stats (
+      userId TEXT PRIMARY KEY,
+      seconds REAL NOT NULL DEFAULT 0
     );
 
     -- Hot-path indexes. Without these every recent-play prune and playlist
@@ -486,29 +491,30 @@ export async function clearRecentPlays(): Promise<void> {
   await database.runAsync("DELETE FROM recent_plays");
 }
 
-/** Play count + listening time (seconds) behind the Profile "Listened" stat. */
+/** Actual playback time on this device, scoped to the signed-in account. */
 export interface ListeningStats {
-  plays: number;
   seconds: number;
 }
 
-/**
- * Total listening time derived from `recent_plays` x `songs.duration`.
- *
- * `logRecentPlay` prunes to the newest 100 plays, so this is *recent*
- * listening time rather than a lifetime total — label it accordingly.
- * The INNER JOIN skips any play whose song row is missing.
- */
-export async function getListeningStats(): Promise<ListeningStats> {
+export async function addListenedSeconds(userId: string, seconds: number): Promise<void> {
+  if (!userId || !Number.isFinite(seconds) || seconds <= 0) return;
   const database = await getDatabase();
-  const row = await database.getFirstAsync<{ plays: number; seconds: number | null }>(
-    `SELECT COUNT(*) AS plays, COALESCE(SUM(s.duration), 0) AS seconds
-     FROM recent_plays rp
-     INNER JOIN songs s ON s.id = rp.songId`
+  await database.runAsync(
+    `INSERT INTO listening_stats (userId, seconds) VALUES (?, ?)
+     ON CONFLICT(userId) DO UPDATE SET seconds = seconds + excluded.seconds`,
+    [userId, seconds]
+  );
+}
+
+export async function getListeningStats(userId: string): Promise<ListeningStats> {
+  if (!userId) return { seconds: 0 };
+  const database = await getDatabase();
+  const row = await database.getFirstAsync<{ seconds: number }>(
+    'SELECT seconds FROM listening_stats WHERE userId = ?',
+    [userId]
   );
   return {
-    plays: row?.plays ?? 0,
-    seconds: Math.max(0, Math.round(row?.seconds ?? 0)),
+    seconds: Math.max(0, row?.seconds ?? 0),
   };
 }
 

@@ -10,6 +10,9 @@ import {
 import { restoreSleepTimer, clearSleepTimer } from './sleepTimer';
 import { isSignedUrl, getFreshTrackUrl } from './trackRefresh';
 import { recordRecentPlay, clearExpiredCache } from '@/lib/db/database';
+import { AppState } from 'react-native';
+import { useAuthStore } from '@/lib/store/useAuthStore';
+import { flushListeningTime, recordListeningTime, resetListeningTime } from './listeningStats';
 
 interface AudioProviderProps {
   children: React.ReactNode;
@@ -64,6 +67,15 @@ export function AudioProvider({ children }: AudioProviderProps) {
     // Sync playbackStatusUpdate → store (position, buffering, errors, auto-advance).
     const statusUnsub = expoAudioService.addListener((status) => {
       const store = usePlayerStore.getState();
+      recordListeningTime({
+        userId: useAuthStore.getState().userId,
+        trackId: store.getCurrentTrack()?.id ?? null,
+        position: status.currentTime,
+        playing: status.isLoaded && status.isPlaying && !status.error,
+        buffering: status.isBuffering,
+        rate: store.playback.rate,
+        timestamp: performance.now(),
+      });
 
       // Stream failure (bad/expired URL, dropped network). An expired signed
       // URL is recoverable: refresh it once and reload. Anything else surfaces
@@ -143,14 +155,30 @@ export function AudioProvider({ children }: AudioProviderProps) {
 
     // Volume sync (throttled by the store subscriber in ExpoAudioService setVolume path).
     let prevVolume = usePlayerStore.getState().playback.volume;
+    let previousState = usePlayerStore.getState().playback.state;
     const unsubVolume = usePlayerStore.subscribe((state) => {
+      if (state.playback.state !== previousState) {
+        previousState = state.playback.state;
+        if (previousState === 'loading' || previousState === 'idle' || previousState === 'error') {
+          resetListeningTime();
+        }
+      }
       if (state.playback.volume !== prevVolume) {
         prevVolume = state.playback.volume;
         expoAudioService.setVolume(state.playback.volume);
       }
     });
+    const unsubscribeAuth = useAuthStore.subscribe((state, previous) => {
+      if (state.userId !== previous.userId) resetListeningTime();
+    });
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') void flushListeningTime().catch(() => {});
+    });
 
     return () => {
+      resetListeningTime();
+      unsubscribeAuth();
+      appStateSub.remove();
       statusUnsub();
       unsubVolume();
       destroyPlaybackController();

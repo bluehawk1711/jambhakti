@@ -1,6 +1,6 @@
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { useFavorites } from '@/lib/api/queries';
-import { getListeningStats } from '@/lib/db/database';
+import { useListeningStats } from '@/hooks/useListeningStats';
 import { getAllPlaylists } from '@/lib/api/userPlaylists';
 import { useTranslation } from '@/lib/i18n';
 import { useQueryClient } from '@tanstack/react-query';
@@ -42,9 +42,10 @@ import {
  */
 function formatListened(seconds: number): string {
   if (seconds <= 0) return '0m';
+  if (seconds < 60) return '<1m';
   const hours = Math.floor(seconds / 3600);
   if (hours > 0) return `${hours}h`;
-  return `${Math.max(1, Math.round(seconds / 60))}m`;
+  return `${Math.floor(seconds / 60)}m`;
 }
 
 export default function ProfileScreen() {
@@ -60,16 +61,13 @@ export default function ProfileScreen() {
   // whole catalogue size — meaningless on a personal profile — and playlists
   // was a hardcoded ∞.
   const [playlistCount, setPlaylistCount] = useState(0);
-  const [listenedSeconds, setListenedSeconds] = useState(0);
+  const listenedSeconds = useListeningStats(user?.id);
   // Counts change on other screens (create/delete playlist) and on the web.
   // Refresh on focus so the profile never shows a stale library size.
   useFocusEffect(
     useCallback(() => {
       getAllPlaylists()
         .then((rows) => setPlaylistCount(rows.length))
-        .catch(() => {});
-      getListeningStats()
-        .then((stats) => setListenedSeconds(stats.seconds))
         .catch(() => {});
     }, [])
   );
