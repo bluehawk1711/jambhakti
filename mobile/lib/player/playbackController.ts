@@ -2,6 +2,7 @@ import { expoAudioService } from './ExpoAudioService';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import type { QueueItem } from '@/lib/store/slices/queueSlice';
 import { isSignedUrl, getFreshTrackUrl } from './trackRefresh';
+import { useAuthStore } from '@/lib/store/useAuthStore';
 
 /**
  * playbackController — single owner of all audio commands.
@@ -11,7 +12,7 @@ import { isSignedUrl, getFreshTrackUrl } from './trackRefresh';
  * instead of hand-rolling load/play/pause/lockscreen logic.
  *
  * Triggers for loading a track:
- * 1. Store signals `playback.state === 'loading'` (from playSong) — reloads even
+ * 1. Store increments `playRequestId` (from playSong) — reloads even
  *    if the track id is unchanged (covers re-tapping the current song).
  * 2. Current track id changes (skip / jump / queue removal / auto-advance).
  * 3. Explicit play/pause commands from this module.
@@ -39,6 +40,7 @@ let unsubHydration: (() => void) | null = null;
 /** Bumped per arm so a superseded load's watchdog can't fire. */
 let loadToken = 0;
 let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
+let recoveredRevision: number | null = null;
 
 /**
  * Safety net for a load that never resolves (missed status events, stalled
@@ -84,6 +86,7 @@ function cancelLoadWatchdog(): void {
  * strand the state at 'loading' forever.
  */
 function loadCurrentTrack(track: QueueItem, startAt = 0): void {
+  if (!useAuthStore.getState().isAuthenticated) return;
   // Zustand notifies subscribers synchronously: setPlaybackState('loading') below
   // re-enters the store subscription, which would call this again. Guard it.
   if (isHandlingLoad) return;
@@ -91,6 +94,7 @@ function loadCurrentTrack(track: QueueItem, startAt = 0): void {
   try {
     const store = usePlayerStore.getState();
 
+    lastTrackId = track.id;
     store.setPlaybackState('loading');
     expoAudioService.load(track.uri);
     // New players start at default volume — re-apply the persisted volume.
@@ -119,6 +123,10 @@ function loadCurrentTrack(track: QueueItem, startAt = 0): void {
 /** Try to recover the current track by refreshing an expired signed URL. */
 async function recoverWithFreshUrl(track: QueueItem): Promise<boolean> {
   if (!track.apiId) return false;
+  const revision = expoAudioService.getPlaybackRevision();
+  if (revision === recoveredRevision) return false;
+  const auth = useAuthStore.getState();
+  if (!auth.isAuthenticated) return false;
   const freshUrl = await getFreshTrackUrl(track.apiId).catch(() => null);
   if (!freshUrl || freshUrl === track.uri) return false;
 
@@ -126,7 +134,9 @@ async function recoverWithFreshUrl(track: QueueItem): Promise<boolean> {
   const idx = store.queue.currentIndex;
   const current = store.queue.tracks[idx];
   // The queue may have moved on while the request was in flight.
-  if (!current || current.id !== track.id) return false;
+  if (!current || current.id !== track.id || current.uri !== track.uri ||
+      revision !== expoAudioService.getPlaybackRevision() ||
+      auth.userId !== useAuthStore.getState().userId || auth.token !== useAuthStore.getState().token) return false;
 
   usePlayerStore.setState((state) => {
     const tracks = [...state.queue.tracks];
@@ -139,6 +149,7 @@ async function recoverWithFreshUrl(track: QueueItem): Promise<boolean> {
   if (!refreshed || refreshed.id !== track.id) return false;
 
   loadCurrentTrack(refreshed);
+  recoveredRevision = expoAudioService.getPlaybackRevision();
   return true;
 }
 
@@ -158,9 +169,10 @@ export function initPlaybackController(): void {
     unsubHydration = usePlayerStore.persist.onFinishHydration(arm);
   }
 
-  unsubStore = usePlayerStore.subscribe((state) => {
-    // playSong() signal: (re)load the current track even if the id is unchanged.
-    if (state.playback.state === 'loading') {
+  unsubStore = usePlayerStore.subscribe((state, previous) => {
+    // Only explicit playSong() intent reloads a track whose ID is unchanged.
+    // Buffering ticks and volume/settings updates must leave the source alone.
+    if (state.playRequestId !== previous.playRequestId) {
       const track = state.getCurrentTrack();
       if (track) {
         lastTrackId = track.id;
@@ -202,6 +214,7 @@ export function destroyPlaybackController(): void {
   initialized = false;
   armed = false;
   lastTrackId = null;
+  recoveredRevision = null;
 }
 
 export const playbackController = {
@@ -213,6 +226,7 @@ export const playbackController = {
 
   /** Smart play/pause toggle that also handles idle (restored queue) and ended states. */
   togglePlay(): void {
+    if (!useAuthStore.getState().isAuthenticated) return;
     const store = usePlayerStore.getState();
     const { state } = store.playback;
 
@@ -317,10 +331,14 @@ export const playbackController = {
     if (!track) return;
 
     if (isSignedUrl(track.uri) && track.apiId) {
+      const revision = expoAudioService.getPlaybackRevision();
+      const auth = useAuthStore.getState();
+      recoveredRevision = null;
       void recoverWithFreshUrl(track).then((recovered) => {
-        if (!recovered) {
+        if (!recovered && revision === expoAudioService.getPlaybackRevision() &&
+            auth.userId === useAuthStore.getState().userId && auth.token === useAuthStore.getState().token) {
           const t = usePlayerStore.getState().getCurrentTrack();
-          if (t && t.id === track.id) loadCurrentTrack(t);
+          if (t && t.id === track.id && t.uri === track.uri) loadCurrentTrack(t);
         }
       });
       return;

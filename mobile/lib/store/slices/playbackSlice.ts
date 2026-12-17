@@ -15,6 +15,8 @@ export type PlaybackState =
   | 'error';
 
 export interface PlaybackSlice {
+  /** Transient intent counter; ordinary status/settings updates do not reload audio. */
+  playRequestId: number;
   playback: {
     state: PlaybackState;
     position: number;
@@ -26,7 +28,7 @@ export interface PlaybackSlice {
   };
   /**
    * Bridges the UI's Song shape to queue items and signals the playback
-   * controller via the 'loading' state (the controller watches for it).
+   * controller with a new request ID, while 'loading' drives the UI.
    * `startIndex` forces the queue position (shuffle play); when omitted the
    * index is inferred by matching the song's id inside `queue`.
    */
@@ -62,6 +64,7 @@ export const createPlaybackSlice: StateCreator<
   [],
   PlaybackSlice
 > = (set) => ({
+  playRequestId: 0,
   playback: {
     state: 'idle',
     position: 0,
@@ -85,10 +88,13 @@ export const createPlaybackSlice: StateCreator<
     // (two AudioPlayer source swaps back to back).
     resetShuffleHistory();
     set((draft) => {
+      draft.playRequestId++;
       draft.queue.tracks = items;
       draft.queue.currentIndex = targetIndex >= 0 ? targetIndex : 0;
       draft.playback.state = 'loading';
       draft.playback.error = null;
+      draft.playback.position = 0;
+      draft.playback.duration = song.duration ?? 0;
     });
   },
 

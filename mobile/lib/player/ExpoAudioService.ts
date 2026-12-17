@@ -28,6 +28,9 @@ class ExpoAudioService {
   private initialized = false;
   private initialization: Promise<void> | null = null;
   private playRequest = 0;
+  private sourceRevision = 0;
+  private wasNativePlaying = false;
+  private statusSubscription: { remove(): void } | null = null;
   private didJustFinish = false;
   private isBuffering = false;
   private lastError: string | null = null;
@@ -63,8 +66,11 @@ class ExpoAudioService {
 
   load(uri: string): void {
     this.playRequest++;
+    const sourceRevision = ++this.sourceRevision;
     this.didJustFinish = false;
     this.lastError = null;
+    this.isBuffering = false;
+    this.wasNativePlaying = false;
     // Reuse the single session player instead of remove()+create() on every
     // track. Android releases removed players asynchronously, so rapid
     // prev/next taps used to stack several ExoPlayers and playback-service
@@ -72,19 +78,30 @@ class ExpoAudioService {
     // on the one live player; the listener below is attached only on creation
     // and stays valid across swaps.
     if (this.player) {
+      const player = this.player;
+      // Stop the previous source before the native replacement is queued.
+      player.pause();
       // A rejected source swap (dead network mid-play) would surface as an
       // unhandled rejection otherwise — publish it through the status listener
       // so AudioProvider routes it into its normal error/recovery flow.
-      void Promise.resolve(this.player.replace({ uri })).catch((error) => {
+      void Promise.resolve(player.replace({ uri })).catch((error) => {
+        if (this.player !== player || sourceRevision !== this.sourceRevision) return;
         this.lastError =
           error instanceof Error ? error.message : String(error ?? 'Source swap failed');
         this.notifyListeners();
       });
       return;
     }
-    this.player = createAudioPlayer({ uri });
+    const player = createAudioPlayer({ uri });
+    this.player = player;
 
-    this.player.addListener('playbackStatusUpdate', (status) => {
+    this.statusSubscription = player.addListener('playbackStatusUpdate', (status) => {
+      if (this.player !== player) return;
+      // Lock-screen/headset/OS pause commands bypass the JS pause() method.
+      // Observe a real playing-to-paused transition to cancel stale recovery.
+      if (this.wasNativePlaying && !status.playing && !status.isBuffering &&
+          !status.error && !status.didJustFinish) this.playRequest++;
+      this.wasNativePlaying = status.playing;
       this.didJustFinish = status.didJustFinish;
       this.isBuffering = status.isBuffering;
       this.lastError = status.error ?? null;
@@ -277,17 +294,34 @@ class ExpoAudioService {
     return this.player !== null;
   }
 
+  /** Changes for every play/pause/source/teardown intent, including sleep timers. */
+  getPlaybackRevision(): number {
+    return this.playRequest;
+  }
+
   remove(): void {
     this.cancelLockScreenRetry();
     this.playRequest++;
-    if (this.player) {
-      this.player.remove();
-      this.player = null;
+    this.sourceRevision++;
+    const player = this.player;
+    this.player = null;
+    try { this.statusSubscription?.remove(); } catch { /* Native emitter already released. */ }
+    this.statusSubscription = null;
+    if (player) {
+      // Android remove() only unregisters the object. Pause/mute immediately,
+      // then release its native resources rather than waiting for JS GC.
+      // Each cleanup must run even if the media service was already detached.
+      try { player.pause(); } catch { /* Already disposed natively. */ }
+      try { player.volume = 0; } catch { /* Already disposed natively. */ }
+      try { player.setActiveForLockScreen(false); } catch { /* Service detached. */ }
+      try { player.remove(); } catch { /* Already unregistered. */ }
+      try { player.release(); } catch { /* Already released. */ }
     }
     this.didJustFinish = false;
     this.isBuffering = false;
     this.lastError = null;
     this.lockScreenActive = false;
+    this.wasNativePlaying = false;
     this.lockScreenPending = false;
     this.lockScreenMeta = null;
     this.listeners = [];

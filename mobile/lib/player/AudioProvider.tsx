@@ -19,17 +19,16 @@ interface AudioProviderProps {
 }
 
 export function AudioProvider({ children }: AudioProviderProps) {
-  const initRef = useRef(false);
   const lastLoggedTrackId = useRef<string | null>(null);
   /** Guards against multiple concurrent URL-recovery attempts per failure. */
-  const recoveringRef = useRef(false);
+  const recoveringRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (initRef.current) return;
-    initRef.current = true;
+    let disposed = false;
 
     (async () => {
       await expoAudioService.init();
+      if (disposed) return;
       restoreSleepTimer();
       clearExpiredCache().catch(() => {});
 
@@ -39,10 +38,11 @@ export function AudioProvider({ children }: AudioProviderProps) {
       // Any later track that turns out to be expired is recovered lazily by
       // playbackController's existing retry path.
       const current = usePlayerStore.getState().getCurrentTrack();
-      if (current?.apiId && isSignedUrl(current.uri)) {
+      const revision = expoAudioService.getPlaybackRevision();
+      if (current?.apiId && isSignedUrl(current.uri) && !expoAudioService.hasPlayer()) {
         getFreshTrackUrl(current.apiId)
           .then((newUrl) => {
-            if (!newUrl || newUrl === current.uri) return;
+            if (disposed || revision !== expoAudioService.getPlaybackRevision() || !newUrl || newUrl === current.uri) return;
             usePlayerStore.setState((state) => {
               const tracks = [...state.queue.tracks];
               const index = state.queue.currentIndex;
@@ -57,7 +57,7 @@ export function AudioProvider({ children }: AudioProviderProps) {
     })().catch((error: unknown) => {
       // Startup is only a warm-up. play() retries session setup and reports
       // errors for an actual playback request, without a dialog over login.
-      if (__DEV__) console.warn('Audio session warm-up failed:', error instanceof Error ? error.message : 'Unknown error');
+      if (!disposed && __DEV__) console.warn('Audio session warm-up failed:', error instanceof Error ? error.message : 'Unknown error');
     });
 
     // Owns load/play/pause/next/prev — fixes tap-to-play and removes the
@@ -67,6 +67,7 @@ export function AudioProvider({ children }: AudioProviderProps) {
     // Sync playbackStatusUpdate → store (position, buffering, errors, auto-advance).
     const statusUnsub = expoAudioService.addListener((status) => {
       const store = usePlayerStore.getState();
+      if (!useAuthStore.getState().isAuthenticated || !store.getCurrentTrack()) return;
       recordListeningTime({
         userId: useAuthStore.getState().userId,
         trackId: store.getCurrentTrack()?.id ?? null,
@@ -82,15 +83,19 @@ export function AudioProvider({ children }: AudioProviderProps) {
       // a distinct, retryable error state instead of a fake track end.
       if (status.error) {
         const failed = store.getCurrentTrack();
-        if (failed && failed.apiId && isSignedUrl(failed.uri) && !recoveringRef.current) {
-          recoveringRef.current = true;
+        const revision = expoAudioService.getPlaybackRevision();
+        if (recoveringRef.current === revision) return;
+        if (failed && failed.apiId && isSignedUrl(failed.uri)) {
+          recoveringRef.current = revision;
           recoverWithFreshUrl(failed)
             .then((recovered) => {
-              if (!recovered) store.setPlaybackError(status.error!);
+              if (!disposed && !recovered && revision === expoAudioService.getPlaybackRevision()) store.setPlaybackError(status.error!);
             })
-            .catch(() => store.setPlaybackError(status.error!))
+            .catch(() => {
+              if (!disposed && revision === expoAudioService.getPlaybackRevision()) store.setPlaybackError(status.error!);
+            })
             .finally(() => {
-              recoveringRef.current = false;
+              if (recoveringRef.current === revision) recoveringRef.current = null;
             });
           return;
         }
@@ -169,13 +174,19 @@ export function AudioProvider({ children }: AudioProviderProps) {
       }
     });
     const unsubscribeAuth = useAuthStore.subscribe((state, previous) => {
-      if (state.userId !== previous.userId) resetListeningTime();
+      if (state.userId !== previous.userId) {
+        resetListeningTime();
+        if (previous.userId) playbackController.stopAndClear();
+      }
     });
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') void flushListeningTime().catch(() => {});
     });
 
     return () => {
+      disposed = true;
+      lastLoggedTrackId.current = null;
+      recoveringRef.current = null;
       resetListeningTime();
       unsubscribeAuth();
       appStateSub.remove();

@@ -123,6 +123,26 @@ export interface ApiUser {
   success?: string | number;
 }
 
+export interface ApiProfileChanges {
+  name?: string;
+  email?: string;
+  phone?: string;
+  password?: string;
+}
+
+export interface ApiProfileUpdateResult {
+  success: string | number;
+  msg: string;
+  user_id?: string | number;
+  name?: string;
+  email?: string;
+  phone?: string;
+  avatar_url?: string;
+  password_changed?: boolean;
+  token?: string;
+  auth_id?: string;
+}
+
 export interface ApiAppDetails {
   app_name: string;
   app_logo: string;

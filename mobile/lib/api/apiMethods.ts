@@ -15,6 +15,8 @@ import type {
   ApiSong,
   ApiUser,
   ApiUserPlaylist,
+  ApiProfileChanges,
+  ApiProfileUpdateResult,
 } from "@/types/api";
 
 /** All 32 backend API methods (api.md). */
@@ -272,36 +274,22 @@ export const api = {
 
   getProfile: async (userId: string): Promise<ApiUser> => {
     const data = await apiRequest("user_profile", { user_id: userId });
-    return extractObject(data) as unknown as ApiUser;
+    const result = extractObject(data) as unknown as ApiUser;
+    if (Number(result.success) !== 1) throw new Error(result.msg || "Could not load your profile");
+    return result;
   },
 
   updateProfile: async (
     userId: string,
-    name: string,
-    email: string,
-    phone: string,
-    password?: string
-  ): Promise<{
-    msg: string;
-    success: string;
-    token?: string;
-    auth_id?: string;
-    user_id?: string;
-  }> => {
+    changes: ApiProfileChanges
+  ): Promise<ApiProfileUpdateResult> => {
+    const { password, ...fields } = changes;
     const data = await apiRequest("user_profile_update", {
       user_id: userId,
-      name,
-      email,
-      phone,
-      password: password ?? "",
+      ...fields,
+      ...(password !== undefined && password !== "" ? { password } : {}),
     });
-    return extractObject(data) as unknown as {
-      msg: string;
-      success: string;
-      token?: string;
-      auth_id?: string;
-      user_id?: string;
-    };
+    return extractObject(data) as unknown as ApiProfileUpdateResult;
   },
 
   /**
