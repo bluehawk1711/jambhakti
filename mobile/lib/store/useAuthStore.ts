@@ -129,7 +129,7 @@ export const useAuthStore = create<AuthState>()(
           // Remove only this device; other devices keep their subscriptions.
           void apiRequest("delete_push_token", {
             user_id: userId,
-            token: pushToken,
+            push_token: pushToken,
           }).catch(() => {});
         }
         if (isSessionToken(current)) {

@@ -566,10 +566,14 @@ export const api = {
   ): Promise<{ msg: string; success: string }> => {
     const data = await apiRequest("save_push_token", {
       user_id: userId,
-      token,
+      push_token: token,
       platform,
     });
-    return extractObject(data) as unknown as { msg: string; success: string };
+    const result = extractObject(data) as unknown as { msg: string; success: string };
+    if (Number(result.success) !== 1) {
+      throw new Error(result.msg || "Could not register this device for notifications");
+    }
+    return result;
   },
 
   /** Remove this device before revoking the session on logout. */
@@ -579,7 +583,7 @@ export const api = {
   ): Promise<{ msg: string; success: string }> => {
     const data = await apiRequest("delete_push_token", {
       user_id: userId,
-      token,
+      push_token: token,
     });
     return extractObject(data) as unknown as { msg: string; success: string };
   },

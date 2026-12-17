@@ -1928,8 +1928,8 @@ The pre-launch items below are now implemented in the backend. The mobile app ca
 
 ### Push contract
 
-- `save_push_token` accepts `user_id`, `token`, `platform` (`android`|`ios`) and upserts the token.
-- `delete_push_token` accepts `user_id`, `token` and removes the device on logout.
+- `save_push_token` accepts `user_id`, `push_token`, `platform` (`android`|`ios`) and upserts the native device token. The separate `token` field authenticates the user's session.
+- `delete_push_token` accepts `user_id`, `push_token` and the session `token`, and removes that device on logout.
 - Tokens are stored in `tbl_push_tokens` with `token` (not `player_id`) and are only usable by FCM/APNs.
 - Admin sends are broadcasts to every registered device. Category/artist/album/song/link selection sets notification data and a deep link; it does not filter the audience.
 - FCM uses a Firebase service account JSON. APNs uses a `.p8` key with Key ID, Team ID, and bundle ID. Credentials live in `backend/storage/push/` (deny-all `.htaccess`) or the env paths documented in `backend/.env.example`.

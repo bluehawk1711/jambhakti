@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Dimensions,
+  AppState,
   Pressable,
   StyleSheet,
   View,
   ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 import { Image } from 'expo-image';
 import Animated, {
@@ -15,11 +16,11 @@ import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
+  useReducedMotion,
 } from 'react-native-reanimated';
+import { useFocusEffect } from 'expo-router';
 import { useColor } from '@/hooks/useColor';
 import { RADIUS } from '@/theme/globals';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const AnimatedExpoImage = Animated.createAnimatedComponent(Image);
 
@@ -28,6 +29,7 @@ type ParallaxCarouselItemInfo<T> = {
   index: number;
   /** Live horizontal scroll offset — drives the inner-image parallax. */
   offsetX: SharedValue<number>;
+  itemWidth: number;
 };
 
 type ParallaxCarouselProps<T> = {
@@ -77,10 +79,12 @@ function CarouselCell({
   onPress?: () => void;
   children: React.ReactNode;
 }) {
+  const reducedMotion = useReducedMotion();
   const scaleStyle = useAnimatedStyle(() => {
     // Distance from centre in page units: 0 = active, 1 = one page away.
     const distance = Math.abs(offsetX.value - index * itemWidth) / itemWidth;
     return {
+      opacity: reducedMotion ? 1 : interpolate(distance, [0, 1], [1, 0.7], Extrapolation.CLAMP),
       transform: [
         {
           scale: interpolate(distance, [0, 1], [1, inactiveScale], Extrapolation.CLAMP),
@@ -90,7 +94,7 @@ function CarouselCell({
   });
 
   return (
-    <Animated.View style={[styles.cell, { height }, scaleStyle]}>
+    <Animated.View style={[styles.cell, { height, width: itemWidth }, scaleStyle]}>
       {onPress ? (
         <Pressable
           style={styles.cellInner}
@@ -103,6 +107,32 @@ function CarouselCell({
         children
       )}
     </Animated.View>
+  );
+}
+
+function PageIndicator({ index, active, offsetX, itemWidth, color, onPress, label }: {
+  index: number;
+  active: boolean;
+  offsetX: SharedValue<number>;
+  itemWidth: number;
+  color: string;
+  onPress: () => void;
+  label: string;
+}) {
+  const reducedMotion = useReducedMotion();
+  const animatedStyle = useAnimatedStyle(() => {
+    if (reducedMotion) return { opacity: active ? 1 : 0.3, transform: [{ scaleX: active ? 2.5 : 1 }] };
+    const distance = Math.abs(offsetX.value / itemWidth - index);
+    return {
+      opacity: interpolate(distance, [0, 1], [1, 0.3], Extrapolation.CLAMP),
+      transform: [{ scaleX: interpolate(distance, [0, 1], [2.5, 1], Extrapolation.CLAMP) }],
+    };
+  });
+  return (
+    <Pressable onPress={onPress} style={styles.indicatorTap} accessibilityRole="button"
+      accessibilityLabel={label} accessibilityState={{ selected: active }}>
+      <Animated.View style={[styles.indicator, { backgroundColor: color }, animatedStyle]} />
+    </Pressable>
   );
 }
 
@@ -131,20 +161,40 @@ export function ParallaxCarousel<T>({
   style,
 }: ParallaxCarouselProps<T>) {
   const primary = useColor('primary');
+  const card = useColor('card');
+  const { width: windowWidth } = useWindowDimensions();
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const reducedMotion = useReducedMotion();
+  const [isFocused, setIsFocused] = useState(false);
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
 
   const listRef = useRef<Animated.FlatList<T> | null>(null);
   const offsetX = useSharedValue(0);
   const isDragging = useSharedValue(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const activePage = useSharedValue(0);
 
-  const itemWidth = SCREEN_WIDTH;
+  const itemWidth = viewportWidth || windowWidth;
+
+  useFocusEffect(useCallback(() => {
+    setIsFocused(true);
+    return () => setIsFocused(false);
+  }, []));
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => setAppActive(state === 'active'));
+    return () => subscription.remove();
+  }, []);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
       offsetX.value = event.contentOffset.x;
       const index = Math.round(offsetX.value / itemWidth);
       const clamped = Math.max(0, Math.min(index, data.length - 1));
-      runOnJS(setActiveIndex)(clamped);
+      if (activePage.value !== clamped) {
+        activePage.value = clamped;
+        runOnJS(setActiveIndex)(clamped);
+      }
     },
     onBeginDrag: () => {
       isDragging.value = true;
@@ -152,19 +202,21 @@ export function ParallaxCarousel<T>({
     onEndDrag: () => {
       isDragging.value = false;
     },
+    onMomentumBegin: () => { isDragging.value = true; },
+    onMomentumEnd: () => { isDragging.value = false; },
   });
 
-  const scrollToIndex = (index: number) => {
+  const scrollToIndex = useCallback((index: number) => {
     listRef.current?.scrollToOffset({
       offset: index * itemWidth,
-      animated: true,
+      animated: !reducedMotion,
     });
-  };
+  }, [itemWidth, reducedMotion]);
 
   // Autoplay: advance every interval, pausing while the user is dragging.
   // Keyed on activeIndex so each tick targets the fresh position.
   useEffect(() => {
-    if (!autoPlay || data.length < 2) return undefined;
+    if (!autoPlay || !appActive || !isFocused || reducedMotion || data.length < 2) return undefined;
     const interval = setInterval(() => {
       if (isDragging.value) return;
       const next = activeIndex + 1;
@@ -175,8 +227,7 @@ export function ParallaxCarousel<T>({
       scrollToIndex(next);
     }, autoPlayInterval);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoPlay, autoPlayInterval, activeIndex, data.length, loop]);
+  }, [autoPlay, autoPlayInterval, activeIndex, data.length, loop, appActive, isFocused, reducedMotion, isDragging, scrollToIndex]);
 
   const renderEntry = ({ item, index }: { item: T; index: number }) => (
     <CarouselCell
@@ -184,21 +235,22 @@ export function ParallaxCarousel<T>({
       offsetX={offsetX}
       itemWidth={itemWidth}
       height={height}
-      inactiveScale={inactiveScale}
+      inactiveScale={reducedMotion ? 1 : inactiveScale}
       onPress={onItemPress ? () => onItemPress(item, index) : undefined}
     >
-      {renderItem({ item, index, offsetX })}
+      {renderItem({ item, index, offsetX, itemWidth })}
     </CarouselCell>
   );
 
   return (
-    <View style={style}>
+    <View style={style} onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}>
       <Animated.FlatList
         ref={listRef}
         data={data}
         keyExtractor={keyExtractor}
         renderItem={renderEntry}
         horizontal
+        extraData={itemWidth}
         pagingEnabled
         decelerationRate="fast"
         nestedScrollEnabled
@@ -212,31 +264,22 @@ export function ParallaxCarousel<T>({
         })}
       />
       {showIndicators && data.length > 1 ? (
-        <View style={styles.indicators}>
+        <View style={[styles.indicators, { backgroundColor: card }]}>
           {data.map((_, index) => {
             const active = index === activeIndex;
             return (
-              <Pressable
+              <PageIndicator
                 key={index}
                 onPress={() => scrollToIndex(index)}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={
+                index={index}
+                active={active}
+                offsetX={offsetX}
+                itemWidth={itemWidth}
+                color={primary}
+                label={
                   indicatorLabel ? indicatorLabel(index) : `Go to slide ${index + 1}`
                 }
-                accessibilityState={{ selected: active }}
-                style={({ pressed }) => [
-                  styles.indicatorTap,
-                  pressed && { opacity: 0.6 },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.indicator,
-                    active && { backgroundColor: primary, opacity: 1 },
-                  ]}
-                />
-              </Pressable>
+              />
             );
           })}
         </View>
@@ -255,23 +298,29 @@ export function ParallaxCarouselImage({
   offsetX,
   index,
   uri,
+  pageWidth,
   style,
 }: {
   offsetX: SharedValue<number>;
   index: number;
   uri?: string;
+  pageWidth?: number;
   style?: ViewStyle;
 }) {
   const card = useColor('card');
+  const { width } = useWindowDimensions();
+  const itemWidth = pageWidth ?? width;
+  const reducedMotion = useReducedMotion();
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
       {
         translateX: interpolate(
           offsetX.value,
-          [(index - 1) * SCREEN_WIDTH, index * SCREEN_WIDTH, (index + 1) * SCREEN_WIDTH],
+          [(index - 1) * itemWidth, index * itemWidth, (index + 1) * itemWidth],
           // Amplitude stays inside the 15% overscan so no edge ever shows.
-          [-SCREEN_WIDTH * 0.1, 0, SCREEN_WIDTH * 0.1]
+          reducedMotion ? [0, 0, 0] : [-itemWidth * 0.1, 0, itemWidth * 0.1],
+          Extrapolation.CLAMP
         ),
       },
     ],
@@ -298,7 +347,7 @@ export function ParallaxCarouselImage({
 
 const styles = StyleSheet.create({
   cell: {
-    width: SCREEN_WIDTH,
+    paddingHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -314,20 +363,23 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(128,128,128,0.12)',
   },
   indicators: {
+    alignSelf: 'center',
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 6,
-    marginTop: 10,
+    borderRadius: RADIUS.pill,
+    marginTop: 8,
+    marginHorizontal: 20,
   },
   indicatorTap: {
-    // 6px dots remain the visual; padding + hitSlop give a ~26px target.
-    paddingVertical: 4,
-    paddingHorizontal: 2,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   indicator: {
-    width: 6,
+    width: 8,
     height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(128,128,128,0.55)',
+    borderRadius: RADIUS.pill,
   },
 });

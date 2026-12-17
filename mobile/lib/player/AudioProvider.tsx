@@ -51,7 +51,11 @@ export function AudioProvider({ children }: AudioProviderProps) {
           })
           .catch(() => {});
       }
-    })();
+    })().catch((error: unknown) => {
+      // Startup is only a warm-up. play() retries session setup and reports
+      // errors for an actual playback request, without a dialog over login.
+      if (__DEV__) console.warn('Audio session warm-up failed:', error instanceof Error ? error.message : 'Unknown error');
+    });
 
     // Owns load/play/pause/next/prev — fixes tap-to-play and removes the
     // duplicated command logic that used to live in 4 components.

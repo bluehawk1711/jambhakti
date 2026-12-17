@@ -21,6 +21,7 @@ const ROOT = path.resolve(fileURLToPath(new URL("../", import.meta.url)));
 const STUBS = path.join(ROOT, "tests", "stubs");
 
 const NATIVE_STUBS = {
+  "expo-audio": "expo-audio.mjs",
   "expo-crypto": "expo-crypto.mjs",
   "expo-constants": "expo-constants.mjs",
   "expo-secure-store": "expo-secure-store.mjs",

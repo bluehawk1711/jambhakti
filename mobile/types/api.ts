@@ -63,6 +63,7 @@ export interface ApiAlbum {
   album_name: string;
   album_image: string;
   album_image_thumb?: string;
+  total_songs?: number | string;
   total_records?: string | number;
 }
 

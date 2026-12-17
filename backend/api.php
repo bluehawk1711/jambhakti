@@ -247,6 +247,14 @@ function build_song_row($mysqli, $data, $user_id, $file_path)
     ];
 }
 
+/** Matches album_songs visibility without fetching each album's song list. */
+function album_song_count_sql(): string
+{
+    return "(SELECT COUNT(*) FROM tbl_mp3 m
+        INNER JOIN tbl_category c ON c.cid = m.cat_id AND c.status = '1'
+        WHERE m.album_id = tbl_album.aid AND m.status = '1') AS total_songs";
+}
+
 $get_method = checkSignSalt($_POST['data']);
 
 // Enforce a locked minimum Android build on API access as well as in the
@@ -381,12 +389,13 @@ if ($get_method['method_name'] == 'home') {
 
     $jsonObj4 = [];
 
-    $query4 = "SELECT * FROM tbl_album WHERE status='1' ORDER BY tbl_album.`aid` DESC LIMIT $limit";
+    $query4 = "SELECT tbl_album.*, " . album_song_count_sql() . " FROM tbl_album WHERE status='1' ORDER BY tbl_album.`aid` DESC LIMIT $limit";
     $sql4 = mysqli_query($mysqli, $query4);
 
     while ($data4 = mysqli_fetch_assoc($sql4)) {
         $row4['aid'] = $data4['aid'];
         $row4['album_name'] = $data4['album_name'];
+        $row4['total_songs'] = (int)$data4['total_songs'];
         $row4['album_image'] = $file_path . 'images/' . $data4['album_image'];
         $row4['album_image_thumb'] =
             $file_path . 'images/thumbs/' . $data4['album_image'];
@@ -906,7 +915,7 @@ if ($get_method['method_name'] == 'home') {
     $jsonObj = [];
 
     $query =
-        "SELECT * FROM tbl_album WHERE status='1' AND FIND_IN_SET(" .
+        "SELECT tbl_album.*, " . album_song_count_sql() . " FROM tbl_album WHERE status='1' AND FIND_IN_SET(" .
         $artist_id .
         ",tbl_album.artist_ids) ORDER BY tbl_album.`aid` DESC LIMIT $limit, $page_limit";
 
@@ -917,6 +926,7 @@ if ($get_method['method_name'] == 'home') {
 
         $row['aid'] = $data['aid'];
         $row['artist_ids'] = $data['artist_ids'];
+        $row['total_songs'] = (int)$data['total_songs'];
         $row['album_name'] = $data['album_name'];
         $row['album_image'] = $file_path . 'images/' . $data['album_image'];
         $row['album_image_thumb'] =
@@ -985,11 +995,12 @@ if ($get_method['method_name'] == 'home') {
 
     $jsonObj = [];
 
-    $query = "SELECT * FROM tbl_album WHERE `status`='1' ORDER BY tbl_album.`aid` DESC LIMIT $limit, $page_limit";
+    $query = "SELECT tbl_album.*, " . album_song_count_sql() . " FROM tbl_album WHERE `status`='1' ORDER BY tbl_album.`aid` DESC LIMIT $limit, $page_limit";
     $sql = mysqli_query($mysqli, $query);
 
     while ($data = mysqli_fetch_assoc($sql)) {
         $row['total_records'] = $total_pages['num'];
+        $row['total_songs'] = (int)$data['total_songs'];
 
         $row['aid'] = $data['aid'];
         $row['album_name'] = $data['album_name'];
@@ -3273,8 +3284,10 @@ HTML;
     echo json_encode($set, JSON_UNESCAPED_UNICODE);
     die();
 } elseif ($get_method['method_name'] == 'save_push_token') {
+    require_once __DIR__ . '/includes/push_devices.php';
     $user_id = intval($get_method['user_id']);
-    $token = trim((string)($get_method['token'] ?? ''));
+    // `token` is reserved for the authenticated user's session token.
+    $token = trim((string)($get_method['push_token'] ?? ''));
     $platform = strtolower(trim((string)($get_method['platform'] ?? '')));
 
     if ($user_id <= 0 || $token === '' || strlen($token) > 255) {
@@ -3294,6 +3307,16 @@ HTML;
         ];
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode($set);
+        die();
+    }
+
+    try {
+        push_ensure_device_table($mysqli);
+    } catch (Throwable $error) {
+        error_log('Push registration schema: ' . $error->getMessage());
+        http_response_code(503);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ONLINE_MP3' => [['success' => '0', 'msg' => 'Notification registration is temporarily unavailable. Please try again later.']]]);
         die();
     }
 
@@ -3320,7 +3343,7 @@ HTML;
     die();
 } elseif ($get_method['method_name'] == 'delete_push_token') {
     $user_id = intval($get_method['user_id']);
-    $token = trim((string)($get_method['token'] ?? ''));
+    $token = trim((string)($get_method['push_token'] ?? ''));
 
     if ($user_id <= 0 || $token === '') {
         $set['ONLINE_MP3'][] = ['msg' => 'Invalid parameters !', 'success' => '0'];

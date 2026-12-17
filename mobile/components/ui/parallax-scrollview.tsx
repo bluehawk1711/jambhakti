@@ -1,7 +1,7 @@
 import { View } from '@/components/ui/view';
 import { useBottomTabOverflow } from '@/hooks/useBottomTabOverflow';
 import { useColor } from '@/hooks/useColor';
-import type { PropsWithChildren, ReactElement } from 'react';
+import { useState, type PropsWithChildren, type ReactElement } from 'react';
 import type { RefreshControlProps, StyleProp, ViewStyle } from 'react-native';
 import Animated, {
   interpolate,
@@ -13,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 type Props = PropsWithChildren<{
-  headerHeight?: number;
+  headerHeight?: number | 'auto';
   headerImage: ReactElement;
   refreshControl?: ReactElement<RefreshControlProps>;
   contentStyle?: StyleProp<ViewStyle>;
@@ -41,6 +41,8 @@ export function ParallaxScrollView({
   });
   const bottom = useBottomTabOverflow();
   const reduceMotion = useReducedMotion();
+  const [measuredHeight, setMeasuredHeight] = useState(1);
+  const resolvedHeight = headerHeight === 'auto' ? measuredHeight : headerHeight;
   const headerAnimatedStyle = useAnimatedStyle(() => {
     if (reduceMotion) {
       return { transform: [{ translateY: 0 }, { scale: 1 }] };
@@ -51,14 +53,14 @@ export function ParallaxScrollView({
         {
           translateY: interpolate(
             scrollOffset.value,
-            [-headerHeight, 0, headerHeight],
-            [-headerHeight / 2, 0, headerHeight * 0.75]
+            [-resolvedHeight, 0, resolvedHeight],
+            [-resolvedHeight / 2, 0, resolvedHeight * 0.75]
           ),
         },
         {
           scale: interpolate(
             scrollOffset.value,
-            [-headerHeight, 0, headerHeight],
+            [-resolvedHeight, 0, resolvedHeight],
             [2, 1, 1]
           ),
         },
@@ -71,17 +73,19 @@ export function ParallaxScrollView({
       <Animated.ScrollView
         ref={scrollRef}
         scrollEventThrottle={16}
+        contentInsetAdjustmentBehavior="never"
         onScroll={scrollHandler}
         scrollIndicatorInsets={{ bottom }}
         contentContainerStyle={[{ paddingBottom: bottom }, contentContainerStyle]}
         refreshControl={refreshControl}
       >
         <Animated.View
+          onLayout={(event) => setMeasuredHeight(Math.max(1, event.nativeEvent.layout.height))}
           style={[
             {
               backgroundColor,
               overflow: 'hidden',
-              height: headerHeight,
+              height: headerHeight === 'auto' ? undefined : headerHeight,
             },
             headerAnimatedStyle,
           ]}

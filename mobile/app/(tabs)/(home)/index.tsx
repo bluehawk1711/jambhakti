@@ -43,6 +43,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/api/queryKeys';
 import { useTranslation } from '@/lib/i18n';
 import { styles } from './homeStyles';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Colors, withOpacity } from '@/theme/colors';
 
 const FALLBACK_CATEGORIES = ['All', 'Trending'];
 
@@ -52,8 +54,6 @@ const EMPTY_ALBUMS: ApiAlbum[] = [];
 const EMPTY_ARTISTS: ApiArtist[] = [];
 const EMPTY_CATEGORIES: ApiCategory[] = [];
 const EMPTY_BANNER_SONGS: Record<number, Song[]> = {};
-
-const HEADER_HEIGHT = 220;
 
 /**
  * Home's song list is nested in a ScrollView (so it cannot virtualize), and
@@ -65,8 +65,8 @@ const MAX_CATEGORY_PAGES = 6;
 /**
  * Section order (visual hierarchy):
  *  1. Header (avatar / greeting / actions) — inside the parallax hero
- *  2. Recently played — personal continuation, hidden when empty
- *  3. Banner slider — auto-playing curated collections
+ *  2. Banner slider — auto-playing curated collections
+ *  3. Recently played — personal continuation, hidden when empty
  *  4. Category pills — drive the song list
  *  5. Trending / category songs — the main content
  *  6. All Bhajans preview
@@ -193,7 +193,7 @@ export default function HomeScreen() {
   return (
     <View style={[styles.container, { backgroundColor: background }]}>
       <ParallaxScrollView
-        headerHeight={HEADER_HEIGHT}
+        headerHeight="auto"
         contentStyle={{ padding: 0, gap: 0 }}
         contentContainerStyle={{ paddingBottom: contentBottomPadding }}
         onScrollHandler={onScrollWorklet}
@@ -223,13 +223,6 @@ export default function HomeScreen() {
           />
         )}
 
-        {/* 1. Recently played — first content under the hero. This is the
-            fastest way back into a session, so it outranks editorial banners. */}
-        <RecentBhajanStrip
-          songs={recentSongs}
-          onPlay={(song, index) => playSong(song, recentSongs, index)}
-        />
-
         {/* 2. Banner slider — parallax cover-flow of curated collections */}
         {playlistCards.length > 0 && (
           <View style={styles.bannerSection}>
@@ -249,15 +242,20 @@ export default function HomeScreen() {
                   usePlayerStore.getState().playSong(item.songs[0], item.songs);
                 }
               }}
-              renderItem={({ item, offsetX, index }) => (
+              renderItem={({ item, offsetX, index, itemWidth }) => (
                 <View style={styles.bannerCard}>
                   <ParallaxCarouselImage
                     offsetX={offsetX}
                     index={index}
+                    pageWidth={itemWidth}
                     uri={item.imageUrl}
                     style={styles.bannerImage}
                   />
-                  <View style={styles.bannerOverlay}>
+                  <LinearGradient
+                    colors={[withOpacity(Colors.dark.background, 0), withOpacity(Colors.dark.background, 0.9)]}
+                    locations={[0, 1]}
+                    style={styles.bannerOverlay}
+                  >
                     <View style={styles.bannerBody}>
                       <Text variant="body" style={styles.bannerTitle} numberOfLines={2}>
                         {item.title}
@@ -281,12 +279,17 @@ export default function HomeScreen() {
                         </Text>
                       </TouchableOpacity>
                     </View>
-                  </View>
+                  </LinearGradient>
                 </View>
               )}
             />
           </View>
         )}
+
+        <RecentBhajanStrip
+          songs={recentSongs}
+          onPlay={(song, index) => playSong(song, recentSongs, index)}
+        />
 
         {/* 3. Category pills — drive the song list below */}
         <View style={styles.section}>
@@ -340,10 +343,11 @@ export default function HomeScreen() {
         {latestAlbums.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
-              <Text variant="subtitle" style={styles.sectionTitle}>
+              <Text variant="subtitle" style={styles.shelfTitle}>
                 {t('home.topDaily')}
               </Text>
               <TouchableOpacity
+                style={styles.seeAllButton}
                 onPress={() => router.push('/(tabs)/albums')}
                 accessibilityRole="button"
                 accessibilityLabel={t('common.seeAll')}
@@ -359,7 +363,7 @@ export default function HomeScreen() {
                   <PlaylistCard
                     title={album.album_name}
                     artist="Album"
-                    songCount={0}
+                    songCount={album.total_songs === undefined ? undefined : Number(album.total_songs)}
                     imageUrl={album.album_image}
                     index={index}
                     onPress={() =>
@@ -379,10 +383,11 @@ export default function HomeScreen() {
         {artists.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
-              <Text variant="subtitle" style={styles.sectionTitle}>
+              <Text variant="subtitle" style={styles.shelfTitle}>
                 {t('home.artists')}
               </Text>
               <TouchableOpacity
+                style={styles.seeAllButton}
                 onPress={() => router.push('/(tabs)/(home)/artists')}
                 accessibilityRole="button"
                 accessibilityLabel={t('common.seeAll')}
