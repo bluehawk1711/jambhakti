@@ -1,10 +1,11 @@
 import { GOOGLE_CONFIG, isGoogleSignInConfigured } from '@/lib/api/apiConfig';
 import { api } from '@/lib/api/apiMethods';
 import { adoptCacheForUser } from '@/lib/api/appCache';
+import { takePendingSongId } from '@/lib/pendingDeepLink';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { useToast } from '@/components/ui/toast';
 import { useTranslation } from '@/lib/i18n';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import {
   GoogleSignin,
   isCancelledResponse,
@@ -119,7 +120,8 @@ function ConfiguredGoogleSignInButton() {
             sessionToken
           );
           adoptCacheForUser(userId);
-          router.replace('/(tabs)/(home)');
+          const pendingSongId = takePendingSongId();
+          router.replace((pendingSongId ? `/song/${pendingSongId}` : '/(tabs)/(home)') as Href);
           return;
         }
         if (String(result.success) === '1') {

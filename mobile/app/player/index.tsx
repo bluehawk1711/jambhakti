@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Music } from 'lucide-react-native';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { useToggleFavorite } from '@/lib/api/queries';
@@ -36,6 +36,7 @@ import { PlaybackSheets } from '@/components/player/PlaybackSheets';
  * bottom actions, option sheets, error card) — this file is the shell.
  */
 export default function PlayerScreen() {
+  const { fromSharedSong } = useLocalSearchParams<{ fromSharedSong?: string }>();
   const insets = useSafeAreaInsets();
   const background = useColor('background');
   const foreground = useColor('foreground');
@@ -80,12 +81,18 @@ export default function PlayerScreen() {
 
   const handleSeek = (seconds: number) => playbackController.seekTo(seconds);
 
+  // Shared-song links open the player on top of the link handler — close to home.
+  const handleClose = () => {
+    if (!fromSharedSong && router.canGoBack()) router.back();
+    else router.replace('/(tabs)/(home)');
+  };
+
   if (!track) {
     return (
       <View style={[styles.container, { paddingTop: insets.top, backgroundColor: background }]}>
         <PlayerHeader
           isFavorite={false}
-          onClose={() => router.back()}
+          onClose={handleClose}
           onToggleFavorite={handleToggleFavorite}
         />
         <View style={styles.emptyContainer}>
@@ -107,7 +114,7 @@ export default function PlayerScreen() {
 
       <PlayerHeader
         isFavorite={!!track.isFavorite}
-        onClose={() => router.back()}
+        onClose={handleClose}
         onToggleFavorite={handleToggleFavorite}
       />
 
@@ -186,6 +193,7 @@ export default function PlayerScreen() {
           hasLyrics={hasLyrics}
           trackTitle={track.title}
           trackArtist={track.artist}
+          trackApiId={track.apiId}
           onSpeedPress={() => setSpeedSheetVisible(true)}
           onLyricsPress={() => setShowLyrics(true)}
         />

@@ -15,6 +15,7 @@ interface BottomActionsProps {
   hasLyrics: boolean;
   trackTitle: string;
   trackArtist: string;
+  trackApiId?: number;
   onSpeedPress: () => void;
   onLyricsPress: () => void;
 }
@@ -25,6 +26,7 @@ export function BottomActions({
   hasLyrics,
   trackTitle,
   trackArtist,
+  trackApiId,
   onSpeedPress,
   onLyricsPress,
 }: BottomActionsProps) {
@@ -63,10 +65,14 @@ export function BottomActions({
         <ListMusic size={22} color={muted} />
       </Pressable>
       <ShareButton
-        content={createBhajanShareContent({ title: trackTitle, artist: trackArtist }, {
-          listenOnline: t('share.listenOnline'),
-          getApp: t('share.getApp'),
-        })}
+        content={createBhajanShareContent(
+          { title: trackTitle, artist: trackArtist, apiId: trackApiId },
+          {
+            listenOnline: t('share.listenOnline'),
+            openInApp: t('share.openInApp'),
+            getApp: t('share.getApp'),
+          }
+        )}
         label={t('contextMenu.share')}
         variant="ghost"
         size="icon"
