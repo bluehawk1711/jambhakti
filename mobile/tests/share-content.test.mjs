@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { APP_PLAY_STORE_URL, MUSIC_WEB_URL, createBhajanShareContent, buildNativeShareContent } from '../lib/shareContent.ts';
+import { APP_PLAY_STORE_URL, MUSIC_WEB_URL, createBhajanShareContent, createSongDeepLink, buildNativeShareContent } from '../lib/shareContent.ts';
 
 const labels = { listenOnline: 'Find this bhajan online:', getApp: 'Get Jambh Bhakti on Google Play:' };
 
@@ -15,6 +15,22 @@ test('bhajan shares contain a public web search link and the correct Android app
   assert.equal(online.searchParams.get('q'), 'जम्भ गुरु भजन & आरती #1');
   assert.equal(urls[1], APP_PLAY_STORE_URL);
   assert.equal(new URL(urls[1]).searchParams.get('id'), 'com.jambhbhakti.app');
+});
+
+test('songs with an id share an app deep link instead of the web search link', () => {
+  const content = createBhajanShareContent(
+    { title: 'Bhajan', artist: 'Singer', apiId: 42 },
+    { ...labels, openInApp: 'Listen in Jambh Bhakti app:' },
+  );
+  assert.ok(content.message.includes('Bhajan — Singer'));
+  assert.ok(content.message.includes(`Listen in Jambh Bhakti app:\n${createSongDeepLink(42)}`));
+  assert.equal(createSongDeepLink(42), 'jambhbhakti://song/42');
+  assert.equal(content.message.includes('/search'), false);
+  assert.ok(content.message.includes(APP_PLAY_STORE_URL));
+  for (const platform of ['ios', 'android']) {
+    const shared = buildNativeShareContent(content, platform);
+    assert.ok(shared.message.includes('jambhbhakti://song/42'));
+  }
 });
 
 test('localized share labels and missing track metadata use safe public links', () => {

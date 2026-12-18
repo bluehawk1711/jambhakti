@@ -312,6 +312,8 @@ export const hi = {
 
   // Context menu
   'share.listenOnline': 'यह भजन ऑनलाइन सुनें:',
+  'share.openInApp': 'जम्भ भक्ति ऐप में सुनें:',
+  'share.openError': 'यह भजन नहीं खुल सका',
   'share.getApp': 'Google Play से जम्भ भक्ति ऐप डाउनलोड करें:',
   'contextMenu.playNext': 'अगला चलाएँ',
   'contextMenu.addToQueue': 'कतार में जोड़ें',

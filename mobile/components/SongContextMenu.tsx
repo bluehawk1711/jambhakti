@@ -90,6 +90,7 @@ export function SongContextMenu({
   const handleShare = async () => {
     const content = createBhajanShareContent(song, {
       listenOnline: t('share.listenOnline'),
+      openInApp: t('share.openInApp'),
       getApp: t('share.getApp'),
     });
     try {
