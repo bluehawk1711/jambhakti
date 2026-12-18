@@ -95,16 +95,22 @@ function EditProfileForm({ profile }: { profile: ApiUser }) {
 
   const handleSave = async () => {
     if (!userId || !user || savingRef.current) return;
-    if (!name.trim()) {
+    const changes = createProfileChanges(initial, { name, email, phone }, newPassword);
+    if (changes.name !== undefined && !changes.name.trim()) {
       setNameError(t('validation.required'));
       toast.error(t('edit.missingInfo'), t('edit.missingInfoMsg'));
       return;
     }
-    const invalidEmail = validateEmail(email.trim());
-    if (invalidEmail) {
-      setEmailError(translateError(t, invalidEmail));
-      toast.error(t('edit.missingInfo'), t('edit.missingInfoMsg'));
-      return;
+    // Profile updates are partial. Validate email only when the user changed
+    // it; an unchanged Google-provided or legacy email must not block saving
+    // another field such as the phone number.
+    if (changes.email !== undefined) {
+      const invalidEmail = validateEmail(changes.email);
+      if (invalidEmail) {
+        setEmailError(translateError(t, invalidEmail));
+        toast.error(t('edit.missingInfo'), t('edit.missingInfoMsg'));
+        return;
+      }
     }
     // Password is optional: empty keeps the current one.
     const passwordToSave = newPassword;
@@ -123,7 +129,6 @@ function EditProfileForm({ profile }: { profile: ApiUser }) {
     setNameError(undefined);
     setEmailError(undefined);
     setPasswordError(undefined);
-    const changes = createProfileChanges(initial, { name, email, phone }, passwordToSave);
     if (Object.keys(changes).length === 0) {
       router.back();
       return;
