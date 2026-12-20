@@ -302,6 +302,8 @@ export const hi = {
   'playlists.createTitle': 'नई प्लेलिस्ट',
   'playlists.empty': 'अभी कोई प्लेलिस्ट नहीं',
   'playlists.emptySub': 'शुरू करने के लिए अपनी पहली प्लेलिस्ट बनाएँ।',
+  'playlists.noSongs': 'इस प्लेलिस्ट में अभी कोई भजन नहीं है।',
+  'playlists.unavailable': 'यह प्लेलिस्ट उपलब्ध नहीं है।',
 
   // Artists
   'artists.title': 'कलाकार',
@@ -312,7 +314,7 @@ export const hi = {
 
   // Context menu
   'share.listenOnline': 'यह भजन ऑनलाइन सुनें:',
-  'share.openInApp': 'जम्भ भक्ति ऐप में सुनें:',
+  'share.openInApp': 'जम्भ भक्ति पर सुनें:',
   'share.openError': 'यह भजन नहीं खुल सका',
   'share.getApp': 'Google Play से जम्भ भक्ति ऐप डाउनलोड करें:',
   'contextMenu.playNext': 'अगला चलाएँ',

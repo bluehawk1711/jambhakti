@@ -55,6 +55,8 @@ export const siteQueryKeys = {
   albums: (page: number) => ["site", "albums", page] as const,
   albumSongs: (albumId: number, page: number, userId: number) =>
     ["site", "album-songs", albumId, page, userId] as const,
+  song: (songId: number, userId: number) =>
+    ["site", "song", songId, userId] as const,
   artists: (page: number) => ["site", "artists", page] as const,
   artistSongs: (artistName: string, page: number, userId: number) =>
     ["site", "artist-songs", artistName, page, userId] as const,
@@ -185,6 +187,22 @@ export function useAllSongsInfinite(userId?: number) {
   });
 }
 
+export function useSong(songId: number, userId?: number) {
+  const uid = userParam(userId);
+  return useQuery({
+    queryKey: siteQueryKeys.song(songId, uid),
+    queryFn: async () => {
+      const data = await siteApi("single_song", {
+        song_id: songId,
+        user_id: uid,
+      });
+      return extractObject<ApiSong>(data);
+    },
+    staleTime: FRESH,
+    enabled: songId > 0,
+  });
+}
+
 export function useCategories(page = 1) {
   return usePagedList<ApiCategory>(siteQueryKeys.categories(page), "cat_list", {}, page);
 }
@@ -217,6 +235,19 @@ export function useAlbumSongs(albumId: number, page: number, userId?: number) {
 
 export function useArtists(page: number) {
   return usePagedList<ApiArtist>(siteQueryKeys.artists(page), "artist_list", {}, page);
+}
+
+/** Direct artist lookup for /artist/<id> links across the full catalogue. */
+export function useArtistById(artistId: number) {
+  return useQuery({
+    queryKey: ["site", "artist-by-id", artistId],
+    queryFn: async () => {
+      const data = await siteApi("artist_list", { artist_id: artistId });
+      return extractList<ApiArtist>(data)[0] ?? null;
+    },
+    staleTime: FRESH,
+    enabled: artistId > 0,
+  });
 }
 
 export function useArtistSongs(artistName: string, page: number, userId?: number) {

@@ -866,6 +866,44 @@ if ($get_method['method_name'] == 'home') {
     echo json_encode($set, JSON_UNESCAPED_UNICODE);
     die();
 } elseif ($get_method['method_name'] == 'artist_list') {
+    // Website/App Links use the public numeric artist id. Keep the paginated
+    // list contract intact while allowing a direct lookup for any artist.
+    if (array_key_exists('artist_id', $get_method)) {
+        $artist_id_input = $get_method['artist_id'];
+        $artist_id = is_int($artist_id_input) || is_string($artist_id_input)
+            ? filter_var(
+                $artist_id_input,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            )
+            : false;
+        $jsonObj = [];
+        if ($artist_id !== false) {
+            $artist_stmt = $mysqli->prepare(
+                'SELECT id, artist_name, artist_image FROM tbl_artist WHERE id = ? LIMIT 1'
+            );
+            if ($artist_stmt) {
+                $artist_stmt->bind_param('i', $artist_id);
+                if ($artist_stmt->execute()) {
+                    $artist = $artist_stmt->get_result()->fetch_assoc();
+                    if ($artist) {
+                        $jsonObj[] = [
+                            'id' => $artist['id'],
+                            'artist_name' => $artist['artist_name'],
+                            'artist_image' => $file_path . 'images/' . $artist['artist_image'],
+                            'artist_image_thumb' => $file_path . 'images/thumbs/' . $artist['artist_image'],
+                        ];
+                    }
+                }
+                $artist_stmt->close();
+            }
+        }
+        $set['ONLINE_MP3'] = $jsonObj;
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($set, JSON_UNESCAPED_UNICODE);
+        die();
+    }
+
     $query_rec =
         'SELECT COUNT(*) as num FROM tbl_artist ORDER BY tbl_artist.`id`';
 

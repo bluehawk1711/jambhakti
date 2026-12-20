@@ -302,6 +302,8 @@ export const en = {
   'playlists.createTitle': 'New Playlist',
   'playlists.empty': 'No playlists yet',
   'playlists.emptySub': 'Create your first playlist to get started.',
+  'playlists.noSongs': 'This playlist has no songs yet.',
+  'playlists.unavailable': 'This playlist is unavailable.',
 
   // Artists
   'artists.title': 'Artists',
@@ -320,7 +322,7 @@ export const en = {
   'contextMenu.report': 'Report',
   'contextMenu.shareError': 'Could not open share sheet',
   'share.listenOnline': 'Find this bhajan online:',
-  'share.openInApp': 'Listen in Jambh Bhakti app:',
+  'share.openInApp': 'Listen on Jambh Bhakti:',
   'share.openError': 'Could not open this bhajan',
   'share.getApp': 'Get Jambh Bhakti on Google Play:',
 

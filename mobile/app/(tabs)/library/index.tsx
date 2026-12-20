@@ -14,7 +14,7 @@ import { getRecentPlays } from '@/lib/db/database';
 import { useTranslation } from '@/lib/i18n';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { Song } from '@/types/song';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
@@ -30,7 +30,14 @@ type LibraryTab = (typeof LIBRARY_TABS)[number];
  * fills the content area so the pill row never absorbs free space.
  */
 export default function LibraryScreen() {
-  const [selectedTab, setSelectedTab] = useState<LibraryTab>('All');
+  const { tab: tabParam } = useLocalSearchParams<{ tab?: string }>();
+  const [manualTab, setManualTab] = useState<{
+    routeParam?: string;
+    tab: LibraryTab;
+  } | null>(null);
+  const linkedTab = LIBRARY_TABS.find((tab) => tab === tabParam);
+  const selectedTab =
+    manualTab && manualTab.routeParam === tabParam ? manualTab.tab : linkedTab ?? 'All';
   const { t } = useTranslation();
   const isOffline = useOffline();
   const { onScrollWorklet } = useTabBarScrollSync();
@@ -176,7 +183,7 @@ export default function LibraryScreen() {
               activeOpacity={0.8}
               onPress={() => {
                 triggerHaptic('selection');
-                setSelectedTab(tab);
+                setManualTab({ routeParam: tabParam, tab });
               }}
               accessibilityRole="tab"
               accessibilityState={{ selected: isSelected }}

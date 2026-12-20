@@ -22,7 +22,7 @@ import { ApiUrlButton } from '@/components/ApiUrlButton';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { FloatingInput } from '@/components/ui/input';
 import { adoptCacheForUser, warmPublicCache } from '@/lib/api/appCache';
-import { takePendingSongId } from '@/lib/pendingDeepLink';
+import { takePendingDeepLink } from '@/lib/pendingDeepLink';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import {
@@ -161,8 +161,8 @@ export default function RegisterScreen() {
         // Re-key the guest warm-up payload to this user + refresh per-user
         // fields in the background — must happen before navigating to home.
         adoptCacheForUser(userId);
-        const pendingSongId = takePendingSongId();
-        router.replace((pendingSongId ? `/song/${pendingSongId}` : '/(tabs)/(home)') as Href);
+        const pending = takePendingDeepLink();
+        router.replace((pending ?? '/(tabs)/(home)') as unknown as Href);
       } else {
         if (String(result.success) === '1') {
           toast.error(

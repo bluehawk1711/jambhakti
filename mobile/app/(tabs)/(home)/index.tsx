@@ -9,7 +9,7 @@ import {
 } from '@/lib/api/queries';
 import { flattenPages } from '@/lib/api/pagination';
 import { getRecentPlays } from '@/lib/db/database';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { HomeHeader } from '@/components/HomeHeader';
 import { CategoryTabs } from '@/components/CategoryTabs';
 import { PlaylistCard } from '@/components/PlaylistCard';
@@ -80,8 +80,21 @@ export default function HomeScreen() {
 
   const homeQuery = useHome();
   const categoriesQuery = useCategories();
+  const { category: categoryParam } = useLocalSearchParams<{ category?: string }>();
 
-  const [selectedCategory, setSelectedCategory] = useState(0);
+  const [manualCategory, setManualCategory] = useState<{
+    routeParam?: string;
+    index: number;
+  } | null>(null);
+  const linkedCategoryIndex = categoriesQuery.data?.findIndex(
+    (category) => Number(category.cid) === Number(categoryParam),
+  ) ?? -1;
+  const selectedCategory =
+    manualCategory && manualCategory.routeParam === categoryParam
+      ? manualCategory.index
+      : linkedCategoryIndex >= 0
+        ? linkedCategoryIndex + 1
+        : 0;
   const [recentSongs, setRecentSongs] = useState<Song[]>([]);
   const playSong = usePlayerStore((s) => s.playSong);
 
@@ -141,7 +154,7 @@ export default function HomeScreen() {
   );
 
   const handleCategorySelect = (index: number) => {
-    setSelectedCategory(index);
+    setManualCategory({ routeParam: categoryParam, index });
   };
 
   const playlistCards = useMemo(() => {
