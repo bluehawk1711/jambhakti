@@ -2,7 +2,7 @@
   "expo": {
     "name": "Jambh Bhakti",
     "slug": "jambhakti",
-    "scheme": "jambhakti",
+    "scheme": "jambhbhakti",
     "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -35,7 +35,7 @@
     "android": {
       "versionCode": 2,
       "adaptiveIcon": {
-        "backgroundColor": "#000000",
+        "backgroundColor": "#1A0302",
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "monochromeImage": "./assets/images/monochrome-icon.png"
       },
@@ -46,6 +46,23 @@
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "POST_NOTIFICATIONS"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "music.jambhbhakti.com",
+              "pathPrefix": "/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {
@@ -70,18 +87,18 @@
         }
       ],
       "expo-router",
-      [
-        "expo-splash-screen",
-        {
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 300,
-          "resizeMode": "contain",
-          "backgroundColor": "#000000",
-          "dark": {
-            "backgroundColor": "#000000"
+              [
+          "expo-splash-screen",
+          {
+            "image": "./assets/images/splash-icon.png",
+            "imageWidth": 240,
+            "resizeMode": "contain",
+            "backgroundColor": "#1A0302",
+            "dark": {
+              "backgroundColor": "#1A0302"
+            }
           }
-        }
-      ],
+        ],
       [
         "expo-audio",
         {

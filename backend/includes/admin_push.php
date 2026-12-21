@@ -37,15 +37,16 @@ function admin_push_ensure_log_columns($mysqli): void
 
 function admin_push_settings_payload($mysqli): array
 {
+    try {
+        $devices = push_token_rows($mysqli);
+    } catch (Throwable $error) {
+        admin_api_err($error->getMessage(), 503);
+    }
     $config = push_config($mysqli);
     $counts = ['total' => 0, 'android' => 0, 'ios' => 0];
-    if ($res = $mysqli->query("SELECT platform, COUNT(*) AS c FROM tbl_push_tokens GROUP BY platform")) {
-        while ($row = $res->fetch_assoc()) {
-            $count = intval($row['c'] ?? 0);
-            $platform = strtolower((string)($row['platform'] ?? ''));
-            $counts['total'] += $count;
-            if ($platform === 'android' || $platform === 'ios') $counts[$platform] = $count;
-        }
+    foreach ($devices as $device) {
+        $counts['total']++;
+        $counts[$device['platform']]++;
     }
 
     return [
@@ -255,9 +256,13 @@ function admin_api_push_action($mysqli, string $action, string $method): bool
             'data' => $data,
         ];
 
-        $tokens = push_token_rows($mysqli);
+        try {
+            $tokens = push_token_rows($mysqli);
+        } catch (Throwable $error) {
+            admin_api_err($error->getMessage(), 503);
+        }
         if (empty($tokens)) {
-            admin_api_err('No registered devices yet. Open the updated app and allow notifications first.', 422);
+            admin_api_err('No devices have completed notification registration with this server. Open the updated app while signed in and online to retry registration; notification permission alone does not register a device.', 422);
         }
 
         $config = push_config($mysqli);

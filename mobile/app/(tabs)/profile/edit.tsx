@@ -4,7 +4,8 @@ import { useAuthStore } from '@/lib/store/useAuthStore';
 import { api } from '@/lib/api/apiMethods';
 import { useToast } from '@/components/ui/toast';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -23,46 +24,104 @@ import { Image } from 'expo-image';
 import {
   MIN_PASSWORD_LENGTH,
   translateError,
+  validateEmail,
 } from '@/lib/validation';
 import { User, Mail, Phone, Lock, CircleCheck } from 'lucide-react-native';
+import { ErrorState } from '@/components/ui/skeleton';
+import { createProfileChanges, type ProfileFields } from '@/lib/profile/profileUpdates';
+import { saveProfileChanges } from '@/lib/profile/saveProfile';
+import type { ApiUser } from '@/types/api';
 
 export default function EditProfileScreen() {
+  const userId = useAuthStore((state) => state.userId);
+  const { t } = useTranslation();
+  const background = useColor('background');
+  const primary = useColor('primary');
+  const profile = useQuery({
+    queryKey: ['profileEdit', userId],
+    queryFn: () => {
+      if (!userId || useAuthStore.getState().userId !== userId) throw new Error('Your profile session has changed.');
+      return api.getProfile(userId);
+    },
+    enabled: !!userId,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+  if (!userId || profile.isPending || profile.isFetching || profile.error || !profile.data) {
+    return (
+      <View style={[styles.container, { backgroundColor: background }]}>
+        <ScreenHeader title={t('edit.title')} subtitle={t('edit.subtitle')} showBack />
+        {userId && (profile.isPending || profile.isFetching) ? <ActivityIndicator style={styles.loading} color={primary} /> : (
+          <ErrorState message={profile.error?.message ?? 'Sign in to edit your profile.'}
+            onRetry={() => { if (userId) void profile.refetch(); else router.replace('/auth/login'); }} retryLabel={t('common.retry')} />
+        )}
+      </View>
+    );
+  }
+  return <EditProfileForm key={userId} profile={profile.data} />;
+}
+
+function EditProfileForm({ profile }: { profile: ApiUser }) {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { t } = useTranslation();
-  const { user, setUser } = useAuthStore();
+  const { user } = useAuthStore();
+  const userId = user?.id;
 
-  const [name, setName] = useState(user?.name ?? '');
-  const [email, setEmail] = useState(user?.email ?? '');
-  const [phone, setPhone] = useState('');
+  const [initial] = useState<ProfileFields>(() => ({ name: profile.name, email: profile.email, phone: profile.phone ?? '' }));
+  const [name, setName] = useState(initial.name);
+  const [email, setEmail] = useState(initial.email);
+  const [phone, setPhone] = useState(initial.phone);
   const [newPassword, setNewPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState<string | undefined>();
   const [emailError, setEmailError] = useState<string | undefined>();
   const [passwordError, setPasswordError] = useState<string | undefined>();
+  const savingRef = useRef(false);
+  const mounted = useRef(true);
 
   const background = useColor('background');
   const primary = useColor('primary');
   const primaryForeground = useColor('primaryForeground');
   const muted = useColor('mutedForeground');
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
   const handleSave = async () => {
-    const userId = user?.id;
-    if (!userId) return;
-    if (!name.trim()) {
+    if (!userId || !user || savingRef.current) return;
+    const changes = createProfileChanges(initial, { name, email, phone }, newPassword);
+    if (changes.name !== undefined && !changes.name.trim()) {
       setNameError(t('validation.required'));
       toast.error(t('edit.missingInfo'), t('edit.missingInfoMsg'));
       return;
     }
-    if (!email.trim()) {
-      setEmailError(t('validation.required'));
-      toast.error(t('edit.missingInfo'), t('edit.missingInfoMsg'));
-      return;
+    // Profile updates are partial. Validate email only when the user changed
+    // it; an unchanged Google-provided or legacy email must not block saving
+    // another field such as the phone number.
+    if (changes.email !== undefined) {
+      const invalidEmail = validateEmail(changes.email);
+      if (invalidEmail) {
+        setEmailError(translateError(t, invalidEmail));
+        toast.error(t('edit.missingInfo'), t('edit.missingInfoMsg'));
+        return;
+      }
     }
     // Password is optional: empty keeps the current one.
-    if (newPassword && newPassword.length < MIN_PASSWORD_LENGTH) {
+    const passwordToSave = newPassword;
+    if (
+      passwordToSave &&
+      (passwordToSave.length < MIN_PASSWORD_LENGTH || passwordToSave.length > 200)
+    ) {
       setPasswordError(
-        translateError(t, `validation.passwordMin:${MIN_PASSWORD_LENGTH}`)
+        passwordToSave.length < MIN_PASSWORD_LENGTH
+          ? translateError(t, `validation.passwordMin:${MIN_PASSWORD_LENGTH}`)
+          : 'Password must be no more than 200 characters.'
       );
       toast.error(t('edit.missingInfo'), t('validation.fixFields'));
       return;
@@ -70,40 +129,35 @@ export default function EditProfileScreen() {
     setNameError(undefined);
     setEmailError(undefined);
     setPasswordError(undefined);
+    if (Object.keys(changes).length === 0) {
+      router.back();
+      return;
+    }
+    const session = useAuthStore.getState().token;
+    savingRef.current = true;
     setSaving(true);
     try {
-      const result = await api.updateProfile(
-        userId,
-        name.trim(),
-        email.trim(),
-        phone.trim(),
-        newPassword || undefined
-      );
-      if (String(result.success) === '1') {
-        setUser({
-          id: userId,
-          name: name.trim(),
-          email: email.trim(),
-          // user_profile_update does not return the row; keep the photo that
-          // was picked up at sign-in instead of dropping it on every save.
-          avatarUrl: user?.avatarUrl,
-        });
-        if (newPassword) {
-          toast.success(t('validation.passwordSaved'), t('validation.passwordSavedSub'));
-        } else {
-          toast.success(t('edit.saved'), t('edit.savedSub'));
-        }
-        router.back();
-      } else {
-        toast.error(t('edit.failed'), result.msg || t('common.error'));
+      const saved = await saveProfileChanges(userId, changes);
+      if (!mounted.current || saved.status === 'stale') return;
+      if (saved.status === 'reauthenticate') {
+        toast.error(t('edit.failed'), 'Your password was updated, but the secure session could not be refreshed. Sign in again with your new password.');
+        router.replace('/auth/login');
+        return;
       }
+      setNewPassword('');
+      if (saved.passwordChanged) toast.success(t('validation.passwordSaved'), t('validation.passwordSavedSub'));
+      else toast.success(t('edit.saved'), t('edit.savedSub'));
+      router.back();
     } catch (e) {
+      const auth = useAuthStore.getState();
+      if (!mounted.current || auth.userId !== userId || auth.token !== session) return;
       toast.error(
         t('edit.error'),
         e instanceof Error ? e.message : t('edit.errorSub')
       );
     } finally {
-      setSaving(false);
+      savingRef.current = false;
+      if (mounted.current) setSaving(false);
     }
   };
 
@@ -145,6 +199,8 @@ export default function EditProfileScreen() {
           <Animated.View entering={FadeInDown.delay(80).duration(400)} style={{ gap: 14, marginBottom: 24 }}>
             <FloatingInput
               label={t('edit.name')}
+              editable={!saving}
+              maxLength={150}
               icon={User}
               value={name}
               onChangeText={(v) => {
@@ -157,6 +213,8 @@ export default function EditProfileScreen() {
             />
             <FloatingInput
               label={t('edit.email')}
+              editable={!saving}
+              maxLength={100}
               icon={Mail}
               value={email}
               onChangeText={(v) => {
@@ -171,6 +229,8 @@ export default function EditProfileScreen() {
             />
             <FloatingInput
               label={t('edit.phone')}
+              editable={!saving}
+              maxLength={50}
               icon={Phone}
               value={phone}
               onChangeText={setPhone}
@@ -180,6 +240,7 @@ export default function EditProfileScreen() {
             />
             <FloatingInput
               label={t('validation.newPassword')}
+              editable={!saving}
               sublabel={t('validation.newPasswordSub')}
               icon={Lock}
               value={newPassword}
@@ -227,6 +288,7 @@ export default function EditProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  loading: { marginTop: 40 },
   flex: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingTop: 24 },
   avatarSection: { alignItems: 'center', marginBottom: 28 },

@@ -63,6 +63,7 @@ export interface ApiAlbum {
   album_name: string;
   album_image: string;
   album_image_thumb?: string;
+  total_songs?: number | string;
   total_records?: string | number;
 }
 
@@ -120,6 +121,26 @@ export interface ApiUser {
   auth_id?: string;
   msg?: string;
   success?: string | number;
+}
+
+export interface ApiProfileChanges {
+  name?: string;
+  email?: string;
+  phone?: string;
+  password?: string;
+}
+
+export interface ApiProfileUpdateResult {
+  success: string | number;
+  msg: string;
+  user_id?: string | number;
+  name?: string;
+  email?: string;
+  phone?: string;
+  avatar_url?: string;
+  password_changed?: boolean;
+  token?: string;
+  auth_id?: string;
 }
 
 export interface ApiAppDetails {

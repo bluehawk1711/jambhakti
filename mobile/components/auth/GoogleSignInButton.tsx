@@ -1,10 +1,11 @@
 import { GOOGLE_CONFIG, isGoogleSignInConfigured } from '@/lib/api/apiConfig';
 import { api } from '@/lib/api/apiMethods';
 import { adoptCacheForUser } from '@/lib/api/appCache';
+import { takePendingDeepLink } from '@/lib/pendingDeepLink';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { useToast } from '@/components/ui/toast';
 import { useTranslation } from '@/lib/i18n';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import {
   GoogleSignin,
   isCancelledResponse,
@@ -103,18 +104,31 @@ function ConfiguredGoogleSignInButton() {
       try {
         const result = await api.googleLogin(idToken);
         const sessionToken = String(result.token ?? result.auth_id ?? '');
-        if (String(result.success) === '1' && result.user_id && sessionToken) {
+        const userId = String(result.user_id ?? '');
+        if (
+          String(result.success) === '1' &&
+          /^[1-9]\d*$/.test(userId) &&
+          /^[0-9a-f]{64}$/.test(sessionToken)
+        ) {
           login(
             {
-              id: String(result.user_id),
+              id: userId,
               name: result.name || '',
               email: result.email || '',
               avatarUrl: result.avatar_url || undefined,
             },
             sessionToken
           );
-          adoptCacheForUser(String(result.user_id));
-          router.replace('/(tabs)/(home)');
+          adoptCacheForUser(userId);
+          const pending = takePendingDeepLink();
+          router.replace((pending ?? '/(tabs)/(home)') as unknown as Href);
+          return;
+        }
+        if (String(result.success) === '1') {
+          toast.error(
+            t('auth.googleSignInFailed'),
+            'Google verified your account, but the server could not start a secure session. Please try again shortly.'
+          );
           return;
         }
         toast.error(

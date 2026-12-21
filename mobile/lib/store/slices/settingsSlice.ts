@@ -16,7 +16,7 @@ export interface SettingsSlice {
      * otherwise see `undefined`.
      */
     autoExpandMiniPlayer: boolean;
-    /** UI experiment: the existing floating pill or a conventional docked bar. */
+    /** UI preference: conventional docked navigation or an optional floating pill. */
     tabBarStyle: TabBarStyle;
   };
   /** Toggle between 'off' and 'one' (loop the current song). */
@@ -42,7 +42,7 @@ export const createSettingsSlice: StateCreator<
     shuffle: false,
     sleepTimer: null,
     autoExpandMiniPlayer: true,
-    tabBarStyle: 'floating',
+    tabBarStyle: 'docked',
   },
 
   // Shuffle and repeat are mutually exclusive: both active at once makes the

@@ -15,10 +15,11 @@ function isSessionToken(t: unknown): t is string {
   return typeof t === "string" && /^[0-9a-f]{64}$/.test(t);
 }
 
-interface User {
+export interface User {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   /** Google profile photo (https URL); absent for password accounts. */
   avatarUrl?: string;
 }
@@ -129,7 +130,7 @@ export const useAuthStore = create<AuthState>()(
           // Remove only this device; other devices keep their subscriptions.
           void apiRequest("delete_push_token", {
             user_id: userId,
-            token: pushToken,
+            push_token: pushToken,
           }).catch(() => {});
         }
         if (isSessionToken(current)) {

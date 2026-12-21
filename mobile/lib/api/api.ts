@@ -197,7 +197,7 @@ export async function apiRequest(
     ) {
       // Token rejected: drop the local session so the app returns to login
       // instead of looping on failing authenticated calls.
-      if (Number(first.success) === AUTH_EXPIRED) {
+      if (Number(first.success) === AUTH_EXPIRED && requestToken === authToken) {
         setApiAuthToken(null);
         onAuthExpired?.();
       }

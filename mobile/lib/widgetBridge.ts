@@ -6,8 +6,10 @@ import { playbackController } from './player/playbackController';
 let nowPlayingWidget: { updateSnapshot: (props: Record<string, unknown>) => void } | null = null;
 let quickPlayWidget: { updateSnapshot: (props: Record<string, unknown>) => void } | null = null;
 let unsubscribe: (() => void) | null = null;
+let interactionSubscription: { remove(): void } | null = null;
 
 export function initWidgets() {
+  destroyWidgets();
   try {
     // Lazy on purpose: the widget modules only resolve on platforms/builds that
     // support them, and the whole block is already guarded by try/catch.
@@ -18,7 +20,7 @@ export function initWidgets() {
     nowPlayingWidget = NowPlayingWidgetModule;
     quickPlayWidget = QuickPlayWidgetModule;
 
-    addUserInteractionListener((event) => {
+    interactionSubscription = addUserInteractionListener((event) => {
       const { target } = event;
 
       if (target === 'toggle') {
@@ -46,11 +48,14 @@ export function initWidgets() {
       pushToWidgets(state.getCurrentTrack(), state.playback.state === 'playing');
     });
   } catch {
+    destroyWidgets();
     // Widgets not available (Android or web)
   }
 }
 
 export function destroyWidgets() {
+  interactionSubscription?.remove();
+  interactionSubscription = null;
   unsubscribe?.();
   unsubscribe = null;
   nowPlayingWidget = null;

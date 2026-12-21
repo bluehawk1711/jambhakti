@@ -11,6 +11,7 @@ import { Suspense, use } from "react";
 
 import { EmptyState, ErrorState } from "@/components/site/ab/states";
 import { AdSlot } from "@/components/site/ad-slot";
+import { OpenInAppButton } from "@/components/site/open-in-app-button";
 import { SongList } from "@/components/site/song-list";
 import { Button } from "@/components/ui/button";
 import { toPlayableTrack } from "@/lib/site/mappers";
@@ -86,14 +87,17 @@ function AlbumContent({ params }: { params: Promise<{ id: string }> }) {
             {songs.length} song{songs.length === 1 ? "" : "s"}
             {first?.mp3_artist ? ` · ${first.mp3_artist}` : ""}
           </p>
-          <Button
-            className="h-10 gap-2 rounded-full px-5"
-            onClick={handlePlayAll}
-            disabled={songs.length === 0}
-          >
-            <Play className="size-4 fill-current" />
-            Play all
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              className="h-10 gap-2 rounded-full px-5"
+              onClick={handlePlayAll}
+              disabled={songs.length === 0}
+            >
+              <Play className="size-4 fill-current" />
+              Play all
+            </Button>
+            <OpenInAppButton path={`/album/${albumId}`} />
+          </div>
         </div>
       </header>
 

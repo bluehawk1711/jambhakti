@@ -12,6 +12,12 @@ import { triggerHaptic } from '@/hooks/useHaptics';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
 import { BackButton } from '@/components/ui/back-button';
 import { useAlbumSongs } from '@/lib/api/queries';
+import { ShareButton } from '@/components/ui/share';
+import {
+  createAlbumShareUrl,
+  createEntityShareContent,
+  createSearchShareUrl,
+} from '@/lib/shareContent';
 import { ParallaxScrollView } from '@/components/ui/parallax-scrollview';
 import { Text } from '@/components/ui/text';
 import { ErrorState } from '@/components/ui/skeleton';
@@ -39,10 +45,15 @@ export default function AlbumDetailScreen() {
   const { t } = useTranslation();
   const { onScrollWorklet } = useTabBarScrollSync();
 
-  const songsQuery = useAlbumSongs(id ? Number(id) : undefined);
+  const albumId = Number(id);
+  const validAlbumId = /^[1-9]\d{0,9}$/.test(String(id ?? '')) && Number.isSafeInteger(albumId);
+  const songsQuery = useAlbumSongs(validAlbumId ? albumId : undefined);
   const songs = songsQuery.data ?? [];
   const loading = songsQuery.isLoading;
   const hasError = songsQuery.isError && !loading;
+  const shareUrl = validAlbumId
+    ? createAlbumShareUrl(albumId)
+    : createSearchShareUrl(name);
 
   const handlePlayAll = () => {
     if (songs.length > 0) {
@@ -136,11 +147,32 @@ export default function AlbumDetailScreen() {
             >
               <Shuffle size={20} color={primary} />
             </TouchableOpacity>
+            <ShareButton
+              content={createEntityShareContent(
+                { title: name || t('albums.unknown'), url: shareUrl },
+                {
+                  listenOnline: t('share.openInApp'),
+                  openInApp: t('share.openInApp'),
+                  getApp: t('share.getApp'),
+                }
+              )}
+              label={t('contextMenu.share')}
+              variant="ghost"
+              size="icon"
+              iconSize={20}
+              showIcon
+            />
           </View>
         )}
 
         {/* Songs */}
-        {loading ? (
+        {!validAlbumId ? (
+          <ErrorState
+            title={t('common.error')}
+            message={t('share.openError')}
+            style={styles.errorState}
+          />
+        ) : loading ? (
           <View style={styles.loading}>
             <ActivityIndicator size="large" color={primary} />
           </View>
@@ -152,6 +184,12 @@ export default function AlbumDetailScreen() {
             onRetry={() => {
               songsQuery.refetch();
             }}
+            style={styles.errorState}
+          />
+        ) : songs.length === 0 ? (
+          <ErrorState
+            title={t('common.error')}
+            message={t('share.openError')}
             style={styles.errorState}
           />
         ) : (

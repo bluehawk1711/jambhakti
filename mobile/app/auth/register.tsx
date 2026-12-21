@@ -3,7 +3,7 @@ import { api } from '@/lib/api/apiMethods';
 import { isGoogleSignInConfigured } from '@/lib/api/apiConfig';
 import { useColor } from '@/hooks/useColor';
 import { useTranslation } from '@/lib/i18n';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -22,6 +22,7 @@ import { ApiUrlButton } from '@/components/ApiUrlButton';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { FloatingInput } from '@/components/ui/input';
 import { adoptCacheForUser, warmPublicCache } from '@/lib/api/appCache';
+import { takePendingDeepLink } from '@/lib/pendingDeepLink';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import {
@@ -122,7 +123,7 @@ export default function RegisterScreen() {
   const handleRegister = useCallback(async () => {
     const nextErrors: typeof errors = {};
     const nameError = validateName(name);
-    const emailError = validateEmail(email);
+    const emailError = validateEmail(email.trim());
     const passwordError = validatePassword(password);
     if (nameError) nextErrors.name = translateError(t, nameError);
     if (emailError) nextErrors.email = translateError(t, emailError);
@@ -136,17 +137,22 @@ export default function RegisterScreen() {
 
     setIsLoading(true);
     try {
-      const result = await api.register(name.trim(), email, password);
+      const result = await api.register(name.trim(), email.trim(), password);
       const sessionToken = String(result.token ?? result.auth_id ?? '');
+      const userId = String(result.user_id ?? '');
       // An empty token means the server could not create a session (see the
       // user_auth_issue guard in api.php). Signing in without one produces a
       // silent 401-on-everything loop, so treat it as a failure.
-      if (String(result.success) === '1' && result.user_id && sessionToken) {
+      if (
+        String(result.success) === '1' &&
+        /^[1-9]\d*$/.test(userId) &&
+        /^[0-9a-f]{64}$/.test(sessionToken)
+      ) {
         register(
           {
-            id: String(result.user_id),
+            id: userId,
             name: result.name || name.trim(),
-            email: result.email || email,
+            email: result.email || email.trim(),
             avatarUrl: result.avatar_url || undefined,
           },
           // The session token, not the user id (see login.tsx).
@@ -154,9 +160,17 @@ export default function RegisterScreen() {
         );
         // Re-key the guest warm-up payload to this user + refresh per-user
         // fields in the background — must happen before navigating to home.
-        adoptCacheForUser(String(result.user_id));
-        router.replace('/(tabs)/(home)');
+        adoptCacheForUser(userId);
+        const pending = takePendingDeepLink();
+        router.replace((pending ?? '/(tabs)/(home)') as unknown as Href);
       } else {
+        if (String(result.success) === '1') {
+          toast.error(
+            t('auth.register'),
+            'Your account was created, but the server could not start a secure session. Please sign in.'
+          );
+          return;
+        }
         // Show the backend's specific error message (e.g. "email already exists")
         // instead of a generic fallback so the user knows what to fix.
         const backendMsg = result.msg ?? '';

@@ -10,6 +10,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { useTranslation } from '@/lib/i18n';
 import { api } from '@/lib/api/apiMethods';
 import { useAuthStore } from '@/lib/store/useAuthStore';
+import { createBhajanShareContent } from '@/lib/shareContent';
 
 interface SongContextMenuProps {
   /** Null when no song is targeted (e.g. empty list) — renders nothing. */
@@ -87,10 +88,14 @@ export function SongContextMenu({
   };
 
   const handleShare = async () => {
-    const message = `Listen to "${song.title}" by ${song.artist} on Jambh Bhakti`;
+    const content = createBhajanShareContent(song, {
+      listenOnline: t('share.listenOnline'),
+      openInApp: t('share.openInApp'),
+      getApp: t('share.getApp'),
+    });
     try {
       const { Share } = await import('react-native');
-      await Share.share({ message, title: song.title });
+      await Share.share({ message: content.message ?? '', title: content.title });
     } catch {
       toast.error(t('common.error'), t('contextMenu.shareError'));
     }

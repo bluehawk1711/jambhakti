@@ -15,6 +15,8 @@ import type {
   ApiSong,
   ApiUser,
   ApiUserPlaylist,
+  ApiProfileChanges,
+  ApiProfileUpdateResult,
 } from "@/types/api";
 
 /** All 32 backend API methods (api.md). */
@@ -139,6 +141,11 @@ export const api = {
   getArtists: async (page = 1): Promise<ApiArtist[]> => {
     const data = await apiRequest("artist_list", { page });
     return extractList(data) as unknown as ApiArtist[];
+  },
+
+  getArtistById: async (artistId: number): Promise<ApiArtist | undefined> => {
+    const data = await apiRequest("artist_list", { artist_id: artistId });
+    return extractList(data)[0] as unknown as ApiArtist | undefined;
   },
 
   getArtistAlbums: async (
@@ -272,24 +279,22 @@ export const api = {
 
   getProfile: async (userId: string): Promise<ApiUser> => {
     const data = await apiRequest("user_profile", { user_id: userId });
-    return extractObject(data) as unknown as ApiUser;
+    const result = extractObject(data) as unknown as ApiUser;
+    if (Number(result.success) !== 1) throw new Error(result.msg || "Could not load your profile");
+    return result;
   },
 
   updateProfile: async (
     userId: string,
-    name: string,
-    email: string,
-    phone: string,
-    password?: string
-  ): Promise<{ msg: string; success: string }> => {
+    changes: ApiProfileChanges
+  ): Promise<ApiProfileUpdateResult> => {
+    const { password, ...fields } = changes;
     const data = await apiRequest("user_profile_update", {
       user_id: userId,
-      name,
-      email,
-      phone,
-      password: password ?? "",
+      ...fields,
+      ...(password !== undefined && password !== "" ? { password } : {}),
     });
-    return extractObject(data) as unknown as { msg: string; success: string };
+    return extractObject(data) as unknown as ApiProfileUpdateResult;
   },
 
   /**
@@ -554,10 +559,14 @@ export const api = {
   ): Promise<{ msg: string; success: string }> => {
     const data = await apiRequest("save_push_token", {
       user_id: userId,
-      token,
+      push_token: token,
       platform,
     });
-    return extractObject(data) as unknown as { msg: string; success: string };
+    const result = extractObject(data) as unknown as { msg: string; success: string };
+    if (Number(result.success) !== 1) {
+      throw new Error(result.msg || "Could not register this device for notifications");
+    }
+    return result;
   },
 
   /** Remove this device before revoking the session on logout. */
@@ -567,7 +576,7 @@ export const api = {
   ): Promise<{ msg: string; success: string }> => {
     const data = await apiRequest("delete_push_token", {
       user_id: userId,
-      token,
+      push_token: token,
     });
     return extractObject(data) as unknown as { msg: string; success: string };
   },

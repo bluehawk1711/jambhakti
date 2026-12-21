@@ -1,4 +1,4 @@
-import { Song } from '@/types/song';
+import type { Song } from '@/types/song';
 import { create } from 'zustand';
 import { devtools, persist, type PersistStorage, type StorageValue } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
@@ -52,6 +52,27 @@ type PersistedPlayerPartial = {
  * that rate would hammer AsyncStorage. Resume accuracy stays within a beat.
  */
 const POSITION_PERSIST_GRANULARITY = 5;
+
+/** Upgrade installs from the former floating default to the docked default. */
+function migrateTabBarDefault(
+  state: Record<string, unknown>,
+  version: number,
+): Record<string, unknown> {
+  if (version >= 4) return state;
+
+  const savedSettings = state.settings;
+  if (!savedSettings || typeof savedSettings !== 'object' || Array.isArray(savedSettings)) {
+    return state;
+  }
+
+  const settings = savedSettings as Record<string, unknown>;
+  if (settings.tabBarStyle !== 'floating') return state;
+
+  return {
+    ...state,
+    settings: { ...settings, tabBarStyle: 'docked' },
+  };
+}
 
 /**
  * PersistStorage that JSON-serializes once and skips writes whose serialized
@@ -121,7 +142,7 @@ export const usePlayerStore = create<RootStore>()(
           error: null,
         },
       }),
-      version: 3,
+      version: 4,
       migrate: (persisted: unknown, version: number) => {
         const state = persisted as Record<string, unknown>;
 
@@ -141,7 +162,7 @@ export const usePlayerStore = create<RootStore>()(
             ? tracks.findIndex((t) => t.id === legacy.currentSong?.id)
             : 0;
 
-          return {
+          return migrateTabBarDefault({
             queue: {
               tracks,
               currentIndex: currentIndex >= 0 ? currentIndex : 0,
@@ -161,14 +182,14 @@ export const usePlayerStore = create<RootStore>()(
               volume: legacy.volume ?? 1,
               error: null,
             },
-          } as unknown as PersistedPlayerPartial;
+          }, version) as unknown as PersistedPlayerPartial;
         }
 
         if (version < 3) {
           // v2 persisted playback as state 'idle' with duration/position 0 —
           // the source of the "-0:00 / stopped" display after relaunch.
           // Nothing recoverable there beyond the queue, so mark it paused.
-          return {
+          return migrateTabBarDefault({
             ...state,
             playback: {
               state: 'paused',
@@ -178,10 +199,10 @@ export const usePlayerStore = create<RootStore>()(
               volume: (state.playback as PersistedPlayerPartial['playback'] | undefined)?.volume ?? 1,
               error: null,
             },
-          } as unknown as PersistedPlayerPartial;
+          }, version) as unknown as PersistedPlayerPartial;
         }
 
-        return state as unknown as PersistedPlayerPartial;
+        return migrateTabBarDefault(state, version) as unknown as PersistedPlayerPartial;
       },
     }
   )

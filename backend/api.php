@@ -247,6 +247,14 @@ function build_song_row($mysqli, $data, $user_id, $file_path)
     ];
 }
 
+/** Matches album_songs visibility without fetching each album's song list. */
+function album_song_count_sql(): string
+{
+    return "(SELECT COUNT(*) FROM tbl_mp3 m
+        INNER JOIN tbl_category c ON c.cid = m.cat_id AND c.status = '1'
+        WHERE m.album_id = tbl_album.aid AND m.status = '1') AS total_songs";
+}
+
 $get_method = checkSignSalt($_POST['data']);
 
 // Enforce a locked minimum Android build on API access as well as in the
@@ -381,12 +389,13 @@ if ($get_method['method_name'] == 'home') {
 
     $jsonObj4 = [];
 
-    $query4 = "SELECT * FROM tbl_album WHERE status='1' ORDER BY tbl_album.`aid` DESC LIMIT $limit";
+    $query4 = "SELECT tbl_album.*, " . album_song_count_sql() . " FROM tbl_album WHERE status='1' ORDER BY tbl_album.`aid` DESC LIMIT $limit";
     $sql4 = mysqli_query($mysqli, $query4);
 
     while ($data4 = mysqli_fetch_assoc($sql4)) {
         $row4['aid'] = $data4['aid'];
         $row4['album_name'] = $data4['album_name'];
+        $row4['total_songs'] = (int)$data4['total_songs'];
         $row4['album_image'] = $file_path . 'images/' . $data4['album_image'];
         $row4['album_image_thumb'] =
             $file_path . 'images/thumbs/' . $data4['album_image'];
@@ -857,6 +866,44 @@ if ($get_method['method_name'] == 'home') {
     echo json_encode($set, JSON_UNESCAPED_UNICODE);
     die();
 } elseif ($get_method['method_name'] == 'artist_list') {
+    // Website/App Links use the public numeric artist id. Keep the paginated
+    // list contract intact while allowing a direct lookup for any artist.
+    if (array_key_exists('artist_id', $get_method)) {
+        $artist_id_input = $get_method['artist_id'];
+        $artist_id = is_int($artist_id_input) || is_string($artist_id_input)
+            ? filter_var(
+                $artist_id_input,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            )
+            : false;
+        $jsonObj = [];
+        if ($artist_id !== false) {
+            $artist_stmt = $mysqli->prepare(
+                'SELECT id, artist_name, artist_image FROM tbl_artist WHERE id = ? LIMIT 1'
+            );
+            if ($artist_stmt) {
+                $artist_stmt->bind_param('i', $artist_id);
+                if ($artist_stmt->execute()) {
+                    $artist = $artist_stmt->get_result()->fetch_assoc();
+                    if ($artist) {
+                        $jsonObj[] = [
+                            'id' => $artist['id'],
+                            'artist_name' => $artist['artist_name'],
+                            'artist_image' => $file_path . 'images/' . $artist['artist_image'],
+                            'artist_image_thumb' => $file_path . 'images/thumbs/' . $artist['artist_image'],
+                        ];
+                    }
+                }
+                $artist_stmt->close();
+            }
+        }
+        $set['ONLINE_MP3'] = $jsonObj;
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($set, JSON_UNESCAPED_UNICODE);
+        die();
+    }
+
     $query_rec =
         'SELECT COUNT(*) as num FROM tbl_artist ORDER BY tbl_artist.`id`';
 
@@ -906,7 +953,7 @@ if ($get_method['method_name'] == 'home') {
     $jsonObj = [];
 
     $query =
-        "SELECT * FROM tbl_album WHERE status='1' AND FIND_IN_SET(" .
+        "SELECT tbl_album.*, " . album_song_count_sql() . " FROM tbl_album WHERE status='1' AND FIND_IN_SET(" .
         $artist_id .
         ",tbl_album.artist_ids) ORDER BY tbl_album.`aid` DESC LIMIT $limit, $page_limit";
 
@@ -917,6 +964,7 @@ if ($get_method['method_name'] == 'home') {
 
         $row['aid'] = $data['aid'];
         $row['artist_ids'] = $data['artist_ids'];
+        $row['total_songs'] = (int)$data['total_songs'];
         $row['album_name'] = $data['album_name'];
         $row['album_image'] = $file_path . 'images/' . $data['album_image'];
         $row['album_image_thumb'] =
@@ -985,11 +1033,12 @@ if ($get_method['method_name'] == 'home') {
 
     $jsonObj = [];
 
-    $query = "SELECT * FROM tbl_album WHERE `status`='1' ORDER BY tbl_album.`aid` DESC LIMIT $limit, $page_limit";
+    $query = "SELECT tbl_album.*, " . album_song_count_sql() . " FROM tbl_album WHERE `status`='1' ORDER BY tbl_album.`aid` DESC LIMIT $limit, $page_limit";
     $sql = mysqli_query($mysqli, $query);
 
     while ($data = mysqli_fetch_assoc($sql)) {
         $row['total_records'] = $total_pages['num'];
+        $row['total_songs'] = (int)$data['total_songs'];
 
         $row['aid'] = $data['aid'];
         $row['album_name'] = $data['album_name'];
@@ -2058,6 +2107,25 @@ if ($get_method['method_name'] == 'home') {
 
     $set = ['ONLINE_MP3' => []];
 
+    // Validate the fields here as well as in each client. Older accounts may
+    // have passwords shorter than today's registration minimum, so sign-in
+    // only requires a non-empty password.
+    $input_error = '';
+    if ($email === '') {
+        $input_error = 'Enter your email address.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
+        $input_error = 'Enter a valid email address (for example, name@example.com).';
+    } elseif ($password === '') {
+        $input_error = 'Enter your password.';
+    }
+
+    if ($input_error !== '') {
+        $set['ONLINE_MP3'][] = ['msg' => $input_error, 'success' => '0'];
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($set, JSON_UNESCAPED_UNICODE);
+        die();
+    }
+
     // Rate limit: 10 failures per email and 30 attempts per IP, 15 min
     // windows. Stops credential stuffing against the song-app accounts.
     $ip = api_client_ip();
@@ -2075,7 +2143,7 @@ if ($get_method['method_name'] == 'home') {
                 'ONLINE_MP3' => [
                     [
                         'msg' =>
-                            'Too many login attempts. Please try again later.',
+                            'Too many sign-in attempts. Please wait 15 minutes before trying again.',
                         'success' => '0',
                     ],
                 ],
@@ -2088,27 +2156,45 @@ if ($get_method['method_name'] == 'home') {
 
     // Prepared statement — $email used to be interpolated straight into
     // the query, which allowed authentication bypass via SQL injection.
-    $avatar_select = user_avatar_column_exists($mysqli)
-        ? ', avatar_url'
-        : '';
-    $stmt = $mysqli->prepare(		"SELECT id, name, email, password, status{$avatar_select} FROM tbl_users
-			 WHERE email = ? AND (`user_type`='Normal' OR `user_type`='normal') AND `id` <> 0
-			 LIMIT 1"
-    );
-    $stmt->bind_param('s', $email);
-    $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
+    try {
+        $avatar_select = user_avatar_column_exists($mysqli)
+            ? ', avatar_url'
+            : '';
+        $stmt = $mysqli->prepare(
+            "SELECT id, name, email, password, status, user_type{$avatar_select} FROM tbl_users
+             WHERE email = ? AND LOWER(user_type) IN ('normal', 'google') AND id <> 0
+             LIMIT 1"
+        );
+        if (!$stmt) {
+            throw new RuntimeException('Could not prepare listener login lookup');
+        }
+        $stmt->bind_param('s', $email);
+        if (!$stmt->execute()) {
+            throw new RuntimeException('Could not execute listener login lookup');
+        }
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+    } catch (Throwable $e) {
+        error_log('[jambhakti] user_login lookup failed: ' . $e->getMessage());
+        header('Content-Type: application/json; charset=utf-8');
+        http_response_code(503);
+        echo json_encode(
+            ['ONLINE_MP3' => [['msg' => 'Sign-in is temporarily unavailable. Please try again shortly.', 'success' => '0']]],
+            JSON_UNESCAPED_UNICODE
+        );
+        die();
+    }
 
     if (!$row) {
         user_auth_rate_hit($email_key, 900);
         $set['ONLINE_MP3'][] = [
-            'msg' => $app_lang['email_not_found'],
+            'msg' => 'No account was found for this email. Check the address or create an account.',
             'success' => '0',
         ];
     } elseif ($row['status'] != 1) {
+        user_auth_rate_hit($email_key, 900);
         $set['ONLINE_MP3'][] = [
-            'msg' => $app_lang['account_deactive'],
+            'msg' => 'This account is suspended. Please contact support.',
             'success' => '0',
         ];
     } else {
@@ -2116,8 +2202,11 @@ if ($get_method['method_name'] == 'home') {
 
         if (!$pw_verify['ok']) {
             user_auth_rate_hit($email_key, 900);
+            $is_google_account = strtolower((string) ($row['user_type'] ?? '')) === 'google';
             $set['ONLINE_MP3'][] = [
-                'msg' => $app_lang['invalid_password'],
+                'msg' => $is_google_account
+                    ? 'This account was created with Google. Choose Continue with Google to sign in. If you want password sign-in, set a password in Profile after signing in.'
+                    : 'That password does not match this account. Check it and try again, or use Forgot password to reset it.',
                 'success' => '0',
             ];
         } else {
@@ -2128,39 +2217,68 @@ if ($get_method['method_name'] == 'home') {
                 $pw_verify['needs_upgrade'] &&
                 !empty($pw_verify['upgraded_hash'])
             ) {
-                $up = $mysqli->prepare(
-                    'UPDATE tbl_users SET password = ? WHERE id = ?'
-                );
-                $up->bind_param('si', $pw_verify['upgraded_hash'], $user_id);
-                $up->execute();
-                $up->close();
+                try {
+                    $up = $mysqli->prepare(
+                        'UPDATE tbl_users SET password = ? WHERE id = ?'
+                    );
+                    if ($up) {
+                        $up->bind_param('si', $pw_verify['upgraded_hash'], $user_id);
+                        $up->execute();
+                        $up->close();
+                    }
+                } catch (Throwable $e) {
+                    // A legacy hash upgrade is best-effort; the verified
+                    // password still grants this login if the write fails.
+                    error_log('[jambhakti] user_login password upgrade failed: ' . $e->getMessage());
+                }
             }
 
             // Active log (prepared; was string-interpolated).
-            $now = time();
-            $chk = $mysqli->prepare(
-                'SELECT id FROM tbl_active_log WHERE user_id = ? LIMIT 1'
-            );
-            $chk->bind_param('i', $user_id);
-            $chk->execute();
-            $has_log = $chk->get_result()->num_rows > 0;
-            $chk->close();
+            try {
+                $now = time();
+                $chk = $mysqli->prepare(
+                    'SELECT id FROM tbl_active_log WHERE user_id = ? LIMIT 1'
+                );
+                if (!$chk) {
+                    throw new RuntimeException('Could not prepare active log lookup');
+                }
+                $chk->bind_param('i', $user_id);
+                if (!$chk->execute()) {
+                    throw new RuntimeException('Could not execute active log lookup');
+                }
+                $has_log = $chk->get_result()->num_rows > 0;
+                $chk->close();
 
-            if ($has_log) {
-                $lg = $mysqli->prepare(
-                    'UPDATE tbl_active_log SET date_time = ? WHERE user_id = ?'
-                );
-                $lg->bind_param('ii', $now, $user_id);
-            } else {
-                $lg = $mysqli->prepare(
-                    'INSERT INTO tbl_active_log (user_id, date_time) VALUES (?, ?)'
-                );
-                $lg->bind_param('ii', $user_id, $now);
+                if ($has_log) {
+                    $lg = $mysqli->prepare(
+                        'UPDATE tbl_active_log SET date_time = ? WHERE user_id = ?'
+                    );
+                    if (!$lg) {
+                        throw new RuntimeException('Could not prepare active log update');
+                    }
+                    $lg->bind_param('ii', $now, $user_id);
+                } else {
+                    $lg = $mysqli->prepare(
+                        'INSERT INTO tbl_active_log (user_id, date_time) VALUES (?, ?)'
+                    );
+                    if (!$lg) {
+                        throw new RuntimeException('Could not prepare active log insert');
+                    }
+                    $lg->bind_param('ii', $user_id, $now);
+                }
+                $lg->execute();
+                $lg->close();
+            } catch (Throwable $e) {
+                // Analytics/bookkeeping failures must not reject valid login.
+                error_log('[jambhakti] user_login active log failed: ' . $e->getMessage());
             }
-            $lg->execute();
-            $lg->close();
 
-            $token = user_auth_issue($mysqli, $user_id);
+            try {
+                $token = user_auth_issue($mysqli, $user_id);
+            } catch (Throwable $e) {
+                error_log('[jambhakti] user_login token issue failed: ' . $e->getMessage());
+                $token = '';
+            }
 
             // user_auth_issue() returns '' if tbl_user_tokens is missing
             // or the insert failed (e.g. the DB user lacks CREATE on a
@@ -2526,99 +2644,21 @@ if ($get_method['method_name'] == 'home') {
     );
     die();
 } elseif ($get_method['method_name'] == 'user_profile') {
-    $jsonObj = [];
-
-    $user_id = $get_method['user_id'];
-    $qry = "SELECT * FROM tbl_users WHERE id = '" . intval($user_id) . "'";
-    $result = mysqli_query($mysqli, $qry);
-
-    $row = mysqli_fetch_assoc($result);
-
-    $data['success'] = '1';
-    $data['user_id'] = $row['id'];
-    $data['name'] = $row['name'];
-    $data['email'] = $row['email'] != '' ? $row['email'] : '';
-    $data['phone'] = $row['phone'] != '' ? $row['phone'] : '';
-    $data['avatar_url'] = (string) ($row['avatar_url'] ?? '');
-
-    array_push($jsonObj, $data);
-
-    $set['ONLINE_MP3'] = $jsonObj;
-
+    require_once __DIR__ . '/includes/user_profile.php';
+    try {
+        $profile = user_profile_row($mysqli, (int)($get_method['user_id'] ?? 0));
+        $set['ONLINE_MP3'][] = $profile && (int)$profile['status'] === 1
+            ? user_profile_payload($profile) + ['success' => '1']
+            : ['success' => '0', 'msg' => 'Your account is unavailable. Please sign in again.'];
+    } catch (Throwable $error) {
+        $set['ONLINE_MP3'][] = ['success' => '0', 'msg' => 'Could not load your profile. Please try again.'];
+    }
     header('Content-Type: application/json; charset=utf-8');
-    echo $val = json_encode($set, JSON_UNESCAPED_UNICODE);
+    echo json_encode($set, JSON_UNESCAPED_UNICODE);
     die();
 } elseif ($get_method['method_name'] == 'user_profile_update') {
-    $jsonObj = [];
-
-    $user_id_safe = intval($get_method['user_id']);
-    $sql = "SELECT * FROM tbl_users WHERE `id` = '" . $user_id_safe . "'";
-    $result = mysqli_query($mysqli, $sql);
-    $row = mysqli_fetch_assoc($result);
-
-    if (!filter_var($get_method['email'], FILTER_VALIDATE_EMAIL)) {
-        $set['ONLINE_MP3'][] = [
-            'msg' => $app_lang['invalid_email_format'],
-            'success' => '0',
-        ];
-
-        header('Content-Type: application/json; charset=utf-8');
-        $json = json_encode($set);
-        echo $json;
-        exit();
-    } elseif (
-        $row['email'] == $get_method['email'] and
-        $row['id'] != $user_id_safe
-    ) {
-        $set['ONLINE_MP3'][] = [
-            'msg' => $app_lang['email_exist'],
-            'success' => '0',
-        ];
-    } else {
-        $data = [
-            'name' => cleanInput($get_method['name']),
-            'email' => trim($get_method['email']),
-            'phone' => cleanInput($get_method['phone']),
-        ];
-
-        $password_changed = false;
-        if ($get_method['password'] != '') {
-            $data = array_merge($data, [
-                'password' => hash_password(trim($get_method['password'])),
-            ]);
-            $password_changed = true;
-        }
-
-        $user_edit = Update(
-            'tbl_users',
-            $data,
-            "WHERE id = '" . $user_id_safe . "'"
-        );
-
-        // A password change must invalidate every other session, or a
-        // stolen token keeps working for the full 30-day TTL — which is
-        // exactly why someone changes their password. forgot_pass already
-        // does this; this path did not.
-        if ($password_changed) {
-            user_auth_revoke_all($mysqli, $user_id_safe);
-            $fresh_token = user_auth_issue($mysqli, $user_id_safe);
-            $set['ONLINE_MP3'][] = [
-                'msg' => $app_lang['update_success'],
-                'token' => $fresh_token,
-                'auth_id' => $fresh_token,
-                'success' => '1',
-            ];
-            header('Content-Type: application/json; charset=utf-8');
-            echo json_encode($set, JSON_UNESCAPED_UNICODE);
-            die();
-        }
-
-        $set['ONLINE_MP3'][] = [
-            'msg' => $app_lang['update_success'],
-            'success' => '1',
-        ];
-    }
-
+    require_once __DIR__ . '/includes/user_profile.php';
+    $set['ONLINE_MP3'][] = user_profile_update($mysqli, (int)($get_method['user_id'] ?? 0), $get_method);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($set, JSON_UNESCAPED_UNICODE);
     die();
@@ -3190,8 +3230,10 @@ HTML;
     echo json_encode($set, JSON_UNESCAPED_UNICODE);
     die();
 } elseif ($get_method['method_name'] == 'save_push_token') {
+    require_once __DIR__ . '/includes/push_devices.php';
     $user_id = intval($get_method['user_id']);
-    $token = trim((string)($get_method['token'] ?? ''));
+    // `token` is reserved for the authenticated user's session token.
+    $token = trim((string)($get_method['push_token'] ?? ''));
     $platform = strtolower(trim((string)($get_method['platform'] ?? '')));
 
     if ($user_id <= 0 || $token === '' || strlen($token) > 255) {
@@ -3211,6 +3253,16 @@ HTML;
         ];
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode($set);
+        die();
+    }
+
+    try {
+        push_ensure_device_table($mysqli);
+    } catch (Throwable $error) {
+        error_log('Push registration schema: ' . $error->getMessage());
+        http_response_code(503);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ONLINE_MP3' => [['success' => '0', 'msg' => 'Notification registration is temporarily unavailable. Please try again later.']]]);
         die();
     }
 
@@ -3237,7 +3289,7 @@ HTML;
     die();
 } elseif ($get_method['method_name'] == 'delete_push_token') {
     $user_id = intval($get_method['user_id']);
-    $token = trim((string)($get_method['token'] ?? ''));
+    $token = trim((string)($get_method['push_token'] ?? ''));
 
     if ($user_id <= 0 || $token === '') {
         $set['ONLINE_MP3'][] = ['msg' => 'Invalid parameters !', 'success' => '0'];

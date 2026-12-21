@@ -81,14 +81,15 @@ export default function TermsScreen() {
   return (
     <LegalScreen
       titleKey="legal.termsTitle"
-      introKey="legal.acceptance"
-      updated="2026-01-01"
+      introKey="legal.termsIntro"
+      updated="2026-12-16"
       sections={[
         { heading: t('legal.acceptance'), body: t('legal.acceptanceBody') },
         { heading: t('legal.useLicense'), body: t('legal.useLicenseBody') },
         { heading: t('legal.userAccounts'), body: t('legal.userAccountsBody') },
         { heading: t('legal.content'), body: t('legal.contentBody') },
         { heading: t('legal.subscriptions'), body: t('legal.subscriptionsBody') },
+        { heading: t('legal.availability'), body: t('legal.availabilityBody') },
         { heading: t('legal.liability'), body: t('legal.liabilityBody') },
         { heading: t('legal.changes'), body: t('legal.changesBody') },
         { heading: t('legal.contact'), body: t('legal.contactBody') },

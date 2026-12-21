@@ -32,6 +32,7 @@ export function ForceUpdateModal() {
   const foreground = useColor('foreground');
   const card = useColor('card');
   const primary = useColor('primary');
+  const primaryForeground = useColor('primaryForeground');
   const muted = useColor('mutedForeground');
   const overlay = useColor('overlay');
 
@@ -106,8 +107,13 @@ export function ForceUpdateModal() {
             label={t('update.now', 'Update now')}
             onPress={handleUpdate}
             size="lg"
+            animation={false}
             style={styles.updateButton}
-          />
+          >
+            <Text style={[styles.updateButtonText, { color: primaryForeground }]}>
+              {t('update.now', 'Update now')}
+            </Text>
+          </Button>
           {canDismiss && (
             <TouchableOpacity
               style={styles.cancelButton}
@@ -167,6 +173,11 @@ const styles = StyleSheet.create({
   updateButton: {
     width: '100%',
     marginBottom: 12,
+  },
+  updateButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
   },
   cancelButton: {
     minHeight: 44,

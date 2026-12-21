@@ -210,37 +210,56 @@ export async function POST(request: Request): Promise<Response> {
   // On login/register, move the token out of the response body and into an
   // HttpOnly cookie so it never becomes readable by page script.
   let outbound: unknown = inner;
-  if (AUTH_METHODS.has(method) && Array.isArray(inner) && inner.length > 0) {
-    const first = inner[0];
-    if (typeof first === "object" && first !== null) {
-      const row = { ...(first as Record<string, unknown>) };
-      const success = Number(row.success ?? 1);
+  const isAuthMethod = AUTH_METHODS.has(method);
+  const profilePasswordChanged =
+    method === "user_profile_update" &&
+    typeof incoming.password === "string" &&
+    incoming.password.trim() !== "";
+  if (isAuthMethod || method === "user_profile_update") {
+    if (!Array.isArray(inner) || inner.length === 0 || typeof inner[0] !== "object" || inner[0] === null) {
+      return failure("The authentication service returned an incomplete response. Please try again.");
+    }
 
-      // A rejected sign-in (unknown email, wrong password, suspended
-      // account) answers with success:"0" and a message. For the auth
-      // methods that IS a failure, so report it as one: the client then
-      // shows "Account not found" instead of treating the rejection row as
-      // a user object with no id.
-      if (Number.isFinite(success) && success < 1) {
-        return failure(String(row.msg ?? "Authentication failed"), 200, success);
-      }
+    const row = { ...(inner[0] as Record<string, unknown>) };
+    const success = Number(row.success);
 
-      const token = typeof row.token === "string" ? row.token : "";
+    // A rejected sign-in (unknown email, wrong password, suspended account)
+    // answers with success:"0" and a message. Preserve that full message.
+    if (Number.isFinite(success) && success < 1) {
+      return failure(String(row.msg ?? "Authentication failed. Please check your details and try again."), 200, success);
+    }
 
-      if (token) {
-        jar.set(SITE_TOKEN_COOKIE, token, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "lax",
-          path: "/",
-          maxAge: SITE_TOKEN_MAX_AGE,
-        });
-      }
+    const token = typeof row.token === "string" ? row.token : "";
+    const userId = Number(row.user_id);
+    if (!Number.isFinite(success) || success !== 1) {
+      return failure("The authentication service returned an incomplete response. Please try again.");
+    }
+    const validToken = /^[0-9a-f]{64}$/.test(token);
+    if (isAuthMethod && (!Number.isFinite(userId) || userId <= 0 || !validToken)) {
+      return failure(
+        method === "user_register"
+          ? "Your account was created, but the server could not start a secure session. Please sign in."
+          : "The server could not start a secure sign-in session. Please try again shortly.",
+      );
+    }
 
+    if (profilePasswordChanged && !validToken) {
+      return failure("Your password was updated, but the secure session could not be refreshed. Sign in again with your new password.");
+    }
+
+    if (token.length > 0) {
+      jar.set(SITE_TOKEN_COOKIE, token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: SITE_TOKEN_MAX_AGE,
+      });
       delete row.token;
       delete row.auth_id;
-      outbound = [row, ...inner.slice(1)];
     }
+
+    outbound = [row, ...inner.slice(1)];
   }
 
   const body: SiteProxyResponse = { ok: true, data: outbound };

@@ -105,6 +105,7 @@ function EditProfileForm({
   const router = useRouter();
   const { t } = useTranslation();
   const signIn = useSiteUser((s) => s.signIn);
+  const signOut = useSiteUser((s) => s.signOut);
   const update = useSiteProfileUpdate();
 
   const [name, setName] = useState(initial.name);
@@ -124,6 +125,12 @@ function EditProfileForm({
     event.preventDefault();
     setTouched(true);
     if (name.trim().length === 0 || !EMAIL_RE.test(email.trim())) return;
+    if (password.trim() && (password.trim().length < 8 || password.trim().length > 200)) {
+      toast.error(t("edit.failed"), {
+        description: "Password must be between 8 and 200 characters.",
+      });
+      return;
+    }
     if (!user) return;
 
     update.mutate(
@@ -155,12 +162,15 @@ function EditProfileForm({
           router.push("/profile");
         },
         onError: (error) => {
-          toast.error(t("edit.failed"), {
-            description:
-              error instanceof SiteApiError
-                ? error.message
-                : t("edit.errorSub"),
-          });
+          const message = error instanceof SiteApiError ? error.message : t("edit.errorSub");
+          toast.error(t("edit.failed"), { description: message });
+          if (
+            error instanceof SiteApiError &&
+            /password was updated/i.test(error.message)
+          ) {
+            signOut();
+            router.replace("/");
+          }
         },
       },
     );
@@ -229,6 +239,8 @@ function EditProfileForm({
               id="edit-password"
               type="password"
               autoComplete="new-password"
+              minLength={8}
+              maxLength={200}
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

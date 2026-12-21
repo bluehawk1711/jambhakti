@@ -3,7 +3,7 @@ import { api } from '@/lib/api/apiMethods';
 import { isGoogleSignInConfigured } from '@/lib/api/apiConfig';
 import { useColor } from '@/hooks/useColor';
 import { useTranslation } from '@/lib/i18n';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -22,11 +22,12 @@ import { ApiUrlButton } from '@/components/ApiUrlButton';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { FloatingInput } from '@/components/ui/input';
 import { adoptCacheForUser, warmPublicCache } from '@/lib/api/appCache';
+import { takePendingDeepLink } from '@/lib/pendingDeepLink';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import {
   validateEmail,
-  validatePassword,
+  validateLoginPassword,
   translateError,
 } from '@/lib/validation';
 import { ELEVATION, GRADIENTS, RADIUS, SPACING, TOUCH_TARGET } from '@/theme/globals';
@@ -103,8 +104,8 @@ export default function LoginScreen() {
   }, []);
 
   const handleLogin = useCallback(async () => {
-    const emailError = validateEmail(email);
-    const passwordError = validatePassword(password);
+    const emailError = validateEmail(email.trim());
+    const passwordError = validateLoginPassword(password);
     const nextErrors: typeof errors = {};
     if (emailError) nextErrors.email = translateError(t, emailError);
     if (passwordError) nextErrors.password = translateError(t, passwordError);
@@ -117,15 +118,20 @@ export default function LoginScreen() {
 
     setIsLoading(true);
     try {
-      const result = await api.login(email, password);
+      const result = await api.login(email.trim(), password);
       const sessionToken = String(result.token ?? result.auth_id ?? '');
+      const userId = String(result.user_id ?? '');
       // An empty token means the server could not create a session (see the
       // user_auth_issue guard in api.php). Signing in without one produces a
       // silent 401-on-everything loop, so treat it as a failure.
-      if (String(result.success) === '1' && result.user_id && sessionToken) {
+      if (
+        String(result.success) === '1' &&
+        /^[1-9]\d*$/.test(userId) &&
+        /^[0-9a-f]{64}$/.test(sessionToken)
+      ) {
         login(
           {
-            id: String(result.user_id),
+            id: userId,
             name: result.name || '',
             email: result.email || email,
             avatarUrl: result.avatar_url || undefined,
@@ -136,11 +142,18 @@ export default function LoginScreen() {
         );
         // Re-key the guest warm-up payload to this user + refresh per-user
         // fields in the background — must happen before navigating to home.
-        adoptCacheForUser(String(result.user_id));
-        router.replace('/(tabs)/(home)');
+        adoptCacheForUser(userId);
+        const pending = takePendingDeepLink();
+        router.replace((pending ?? '/(tabs)/(home)') as unknown as Href);
       } else {
-        // Show the backend's specific error message (e.g. "email already exists")
-        // instead of a generic fallback so the user knows what to fix.
+        if (String(result.success) === '1') {
+          toast.error(
+            t('auth.login'),
+            'The server could not start a secure sign-in session. Please try again shortly.'
+          );
+          return;
+        }
+        // Keep the backend's full explanation so the user knows what to fix.
         const backendMsg = result.msg ?? '';
         if (backendMsg) {
           toast.error(t('auth.login'), backendMsg);
