@@ -1,0 +1,16 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.jambhbhakti.app",
+      "sha256_cert_fingerprints": [
+        "19:28:D4:AE:7B:76:9B:06:C1:DC:AF:6E:8B:38:46:CB:C2:05:D8:19:7F:E6:71:95:5F:81:0A:BD:2C:71:D7:67",
+        "D3:82:5F:5E:4D:AA:4B:81:B8:A4:B6:FC:52:0A:05:0A:BB:77:17:BF:0D:F2:5D:F5:47:AC:5E:6A:FF:4D:DA:1C",
+        "1A:B3:20:DD:C0:B4:77:82:3A:DA:A0:2C:D5:16:C7:FB:66:BE:6C:70:FD:C4:A4:0B:D7:03:23:16:1C:04:80:E4",
+        "56:4E:91:D3:F6:76:A2:C5:2D:DE:11:5E:87:8D:2E:D6:05:17:FF:C6:25:45:24:3D:83:E7:9B:A9:51:8E:D6:E1",
+        "FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C"
+      ]
+    }
+  }
+]

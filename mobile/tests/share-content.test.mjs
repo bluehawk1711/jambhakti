@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { APP_PLAY_STORE_URL, MUSIC_WEB_URL, createBhajanShareContent, createSongDeepLink, buildNativeShareContent } from '../lib/shareContent.ts';
+import {
+  APP_PLAY_STORE_URL,
+  MUSIC_WEB_URL,
+  buildNativeShareContent,
+  createBhajanShareContent,
+  createEntityShareContent,
+  createSongShareUrl,
+} from '../lib/shareContent.ts';
 
 const labels = { listenOnline: 'Find this bhajan online:', getApp: 'Get Jambh Bhakti on Google Play:' };
 
@@ -17,19 +24,20 @@ test('bhajan shares contain a public web search link and the correct Android app
   assert.equal(new URL(urls[1]).searchParams.get('id'), 'com.jambhbhakti.app');
 });
 
-test('songs with an id share an app deep link instead of the web search link', () => {
+test('songs with an id share an HTTPS website URL instead of a custom scheme', () => {
   const content = createBhajanShareContent(
     { title: 'Bhajan', artist: 'Singer', apiId: 42 },
-    { ...labels, openInApp: 'Listen in Jambh Bhakti app:' },
+    { ...labels, openInApp: 'Listen on Jambh Bhakti:' },
   );
   assert.ok(content.message.includes('Bhajan — Singer'));
-  assert.ok(content.message.includes(`Listen in Jambh Bhakti app:\n${createSongDeepLink(42)}`));
-  assert.equal(createSongDeepLink(42), 'jambhbhakti://song/42');
+  assert.ok(content.message.includes(`Listen on Jambh Bhakti:\n${createSongShareUrl(42)}`));
+  assert.equal(createSongShareUrl(42), 'https://music.jambhbhakti.com/song/42');
+  assert.equal(content.message.includes('jambhbhakti://'), false);
   assert.equal(content.message.includes('/search'), false);
   assert.ok(content.message.includes(APP_PLAY_STORE_URL));
   for (const platform of ['ios', 'android']) {
     const shared = buildNativeShareContent(content, platform);
-    assert.ok(shared.message.includes('jambhbhakti://song/42'));
+    assert.ok(shared.message.includes('https://music.jambhbhakti.com/song/42'));
   }
 });
 
@@ -49,6 +57,16 @@ test('song sharing never includes signed audio URLs or local file paths', () => 
     streamUrl: 'https://api.example.com/stream.php?token=another', localUri: 'file:///private/music.mp3',
   }, labels);
   assert.equal(/stream\.php|token=|file:\/\/|private/.test(content.message), false);
+});
+
+test('entity shares use the HTTPS website URL and Play Store fallback', () => {
+  const content = createEntityShareContent(
+    { title: 'Album', artist: 'Singer', url: 'https://music.jambhbhakti.com/album/7' },
+    { listenOnline: 'Find online:', openInApp: 'Listen on Jambh Bhakti:', getApp: 'Get app:' },
+  );
+  assert.ok(content.message.includes('Listen on Jambh Bhakti:\nhttps://music.jambhbhakti.com/album/7'));
+  assert.ok(content.message.includes(APP_PLAY_STORE_URL));
+  assert.equal(content.message.includes('jambhbhakti://'), false);
 });
 
 test('Android URL shares include the URL in the message once', () => {

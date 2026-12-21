@@ -143,6 +143,11 @@ export const api = {
     return extractList(data) as unknown as ApiArtist[];
   },
 
+  getArtistById: async (artistId: number): Promise<ApiArtist | undefined> => {
+    const data = await apiRequest("artist_list", { artist_id: artistId });
+    return extractList(data)[0] as unknown as ApiArtist | undefined;
+  },
+
   getArtistAlbums: async (
     artistId: number,
     page = 1

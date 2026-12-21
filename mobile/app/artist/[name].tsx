@@ -10,6 +10,14 @@ import { triggerHaptic } from '@/hooks/useHaptics';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
 import { BackButton } from '@/components/ui/back-button';
 import { useArtistSongs } from '@/lib/api/queries';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api/apiMethods';
+import { ShareButton } from '@/components/ui/share';
+import {
+  createArtistShareUrl,
+  createEntityShareContent,
+  createSearchShareUrl,
+} from '@/lib/shareContent';
 import { ParallaxScrollView } from '@/components/ui/parallax-scrollview';
 import { Text } from '@/components/ui/text';
 import { ErrorState, SongSkeleton } from '@/components/ui/skeleton';
@@ -22,7 +30,9 @@ import { RADIUS, SPACING } from '@/theme/globals';
  * avatar since the API does not return per-artist artwork here.
  */
 export default function ArtistDetailScreen() {
-  const { name } = useLocalSearchParams<{ name: string }>();
+  const { name } = useLocalSearchParams<{ name?: string }>();
+  const rawName = typeof name === 'string' ? name.trim() : '';
+  const numericId = /^[1-9]\d{0,9}$/.test(rawName) ? Number(rawName) : null;
   const insets = useSafeAreaInsets();
   const background = useColor('background');
   const foreground = useColor('foreground');
@@ -35,10 +45,34 @@ export default function ArtistDetailScreen() {
   const { t } = useTranslation();
   const { onScrollWorklet } = useTabBarScrollSync();
 
-  const songsQuery = useArtistSongs(name);
+  // Website links use /artist/<numeric id>; the songs API keys on the name.
+  // Resolve the id through the artist list (numeric deep links) and also use
+  // the match to get the numeric id for sharing from name-based routes.
+  const artistsQuery = useQuery({
+    queryKey: ['artist-resolve', rawName],
+    queryFn: async () => {
+      if (numericId != null) return api.getArtistById(numericId);
+      return (await api.getArtists(1)).find((artist) => artist.artist_name === rawName);
+    },
+    enabled: rawName.length > 0,
+    staleTime: 15 * 60 * 1000,
+  });
+  const matchedArtist = artistsQuery.data;
+  const artistName =
+    numericId != null ? matchedArtist?.artist_name : rawName || matchedArtist?.artist_name;
+  const artistId = matchedArtist?.id;
+  const songsQuery = useArtistSongs(artistName);
   const songs = songsQuery.data ?? [];
-  const loading = songsQuery.isLoading;
-  const hasError = songsQuery.isError && !loading;
+  const loading = songsQuery.isLoading || (numericId != null && artistsQuery.isLoading);
+  const notFound =
+    !rawName || (numericId != null && artistsQuery.isSuccess && !matchedArtist);
+  const hasError =
+    (songsQuery.isError && !loading) ||
+    (numericId != null && artistsQuery.isError) ||
+    notFound;
+  const shareUrl = artistId
+    ? createArtistShareUrl(artistId)
+    : createSearchShareUrl(artistName || rawName);
 
   const handlePlayAll = () => {
     if (songs.length > 0) {
@@ -84,7 +118,7 @@ export default function ArtistDetailScreen() {
                 style={[styles.heroTitle, { color: foreground }]}
                 numberOfLines={2}
               >
-                {name || t('artists.unknown')}
+                {artistName || t('artists.unknown')}
               </Text>
               <Text variant="caption" style={[styles.heroCount, { color: muted }]}>
                 {`${songs.length} ${t('common.songs')}`}
@@ -115,6 +149,21 @@ export default function ArtistDetailScreen() {
             >
               <Shuffle size={20} color={primary} />
             </TouchableOpacity>
+            <ShareButton
+              content={createEntityShareContent(
+                { title: artistName || t('artists.unknown'), url: shareUrl },
+                {
+                  listenOnline: t('share.openInApp'),
+                  openInApp: t('share.openInApp'),
+                  getApp: t('share.getApp'),
+                }
+              )}
+              label={t('contextMenu.share')}
+              variant="ghost"
+              size="icon"
+              iconSize={20}
+              showIcon
+            />
           </View>
         )}
 
@@ -126,11 +175,21 @@ export default function ArtistDetailScreen() {
         ) : hasError ? (
           <ErrorState
             title={t('common.error')}
-            message={songsQuery.error?.message}
+            message={
+              songsQuery.error?.message ??
+              (notFound ? t('share.openError') : t('common.error'))
+            }
             retryLabel={t('common.retry')}
             onRetry={() => {
-              songsQuery.refetch();
+              void songsQuery.refetch();
+              if (numericId != null) void artistsQuery.refetch();
             }}
+            style={styles.errorState}
+          />
+        ) : songs.length === 0 ? (
+          <ErrorState
+            title={t('common.error')}
+            message={t('share.openError')}
             style={styles.errorState}
           />
         ) : (

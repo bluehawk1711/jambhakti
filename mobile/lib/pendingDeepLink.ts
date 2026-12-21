@@ -1,15 +1,21 @@
-/**
- * Song id from a shared deep link that arrived while the user was signed out.
- * Kept in memory only: it is consumed once by the next successful sign-in.
- */
-let pendingSongId: number | null = null;
+import type { DeepLinkTarget } from '@/lib/deepLinks';
 
-export function setPendingSongId(songId: number): void {
-  pendingSongId = songId;
+/**
+ * Route from a shared deep link that arrived while onboarding or sign-in was
+ * still pending. Kept in memory only and consumed once after authentication.
+ */
+let pendingDeepLink: DeepLinkTarget | null = null;
+
+export function setPendingDeepLink(target: DeepLinkTarget): void {
+  pendingDeepLink = {
+    type: target.type,
+    pathname: target.pathname,
+    ...(target.params ? { params: { ...target.params } } : {}),
+  };
 }
 
-export function takePendingSongId(): number | null {
-  const songId = pendingSongId;
-  pendingSongId = null;
-  return songId;
+export function takePendingDeepLink(): DeepLinkTarget | null {
+  const target = pendingDeepLink;
+  pendingDeepLink = null;
+  return target;
 }

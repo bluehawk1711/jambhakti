@@ -7,7 +7,8 @@
  */
 
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { Disc3, Heart, ListMusic, Mic, Music2, Clock, Play } from "lucide-react";
 
 import { AdSlot } from "@/components/site/ad-slot";
@@ -29,12 +30,38 @@ const SECTIONS = [
 ];
 
 export default function LibraryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-screen-2xl space-y-6">
+          <div className="h-40 animate-pulse rounded-2xl bg-muted" />
+        </div>
+      }
+    >
+      <LibraryContent />
+    </Suspense>
+  );
+}
+
+function LibraryContent() {
   const userId = useSiteUser((s) => s.user?.userId);
   const play = useSitePlayer((s) => s.play);
   const categories = useCategories(1);
+  const searchParams = useSearchParams();
+  const rawCategoryParam = searchParams.get("category");
+  const categoryParam = Number(rawCategoryParam) || 0;
 
   // 0 = the "All" chip (deselecting a category also lands here).
-  const [selected, setSelected] = useState(0);
+  const [manualSelection, setManualSelection] = useState<{
+    routeParam: string | null;
+    categoryId: number;
+  } | null>(null);
+  const selected =
+    manualSelection && manualSelection.routeParam === rawCategoryParam
+      ? manualSelection.categoryId
+      : categoryParam;
+  const selectCategory = (categoryId: number) =>
+    setManualSelection({ routeParam: rawCategoryParam, categoryId });
   const categoryList = categories.data?.items ?? [];
   const active = categoryList.find((c) => Number(c.cid) === selected);
 
@@ -129,7 +156,7 @@ export default function LibraryPage() {
         />
 
         <div className="flex flex-wrap gap-2">
-          <Chip active={selected === 0} aria-pressed={selected === 0} onClick={() => setSelected(0)}>
+          <Chip active={selected === 0} aria-pressed={selected === 0} onClick={() => selectCategory(0)}>
             All
           </Chip>
 
@@ -141,7 +168,7 @@ export default function LibraryPage() {
                 key={category.cid}
                 active={isActive}
                 aria-pressed={isActive}
-                onClick={() => setSelected(isActive ? 0 : cid)}
+                onClick={() => selectCategory(isActive ? 0 : cid)}
               >
                 {category.category_name}
               </Chip>

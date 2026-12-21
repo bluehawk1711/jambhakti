@@ -10,9 +10,10 @@ import { Play } from "lucide-react";
 import { Suspense, use } from "react";
 
 import { EmptyState, ErrorState } from "@/components/site/ab/states";
+import { OpenInAppButton } from "@/components/site/open-in-app-button";
 import { SongList } from "@/components/site/song-list";
 import { toPlayableTrack } from "@/lib/site/mappers";
-import { useArtistSongs, useArtists } from "@/lib/site/queries";
+import { useArtistById, useArtistSongs } from "@/lib/site/queries";
 import { useSitePlayer } from "@/lib/site/store/useSitePlayer";
 import { useSiteUser } from "@/lib/site/store/useSiteUser";
 import { cn } from "@/lib/utils";
@@ -34,17 +35,14 @@ export default function ArtistPage({
 
 function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const artistId = Number(id) || 0;
+  const artistId = /^[1-9][0-9]{0,9}$/.test(id) ? Number(id) : 0;
 
   const userId = useSiteUser((s) => s.user?.userId);
   const play = useSitePlayer((s) => s.play);
 
   // Resolve id → name (artist list is paginated; page 1 covers small sets).
-  const artists = useArtists(1);
-  // Backend answers with string ids ("id":"1") — compare numerically.
-  const artist = (artists.data?.items ?? []).find(
-    (a) => Number(a.id) === artistId,
-  );
+  const artistQuery = useArtistById(artistId);
+  const artist = artistQuery.data ?? undefined;
 
   const songs = useArtistSongs(artist?.artist_name ?? "", 1, userId);
   const items = songs.data?.items ?? [];
@@ -57,7 +55,7 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
     play(queue[0], queue, 0);
   };
 
-  const loading = artists.isLoading || songs.isLoading;
+  const loading = artistQuery.isLoading || songs.isLoading;
 
   return (
     <div className="mx-auto max-w-screen-2xl space-y-6 pb-4">
@@ -105,15 +103,18 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
           >
             <Play className="size-4 fill-current" /> Play all
           </button>
+          <div className="mt-3">
+            <OpenInAppButton path={`/artist/${artistId}`} />
+          </div>
         </div>
       </header>
 
-      {artists.isError || songs.isError ? (
+      {artistQuery.isError || songs.isError ? (
         <ErrorState
           title="This artist didn't load"
           message="Check your connection and try again."
           onRetry={() => {
-            void artists.refetch();
+            void artistQuery.refetch();
             void songs.refetch();
           }}
         />
@@ -129,6 +130,11 @@ function ArtistContent({ params }: { params: Promise<{ id: string }> }) {
             </div>
           ))}
         </div>
+      ) : !artist ? (
+        <EmptyState
+          title="This artist is not available"
+          hint="It may have been removed, or the link is no longer valid."
+        />
       ) : items.length > 0 ? (
         <div className="blur-panel p-1.5 sm:p-2">
           <SongList songs={items} />

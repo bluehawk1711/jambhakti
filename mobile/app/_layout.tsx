@@ -153,6 +153,7 @@ function RootNavigator() {
         <Stack.Screen name='album/[id]' options={{ headerShown: false }} />
         <Stack.Screen name='artist/[name]' options={{ headerShown: false }} />
         <Stack.Screen name='song/[id]' options={{ headerShown: false }} />
+        <Stack.Screen name='deep-link' options={{ headerShown: false }} />
         <Stack.Screen name='terms' options={{ headerShown: false }} />
         <Stack.Screen name='privacy' options={{ headerShown: false }} />
         <Stack.Screen name='+not-found' />

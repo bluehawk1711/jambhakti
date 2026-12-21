@@ -23,6 +23,7 @@ import { useHaptics } from '@/hooks/useHaptics';
 import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
 import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { MusicList } from '@/components/MusicList';
+import { EmptyState } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { BackButton } from '@/components/ui/back-button';
 import { AlertDialog, useAlertDialog } from '@/components/ui/alert-dialog';
@@ -38,10 +39,15 @@ import {
   reorderPlaylistSongs,
 } from '@/lib/api/userPlaylists';
 import { SortableList } from '@/components/ui/sortable-list';
+import { ShareButton } from '@/components/ui/share';
+import {
+  createEntityShareContent,
+  createPlaylistShareUrl,
+} from '@/lib/shareContent';
 import type { Positions } from '@/components/ui/sortable-list/types';
 
-/** Drag slot pitch for the reorder list: row (~70px) + 10px visual gap. */
 const REORDER_SLOT_HEIGHT = 80;
+const EMPTY_SONGS: Song[] = [];
 
 export default function PlaylistDetailScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name: string }>();
@@ -62,11 +68,14 @@ export default function PlaylistDetailScreen() {
   const { contentBottomPadding } = useTabBarLayout();
 
   const [songs, setSongs] = useState<Song[]>([]);
-  // "u-…" ids are the listener's own playlist (rename/delete/reorder/remove
-  // apply); a bare numeric id is an editorial playlist opened from Library —
-  // those are read-only here.
   const isUserPlaylist = typeof id === 'string' && id.startsWith('u-');
-  const [loading, setLoading] = useState(true);
+  const isValidPlaylistId =
+    typeof id === 'string' && /^(?:[1-9]\d{0,9}|u-[1-9]\d{0,9})$/.test(id);
+  const [loadedPlaylistId, setLoadedPlaylistId] = useState<string | null>(null);
+  const [failedPlaylistId, setFailedPlaylistId] = useState<string | null>(null);
+  const currentSongs = loadedPlaylistId === id ? songs : EMPTY_SONGS;
+  const loading = isValidPlaylistId && loadedPlaylistId !== id && failedPlaylistId !== id;
+  const loadError = !isValidPlaylistId || failedPlaylistId === id;
   const [title, setTitle] = useState(name ?? '');
   const [renameOpen, setRenameOpen] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
@@ -76,8 +85,6 @@ export default function PlaylistDetailScreen() {
   const playSong = usePlayerStore((s) => s.playSong);
   const setShuffle = usePlayerStore((s) => s.setShuffle);
 
-  // Re-sync from the route param without an effect (React's documented
-  // "adjust state when a prop changes" pattern).
   const [prevName, setPrevName] = useState(name);
   if (name !== prevName) {
     setPrevName(name);
@@ -85,37 +92,42 @@ export default function PlaylistDetailScreen() {
   }
 
   useEffect(() => {
-    if (!id) return;
+    if (!isValidPlaylistId) return;
     let cancelled = false;
     void (async () => {
       try {
         const data = await getPlaylistSongs(id);
-        if (!cancelled) setSongs(data);
+        if (!cancelled) {
+          setSongs(data);
+          setLoadedPlaylistId(id);
+          setFailedPlaylistId(null);
+        }
       } catch {
-        if (!cancelled) setSongs([]);
-      } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setSongs([]);
+          setFailedPlaylistId(id);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, isValidPlaylistId]);
 
   const handlePlayAll = useCallback(() => {
-    if (songs.length === 0) return;
+    if (currentSongs.length === 0) return;
     feedback('impact-light');
     setShuffle(false);
-    playSong(songs[0], songs);
-  }, [songs, playSong, setShuffle, feedback]);
+    playSong(currentSongs[0], currentSongs);
+  }, [currentSongs, playSong, setShuffle, feedback]);
 
   const handleShufflePlay = useCallback(() => {
-    if (songs.length === 0) return;
+    if (currentSongs.length === 0) return;
     feedback('impact-light');
     setShuffle(true);
-    const start = Math.floor(Math.random() * songs.length);
-    playSong(songs[start], songs);
-  }, [songs, playSong, setShuffle, feedback]);
+    const start = Math.floor(Math.random() * currentSongs.length);
+    playSong(currentSongs[start], currentSongs);
+  }, [currentSongs, playSong, setShuffle, feedback]);
 
   const handleRemoveSong = useCallback(
     async (song: Song) => {
@@ -130,10 +142,10 @@ export default function PlaylistDetailScreen() {
 
   const saveOrder = useCallback(
     async (order: number[]) => {
-      if (saveInFlight.current || order.length !== songs.length) return;
-      const next = order.map((i) => songs[i]);
+      if (saveInFlight.current || order.length !== currentSongs.length) return;
+      const next = order.map((i) => currentSongs[i]);
       const ids = next.flatMap((song) => song?.id ? [song.id] : []);
-      if (ids.length !== songs.length || next.every((song, i) => song === songs[i])) return;
+      if (ids.length !== currentSongs.length || next.every((song, i) => song === currentSongs[i])) return;
       saveInFlight.current = true;
       setSavingOrder(true);
       feedback('tick');
@@ -141,21 +153,20 @@ export default function PlaylistDetailScreen() {
       try {
         await reorderPlaylistSongs(id, ids);
       } catch {
-        setSongs((current) => current === next ? songs : current);
+        setSongs((current) => current === next ? currentSongs : current);
         toast.error(t('common.error'), t('playlists.reorderError', "Couldn't save the new order"));
       } finally {
         saveInFlight.current = false;
         setSavingOrder(false);
       }
     },
-    [songs, id, feedback, toast, t]
+    [currentSongs, id, feedback, toast, t]
   );
 
   const handleDragEnd = (positions: Positions) => {
     void saveOrder(Object.entries(positions).sort((a, b) => a[1] - b[1]).map(([i]) => Number(i)));
   };
 
-  /** Dialog callback: persist the new name and update the header. */
   const handleRename = (value: string) => {
     if (!id || value === title) return;
     renamePlaylist(id, value)
@@ -175,7 +186,6 @@ export default function PlaylistDetailScreen() {
     router.back();
   }, [id, feedback]);
 
-  /** Reorder row: same visual as the queue sheet — whole row is draggable. */
   const renderReorderRow = ({ item, index }: { item: Song; index: number }) => (
     <View
       style={[styles.reorderRow, { borderColor: border }]}
@@ -184,13 +194,13 @@ export default function PlaylistDetailScreen() {
       accessibilityState={{ disabled: savingOrder }}
       accessibilityActions={savingOrder ? [] : [
         ...(index > 0 ? [{ name: 'moveUp', label: t('queue.moveUp', 'Move up') }] : []),
-        ...(index < songs.length - 1 ? [{ name: 'moveDown', label: t('queue.moveDown', 'Move down') }] : []),
+        ...(index < currentSongs.length - 1 ? [{ name: 'moveDown', label: t('queue.moveDown', 'Move down') }] : []),
       ]}
       onAccessibilityAction={({ nativeEvent: { actionName } }) => {
         if (actionName !== 'moveUp' && actionName !== 'moveDown') return;
         const target = index + (actionName === 'moveUp' ? -1 : 1);
-        if (target < 0 || target >= songs.length) return;
-        const order = songs.map((_, position) => position);
+        if (target < 0 || target >= currentSongs.length) return;
+        const order = currentSongs.map((_, position) => position);
         order.splice(index, 1);
         order.splice(target, 0, index);
         void saveOrder(order);
@@ -242,6 +252,24 @@ export default function PlaylistDetailScreen() {
           {title || t('playlists.title')}
         </Text>
 
+        {typeof id === 'string' && /^(u-)?[1-9]\d{0,9}$/.test(id) && (
+          <ShareButton
+            content={createEntityShareContent(
+              { title: title || t('playlists.title'), url: createPlaylistShareUrl(id) },
+              {
+                listenOnline: t('share.openInApp'),
+                openInApp: t('share.openInApp'),
+                getApp: t('share.getApp'),
+              }
+            )}
+            label={t('contextMenu.share')}
+            variant="ghost"
+            size="icon"
+            iconSize={20}
+            showIcon
+          />
+        )}
+
         {isUserPlaylist && (
           <>
             <TouchableOpacity
@@ -270,9 +298,9 @@ export default function PlaylistDetailScreen() {
 
       <View style={styles.stats}>
         <Text variant="caption" style={{ color: muted }}>
-          {`${songs.length} ${t('common.songs')}`}
+          {`${currentSongs.length} ${t('common.songs')}`}
         </Text>
-        {isUserPlaylist && songs.length > 1 && (
+        {isUserPlaylist && currentSongs.length > 1 && (
           <TouchableOpacity
             onPress={() => {
               feedback('selection');
@@ -293,7 +321,7 @@ export default function PlaylistDetailScreen() {
         )}
       </View>
 
-      {songs.length > 0 && (
+      {currentSongs.length > 0 && (
         <View style={styles.actions}>
           <TouchableOpacity
             style={[styles.actionButton, { backgroundColor: primary }]}
@@ -324,9 +352,21 @@ export default function PlaylistDetailScreen() {
         <View style={styles.loading}>
           <ActivityIndicator size="large" color={primary} />
         </View>
+      ) : loadError ? (
+        <EmptyState
+          icon={<Music size={18} color={primary} />}
+          title={t('playlists.unavailable', 'This playlist is unavailable.')}
+          style={{ flex: 1 }}
+        />
+      ) : currentSongs.length === 0 ? (
+        <EmptyState
+          icon={<Music size={18} color={primary} />}
+          title={t('playlists.noSongs', 'This playlist has no songs yet.')}
+          style={{ flex: 1 }}
+        />
       ) : isReordering ? (
         <SortableList
-          data={songs}
+          data={currentSongs}
           listItemHeight={REORDER_SLOT_HEIGHT}
           onDragEnd={handleDragEnd}
           disabled={savingOrder}
@@ -345,7 +385,7 @@ export default function PlaylistDetailScreen() {
         />
       ) : (
         <MusicList
-          songs={songs}
+          songs={currentSongs}
           showIndex
           showDuration={false}
           showArtist

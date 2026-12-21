@@ -1,7 +1,7 @@
 import { GOOGLE_CONFIG, isGoogleSignInConfigured } from '@/lib/api/apiConfig';
 import { api } from '@/lib/api/apiMethods';
 import { adoptCacheForUser } from '@/lib/api/appCache';
-import { takePendingSongId } from '@/lib/pendingDeepLink';
+import { takePendingDeepLink } from '@/lib/pendingDeepLink';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { useToast } from '@/components/ui/toast';
 import { useTranslation } from '@/lib/i18n';
@@ -120,8 +120,8 @@ function ConfiguredGoogleSignInButton() {
             sessionToken
           );
           adoptCacheForUser(userId);
-          const pendingSongId = takePendingSongId();
-          router.replace((pendingSongId ? `/song/${pendingSongId}` : '/(tabs)/(home)') as Href);
+          const pending = takePendingDeepLink();
+          router.replace((pending ?? '/(tabs)/(home)') as unknown as Href);
           return;
         }
         if (String(result.success) === '1') {

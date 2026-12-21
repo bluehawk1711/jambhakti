@@ -8,7 +8,7 @@ import { View } from "@/components/ui/view";
 import { Button } from "@/components/ui/button";
 import { useColor } from "@/hooks/useColor";
 import { triggerHaptic } from "@/hooks/useHaptics";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   useSearchSongsInfinite,
   useSearchArtistsInfinite,
@@ -51,6 +51,7 @@ const resultKey = (item: SearchResult): string => {
 export default function SearchScreen() {
   const playSong = usePlayerStore((s) => s.playSong);
   const { searchText, setSearchText } = useSearch();
+  const { q: searchParam } = useLocalSearchParams<{ q?: string }>();
   const { t } = useTranslation();
   const { onScrollWorklet } = useTabBarScrollSync();
   const { contentBottomPadding } = useTabBarLayout();
@@ -59,6 +60,13 @@ export default function SearchScreen() {
   });
 
   const [selectedTab, setSelectedTab] = useState<SearchTab>("Songs");
+
+  // Deep links to /search?q=... prefill the search box.
+  useEffect(() => {
+    if (typeof searchParam === "string" && searchParam.trim()) {
+      setSearchText(searchParam);
+    }
+  }, [searchParam, setSearchText]);
 
   const inputRef = useRef<TextInput>(null);
 

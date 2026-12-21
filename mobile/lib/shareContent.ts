@@ -1,13 +1,22 @@
 import type { ShareContent as NativeShareContent } from 'react-native';
+import {
+  APP_PLAY_STORE_URL,
+  createSongShareUrl,
+  createSearchShareUrl,
+} from './deepLinks';
 
-export const MUSIC_WEB_URL = 'https://music.jambhbhakti.com/';
-export const APP_PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.jambhbhakti.app';
-export const APP_SCHEME = 'jambhbhakti';
-
-/** App deep link that opens one song directly in the installed app. */
-export function createSongDeepLink(songId: number): string {
-  return `${APP_SCHEME}://song/${songId}`;
-}
+export {
+  APP_PLAY_STORE_URL,
+  MUSIC_WEB_URL,
+  createAlbumShareUrl,
+  createArtistShareUrl,
+  createCategoryShareUrl,
+  createHomeShareUrl,
+  createPlaylistShareUrl,
+  createSearchShareUrl,
+  createSongShareUrl,
+  parseIncomingDeepLink,
+} from './deepLinks';
 
 export interface ShareContent {
   message?: string;
@@ -28,9 +37,56 @@ interface BhajanShareLabels {
   getApp: string;
 }
 
+export interface EntityShareInput {
+  title: string;
+  artist?: string;
+  url: string;
+}
+
+function createShareMessage(
+  title: string,
+  artist: string | undefined,
+  url: string,
+  listenLabel: string,
+  getApp: string,
+  fallbackTitle: string,
+): ShareContent {
+  return {
+    title: title || fallbackTitle,
+    message: [
+      [title || fallbackTitle, artist].filter(Boolean).join(' — '),
+      `${listenLabel}\n${url}`,
+      `${getApp}\n${APP_PLAY_STORE_URL}`,
+    ].join('\n\n'),
+  };
+}
+
 /**
- * Song shares carry a deep link that opens the song in the app. When a song
- * has no server id (or on old callers), fall back to the public search route;
+ * Shared content for albums, artists, playlists and other shareable pages.
+ * The HTTPS link opens the app when installed (verified Android App Link) and
+ * falls back to the public website otherwise.
+ */
+export function createEntityShareContent(
+  input: EntityShareInput,
+  labels: BhajanShareLabels,
+): ShareContent {
+  const title = input.title.trim();
+  const artist = input.artist?.trim();
+  const listenLabel = labels.openInApp ?? labels.listenOnline;
+  return createShareMessage(
+    title,
+    artist,
+    input.url,
+    listenLabel,
+    labels.getApp,
+    'Jambh Bhakti',
+  );
+}
+
+/**
+ * Song shares use the public website URL. With an Android App Link installed,
+ * the same URL opens the song in the app; otherwise it opens the song page on
+ * the website. When a song has no server id, fall back to website search;
  * playback URLs can expire or contain tokens, so they are never shared.
  */
 export function createBhajanShareContent(track: BhajanShareTrack, labels: BhajanShareLabels): ShareContent {
@@ -38,27 +94,34 @@ export function createBhajanShareContent(track: BhajanShareTrack, labels: Bhajan
   const artist = track.artist?.trim();
   const songId = Number(track.apiId);
   const hasSongId = Number.isInteger(songId) && songId > 0;
-  let listenUrl: string;
-  let listenLabel = labels.listenOnline;
+
   if (hasSongId) {
-    listenUrl = createSongDeepLink(songId);
-    listenLabel = labels.openInApp ?? labels.listenOnline;
-  } else {
-    const webUrl = new URL(MUSIC_WEB_URL);
-    if (title.length >= 2) {
-      webUrl.pathname = '/search';
-      webUrl.searchParams.set('q', title);
-    }
-    listenUrl = webUrl.toString();
+    const listenLabel = labels.openInApp ?? labels.listenOnline;
+    return createShareMessage(
+      title,
+      artist,
+      createSongShareUrl(songId),
+      listenLabel,
+      labels.getApp,
+      'Jambh Bhakti',
+    );
   }
-  return {
-    title: title || 'Jambh Bhakti',
-    message: [
-      [title || 'Jambh Bhakti', artist].filter(Boolean).join(' — '),
-      `${listenLabel}\n${listenUrl}`,
-      `${labels.getApp}\n${APP_PLAY_STORE_URL}`,
-    ].join('\n\n'),
-  };
+
+  return createShareMessage(
+    title,
+    artist,
+    createSearchShareUrl(title.length >= 2 ? title : undefined),
+    labels.listenOnline,
+    labels.getApp,
+    'Jambh Bhakti',
+  );
+}
+
+export function createSongShareContent(
+  track: Pick<BhajanShareTrack, 'title' | 'artist' | 'apiId'>,
+  labels: BhajanShareLabels,
+): ShareContent {
+  return createBhajanShareContent(track, labels);
 }
 
 /** Android ignores the url field: include links in its shared message text. */

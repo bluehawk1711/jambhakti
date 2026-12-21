@@ -4,7 +4,9 @@ import { useColor } from '@/hooks/useColor';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useTranslation } from '@/lib/i18n';
 import { GRADIENTS, RADIUS, SPACING, TOUCH_TARGET } from '@/theme/globals';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
+import { useAuthStore } from '@/lib/store/useAuthStore';
+import { setPendingDeepLink, takePendingDeepLink } from '@/lib/pendingDeepLink';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import React, { useCallback, useRef, useState } from 'react';
@@ -83,6 +85,12 @@ export default function OnboardingScreen() {
 
   const finish = useCallback(async () => {
     await completeOnboarding();
+    const pending = takePendingDeepLink();
+    if (pending && useAuthStore.getState().userId) {
+      router.replace(pending as unknown as Href);
+      return;
+    }
+    if (pending) setPendingDeepLink(pending);
     router.replace('/auth');
   }, [completeOnboarding]);
 

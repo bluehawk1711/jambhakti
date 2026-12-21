@@ -21,6 +21,7 @@ import { toast } from "sonner";
 
 import { EmptyState, ErrorState } from "@/components/site/ab/states";
 import { AdSlot } from "@/components/site/ad-slot";
+import { OpenInAppButton } from "@/components/site/open-in-app-button";
 import { PlaylistNameDialog } from "@/components/site/playlist-name-dialog";
 import { SongList } from "@/components/site/song-list";
 import { UserPlaylistTracks } from "@/components/site/user-playlist-tracks";
@@ -187,6 +188,7 @@ function EditorialPlaylistContent({ pid }: { pid: number }) {
             >
               All playlists
             </Link>
+            <OpenInAppButton path={`/playlist/${pid}`} />
           </div>
         </div>
       </header>
@@ -322,6 +324,7 @@ function UserPlaylistContent({ playlistId }: { playlistId: string }) {
             >
               <Trash2 className="size-3.5" /> Delete
             </button>
+            <OpenInAppButton path={`/playlist/${playlist.id}`} />
           </div>
         </div>
       </header>
