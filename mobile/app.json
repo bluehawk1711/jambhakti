@@ -26,7 +26,9 @@
         "UIBackgroundModes": [
           "audio",
           "remote-notification"
-        ]
+        ],
+        "UIFileSharingEnabled": false,
+        "LSSupportsOpeningDocumentsInPlace": false
       },
       "entitlements": {
         "aps-environment": "production"
@@ -40,6 +42,7 @@
         "monochromeImage": "./assets/images/monochrome-icon.png"
       },
       "package": "com.jambhbhakti.app",
+      "allowBackup": false,
       "googleServicesFile": "./google-services.json",
       "predictiveBackGestureEnabled": true,
       "permissions": [

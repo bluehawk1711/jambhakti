@@ -203,6 +203,61 @@ export async function updateSongLocalUri(
   ]);
 }
 
+/** Persist an app-private download while preserving local listening metadata. */
+export async function markSongDownloaded(
+  song: Song,
+  localUri: string,
+  size: number
+): Promise<void> {
+  const id = song.id?.trim() || (song.apiId ? String(song.apiId) : "");
+  if (!id) throw new Error("A song id is required to save a download");
+  const database = await getDatabase();
+  await database.runAsync(
+    `INSERT INTO songs (id, title, artist, album, duration, coverArt, uri, localUri, size, apiId, streamUrl, downloadUrl, category, categoryName, isFavorite, isDownloaded)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+     ON CONFLICT(id) DO UPDATE SET
+       title = excluded.title,
+       artist = excluded.artist,
+       album = excluded.album,
+       duration = excluded.duration,
+       coverArt = excluded.coverArt,
+       uri = excluded.uri,
+       localUri = excluded.localUri,
+       size = excluded.size,
+       apiId = excluded.apiId,
+       streamUrl = excluded.streamUrl,
+       downloadUrl = excluded.downloadUrl,
+       category = excluded.category,
+       categoryName = excluded.categoryName,
+       isDownloaded = 1`,
+    [
+      id,
+      song.title,
+      song.artist,
+      song.album || "",
+      song.duration || 0,
+      song.coverArt || song.thumbnailUrl || "",
+      song.uri,
+      localUri,
+      size,
+      song.apiId || null,
+      song.streamUrl || song.uri,
+      song.downloadUrl || "",
+      song.category || "",
+      song.categoryName || "",
+      song.isFavorite ? 1 : 0,
+    ]
+  );
+}
+
+export async function clearSongDownload(id: string): Promise<void> {
+  const database = await getDatabase();
+  await database.runAsync(
+    "UPDATE songs SET localUri = '', size = 0, isDownloaded = 0 WHERE id = ?",
+    [id]
+  );
+}
+
 export async function incrementPlayCount(id: string): Promise<void> {
   const database = await getDatabase();
   await database.runAsync(

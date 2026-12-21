@@ -18,8 +18,11 @@ test('bhajan shares contain a public web search link and the correct Android app
   assert.equal(urls.length, 2);
   const online = new URL(urls[0]);
   assert.equal(online.origin, new URL(MUSIC_WEB_URL).origin);
-  assert.equal(online.pathname, '/search');
-  assert.equal(online.searchParams.get('q'), 'जम्भ गुरु भजन & आरती #1');
+  assert.equal(online.pathname, '/open');
+  const contentPath = new URLSearchParams(online.search).get('path');
+  const contentUrl = new URL(contentPath, MUSIC_WEB_URL);
+  assert.equal(contentUrl.pathname, '/search');
+  assert.equal(contentUrl.searchParams.get('q'), 'जम्भ गुरु भजन & आरती #1');
   assert.equal(urls[1], APP_PLAY_STORE_URL);
   assert.equal(new URL(urls[1]).searchParams.get('id'), 'com.jambhbhakti.app');
 });
@@ -31,13 +34,13 @@ test('songs with an id share an HTTPS website URL instead of a custom scheme', (
   );
   assert.ok(content.message.includes('Bhajan — Singer'));
   assert.ok(content.message.includes(`Listen on Jambh Bhakti:\n${createSongShareUrl(42)}`));
-  assert.equal(createSongShareUrl(42), 'https://music.jambhbhakti.com/song/42');
+  assert.equal(createSongShareUrl(42), 'https://music.jambhbhakti.com/open?path=%2Fsong%2F42');
   assert.equal(content.message.includes('jambhbhakti://'), false);
   assert.equal(content.message.includes('/search'), false);
   assert.ok(content.message.includes(APP_PLAY_STORE_URL));
   for (const platform of ['ios', 'android']) {
     const shared = buildNativeShareContent(content, platform);
-    assert.ok(shared.message.includes('https://music.jambhbhakti.com/song/42'));
+    assert.ok(shared.message.includes('https://music.jambhbhakti.com/open?path=%2Fsong%2F42'));
   }
 });
 
@@ -64,7 +67,7 @@ test('entity shares use the HTTPS website URL and Play Store fallback', () => {
     { title: 'Album', artist: 'Singer', url: 'https://music.jambhbhakti.com/album/7' },
     { listenOnline: 'Find online:', openInApp: 'Listen on Jambh Bhakti:', getApp: 'Get app:' },
   );
-  assert.ok(content.message.includes('Listen on Jambh Bhakti:\nhttps://music.jambhbhakti.com/album/7'));
+  assert.ok(content.message.includes('Listen on Jambh Bhakti:\nhttps://music.jambhbhakti.com/open?path=%2Falbum%2F7'));
   assert.ok(content.message.includes(APP_PLAY_STORE_URL));
   assert.equal(content.message.includes('jambhbhakti://'), false);
 });
@@ -84,7 +87,7 @@ test('iOS keeps its URL attachment while bhajan messages retain both links on ei
   const content = createBhajanShareContent({ title: 'Bhajan', artist: 'Singer' }, labels);
   for (const platform of ['ios', 'android']) {
     const shared = buildNativeShareContent(content, platform);
-    assert.ok(shared.message.includes('https://music.jambhbhakti.com/search?q=Bhajan'));
+    assert.ok(shared.message.includes('https://music.jambhbhakti.com/open?path=%2Fsearch%3Fq%3DBhajan'));
     assert.ok(shared.message.includes(APP_PLAY_STORE_URL));
   }
 });
