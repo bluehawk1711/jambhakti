@@ -54,19 +54,19 @@ function positiveId(value: number | string, label: string): number {
   return Number(raw);
 }
 
-/** Public website URL for one song. */
+/** HTTPS handoff URL for one song. */
 export function createSongShareUrl(songId: number | string): string {
-  return `${SITE_ORIGIN}/song/${positiveId(songId, 'song')}`;
+  return createHandoffShareUrl(`/song/${positiveId(songId, 'song')}`);
 }
 
 /** Public website URL for one album. */
 export function createAlbumShareUrl(albumId: number | string): string {
-  return `${SITE_ORIGIN}/album/${positiveId(albumId, 'album')}`;
+  return createHandoffShareUrl(`/album/${positiveId(albumId, 'album')}`);
 }
 
 /** Public website URL for one artist. The site route uses the numeric id. */
 export function createArtistShareUrl(artistId: number | string): string {
-  return `${SITE_ORIGIN}/artist/${positiveId(artistId, 'artist')}`;
+  return createHandoffShareUrl(`/artist/${positiveId(artistId, 'artist')}`);
 }
 
 /** Public website URL for one playlist (editorial id or user `u-<id>`). */
@@ -75,12 +75,12 @@ export function createPlaylistShareUrl(playlistId: number | string): string {
   if (!POSITIVE_ID.test(raw) && !USER_PLAYLIST_ID.test(raw)) {
     throw new Error('Invalid playlist id');
   }
-  return `${SITE_ORIGIN}/playlist/${raw}`;
+  return createHandoffShareUrl(`/playlist/${raw}`);
 }
 
 /** Public website URL for a category, opened on the existing library page. */
 export function createCategoryShareUrl(categoryId: number | string): string {
-  return `${SITE_ORIGIN}/library?category=${positiveId(categoryId, 'category')}`;
+  return createHandoffShareUrl(`/library?category=${positiveId(categoryId, 'category')}`);
 }
 
 /** Public website search URL, or the home page when there is no query. */
@@ -88,12 +88,54 @@ export function createSearchShareUrl(query?: string): string {
   const url = new URL('/search', SITE_ORIGIN);
   const text = query?.trim();
   if (text) url.searchParams.set('q', text);
-  return url.toString();
+  return createHandoffShareUrl(`${url.pathname}${url.search}`);
 }
 
 /** Public website home URL. */
 export function createHomeShareUrl(): string {
-  return `${SITE_ORIGIN}/`;
+  return createHandoffShareUrl('/');
+}
+
+/**
+ * Website handoff link for a supported content path. The app resolves this
+ * same-origin target through the regular incoming-link validator.
+ */
+export function createHandoffShareUrl(path: string): string {
+  if (!isSafeHandoffPath(path)) throw new Error('Invalid share path');
+  const url = new URL('/open', SITE_ORIGIN);
+  url.searchParams.set('path', path);
+  return url.toString();
+}
+
+/** Canonicalize a caller-provided content URL into a validated handoff link. */
+export function normalizeHandoffShareUrl(rawUrl: string): string {
+  try {
+    const url = new URL(rawUrl);
+    if (url.protocol !== 'https:' || url.hostname !== SITE_HOST || url.port) {
+      return createHomeShareUrl();
+    }
+    const path = url.pathname === '/open'
+      ? url.searchParams.get('path')
+      : `${url.pathname}${url.search}`;
+    return path && isSafeHandoffPath(path)
+      ? createHandoffShareUrl(path)
+      : createHomeShareUrl();
+  } catch {
+    return createHomeShareUrl();
+  }
+}
+
+function isSafeHandoffPath(path: string): boolean {
+  if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return false;
+  const rawPath = path.split(/[?#]/, 1)[0] ?? '';
+  if (/(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(rawPath)) return false;
+  try {
+    const url = new URL(path, SITE_ORIGIN);
+    if (url.origin !== SITE_ORIGIN || url.hash) return false;
+    return /^\/(?:|song\/[1-9]\d{0,9}|album\/[1-9]\d{0,9}|artist\/[a-zA-Z0-9_%.-]{1,100}|playlist\/(?:[1-9]\d{0,9}|u-[1-9]\d{0,9})|category\/[1-9]\d{0,9}|bhajans|popular|albums|artists|songs|search|favourites|favorites|recent|profile|privacy|terms|playlists|library(?:\/(?:songs|albums|artists|playlists|favourites|favorites))?)$/.test(url.pathname);
+  } catch {
+    return false;
+  }
 }
 
 function decodeSegment(segment: string): string | null {
@@ -151,14 +193,29 @@ export function parseIncomingDeepLink(rawUrl: string): DeepLinkTarget | null {
   }
 
   const protocol = url.protocol.toLowerCase();
-  const isSite = protocol === 'https:';
-  const isCustom = protocol === `${APP_SCHEME}:`;
+  let isSite = protocol === 'https:';
+  let isCustom = protocol === `${APP_SCHEME}:`;
 
   if (!isSite && !isCustom) return null;
   if (url.username || url.password) return null;
 
   if (isSite) {
     if (url.hostname.toLowerCase() !== SITE_HOST || url.port !== '') return null;
+  }
+
+  // The website's /open handoff carries a same-origin content path. Resolve
+  // it here too, because verified Android App Links can send /open directly
+  // into the app before a browser page has a chance to run its fallback.
+  const preHandoffPath = isCustom && url.hostname
+    ? `/${url.hostname}${url.pathname}`
+    : url.pathname;
+  const normalizedPath = preHandoffPath.replace(/\/$/, '') || '/';
+  if (normalizedPath === '/open') {
+    const handoffPath = url.searchParams.get('path');
+    if (!handoffPath || !isSafeHandoffPath(handoffPath)) return null;
+    url = new URL(handoffPath, SITE_ORIGIN);
+    isSite = true;
+    isCustom = false;
   }
 
   // `jambhbhakti://song/42` puts "song" in the hostname; the empty-host form

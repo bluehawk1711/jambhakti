@@ -3,9 +3,8 @@ import { ExternalLink, Smartphone } from "lucide-react";
 import { GOOGLE_PLAY_URL, appLinkForPath } from "@/lib/site/app-links";
 
 /**
- * Optional fallback actions for visitors on the website: open the same route
- * in the installed Android app, or install it from Google Play. No automatic
- * redirect is attempted.
+ * Optional actions for visitors on the website. The handoff page tries the
+ * installed app and returns to this exact content route if it is unavailable.
  */
 export function OpenInAppButton({ path }: { path: string }) {
   return (

@@ -125,7 +125,7 @@ export const en = {
   'library.playlistLabel': 'Playlist',
   'library.downloads': 'Downloads',
   'library.emptyDownloads': 'Nothing downloaded yet',
-  'library.emptyDownloadsSub': 'Songs you save will appear here.',
+  'library.emptyDownloadsSub': 'Saved bhajans stay in this app and can play offline.',
   'library.managePlaylists': 'Manage playlists',
   'library.emptyAllTitle': 'Start your library',
   'library.emptyAllNewSub': 'Songs you like or play will show up here.',
@@ -321,6 +321,15 @@ export const en = {
   'contextMenu.share': 'Share',
   'contextMenu.report': 'Report',
   'contextMenu.shareError': 'Could not open share sheet',
+  'contextMenu.download': 'Download for offline listening',
+  'contextMenu.downloadHint': 'Save in the app and listen without internet',
+  'contextMenu.removeDownload': 'Remove offline download',
+  'contextMenu.downloadedHint': 'Saved in Downloads · Tap to remove',
+  'contextMenu.downloading': 'Downloading…',
+  'contextMenu.downloadingPercent': '{percent}% downloaded',
+  'contextMenu.downloaded': 'Saved for offline listening',
+  'contextMenu.downloadRemoved': 'Offline download removed',
+  'contextMenu.downloadFailed': 'Could not download this bhajan',
   'share.listenOnline': 'Find this bhajan online:',
   'share.openInApp': 'Listen on Jambh Bhakti:',
   'share.openError': 'Could not open this bhajan',
@@ -399,7 +408,7 @@ export const en = {
     'The current service does not offer paid features, in-app purchases, or subscriptions. The mobile app may show advertisements. We may change the catalogue, features, or ad placements and may release app updates. For compatibility or security, an older app version may be asked or required to update before continuing.',
   'legal.availability': 'Internet Access, Third-Party Services and Availability',
   'legal.availabilityBody':
-    'Streaming requires an internet connection; the current app does not provide offline music downloads. Google sign-in, mobile advertising, notification delivery, app distribution, and other linked services are provided by third parties and may have their own terms and privacy policies. Their services are not controlled by Jambh Bhakti. Access may be interrupted for maintenance, technical issues, security concerns, or circumstances outside our control. We may suspend or restrict an account or app version when needed to protect the service, users, or rights holders, or to meet legal requirements.',
+    'Streaming normally requires an internet connection. Bhajans that you choose to download in the mobile app are encrypted in the app’s private storage and can play offline on that device. They are not placed in the public Downloads folder, and the app does not provide a file export or audio sharing control. Google sign-in, mobile advertising, notification delivery, app distribution, and other linked services are provided by third parties and may have their own terms and privacy policies. Their services are not controlled by Jambh Bhakti. Access may be interrupted for maintenance, technical issues, security concerns, or circumstances outside our control. We may suspend or restrict an account or app version when needed to protect the service, users, or rights holders, or to meet legal requirements.',
   'legal.liability': 'Disclaimers and Liability',
   'legal.liabilityBody':
     'The service and catalogue are provided as available. To the extent allowed by applicable law, Jambh Bhakti is not responsible for indirect loss arising from interruptions or use of the service. Nothing in these terms excludes a consumer right or liability that cannot legally be excluded.',
@@ -419,7 +428,7 @@ export const en = {
     'We use account details to sign you in, provide music streaming, maintain favourites and playlists across the website and mobile app, send password-reset emails, provide support, and protect the service from misuse. Favourites and playlists are saved to your account on our server. If you report a song in the mobile app, we store the report, song ID, and account ID so our team can review it. Recently played tracks are saved only on the device or browser where you listen; they are not uploaded to your account or synced between devices.',
   'legal.dataStorage': 'Data Storage & Security',
   'legal.dataStorageBody':
-    'We keep account activity needed to operate sign-in, including a last-login timestamp and session records. Session records contain a hash of the session token and expire after 30 days. If you allow notifications in the Android or iOS app, we receive that device’s FCM or APNs push token and platform. Our servers also receive network request information, such as an IP address, and use it for rate limits and abuse prevention. Opening song details can increment aggregate view counts by song; those counters are not tied to your account. The mobile app stores its recent-play list, playback queue, settings, resume position, language, basic profile details, and a cache of public catalogue data locally. The website stores its recent list, language and theme preferences, and a profile display cache (name, email, photo, and phone number when present) in that browser. The website session is held in a Secure, HTTP-only cookie in production. The mobile app uses secure device storage for its session token when available and falls back to app storage if secure storage is unavailable. Clearing app or browser storage removes local history and caches on that device, but does not delete account information stored on our server.',
+    'We keep account activity needed to operate sign-in, including a last-login timestamp and session records. Session records contain a hash of the session token and expire after 30 days. If you allow notifications in the Android or iOS app, we receive that device’s FCM or APNs push token and platform. Our servers also receive network request information, such as an IP address, and use it for rate limits and abuse prevention. Opening song details can increment aggregate view counts by song; those counters are not tied to your account. The mobile app stores its recent-play list, playback queue, settings, resume position, language, basic profile details, and a cache of public catalogue data locally. When you download a bhajan, its audio is encrypted in private app storage and its key is kept in device secure storage. A temporary decrypted copy is kept in private app cache only while the audio player needs it. Downloads are not placed in public Downloads or synced to the server, and the app has no audio export or file-sharing control. Removing a download or clearing app data removes its saved copy. The app may send the song ID to the API to update an aggregate download counter. The website stores its recent list, language and theme preferences, and a profile display cache (name, email, photo, and phone number when present) in that browser. The website session is held in a Secure, HTTP-only cookie in production. The mobile app uses secure device storage for its session token when available and falls back to app storage if secure storage is unavailable. Clearing app or browser storage removes local history and caches on that device, but does not delete account information stored on our server.',
   'legal.thirdParty': 'Third-Party Services',
   'legal.thirdPartyBody':
     'The service uses Google to verify Google sign-ins, Google Mobile Ads in the mobile app, Firebase Cloud Messaging on Android, Apple Push Notification service on iOS, and providers that host the website, API, database, and email delivery. Google Mobile Ads may process device or advertising identifiers and ad request, view, interaction, and diagnostic information. The mobile app may present Google advertising consent choices depending on your region and the status returned by Google consent services. The current app code does not send custom Firebase Analytics events; this does not stop the advertising SDK from processing ad-related events.',

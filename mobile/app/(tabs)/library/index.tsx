@@ -11,6 +11,7 @@ import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
 import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { useFavorites, usePlaylists } from '@/lib/api/queries';
 import { getRecentPlays } from '@/lib/db/database';
+import { getAvailableOfflineSongs, subscribeToDownloads } from '@/lib/downloads/downloadManager';
 import { useTranslation } from '@/lib/i18n';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { Song } from '@/types/song';
@@ -18,9 +19,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
-import { Heart, ListMusic, Music } from 'lucide-react-native';
+import { Download, Heart, ListMusic, Music } from 'lucide-react-native';
 
-const LIBRARY_TABS = ['All', 'Playlists', 'Liked Songs'] as const;
+const LIBRARY_TABS = ['All', 'Playlists', 'Liked Songs', 'Downloads'] as const;
 
 type LibraryTab = (typeof LIBRARY_TABS)[number];
 
@@ -52,6 +53,9 @@ export default function LibraryScreen() {
   const favorites = favoritesQuery.data ?? [];
   const playlists = playlistsQuery.data ?? [];
   const [recentSongs, setRecentSongs] = useState<Song[]>([]);
+  const [downloadedSongs, setDownloadedSongs] = useState<Song[]>([]);
+  const [downloadsLoading, setDownloadsLoading] = useState(() => tabParam === 'Downloads');
+  const [downloadsError, setDownloadsError] = useState<string | null>(null);
 
   const background = useColor('background');
   const foreground = useColor('foreground');
@@ -64,18 +68,44 @@ export default function LibraryScreen() {
     getRecentPlays(20).then(setRecentSongs).catch(() => {});
   }, []);
 
+  const refreshDownloadedSongs = useCallback(async () => {
+    try {
+      setDownloadedSongs(await getAvailableOfflineSongs());
+    } catch (error) {
+      setDownloadsError(error instanceof Error ? error.message : t('common.error'));
+    } finally {
+      setDownloadsLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    if (selectedTab !== 'Downloads') return;
+    const refreshTimer = setTimeout(() => void refreshDownloadedSongs(), 0);
+    const unsubscribe = subscribeToDownloads(() => void refreshDownloadedSongs());
+    return () => {
+      clearTimeout(refreshTimer);
+      unsubscribe();
+    };
+  }, [selectedTab, refreshDownloadedSongs]);
+
   const retry = useCallback(() => {
     favoritesQuery.refetch();
     playlistsQuery.refetch();
     getRecentPlays(20).then(setRecentSongs).catch(() => {});
+    if (selectedTab === 'Downloads') {
+      setDownloadsLoading(true);
+      void refreshDownloadedSongs();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [favoritesQuery.refetch, playlistsQuery.refetch]);
+  }, [favoritesQuery.refetch, playlistsQuery.refetch, refreshDownloadedSongs, selectedTab]);
 
   // "All" shows the user's own listening: liked first, then recent plays.
   const allSongs: Song[] = favorites.length > 0 ? favorites : recentSongs;
 
   const isLoading =
-    selectedTab === 'Playlists'
+    selectedTab === 'Downloads'
+      ? downloadsLoading
+      : selectedTab === 'Playlists'
       ? playlistsQuery.isLoading
       : selectedTab === 'Liked Songs'
         ? favoritesQuery.isLoading
@@ -85,12 +115,17 @@ export default function LibraryScreen() {
 
   const favError = favoritesQuery.error?.message ?? null;
   const plError = playlistsQuery.error?.message ?? null;
-  const queryError =
-    selectedTab === 'Playlists' ? plError : favError;
+  const queryError = selectedTab === 'Downloads'
+    ? downloadsError
+    : selectedTab === 'Playlists'
+      ? plError
+      : favError;
 
   const subtitle = isLoading
     ? undefined
-    : selectedTab === 'Playlists'
+    : selectedTab === 'Downloads'
+      ? `${downloadedSongs.length} ${t('library.songs')}`
+      : selectedTab === 'Playlists'
       ? `${playlists.length} ${t('library.playlists')}`
       : selectedTab === 'Liked Songs'
         ? `${favorites.length} ${t('library.songs')}`
@@ -183,6 +218,7 @@ export default function LibraryScreen() {
               activeOpacity={0.8}
               onPress={() => {
                 triggerHaptic('selection');
+                if (tab === 'Downloads') setDownloadsLoading(true);
                 setManualTab({ routeParam: tabParam, tab });
               }}
               accessibilityRole="tab"
@@ -213,6 +249,20 @@ export default function LibraryScreen() {
             retryLabel={t('common.retry')}
             style={styles.stateFill}
           />
+        ) : selectedTab === 'Downloads' ? (
+          isLoading ? (
+            skeleton
+          ) : downloadedSongs.length === 0 ? (
+            <EmptyState
+              icon={<Download size={32} color={primary} />}
+              title={t('library.emptyDownloads')}
+              subtitle={t('library.emptyDownloadsSub')}
+              action={browseCta}
+              style={styles.stateFill}
+            />
+          ) : (
+            renderList(downloadedSongs)
+          )
         ) : selectedTab === 'Playlists' ? (
           isLoading ? (
             skeleton

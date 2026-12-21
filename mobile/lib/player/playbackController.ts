@@ -3,6 +3,12 @@ import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import type { QueueItem } from '@/lib/store/slices/queueSlice';
 import { isSignedUrl, getFreshTrackUrl } from './trackRefresh';
 import { useAuthStore } from '@/lib/store/useAuthStore';
+import {
+  clearTemporaryPlaybackCache,
+  deleteTemporaryPlayback,
+  isPrivateDownloadUri,
+  prepareOfflinePlayback,
+} from '@/lib/downloads/downloadManager';
 
 /**
  * playbackController — single owner of all audio commands.
@@ -41,6 +47,15 @@ let unsubHydration: (() => void) | null = null;
 let loadToken = 0;
 let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
 let recoveredRevision: number | null = null;
+let sourceRequestId = 0;
+let activeOfflinePlaybackUri: string | null = null;
+
+function deferPlaybackFileCleanup(uri: string | null): void {
+  if (!uri) return;
+  // expo-audio replaces native sources asynchronously, so let the old source
+  // settle before deleting its short-lived cache file.
+  setTimeout(() => deleteTemporaryPlayback(uri), 15_000);
+}
 
 /**
  * Safety net for a load that never resolves (missed status events, stalled
@@ -87,42 +102,63 @@ function cancelLoadWatchdog(): void {
  */
 function loadCurrentTrack(track: QueueItem, startAt = 0): void {
   if (!useAuthStore.getState().isAuthenticated) return;
-  // Zustand notifies subscribers synchronously: setPlaybackState('loading') below
-  // re-enters the store subscription, which would call this again. Guard it.
   if (isHandlingLoad) return;
   isHandlingLoad = true;
+  const requestId = ++sourceRequestId;
+  let playbackUri: string | null = null;
+  cancelLoadWatchdog();
   try {
     const store = usePlayerStore.getState();
-
     lastTrackId = track.id;
     store.setPlaybackState('loading');
-    expoAudioService.load(track.uri);
-    // New players start at default volume — re-apply the persisted volume.
-    expoAudioService.setVolume(store.playback.volume);
-    if (startAt > 0) {
-      expoAudioService.seekTo(startAt);
-      store.setPosition(startAt);
-    }
-    expoAudioService.setActiveForLockScreen({
-      title: track.title,
-      artist: track.artist,
-      artworkUrl: track.coverArt,
+    expoAudioService.pause();
+    isHandlingLoad = false;
+
+    void (async () => {
+      const resolvedUri = isPrivateDownloadUri(track.uri)
+        ? (playbackUri = await prepareOfflinePlayback(track.uri))
+        : track.uri;
+      const current = usePlayerStore.getState().getCurrentTrack();
+      if (requestId !== sourceRequestId || current?.id !== track.id) {
+        deleteTemporaryPlayback(playbackUri ?? '');
+        return;
+      }
+
+      const previousPlaybackUri = activeOfflinePlaybackUri;
+      activeOfflinePlaybackUri = playbackUri;
+      const currentStore = usePlayerStore.getState();
+      expoAudioService.load(resolvedUri);
+      expoAudioService.setVolume(currentStore.playback.volume);
+      if (startAt > 0) {
+        expoAudioService.seekTo(startAt);
+        currentStore.setPosition(startAt);
+      }
+      expoAudioService.setActiveForLockScreen({
+        title: track.title,
+        artist: track.artist,
+        artworkUrl: track.coverArt,
+      });
+      expoAudioService.play();
+      armLoadWatchdog();
+      if (previousPlaybackUri && previousPlaybackUri !== playbackUri) {
+        deferPlaybackFileCleanup(previousPlaybackUri);
+      }
+    })().catch(() => {
+      deleteTemporaryPlayback(playbackUri ?? '');
+      if (requestId === sourceRequestId) {
+        usePlayerStore.getState().setPlaybackError(null);
+      }
     });
-    expoAudioService.play();
-    armLoadWatchdog();
   } catch {
-    // createAudioPlayer/replace can throw synchronously (malformed URI, etc).
-    // `null` message → the player screen shows its localized generic copy.
     cancelLoadWatchdog();
     usePlayerStore.getState().setPlaybackError(null);
   } finally {
     isHandlingLoad = false;
   }
 }
-
 /** Try to recover the current track by refreshing an expired signed URL. */
 async function recoverWithFreshUrl(track: QueueItem): Promise<boolean> {
-  if (!track.apiId) return false;
+  if (!track.apiId || isPrivateDownloadUri(track.uri)) return false;
   const revision = expoAudioService.getPlaybackRevision();
   if (revision === recoveredRevision) return false;
   const auth = useAuthStore.getState();
@@ -156,6 +192,7 @@ async function recoverWithFreshUrl(track: QueueItem): Promise<boolean> {
 export function initPlaybackController(): void {
   if (initialized) return;
   initialized = true;
+  clearTemporaryPlaybackCache();
 
   // Arm only after persist rehydration so the restored queue doesn't auto-play.
   const arm = () => {
@@ -186,10 +223,13 @@ export function initPlaybackController(): void {
     // Queue emptied (clear queue / last item removed): stop audio.
     if (!track) {
       if (armed && lastTrackId !== null) {
+        sourceRequestId++;
         lastTrackId = null;
         expoAudioService.pause();
         expoAudioService.clearLockScreenControls();
         usePlayerStore.getState().setPlaybackState('paused');
+        deferPlaybackFileCleanup(activeOfflinePlaybackUri);
+        activeOfflinePlaybackUri = null;
       }
       return;
     }
@@ -211,6 +251,9 @@ export function destroyPlaybackController(): void {
   unsubHydration?.();
   unsubHydration = null;
   cancelLoadWatchdog();
+  sourceRequestId++;
+  deleteTemporaryPlayback(activeOfflinePlaybackUri ?? '');
+  activeOfflinePlaybackUri = null;
   initialized = false;
   armed = false;
   lastTrackId = null;

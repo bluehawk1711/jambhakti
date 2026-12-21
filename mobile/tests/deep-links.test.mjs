@@ -54,18 +54,41 @@ test('Android app and website association use the expected identifiers and certi
 });
 
 test('share URLs use the public website over HTTPS', () => {
-  assert.equal(createSongShareUrl(123), 'https://music.jambhbhakti.com/song/123');
-  assert.equal(createAlbumShareUrl(4), 'https://music.jambhbhakti.com/album/4');
-  assert.equal(createArtistShareUrl(5), 'https://music.jambhbhakti.com/artist/5');
-  assert.equal(createPlaylistShareUrl(6), 'https://music.jambhbhakti.com/playlist/6');
-  assert.equal(createPlaylistShareUrl('u-8'), 'https://music.jambhbhakti.com/playlist/u-8');
+  assert.equal(createSongShareUrl(123), 'https://music.jambhbhakti.com/open?path=%2Fsong%2F123');
+  assert.equal(createAlbumShareUrl(4), 'https://music.jambhbhakti.com/open?path=%2Falbum%2F4');
+  assert.equal(createArtistShareUrl(5), 'https://music.jambhbhakti.com/open?path=%2Fartist%2F5');
+  assert.equal(createPlaylistShareUrl(6), 'https://music.jambhbhakti.com/open?path=%2Fplaylist%2F6');
+  assert.equal(createPlaylistShareUrl('u-8'), 'https://music.jambhbhakti.com/open?path=%2Fplaylist%2Fu-8');
   assert.equal(
     createCategoryShareUrl(3),
-    'https://music.jambhbhakti.com/library?category=3',
+    'https://music.jambhbhakti.com/open?path=%2Flibrary%3Fcategory%3D3',
   );
   assert.equal(
     createSearchShareUrl('ganesh bhajan'),
-    'https://music.jambhbhakti.com/search?q=ganesh+bhajan',
+    'https://music.jambhbhakti.com/open?path=%2Fsearch%3Fq%3Dganesh%2Bbhajan',
+  );
+});
+
+test('handoff links resolve only to their validated content route', () => {
+  assert.deepEqual(
+    parseIncomingDeepLink('https://music.jambhbhakti.com/open?path=%2Fsong%2F42'),
+    { type: 'song', pathname: '/song/[id]', params: { id: '42' } },
+  );
+  assert.deepEqual(
+    parseIncomingDeepLink('jambhbhakti://open?path=%2Fplaylist%2Fu-7'),
+    {
+      type: 'playlist',
+      pathname: '/(tabs)/(home)/playlists/[id]',
+      params: { id: 'u-7' },
+    },
+  );
+  assert.equal(
+    parseIncomingDeepLink('https://music.jambhbhakti.com/open?path=%2F%2Fevil.test%2Fsong%2F42'),
+    null,
+  );
+  assert.equal(
+    parseIncomingDeepLink('https://music.jambhbhakti.com/open?path=%2F..%2Fsong%2F42'),
+    null,
   );
 });
 

@@ -25,7 +25,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     heading: "Internet access and third-party services",
-    body: "Streaming requires an internet connection; the current app does not provide offline music downloads. Google sign-in, mobile advertising, notification delivery, app distribution and other linked services are provided by third parties and may have their own terms and privacy policies. Their services are not controlled by Jambh Bhakti.",
+    body: "Streaming normally requires an internet connection. Bhajans you choose to download in the mobile app are encrypted in private app storage and can play offline on that device. They are not placed in the public Downloads folder, and the app does not provide a file export or audio sharing control. Google sign-in, mobile advertising, notification delivery, app distribution and other linked services are provided by third parties and may have their own terms and privacy policies. Their services are not controlled by Jambh Bhakti.",
   },
   {
     heading: "Availability and account access",

@@ -3,6 +3,7 @@ import {
   APP_PLAY_STORE_URL,
   createSongShareUrl,
   createSearchShareUrl,
+  normalizeHandoffShareUrl,
 } from './deepLinks';
 
 export {
@@ -76,7 +77,7 @@ export function createEntityShareContent(
   return createShareMessage(
     title,
     artist,
-    input.url,
+    normalizeHandoffShareUrl(input.url),
     listenLabel,
     labels.getApp,
     'Jambh Bhakti',
