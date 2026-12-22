@@ -19,6 +19,7 @@ import { useTabBarScrollSync } from '@/hooks/useTabBarScrollSync';
 import { useTabBarLayout } from '@/lib/navigation/tabBarLayout';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { getRecentPlays } from '@/lib/db/database';
+import { playRecentSong } from '@/lib/player/recentPlayback';
 import { flattenPages } from '@/lib/api/pagination';
 import { useAllSongsInfinite } from '@/lib/api/queries';
 import { useTranslation } from '@/lib/i18n';
@@ -103,7 +104,7 @@ export default function AllBhajansScreen() {
 
       <RecentBhajanStrip
         songs={recentSongs}
-        onPlay={(song, index) => playSong(song, recentSongs, index)}
+        onPlay={(song, index) => void playRecentSong(song, recentSongs, index)}
       />
     </View>
   );

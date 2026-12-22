@@ -16,6 +16,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { Text } from '@/components/ui/text';
 import { ErrorState } from '@/components/ui/skeleton';
 import { useTranslation } from '@/lib/i18n';
+import { playRecentSong } from '@/lib/player/recentPlayback';
 
 export default function RecentScreen() {
   const background = useColor('background');
@@ -108,6 +109,7 @@ export default function RecentScreen() {
       ) : (
         <MusicList
           songs={songs}
+          onSongPress={(song, index) => void playRecentSong(song, songs, index)}
           showIndex
           showDuration={false}
           showArtist

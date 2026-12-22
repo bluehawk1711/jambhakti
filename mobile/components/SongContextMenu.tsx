@@ -1,19 +1,17 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Download, Folder, Heart, ListMusic, Music, Play, Share2, Flag, Trash2, type LucideIcon } from 'lucide-react-native';
+import { Folder, Heart, ListMusic, Music, Play, Share2, Flag, Trash2, type LucideIcon } from 'lucide-react-native';
 import { useColor } from '@/hooks/useColor';
 import { triggerHaptic } from '@/hooks/useHaptics';
 import { Song } from '@/types/song';
 import { useToast } from '@/components/ui/toast';
 import { OptionSheet } from '@/components/ui/option-sheet';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
-import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/lib/i18n';
 import { api } from '@/lib/api/apiMethods';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { createBhajanShareContent } from '@/lib/shareContent';
-import { downloadSongForOfflineUse, isPrivateDownloadUri, removeOfflineSong } from '@/lib/downloads/downloadManager';
-import { useConfigStore } from '@/lib/store/slices/configSlice';
+import { OfflineDownloadButton } from '@/components/OfflineDownloadButton';
 
 interface SongContextMenuProps {
   /** Null when no song is targeted (e.g. empty list) — renders nothing. */
@@ -62,17 +60,12 @@ export function SongContextMenu({
   const muted = useColor('mutedForeground');
   const border = useColor('border');
   const primary = useColor('primary');
-  const primaryForeground = useColor('primaryForeground');
   const destructive = useColor('destructive');
   const toast = useToast();
   const { t } = useTranslation();
   const userId = useAuthStore((s) => s.userId);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const downloadsEnabled = useConfigStore((s) => s.songDownloadEnabled);
 
   const [showReportPicker, setShowReportPicker] = useState(false);
-  const [downloadBusy, setDownloadBusy] = useState(false);
-  const [downloadPercent, setDownloadPercent] = useState<number | null>(null);
 
   // Empty lists (Downloads, cleared queue) render this with no target song.
   // Returning null after all hooks keeps the close animation intact while
@@ -107,38 +100,6 @@ export function SongContextMenu({
       await Share.share({ message: content.message ?? '', title: content.title });
     } catch {
       toast.error(t('common.error'), t('contextMenu.shareError'));
-    }
-    onClose();
-  };
-
-  const handleDownload = async () => {
-    setDownloadBusy(true);
-    setDownloadPercent(null);
-    try {
-      await downloadSongForOfflineUse(song, ({ bytesWritten, totalBytes }) => {
-        if (totalBytes > 0) {
-          setDownloadPercent(Math.min(100, Math.round((bytesWritten / totalBytes) * 100)));
-        }
-      });
-      toast.success(t('contextMenu.downloaded'), song.title);
-      onClose();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : t('common.error');
-      toast.error(t('contextMenu.downloadFailed'), message);
-    } finally {
-      setDownloadBusy(false);
-      setDownloadPercent(null);
-    }
-  };
-
-  const handleRemoveDownload = async () => {
-    const id = song.id || (song.apiId ? String(song.apiId) : null);
-    if (!id) return;
-    try {
-      await removeOfflineSong(id);
-      toast.success(t('contextMenu.downloadRemoved'), song.title);
-    } catch {
-      toast.error(t('contextMenu.downloadFailed'), t('common.error'));
     }
     onClose();
   };
@@ -197,17 +158,6 @@ export function SongContextMenu({
     onPress: handleShare,
   });
 
-  const hasOfflineDownload = song.isDownloaded || isPrivateDownloadUri(song.localUri ?? '');
-  const downloadLabel = downloadBusy
-    ? downloadPercent === null
-      ? t('contextMenu.downloading')
-      : t('contextMenu.downloadingPercent', '{percent}% downloaded', {
-          percent: downloadPercent,
-        })
-    : hasOfflineDownload
-      ? t('contextMenu.removeDownload')
-      : t('contextMenu.download');
-
   if (onRemove) {
     items.push({
       icon: Trash2,
@@ -256,58 +206,7 @@ export function SongContextMenu({
 
       {/* Menu Items */}
       <View style={[styles.divider, { backgroundColor: border }]} />
-      {downloadsEnabled && isAuthenticated && (
-        <Button
-          variant={hasOfflineDownload ? 'outline' : 'default'}
-          size="lg"
-          haptic
-          disabled={downloadBusy}
-          onPress={() => {
-            if (hasOfflineDownload) {
-              void handleRemoveDownload();
-            } else {
-              void handleDownload();
-            }
-          }}
-          label={downloadBusy ? t('contextMenu.downloading') : downloadLabel}
-          style={[
-            styles.downloadCta,
-            ...(hasOfflineDownload
-              ? [{ backgroundColor: primary + '12', borderColor: primary }]
-              : []),
-          ]}
-        >
-          <View style={styles.downloadCtaContent}>
-            {hasOfflineDownload ? (
-              <Trash2 size={23} color={primary} />
-            ) : (
-              <Download size={23} color={primaryForeground} />
-            )}
-            <View style={styles.downloadCtaText}>
-              <Text
-                style={[
-                  styles.downloadCtaTitle,
-                  { color: hasOfflineDownload ? primary : primaryForeground },
-                ]}
-                numberOfLines={1}
-              >
-                {downloadLabel}
-              </Text>
-              <Text
-                style={[
-                  styles.downloadCtaSubtitle,
-                  { color: hasOfflineDownload ? primary : primaryForeground },
-                ]}
-                numberOfLines={1}
-              >
-                {hasOfflineDownload
-                  ? t('contextMenu.downloadedHint')
-                  : t('contextMenu.downloadHint')}
-              </Text>
-            </View>
-          </View>
-        </Button>
-      )}
+      <OfflineDownloadButton song={song} layout="menu" onComplete={onClose} />
       {items.map((item, index) => (
         <TouchableOpacity
           key={item.label}
@@ -386,34 +285,5 @@ const styles = StyleSheet.create({
   menuLabel: {
     fontSize: 15,
     fontWeight: '500',
-  },
-  downloadCta: {
-    alignSelf: 'stretch',
-    height: 68,
-    marginHorizontal: 20,
-    marginVertical: 12,
-    paddingHorizontal: 16,
-    justifyContent: 'flex-start',
-    borderRadius: 14,
-  },
-  downloadCtaContent: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  downloadCtaText: {
-    flex: 1,
-    alignItems: 'flex-start',
-    gap: 2,
-  },
-  downloadCtaTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  downloadCtaSubtitle: {
-    fontSize: 12,
-    fontWeight: '500',
-    opacity: 0.9,
   },
 });

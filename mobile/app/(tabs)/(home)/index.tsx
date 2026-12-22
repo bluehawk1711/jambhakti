@@ -9,6 +9,7 @@ import {
 } from '@/lib/api/queries';
 import { flattenPages } from '@/lib/api/pagination';
 import { getRecentPlays } from '@/lib/db/database';
+import { playRecentSong } from '@/lib/player/recentPlayback';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { HomeHeader } from '@/components/HomeHeader';
 import { CategoryTabs } from '@/components/CategoryTabs';
@@ -96,7 +97,6 @@ export default function HomeScreen() {
         ? linkedCategoryIndex + 1
         : 0;
   const [recentSongs, setRecentSongs] = useState<Song[]>([]);
-  const playSong = usePlayerStore((s) => s.playSong);
 
   // SQLite history is local and can change when the player advances while
   // Home stays mounted — refresh on every focus, not just at cold start.
@@ -301,7 +301,7 @@ export default function HomeScreen() {
 
         <RecentBhajanStrip
           songs={recentSongs}
-          onPlay={(song, index) => playSong(song, recentSongs, index)}
+          onPlay={(song, index) => void playRecentSong(song, recentSongs, index)}
         />
 
         {/* 3. Category pills — drive the song list below */}

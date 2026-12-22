@@ -23,6 +23,7 @@ import { ArtworkDisc } from '@/components/player/ArtworkDisc';
 import { ControlRow } from '@/components/player/ControlRow';
 import { BottomActions } from '@/components/player/BottomActions';
 import { PlaybackSheets } from '@/components/player/PlaybackSheets';
+import { OfflineDownloadButton } from '@/components/OfflineDownloadButton';
 
 /**
  * Mockup-style full player: circular artwork floating over a blurred,
@@ -155,6 +156,8 @@ export default function PlayerScreen() {
             {track.artist}
           </Text>
         </View>
+
+        <OfflineDownloadButton song={track} layout="player" />
 
         {/* Inline lyrics preview — only when the track has lyrics */}
         {hasLyrics && (
