@@ -138,9 +138,19 @@ function loadCurrentTrack(
       const sourceUri = localUri ??
         (isPrivateDownloadUri(track.uri) ? track.streamUrl ?? '' : track.uri);
       if (!sourceUri) throw new Error('No playable audio source is available');
-      const resolvedUri = isPrivateDownloadUri(sourceUri)
-        ? (playbackUri = await prepareOfflinePlayback(sourceUri))
-        : sourceUri;
+      let resolvedUri = sourceUri;
+      if (isPrivateDownloadUri(sourceUri)) {
+        try {
+          playbackUri = await prepareOfflinePlayback(sourceUri);
+          resolvedUri = playbackUri;
+        } catch (error) {
+          const onlineFallback = track.streamUrl ||
+            (isPrivateDownloadUri(track.uri) ? '' : track.uri);
+          if (!onlineFallback || isPrivateDownloadUri(onlineFallback)) throw error;
+          if (pendingOfflineFallback?.trackId === track.id) pendingOfflineFallback = null;
+          resolvedUri = onlineFallback;
+        }
+      }
       const current = usePlayerStore.getState().getCurrentTrack();
       if (requestId !== sourceRequestId || current?.id !== track.id) {
         deleteTemporaryPlayback(playbackUri ?? '');
