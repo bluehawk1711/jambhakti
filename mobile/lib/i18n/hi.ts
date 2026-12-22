@@ -250,6 +250,8 @@ export const hi = {
 
   // Player
   'player.nowPlaying': 'अभी चल रहा है',
+  'player.offlinePlaying': 'डाउनलोड से चल रहा है',
+  'player.offlinePlayingSong': 'अब {song} इस डिवाइस से चल रहा है',
   'player.empty': 'कोई गाना नहीं चल रहा',
   'player.close': 'प्लेयर बंद करें',
   'player.shuffle': 'शफल',

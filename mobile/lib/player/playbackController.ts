@@ -1,4 +1,5 @@
 import { expoAudioService } from './ExpoAudioService';
+import NetInfo from '@react-native-community/netinfo';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import type { QueueItem } from '@/lib/store/slices/queueSlice';
 import { isSignedUrl, getFreshTrackUrl } from './trackRefresh';
@@ -6,6 +7,7 @@ import { useAuthStore } from '@/lib/store/useAuthStore';
 import {
   clearTemporaryPlaybackCache,
   deleteTemporaryPlayback,
+  getPrivateDownloadUri,
   isPrivateDownloadUri,
   prepareOfflinePlayback,
 } from '@/lib/downloads/downloadManager';
@@ -43,12 +45,18 @@ let lastTrackId: string | null = null;
 let isHandlingLoad = false;
 let unsubStore: (() => void) | null = null;
 let unsubHydration: (() => void) | null = null;
+let unsubNetwork: (() => void) | null = null;
 /** Bumped per arm so a superseded load's watchdog can't fire. */
 let loadToken = 0;
 let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
 let recoveredRevision: number | null = null;
 let sourceRequestId = 0;
 let activeOfflinePlaybackUri: string | null = null;
+let activeOfflinePlaybackTrackId: string | null = null;
+let pendingOfflineFallback: { trackId: string; title: string } | null = null;
+let offlineSwitchInFlight = false;
+let offlineSwitchTrackId: string | null = null;
+let resumeLookupId = 0;
 
 function deferPlaybackFileCleanup(uri: string | null): void {
   if (!uri) return;
@@ -100,11 +108,19 @@ function cancelLoadWatchdog(): void {
  * one batch, so no loading frame ever rendered — and a throw here used to
  * strand the state at 'loading' forever.
  */
-function loadCurrentTrack(track: QueueItem, startAt = 0): void {
+function loadCurrentTrack(
+  track: QueueItem,
+  startAt = 0,
+  preferredOfflineUri?: string,
+  autoPlay = true
+): void {
   if (!useAuthStore.getState().isAuthenticated) return;
   if (isHandlingLoad) return;
   isHandlingLoad = true;
   const requestId = ++sourceRequestId;
+  if (pendingOfflineFallback && pendingOfflineFallback.trackId !== track.id) {
+    pendingOfflineFallback = null;
+  }
   let playbackUri: string | null = null;
   cancelLoadWatchdog();
   try {
@@ -115,9 +131,26 @@ function loadCurrentTrack(track: QueueItem, startAt = 0): void {
     isHandlingLoad = false;
 
     void (async () => {
-      const resolvedUri = isPrivateDownloadUri(track.uri)
-        ? (playbackUri = await prepareOfflinePlayback(track.uri))
-        : track.uri;
+      const savedUri = preferredOfflineUri ??
+        (await getPrivateDownloadUri(track.id).catch(() => null));
+      const localUri = savedUri ??
+        (isPrivateDownloadUri(track.uri) && !track.streamUrl ? track.uri : null);
+      const sourceUri = localUri ??
+        (isPrivateDownloadUri(track.uri) ? track.streamUrl ?? '' : track.uri);
+      if (!sourceUri) throw new Error('No playable audio source is available');
+      let resolvedUri = sourceUri;
+      if (isPrivateDownloadUri(sourceUri)) {
+        try {
+          playbackUri = await prepareOfflinePlayback(sourceUri);
+          resolvedUri = playbackUri;
+        } catch (error) {
+          const onlineFallback = track.streamUrl ||
+            (isPrivateDownloadUri(track.uri) ? '' : track.uri);
+          if (!onlineFallback || isPrivateDownloadUri(onlineFallback)) throw error;
+          if (pendingOfflineFallback?.trackId === track.id) pendingOfflineFallback = null;
+          resolvedUri = onlineFallback;
+        }
+      }
       const current = usePlayerStore.getState().getCurrentTrack();
       if (requestId !== sourceRequestId || current?.id !== track.id) {
         deleteTemporaryPlayback(playbackUri ?? '');
@@ -126,6 +159,7 @@ function loadCurrentTrack(track: QueueItem, startAt = 0): void {
 
       const previousPlaybackUri = activeOfflinePlaybackUri;
       activeOfflinePlaybackUri = playbackUri;
+      activeOfflinePlaybackTrackId = playbackUri ? track.id : null;
       const currentStore = usePlayerStore.getState();
       expoAudioService.load(resolvedUri);
       expoAudioService.setVolume(currentStore.playback.volume);
@@ -138,14 +172,19 @@ function loadCurrentTrack(track: QueueItem, startAt = 0): void {
         artist: track.artist,
         artworkUrl: track.coverArt,
       });
-      expoAudioService.play();
-      armLoadWatchdog();
+      if (autoPlay) {
+        expoAudioService.play();
+        armLoadWatchdog();
+      } else {
+        currentStore.setPlaybackState('paused');
+      }
       if (previousPlaybackUri && previousPlaybackUri !== playbackUri) {
         deferPlaybackFileCleanup(previousPlaybackUri);
       }
     })().catch(() => {
       deleteTemporaryPlayback(playbackUri ?? '');
       if (requestId === sourceRequestId) {
+        if (pendingOfflineFallback?.trackId === track.id) pendingOfflineFallback = null;
         usePlayerStore.getState().setPlaybackError(null);
       }
     });
@@ -156,15 +195,109 @@ function loadCurrentTrack(track: QueueItem, startAt = 0): void {
     isHandlingLoad = false;
   }
 }
+
+async function switchCurrentTrackToOffline(): Promise<boolean> {
+  const before = usePlayerStore.getState();
+  const track = before.getCurrentTrack();
+  if (track && pendingOfflineFallback?.trackId === track.id) {
+    if (activeOfflinePlaybackUri && activeOfflinePlaybackTrackId === track.id) return false;
+    if (
+      (offlineSwitchInFlight && offlineSwitchTrackId === track.id) ||
+      before.playback.state === 'loading'
+    ) {
+      return true;
+    }
+  }
+  if (track && offlineSwitchInFlight && offlineSwitchTrackId === track.id) {
+    return true;
+  }
+  if (
+    !track ||
+    (activeOfflinePlaybackUri && activeOfflinePlaybackTrackId === track.id) ||
+    offlineSwitchInFlight ||
+    !['playing', 'buffering', 'loading', 'paused'].includes(before.playback.state)
+  ) {
+    return false;
+  }
+
+  offlineSwitchInFlight = true;
+  offlineSwitchTrackId = track.id;
+  try {
+    const localUri = await getPrivateDownloadUri(track.id);
+    if (!localUri) return false;
+
+    const latest = usePlayerStore.getState();
+    const current = latest.getCurrentTrack();
+    if (
+      !current ||
+      current.id !== track.id ||
+      (activeOfflinePlaybackUri && activeOfflinePlaybackTrackId === current.id) ||
+      !['playing', 'buffering', 'loading', 'paused'].includes(latest.playback.state)
+    ) {
+      return false;
+    }
+
+    pendingOfflineFallback = { trackId: current.id, title: current.title };
+    const shouldResume = ['playing', 'buffering', 'loading'].includes(latest.playback.state);
+    loadCurrentTrack(current, latest.playback.position, localUri, shouldResume);
+    return true;
+  } finally {
+    if (offlineSwitchTrackId === track.id) {
+      offlineSwitchInFlight = false;
+      offlineSwitchTrackId = null;
+    }
+  }
+}
+
+function consumeOfflineFallbackNotice(trackId: string): string | null {
+  if (!pendingOfflineFallback || pendingOfflineFallback.trackId !== trackId) return null;
+  const title = pendingOfflineFallback.title;
+  pendingOfflineFallback = null;
+  return title;
+}
+
+function clearOfflineFallbackNotice(trackId: string): void {
+  if (pendingOfflineFallback?.trackId === trackId) pendingOfflineFallback = null;
+}
+
+async function resumeCurrentTrack(): Promise<void> {
+  const requestId = ++resumeLookupId;
+  const before = usePlayerStore.getState();
+  const track = before.getCurrentTrack();
+  if (!track) return;
+
+  const localUri = await getPrivateDownloadUri(track.id).catch(() => null);
+  const latest = usePlayerStore.getState();
+  const current = latest.getCurrentTrack();
+  if (
+    requestId !== resumeLookupId ||
+    !current ||
+    current.id !== track.id ||
+    !['paused', 'buffering'].includes(latest.playback.state)
+  ) {
+    return;
+  }
+
+  if (localUri && activeOfflinePlaybackTrackId !== current.id) {
+    loadCurrentTrack(current, latest.playback.position, localUri);
+    return;
+  }
+
+  expoAudioService.play();
+  latest.setPlaybackState('playing');
+}
 /** Try to recover the current track by refreshing an expired signed URL. */
 async function recoverWithFreshUrl(track: QueueItem): Promise<boolean> {
-  if (!track.apiId || isPrivateDownloadUri(track.uri)) return false;
+  const failedOnlineUri = isSignedUrl(track.uri)
+    ? track.uri
+    : track.streamUrl ?? '';
+  if (!track.apiId || !isSignedUrl(failedOnlineUri)) return false;
   const revision = expoAudioService.getPlaybackRevision();
   if (revision === recoveredRevision) return false;
   const auth = useAuthStore.getState();
   if (!auth.isAuthenticated) return false;
   const freshUrl = await getFreshTrackUrl(track.apiId).catch(() => null);
-  if (!freshUrl || freshUrl === track.uri) return false;
+  if (!freshUrl || freshUrl === failedOnlineUri) return false;
 
   const store = usePlayerStore.getState();
   const idx = store.queue.currentIndex;
@@ -177,7 +310,7 @@ async function recoverWithFreshUrl(track: QueueItem): Promise<boolean> {
   usePlayerStore.setState((state) => {
     const tracks = [...state.queue.tracks];
     if (tracks[idx] && tracks[idx].id === track.id) {
-      tracks[idx] = { ...tracks[idx], uri: freshUrl };
+      tracks[idx] = { ...tracks[idx], uri: freshUrl, streamUrl: freshUrl };
     }
     return { queue: { ...state.queue, tracks } };
   });
@@ -230,6 +363,7 @@ export function initPlaybackController(): void {
         usePlayerStore.getState().setPlaybackState('paused');
         deferPlaybackFileCleanup(activeOfflinePlaybackUri);
         activeOfflinePlaybackUri = null;
+        activeOfflinePlaybackTrackId = null;
       }
       return;
     }
@@ -243,6 +377,12 @@ export function initPlaybackController(): void {
       loadCurrentTrack(track);
     }
   });
+
+  unsubNetwork = NetInfo.addEventListener((state) => {
+    if (state.isConnected === false || state.isInternetReachable === false) {
+      void switchCurrentTrackToOffline().catch(() => {});
+    }
+  });
 }
 
 export function destroyPlaybackController(): void {
@@ -250,10 +390,17 @@ export function destroyPlaybackController(): void {
   unsubStore = null;
   unsubHydration?.();
   unsubHydration = null;
+  unsubNetwork?.();
+  unsubNetwork = null;
   cancelLoadWatchdog();
   sourceRequestId++;
   deleteTemporaryPlayback(activeOfflinePlaybackUri ?? '');
   activeOfflinePlaybackUri = null;
+  activeOfflinePlaybackTrackId = null;
+  pendingOfflineFallback = null;
+  offlineSwitchInFlight = false;
+  offlineSwitchTrackId = null;
+  resumeLookupId++;
   initialized = false;
   armed = false;
   lastTrackId = null;
@@ -261,6 +408,13 @@ export function destroyPlaybackController(): void {
 }
 
 export const playbackController = {
+  /** Switch an active online track to its saved private copy, if available. */
+  switchCurrentTrackToOffline,
+
+  /** Consume the one-shot notice only after local audio starts playing. */
+  consumeOfflineFallbackNotice,
+  clearOfflineFallbackNotice,
+
   /** Load + play the current queue track (restarts if already current). */
   playCurrent(): void {
     const track = usePlayerStore.getState().getCurrentTrack();
@@ -319,9 +473,9 @@ export const playbackController = {
       return;
     }
 
-    // paused / buffering
-    expoAudioService.play();
-    store.setPlaybackState('playing');
+    // paused / buffering. Recheck local storage first so a copy saved while
+    // this track was already in the queue takes precedence on resume.
+    void resumeCurrentTrack();
   },
 
   pause(): void {
@@ -373,7 +527,7 @@ export const playbackController = {
     const track = usePlayerStore.getState().getCurrentTrack();
     if (!track) return;
 
-    if (isSignedUrl(track.uri) && track.apiId) {
+    if ((isSignedUrl(track.uri) || isSignedUrl(track.streamUrl ?? '')) && track.apiId) {
       const revision = expoAudioService.getPlaybackRevision();
       const auth = useAuthStore.getState();
       recoveredRevision = null;

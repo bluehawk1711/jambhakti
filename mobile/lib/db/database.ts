@@ -480,11 +480,15 @@ export interface RecentPlayTrack {
   title: string;
   artist: string;
   uri: string;
+  streamUrl?: string;
+  localUri?: string;
+  downloadUrl?: string;
   coverArt?: string;
   duration?: number;
   category?: string;
   categoryName?: string;
   isFavorite?: boolean;
+  isDownloaded?: boolean;
 }
 
 /**
@@ -498,17 +502,24 @@ export async function recordRecentPlay(track: RecentPlayTrack): Promise<void> {
   const songId = track.id;
   if (!songId) return;
 
+  const existing = await getSongById(songId);
+  const uriIsPrivate = track.uri.startsWith("jb-private-audio:");
   await addSong({
+    ...existing,
     id: songId,
-    apiId: track.apiId,
+    apiId: track.apiId ?? existing?.apiId,
     title: track.title,
     artist: track.artist,
-    uri: track.uri,
-    coverArt: track.coverArt,
-    duration: track.duration,
-    category: track.category,
-    categoryName: track.categoryName,
-    isFavorite: track.isFavorite,
+    uri: uriIsPrivate ? existing?.uri || existing?.streamUrl || track.uri : track.uri,
+    localUri: track.localUri || existing?.localUri || "",
+    streamUrl: track.streamUrl || existing?.streamUrl || "",
+    downloadUrl: track.downloadUrl || existing?.downloadUrl || "",
+    coverArt: track.coverArt || existing?.coverArt,
+    duration: track.duration || existing?.duration,
+    category: track.category || existing?.category,
+    categoryName: track.categoryName || existing?.categoryName,
+    isFavorite: track.isFavorite ?? existing?.isFavorite,
+    isDownloaded: track.isDownloaded ?? existing?.isDownloaded,
   });
   await logRecentPlay(songId);
 }

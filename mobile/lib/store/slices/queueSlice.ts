@@ -7,6 +7,8 @@ export interface QueueItem {
   title: string;
   artist: string;
   uri: string;
+  /** Original network stream, kept as recovery if a saved copy is removed. */
+  streamUrl?: string;
   coverArt?: string;
   duration?: number;
   category?: string;

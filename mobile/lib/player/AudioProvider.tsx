@@ -13,6 +13,7 @@ import { recordRecentPlay, clearExpiredCache } from '@/lib/db/database';
 import { AppState } from 'react-native';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { flushListeningTime, recordListeningTime, resetListeningTime } from './listeningStats';
+import { notifyOfflinePlayback } from './offlinePlaybackEvents';
 
 interface AudioProviderProps {
   children: React.ReactNode;
@@ -85,21 +86,29 @@ export function AudioProvider({ children }: AudioProviderProps) {
         const failed = store.getCurrentTrack();
         const revision = expoAudioService.getPlaybackRevision();
         if (recoveringRef.current === revision) return;
-        if (failed && failed.apiId && isSignedUrl(failed.uri)) {
-          recoveringRef.current = revision;
-          recoverWithFreshUrl(failed)
-            .then((recovered) => {
-              if (!disposed && !recovered && revision === expoAudioService.getPlaybackRevision()) store.setPlaybackError(status.error!);
-            })
-            .catch(() => {
-              if (!disposed && revision === expoAudioService.getPlaybackRevision()) store.setPlaybackError(status.error!);
-            })
-            .finally(() => {
-              if (recoveringRef.current === revision) recoveringRef.current = null;
-            });
-          return;
-        }
-        store.setPlaybackError(status.error);
+        const errorMessage = status.error;
+        recoveringRef.current = revision;
+        void (async () => {
+          const switchedOffline = await playbackController.switchCurrentTrackToOffline();
+          if (switchedOffline || disposed || revision !== expoAudioService.getPlaybackRevision()) return;
+          if (failed) playbackController.clearOfflineFallbackNotice(failed.id);
+          if (failed?.apiId && (isSignedUrl(failed.uri) || isSignedUrl(failed.streamUrl ?? ''))) {
+            const recovered = await recoverWithFreshUrl(failed);
+            if (!recovered && !disposed && revision === expoAudioService.getPlaybackRevision()) {
+              store.setPlaybackError(errorMessage);
+            }
+            return;
+          }
+          store.setPlaybackError(errorMessage);
+        })()
+          .catch(() => {
+            if (!disposed && revision === expoAudioService.getPlaybackRevision()) {
+              store.setPlaybackError(errorMessage);
+            }
+          })
+          .finally(() => {
+            if (recoveringRef.current === revision) recoveringRef.current = null;
+          });
         return;
       }
 
@@ -119,6 +128,10 @@ export function AudioProvider({ children }: AudioProviderProps) {
       } else if (status.isPlaying) {
         store.setPlaybackState('playing');
         const currentTrack = store.getCurrentTrack();
+        const offlineFallbackTitle = currentTrack
+          ? playbackController.consumeOfflineFallbackNotice(currentTrack.id)
+          : null;
+        if (offlineFallbackTitle) notifyOfflinePlayback(offlineFallbackTitle);
         if (currentTrack && currentTrack.id && lastLoggedTrackId.current !== currentTrack.id) {
           lastLoggedTrackId.current = currentTrack.id;
           // Persists the song row first — `recent_plays` joins `songs`, and
