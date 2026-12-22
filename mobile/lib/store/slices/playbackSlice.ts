@@ -49,6 +49,9 @@ function songToQueueItem(song: Song, index?: number): QueueItem {
     title: song.title,
     artist: song.artist,
     uri: song.localUri || song.streamUrl || song.uri,
+    streamUrl:
+      song.streamUrl ||
+      (song.uri.startsWith('jb-private-audio:') ? undefined : song.uri),
     coverArt: song.coverArt || song.thumbnailUrl,
     duration: song.duration,
     category: song.category,

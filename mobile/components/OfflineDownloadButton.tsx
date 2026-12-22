@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Download, Trash2 } from 'lucide-react-native';
 
@@ -9,8 +9,10 @@ import { useAuthStore } from '@/lib/store/useAuthStore';
 import { useTranslation } from '@/lib/i18n';
 import {
   downloadSongForOfflineUse,
+  getPrivateDownloadUri,
   isPrivateDownloadUri,
   removeOfflineSong,
+  subscribeToDownloads,
 } from '@/lib/downloads/downloadManager';
 import type { Song } from '@/types/song';
 
@@ -48,6 +50,23 @@ export function OfflineDownloadButton({
   const songKey = song.id || (song.apiId ? String(song.apiId) : song.uri);
   const isSaved =
     savedOverride?.songKey === songKey ? savedOverride.isSaved : hasOfflineCopy(song);
+
+  useEffect(() => {
+    let active = true;
+    const refreshSavedState = () => {
+      void getPrivateDownloadUri(songKey)
+        .then((uri) => {
+          if (active) setSavedOverride({ songKey, isSaved: Boolean(uri) });
+        })
+        .catch(() => {});
+    };
+    refreshSavedState();
+    const unsubscribe = subscribeToDownloads(refreshSavedState);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [songKey]);
 
   if (!isAuthenticated) return null;
 

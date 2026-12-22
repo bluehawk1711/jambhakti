@@ -187,13 +187,33 @@ export async function getAvailableOfflineSongs(): Promise<Song[]> {
     const id = song.id;
     if (!id) continue;
     const file = await privateAudioFile(id);
-    if (file.exists && song.localUri && parsePrivateDownloadUri(song.localUri)) {
+    if (file.exists && song.localUri && parsePrivateDownloadUri(song.localUri) === id) {
       available.push(song);
     } else {
       await clearSongDownload(id);
     }
   }
   return available;
+}
+
+/** Find a verified private copy by the stable app song id. */
+export async function getPrivateDownloadUri(songId: string): Promise<string | null> {
+  const savedSong = (await getDownloadedSongs()).find((song) => song.id === songId);
+  const uri = savedSong?.localUri;
+  const parsedId = uri ? parsePrivateDownloadUri(uri) : null;
+  if (!uri) return null;
+  if (parsedId !== songId) {
+    await clearSongDownload(songId);
+    notifyDownloadsChanged();
+    return null;
+  }
+
+  const file = await privateAudioFile(parsedId);
+  if (file.exists) return uri;
+
+  await clearSongDownload(songId);
+  notifyDownloadsChanged();
+  return null;
 }
 
 /** Decrypt to the app cache only for the native audio player to read. */

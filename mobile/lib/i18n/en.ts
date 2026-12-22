@@ -250,6 +250,8 @@ export const en = {
 
   // Player
   'player.nowPlaying': 'Now Playing',
+  'player.offlinePlaying': 'Playing from offline download',
+  'player.offlinePlayingSong': 'Now playing {song} from this device',
   'player.empty': 'No song playing',
   'player.close': 'Close player',
   'player.shuffle': 'Shuffle',
