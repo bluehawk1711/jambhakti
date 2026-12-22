@@ -21,6 +21,7 @@ import { setPendingDeepLink } from '@/lib/pendingDeepLink';
 import { api } from '@/lib/api/apiMethods';
 import { adaptApiSong } from '@/lib/api/apiAdapter';
 import { RADIUS, SPACING } from '@/theme/globals';
+import { OfflineDownloadButton } from '@/components/OfflineDownloadButton';
 
 /** Public song App Link destination. Loading a shared link never starts audio. */
 export default function SharedSongScreen() {
@@ -150,6 +151,7 @@ export default function SharedSongScreen() {
               {t('musicList.play')}
             </Text>
           </TouchableOpacity>
+          <OfflineDownloadButton song={songQuery.data} layout="player" />
         </View>
       )}
     </View>
