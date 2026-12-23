@@ -18,6 +18,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryProvider } from '@/providers/query-provider';
 import { ToastProvider } from '@/components/ui/toast';
 import { OfflinePlaybackToastBridge } from '@/components/OfflinePlaybackToastBridge';
+import { PlaybackQueueToastBridge } from '@/components/PlaybackQueueToastBridge';
 import { ForceUpdateModal } from '@/components/ForceUpdateModal';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { PlayerBar } from '@/components/PlayerBar';
@@ -50,6 +51,7 @@ export default function RootLayout() {
                       <ToastProvider>
                         <RootNavigator />
                         <OfflinePlaybackToastBridge />
+                        <PlaybackQueueToastBridge />
                       </ToastProvider>
                     </TabBarVisibilityProvider>
                   </AudioProvider>

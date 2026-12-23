@@ -116,6 +116,12 @@ export function AudioProvider({ children }: AudioProviderProps) {
       // the failed player keeps emitting isPlaying:false ticks that would
       // otherwise overwrite 'error' with 'paused' a moment later.
       if (store.playback.state === 'error') return;
+      // Keep a completed queue terminal until the user explicitly presses Play.
+      // expo-audio can emit more paused ticks after didJustFinish; letting those
+      // through would turn an ended track into a stale paused native player.
+      if (store.playback.state === 'ended' && !status.isPlaying && !status.didJustFinish) {
+        return;
+      }
 
       // Pre-start ticks (isPlaying:false before the new source opens) must not
       // replace the observable 'loading' state with a false 'paused' — the UI
@@ -167,7 +173,7 @@ export function AudioProvider({ children }: AudioProviderProps) {
           return;
         }
         expoAudioService.resetDidJustFinish();
-        playbackController.playNextTrack();
+        playbackController.finishCurrentTrack();
       }
     });
 

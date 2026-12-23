@@ -173,20 +173,20 @@ export const createQueueSlice: StateCreator<
       if (queue.tracks.length === 1) {
         nextIndex = 0;
       } else {
-        do {
-          nextIndex = Math.floor(Math.random() * queue.tracks.length);
-        } while (nextIndex === queue.currentIndex);
+        // Select from the other N - 1 positions directly; a retry loop can
+        // theoretically spin forever if the random source repeats one value.
+        const candidate = Math.floor(Math.random() * (queue.tracks.length - 1));
+        nextIndex = candidate >= queue.currentIndex ? candidate + 1 : candidate;
       }
-      // Remember where we came from so "previous" can walk the shuffle path back.
-      shuffleHistory.push(queue.currentIndex);
+      // Remember real track changes so "previous" can walk the shuffle path
+      // back without filling history when a one-track queue repeats itself.
+      if (nextIndex !== queue.currentIndex) shuffleHistory.push(queue.currentIndex);
     } else {
       nextIndex = queue.currentIndex + 1;
       if (nextIndex >= queue.tracks.length) {
         if (repeatMode === 'off') {
-          // Queue finished — signal a terminal state instead of wrapping.
-          set((draft) => {
-            draft.playback.state = 'ended';
-          });
+          // A boundary skip is a no-op. Natural completion is handled by the
+          // playback controller so it can reset position and notify the UI.
           return;
         }
         // repeat 'all' and explicit skips under 'one' wrap to the start.
@@ -223,7 +223,12 @@ export const createQueueSlice: StateCreator<
       }
     }
 
-    const prevIndex = Math.max(0, queue.currentIndex - 1);
+    const prevIndex =
+      queue.currentIndex > 0
+        ? queue.currentIndex - 1
+        : settings.repeatMode === 'all'
+          ? queue.tracks.length - 1
+          : 0;
     set((draft) => {
       draft.queue.currentIndex = prevIndex;
     });
@@ -245,12 +250,21 @@ export const createQueueSlice: StateCreator<
 
   hasNext: () => {
     const { queue, settings } = get();
+    if (queue.tracks.length === 0) return false;
     if (settings.repeatMode === 'all' || settings.repeatMode === 'one') return true;
+    if (settings.shuffle) return queue.tracks.length > 1;
     return queue.currentIndex < queue.tracks.length - 1;
   },
 
   hasPrevious: () => {
-    const { queue } = get();
-    return queue.currentIndex > 0 || get().playback.position > 3;
+    const { queue, playback, settings } = get();
+    if (queue.tracks.length === 0) return false;
+    return (
+      queue.currentIndex > 0 ||
+      settings.repeatMode === 'all' ||
+      (settings.repeatMode === 'one' && queue.tracks.length === 1) ||
+      (settings.shuffle && shuffleHistory.length > 0) ||
+      playback.position > PREVIOUS_RESTART_THRESHOLD
+    );
   },
 });

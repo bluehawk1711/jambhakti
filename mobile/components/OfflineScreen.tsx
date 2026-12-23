@@ -88,7 +88,7 @@ export function OfflineScreen({ onRetry }: OfflineScreenProps) {
           {t('library.downloads', 'Downloaded bhajans')}
         </Text>
         <Text variant="caption" style={{ color: muted }}>
-          {t('library.emptyDownloadsSub')}
+          {t('offline.downloadsPrompt')}
         </Text>
       </View>
 
@@ -110,7 +110,7 @@ export function OfflineScreen({ onRetry }: OfflineScreenProps) {
             {t('library.emptyDownloads')}
           </Text>
           <Text variant="caption" style={[styles.emptyText, { color: muted }]}>
-            {t('common.offlineSub')}
+            {t('offline.noDownloads')}
           </Text>
         </View>
       )}
