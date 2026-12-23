@@ -194,8 +194,8 @@ export function PlayerBar() {
 
   const openFullPlayer = () => {
     triggerHaptic('impact-light');
-    setExpanded(false);
-    router.push('/player');
+    playbackController.preservePlayingOnScreenTransition();
+    router.navigate('/player');
   };
 
   const toggleExpanded = () => {

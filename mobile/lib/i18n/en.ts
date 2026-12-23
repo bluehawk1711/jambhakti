@@ -26,6 +26,8 @@ export const en = {
   'common.error': 'Something went wrong',
   'common.offline': 'No Internet Connection',
   'common.offlineSub': "Check your connection and try again",
+  'offline.downloadsPrompt': "Looks like you're offline. Listen to your downloaded bhajans here.",
+  'offline.noDownloads': 'No downloaded bhajans are available on this device yet.',
   'common.playAll': 'Play All',
   'common.shuffle': 'Shuffle',
   'common.seeAll': 'See all',
@@ -269,6 +271,9 @@ export const en = {
   'player.removeFavorite': 'Remove from favorites',
   'player.lyrics': 'Lyrics',
   'player.seek': 'Playback position',
+  'player.noNextBhajan': 'There is no next bhajan in the queue.',
+  'player.noPreviousBhajan': 'There is no previous bhajan in the queue.',
+  'player.queueFinished': 'The queue is finished. Tap play to listen again.',
 
   // Albums
   'albums.browse': 'Browse',

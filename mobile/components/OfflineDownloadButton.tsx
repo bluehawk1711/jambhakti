@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Download, Trash2 } from 'lucide-react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { Check, Download, Trash2 } from 'lucide-react-native';
 
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
@@ -18,7 +18,7 @@ import type { Song } from '@/types/song';
 
 interface OfflineDownloadButtonProps {
   song: Song;
-  layout?: 'menu' | 'player';
+  layout?: 'icon' | 'menu' | 'player';
   onComplete?: () => void;
 }
 
@@ -38,6 +38,7 @@ export function OfflineDownloadButton({
 }: OfflineDownloadButtonProps) {
   const primary = useColor('primary');
   const primaryForeground = useColor('primaryForeground');
+  const foreground = useColor('foreground');
   const toast = useToast();
   const { t } = useTranslation();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -111,9 +112,37 @@ export function OfflineDownloadButton({
   };
 
   const menuLayout = layout === 'menu';
+  const iconLayout = layout === 'icon';
   const hint = isSaved
     ? t('contextMenu.downloadedHint')
     : t('contextMenu.downloadHint');
+
+  if (iconLayout) {
+    return (
+      <Button
+        variant="outline"
+        size="icon"
+        disabled={busy}
+        onPress={() => void handlePress()}
+        label={label}
+        style={[
+          styles.iconButton,
+          {
+            backgroundColor: isSaved ? primary + '12' : 'transparent',
+            borderColor: isSaved ? primary : primary + '55',
+          },
+        ]}
+      >
+        {busy ? (
+          <ActivityIndicator size="small" color={primary} />
+        ) : isSaved ? (
+          <Check size={21} color={primary} />
+        ) : (
+          <Download size={21} color={foreground} />
+        )}
+      </Button>
+    );
+  }
 
   return (
     <Button
@@ -180,6 +209,12 @@ const styles = StyleSheet.create({
     height: 52,
     marginHorizontal: 30,
     marginTop: 8,
+  },
+  iconButton: {
+    width: 46,
+    height: 46,
+    paddingHorizontal: 0,
+    borderRadius: 23,
   },
   content: {
     flex: 1,

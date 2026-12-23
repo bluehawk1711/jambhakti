@@ -23,6 +23,7 @@ import { ArtworkDisc } from '@/components/player/ArtworkDisc';
 import { ControlRow } from '@/components/player/ControlRow';
 import { BottomActions } from '@/components/player/BottomActions';
 import { PlaybackSheets } from '@/components/player/PlaybackSheets';
+import { OfflineDownloadButton } from '@/components/OfflineDownloadButton';
 
 /**
  * Mockup-style full player: circular artwork floating over a blurred,
@@ -116,6 +117,7 @@ export default function PlayerScreen() {
         isFavorite={!!track.isFavorite}
         onClose={handleClose}
         onToggleFavorite={handleToggleFavorite}
+        downloadAction={<OfflineDownloadButton song={track} layout="icon" />}
       />
 
       {/* Scrollable stack: on short screens / with lyrics + error card the

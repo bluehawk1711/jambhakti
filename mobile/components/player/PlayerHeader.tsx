@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ChevronDown, Heart } from 'lucide-react-native';
 import { Text } from '@/components/ui/text';
@@ -11,10 +11,16 @@ interface PlayerHeaderProps {
   isFavorite: boolean;
   onClose: () => void;
   onToggleFavorite: () => void;
+  downloadAction?: ReactNode;
 }
 
 /** Now-playing bar: collapse (chevron down) · title · favorite heart. */
-export function PlayerHeader({ isFavorite, onClose, onToggleFavorite }: PlayerHeaderProps) {
+export function PlayerHeader({
+  isFavorite,
+  onClose,
+  onToggleFavorite,
+  downloadAction,
+}: PlayerHeaderProps) {
   const foreground = useColor('foreground');
   const primary = useColor('primary');
   const { t } = useTranslation();
@@ -32,21 +38,24 @@ export function PlayerHeader({ isFavorite, onClose, onToggleFavorite }: PlayerHe
       <Text variant="body" style={{ color: foreground, fontWeight: '700' }}>
         {t('player.nowPlaying')}
       </Text>
-      <Pressable
-        onPress={onToggleFavorite}
-        style={[styles.headerButton, { backgroundColor: withOpacity(foreground, 0.08) }]}
-        accessibilityRole="button"
-        accessibilityLabel={
-          isFavorite ? t('player.removeFavorite') : t('player.addFavorite')
-        }
-        accessibilityState={{ selected: isFavorite }}
-      >
-        <Heart
-          size={20}
-          color={isFavorite ? primary : foreground}
-          fill={isFavorite ? primary : 'none'}
-        />
-      </Pressable>
+      <View style={styles.actions}>
+        {downloadAction}
+        <Pressable
+          onPress={onToggleFavorite}
+          style={[styles.headerButton, { backgroundColor: withOpacity(foreground, 0.08) }]}
+          accessibilityRole="button"
+          accessibilityLabel={
+            isFavorite ? t('player.removeFavorite') : t('player.addFavorite')
+          }
+          accessibilityState={{ selected: isFavorite }}
+        >
+          <Heart
+            size={20}
+            color={isFavorite ? primary : foreground}
+            fill={isFavorite ? primary : 'none'}
+          />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -66,5 +75,10 @@ const styles = StyleSheet.create({
     borderRadius: (TOUCH_TARGET - 2) / 2,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
   },
 });

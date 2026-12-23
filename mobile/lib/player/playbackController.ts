@@ -11,6 +11,7 @@ import {
   isPrivateDownloadUri,
   prepareOfflinePlayback,
 } from '@/lib/downloads/downloadManager';
+import { publishPlaybackNotice } from './playbackNoticeEvents';
 
 /**
  * playbackController — single owner of all audio commands.
@@ -57,6 +58,8 @@ let pendingOfflineFallback: { trackId: string; title: string } | null = null;
 let offlineSwitchInFlight = false;
 let offlineSwitchTrackId: string | null = null;
 let resumeLookupId = 0;
+let playbackIntentRevision = 0;
+let screenTransitionRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
 
 function deferPlaybackFileCleanup(uri: string | null): void {
   if (!uri) return;
@@ -283,6 +286,10 @@ async function resumeCurrentTrack(): Promise<void> {
     return;
   }
 
+  if (!expoAudioService.hasPlayer()) {
+    loadCurrentTrack(current, latest.playback.position);
+    return;
+  }
   expoAudioService.play();
   latest.setPlaybackState('playing');
 }
@@ -401,6 +408,9 @@ export function destroyPlaybackController(): void {
   offlineSwitchInFlight = false;
   offlineSwitchTrackId = null;
   resumeLookupId++;
+  playbackIntentRevision++;
+  if (screenTransitionRecoveryTimer) clearTimeout(screenTransitionRecoveryTimer);
+  screenTransitionRecoveryTimer = null;
   initialized = false;
   armed = false;
   lastTrackId = null;
@@ -417,13 +427,48 @@ export const playbackController = {
 
   /** Load + play the current queue track (restarts if already current). */
   playCurrent(): void {
+    playbackIntentRevision++;
     const track = usePlayerStore.getState().getCurrentTrack();
     if (track) loadCurrentTrack(track);
+  },
+
+  /** Recover a transient native pause while the full-player modal takes focus. */
+  preservePlayingOnScreenTransition(): void {
+    const initial = usePlayerStore.getState();
+    if (!['playing', 'buffering'].includes(initial.playback.state)) return;
+    const trackId = initial.getCurrentTrack()?.id;
+    if (!trackId) return;
+    const intentRevision = playbackIntentRevision;
+    if (screenTransitionRecoveryTimer) clearTimeout(screenTransitionRecoveryTimer);
+
+    screenTransitionRecoveryTimer = setTimeout(() => {
+      screenTransitionRecoveryTimer = null;
+      if (intentRevision !== playbackIntentRevision) return;
+      const latest = usePlayerStore.getState();
+      const current = latest.getCurrentTrack();
+      if (
+        current?.id !== trackId ||
+        !['playing', 'buffering', 'paused'].includes(latest.playback.state)
+      ) {
+        return;
+      }
+
+      const status = expoAudioService.getPlaybackStatus();
+      if (status?.isPlaying || status?.isBuffering) return;
+      if (!expoAudioService.hasPlayer()) {
+        loadCurrentTrack(current, latest.playback.position);
+        return;
+      }
+
+      latest.setPlaybackState('paused');
+      void resumeCurrentTrack();
+    }, 450);
   },
 
   /** Smart play/pause toggle that also handles idle (restored queue) and ended states. */
   togglePlay(): void {
     if (!useAuthStore.getState().isAuthenticated) return;
+    playbackIntentRevision++;
     const store = usePlayerStore.getState();
     const { state } = store.playback;
 
@@ -479,6 +524,7 @@ export const playbackController = {
   },
 
   pause(): void {
+    playbackIntentRevision++;
     expoAudioService.pause();
     usePlayerStore.getState().setPlaybackState('paused');
   },
@@ -486,6 +532,11 @@ export const playbackController = {
   /** Skip forward; handles 1-track queues where the index doesn't change. */
   playNextTrack(): void {
     const store = usePlayerStore.getState();
+    if (!store.hasNext()) {
+      publishPlaybackNotice('no-next');
+      return;
+    }
+    playbackIntentRevision++;
     // No loading guard here: loads are token-guarded (one source swap per
     // press), and while 'loading' is a real, visible state the transport must
     // stay responsive. The store watcher handles index changes — the manual
@@ -495,18 +546,28 @@ export const playbackController = {
     store.skipToNext();
     const after = usePlayerStore.getState();
 
-    // repeat off + last track = queue is over. Stop here — reloading would
-    // replay the final track forever (the old behavior).
-    if (after.playback.state === 'ended') {
-      expoAudioService.pause();
-      expoAudioService.clearLockScreenControls();
-      return;
-    }
-
     const track = after.getCurrentTrack();
     if (track && track.id === beforeId) {
       loadCurrentTrack(track);
     }
+  },
+
+  /** Stop cleanly after natural completion when the queue has no next item. */
+  finishCurrentTrack(): void {
+    const store = usePlayerStore.getState();
+    if (!store.getCurrentTrack()) return;
+
+    if (store.hasNext()) {
+      this.playNextTrack();
+      return;
+    }
+
+    expoAudioService.pause();
+    expoAudioService.seekTo(0);
+    expoAudioService.clearLockScreenControls();
+    store.setPosition(0);
+    store.setPlaybackState('ended');
+    publishPlaybackNotice('queue-finished');
   },
 
   /** Jump `seconds` forward (positive) or backward (negative), clamped to the track. */
@@ -566,6 +627,11 @@ export const playbackController = {
   /** Skip back; restarts the current track if >3s in (standard behavior). */
   playPreviousTrack(): void {
     const store = usePlayerStore.getState();
+    if (!store.hasPrevious()) {
+      publishPlaybackNotice('no-previous');
+      return;
+    }
+    playbackIntentRevision++;
     const beforeId = store.getCurrentTrack()?.id ?? null;
     store.skipToPrevious();
     const after = usePlayerStore.getState();
@@ -603,6 +669,7 @@ export const playbackController = {
   },
 
   seekTo(position: number): void {
+    playbackIntentRevision++;
     usePlayerStore.getState().setPosition(position);
     expoAudioService.seekTo(position);
   },

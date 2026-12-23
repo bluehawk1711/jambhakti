@@ -26,6 +26,8 @@ export const hi = {
   'common.error': 'कुछ गलत हो गया',
   'common.offline': 'इंटरनेट कनेक्शन नहीं है',
   'common.offlineSub': 'अपना कनेक्शन जांचें और पुनः प्रयास करें',
+  'offline.downloadsPrompt': 'लगता है आप ऑफलाइन हैं। अपने डाउनलोड किए हुए भजन यहाँ सुनें।',
+  'offline.noDownloads': 'इस डिवाइस पर अभी कोई डाउनलोड किया हुआ भजन उपलब्ध नहीं है।',
   'common.playAll': 'सभी चलाएँ',
   'common.shuffle': 'शफल',
   'common.seeAll': 'सभी देखें',
@@ -269,6 +271,9 @@ export const hi = {
   'player.removeFavorite': 'पसंदीदा से हटाएँ',
   'player.lyrics': 'बोल',
   'player.seek': 'प्लेबैक स्थिति',
+  'player.noNextBhajan': 'क्यू में अगला भजन नहीं है।',
+  'player.noPreviousBhajan': 'क्यू में पिछला भजन नहीं है।',
+  'player.queueFinished': 'क्यू समाप्त हो गई। फिर से सुनने के लिए प्ले दबाएँ।',
 
   // Albums
   'albums.browse': 'देखें',
