@@ -304,6 +304,9 @@ export default function HomeScreen() {
           onPlay={(song, index) => void playRecentSong(song, recentSongs, index)}
         />
 
+        {/* First of two home-feed banner placements */}
+        <AdBanner style={styles.adBanner} />
+
         {/* 3. Category pills — drive the song list below */}
         <View style={styles.section}>
           <CategoryTabs
@@ -348,7 +351,7 @@ export default function HomeScreen() {
         {/* Complete catalogue preview — shares its query with the full screen */}
         <AllBhajansPreview />
 
-        {/* Ad slot between the song list and the album shelf */}
+        {/* Second home-feed banner, after the catalogue preview */}
         <AdBanner style={styles.adBanner} />
 
         {/* 6. Latest albums — horizontal slider with See all (replaces the

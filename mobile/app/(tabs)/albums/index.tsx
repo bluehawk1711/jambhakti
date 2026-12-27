@@ -179,6 +179,7 @@ export default function AlbumsScreen() {
           showsVerticalScrollIndicator={false}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
+          ListHeaderComponent={<AdBanner style={styles.adRow} />}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
