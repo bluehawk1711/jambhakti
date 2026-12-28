@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { Music } from 'lucide-react-native';
 import { usePlayerStore } from '@/lib/store/usePlayerStore';
 import { useToggleFavorite } from '@/lib/api/queries';
