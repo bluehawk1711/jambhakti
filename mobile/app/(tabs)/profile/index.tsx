@@ -30,6 +30,7 @@ import {
   Heart,
   ListMusic,
   LogOut,
+  MessageSquarePlus,
   Mic,
   Music2,
   Pencil,
@@ -262,6 +263,21 @@ export default function ProfileScreen() {
             label={t('profile.artists')}
             subtext={t('profile.artistsSub')}
             onPress={() => nav('/(tabs)/(home)/artists')}
+            last
+          />
+        </Animated.View>
+
+        <SectionHeading label={t('profile.community')} />
+        <Animated.View
+          entering={FadeInDown.delay(300).duration(400)}
+          style={[styles.menuCard, { backgroundColor: card, borderColor: border }]}
+        >
+          <MenuItem
+            icon={MessageSquarePlus}
+            color={primary}
+            label={t('suggest.menuTitle')}
+            subtext={t('suggest.menuSubtitle')}
+            onPress={() => nav('/(tabs)/profile/suggest-bhajan' as Href)}
             last
           />
         </Animated.View>

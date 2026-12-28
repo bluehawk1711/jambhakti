@@ -20,6 +20,8 @@ import {
 interface AdMobContextType {
   /** Present the loaded interstitial, if any. No-op otherwise. */
   showInterstitial: () => void;
+  /** Present a player-entry interstitial at most once every five minutes. */
+  showPlayerInterstitial: () => boolean;
   isInterstitialReady: boolean;
   bannerAdUnitId: string;
   interstitialAdUnitId: string;
@@ -37,6 +39,7 @@ interface AdMobContextType {
 
 const AdMobContext = createContext<AdMobContextType>({
   showInterstitial: () => {},
+  showPlayerInterstitial: () => false,
   isInterstitialReady: false,
   bannerAdUnitId: '',
   interstitialAdUnitId: '',
@@ -62,6 +65,7 @@ function isTestAdUnitId(id: string): boolean {
  * start requesting ads anyway after this grace period.
  */
 const CONSENT_TIMEOUT_MS = 8000;
+const PLAYER_INTERSTITIAL_COOLDOWN_MS = 5 * 60 * 1000;
 
 function getBuildTimeInterstitialId(): string {
   const testIds = adsSdk?.TestIds;
@@ -94,6 +98,8 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [adsReady, setAdsReady] = useState(false);
   const controllerRef = useRef<InterstitialAdController | null>(null);
+  const pendingRef = useRef(false);
+  const lastPlayerInterstitialAtRef = useRef(0);
 
   // Remote config wins when the backend supplies it; test IDs are the fallback.
   const interstitialAdUnitId =
@@ -259,6 +265,26 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
     if (controller?.isLoaded) controller.show();
   }, []);
 
+  const showPlayerInterstitial = useCallback(() => {
+    const now = Date.now();
+    const controller = controllerRef.current;
+    if (
+      !interstitialEnabled ||
+      !controller?.isLoaded ||
+      now - lastPlayerInterstitialAtRef.current < PLAYER_INTERSTITIAL_COOLDOWN_MS
+    ) {
+      return false;
+    }
+
+    // A player-entry ad fulfils any track-count ad that was deferred while
+    // music was active, preventing a second interstitial as soon as the user
+    // leaves the player or pauses playback.
+    pendingRef.current = false;
+    lastPlayerInterstitialAtRef.current = now;
+    controller.show();
+    return true;
+  }, [interstitialEnabled]);
+
   // Show an interstitial every N tracks, never on the first one.
   const currentTrackId = usePlayerStore(
     (s) => s.queue.tracks[s.queue.currentIndex]?.id ?? null
@@ -266,11 +292,11 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
   const playbackState = usePlayerStore((s) => s.playback.state);
   const lastTrackRef = useRef<string | null>(null);
   const trackCountRef = useRef(0);
-  // An ad that became due while music was playing waits for the next pause.
-  const pendingRef = useRef(false);
+  // Track-count interstitials wait for a pause and never auto-show over the
+  // full player. Player-entry ads use the separate explicit path above.
 
-  // No ad may interrupt a song: only when playback is paused/stopped and not
-  // over the full-player screen.
+  // Track-count interstitials only show while playback is paused/stopped and
+  // outside the full player. The player has its own explicit entry placement.
   const canShowNow =
     pathname !== '/player' &&
     (playbackState === 'paused' ||
@@ -322,6 +348,7 @@ export function AdMobProvider({ children }: { children: React.ReactNode }) {
     <AdMobContext.Provider
       value={{
         showInterstitial,
+        showPlayerInterstitial,
         isInterstitialReady: isLoaded,
         bannerAdUnitId,
         interstitialAdUnitId,

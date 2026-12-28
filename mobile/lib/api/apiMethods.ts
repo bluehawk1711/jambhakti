@@ -542,13 +542,20 @@ export const api = {
     userId: string,
     songTitle: string,
     message: string
-  ): Promise<{ msg: string; success: string }> => {
+  ): Promise<{ msg: string; success: string | number }> => {
     const data = await apiRequest("song_suggest", {
       user_id: userId,
       song_title: songTitle,
       message,
     });
-    return extractObject(data) as unknown as { msg: string; success: string };
+    const result = extractObject(data) as unknown as {
+      msg: string;
+      success: string | number;
+    };
+    if (Number(result.success) !== 1) {
+      throw new Error(result.msg || "Could not submit your bhajan suggestion");
+    }
+    return result;
   },
 
   // ---------- Push device tokens (FCM / APNs) ----------

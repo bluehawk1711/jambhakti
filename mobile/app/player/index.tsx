@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Music } from 'lucide-react-native';
@@ -24,6 +25,7 @@ import { ControlRow } from '@/components/player/ControlRow';
 import { BottomActions } from '@/components/player/BottomActions';
 import { PlaybackSheets } from '@/components/player/PlaybackSheets';
 import { OfflineDownloadButton } from '@/components/OfflineDownloadButton';
+import { useAdMob } from '@/providers/admob-provider';
 
 /**
  * Mockup-style full player: circular artwork floating over a blurred,
@@ -51,11 +53,41 @@ export default function PlayerScreen() {
   const rate = usePlayerStore((s) => s.playback.rate);
   const toggleFavorite = useToggleFavorite();
   const userId = useAuthStore((s) => s.userId);
+  const {
+    showPlayerInterstitial,
+    isInterstitialReady,
+    interstitialEnabled,
+  } = useAdMob();
+  const isFocused = useIsFocused();
+  const playerAdAttemptedRef = useRef(false);
 
   const [showLyrics, setShowLyrics] = useState(false);
   const [speedSheetVisible, setSpeedSheetVisible] = useState(false);
 
   const hasLyrics = !!(track?.lyrics && track.lyrics.trim().length > 0);
+
+  useEffect(() => {
+    if (!isFocused) {
+      playerAdAttemptedRef.current = false;
+      return;
+    }
+    if (
+      playerAdAttemptedRef.current ||
+      !track ||
+      !interstitialEnabled ||
+      !isInterstitialReady
+    ) {
+      return;
+    }
+    playerAdAttemptedRef.current = true;
+    showPlayerInterstitial();
+  }, [
+    isFocused,
+    track?.id,
+    interstitialEnabled,
+    isInterstitialReady,
+    showPlayerInterstitial,
+  ]);
 
   const handlePlayPause = () => {
     triggerHaptic('impact-light');
